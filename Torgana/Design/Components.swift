@@ -100,6 +100,19 @@ struct FavButton: View {
     }
 }
 
+/// «Пример» на фото — у примеров объявлений (сайт 1.67.0, .demo-badge).
+struct DemoBadge: View {
+    var big = false
+    var body: some View {
+        Text("Пример").font(.on(big ? 13.5 : 12, .bold)).foregroundStyle(T.accent)
+            .padding(.horizontal, big ? 14 : 10).frame(height: big ? 32 : 26)
+            .background(Capsule().fill(T.card.opacity(0.92)))
+            .shadow(color: .black.opacity(0.08), radius: 4, y: 1)
+            .padding(big ? 14 : 8)
+            .accessibilityLabel("Пример объявления")
+    }
+}
+
 // MARK: - Карточка объявления в ленте (.card сайта): фото 1:1 со скруглением 20, цена 17/750, название 14.5/500,
 // характеристики и город — 12.5, «Доставка» — синим, продавец — аватарка 20 и имя.
 struct ListingCardView: View {
@@ -112,6 +125,7 @@ struct ListingCardView: View {
                     .aspectRatio(1, contentMode: .fit)
                     .overlay(RemoteImage(url: API.shared.media(item.photo)))
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(alignment: .topLeading) { if item.demo == true { DemoBadge() } }
                     .overlay(alignment: .bottomLeading) {
                         if item.hasVideo == true {
                             Label("Видео", systemImage: "play.fill")

@@ -48,7 +48,7 @@ struct UserView: View {
 
     private func actions(_ u: PublicUser) -> some View {
         HStack(spacing: 8) {
-            if u.shop?.official != true {
+            if u.shop?.official != true && u.demo != true { // 1.67.0: примеру продавца не написать
                 Button { write() } label: {
                     Label("Написать", systemImage: "message").font(.on(15, .semibold)).foregroundStyle(.white).lineLimit(1)
                         .frame(maxWidth: .infinity).frame(height: 48).background(Capsule().fill(T.grad))
@@ -61,7 +61,7 @@ struct UserView: View {
                 Label(u.following == true ? "Вы подписаны" : "Подписаться", systemImage: u.following == true ? "bell.fill" : "bell")
                     .font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(1).fixedSize()
                     .padding(.horizontal, 14).frame(height: 48)
-                    .frame(maxWidth: u.shop?.official == true ? .infinity : nil)
+                    .frame(maxWidth: u.shop?.official == true || u.demo == true ? .infinity : nil)
                     .background(Capsule().fill(T.surface))
             }
             .buttonStyle(.plain)

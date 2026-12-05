@@ -147,6 +147,7 @@ struct ListingView: View {
                         .padding(.bottom, 12)
                 }
             }
+            .overlay(alignment: .topLeading) { if l.demo == true { DemoBadge(big: true) } }
             .overlay(alignment: .topTrailing) {
                 if let draft {
                     Button { draft.edit(.photos) } label: {
@@ -206,6 +207,8 @@ struct ListingView: View {
                 if l.isOwner == true {
                     Button { nav.push(.edit(l.id)) } label: { Label("Редактировать", systemImage: "pencil") }
                         .buttonStyle(TButton(kind: .dark, height: 58))
+                } else if l.demo == true {
+                    demoNote
                 } else if l.status == "active" {
                     Button { Task { writing = true; await app.openChat(listingId: l.id); writing = false } } label: {
                         HStack(spacing: 10) {
@@ -226,6 +229,7 @@ struct ListingView: View {
                 }
             }
             .padding(.top, 22)
+            if l.demo != true {
             VStack(alignment: .leading, spacing: 14) {
                 note("checkmark.shield", "Общайтесь в чате Торганы.", "Так переписка сохранится, а мы сможем помочь при споре.")
                 if l.delivery == true {
@@ -234,10 +238,29 @@ struct ListingView: View {
             }
             .padding(.top, 20)
             }
+            }
         }
         .padding(.horizontal, 20).padding(.vertical, 22)
         .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(T.card).shadow(color: Color(hex: 0x101010).opacity(0.08), radius: 20, y: 12))
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+    }
+
+    /// Пример объявления (сайт 1.67.0): продавца нет — вместо «Написать» подсказка и «Разместить своё».
+    private var demoNote: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "info.circle").font(.system(size: 19)).foregroundStyle(T.accent)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Это пример объявления").font(.on(16, .bold)).foregroundStyle(T.text)
+                    Text("Так выглядит оформленное объявление на Торгане. Продавца нет — написать ему нельзя.").font(.on(14.5)).foregroundStyle(T.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Button { nav.open(path: "/new") } label: { Label("Разместить своё", systemImage: "plus") }
+                .buttonStyle(TButton(kind: .accent, height: 52))
+        }
+        .padding(18)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.accentSoft))
     }
 
     private func note(_ icon: String, _ bold: String, _ text: String) -> some View {

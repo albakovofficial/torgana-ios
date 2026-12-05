@@ -193,6 +193,8 @@ struct ListingCard: Codable, Identifiable, Hashable {
     let status: String?
     let boost: Boost?
     let seller: CardSeller?
+    /// Пример объявления (сайт 1.67.0, lib/demo.js): пометка «Пример», написать нельзя.
+    let demo: Bool?
 }
 
 struct ListingsPage: Codable {
@@ -248,6 +250,7 @@ struct Listing: Codable, Identifiable, Hashable {
     let specs: [Spec]?
     let rejectReason: String?
     let attrs: [String: JSONValue]?
+    let demo: Bool?
 }
 
 struct Seller: Codable, Hashable {
@@ -422,6 +425,7 @@ struct PublicUser: Codable, Hashable {
     var following: Bool?
     var block: String?
     let shop: PublicShop?
+    let demo: Bool?
 }
 
 struct UserResponse: Codable { let user: PublicUser }

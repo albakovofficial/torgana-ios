@@ -287,16 +287,21 @@ struct ListingGrid: View {
     let items: [ListingCard]
     var seller = true
     var onAppearLast: (() -> Void)? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // Самый крупный шрифт — одна карточка в ряд: в две колонки цена и название не помещались бы.
+        let cols = typeSize.isAccessibilitySize ? 1 : 2
         LazyVStack(spacing: 26) {
-            ForEach(Array(stride(from: 0, to: items.count, by: 2)), id: \.self) { i in
+            ForEach(Array(stride(from: 0, to: items.count, by: cols)), id: \.self) { i in
                 HStack(alignment: .top, spacing: 12) {
                     cell(items[i])
-                    if i + 1 < items.count { cell(items[i + 1]) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                    if cols == 2 {
+                        if i + 1 < items.count { cell(items[i + 1]) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .onAppear { if i + 2 >= items.count { onAppearLast?() } }
+                .onAppear { if i + cols >= items.count { onAppearLast?() } }
             }
         }
     }

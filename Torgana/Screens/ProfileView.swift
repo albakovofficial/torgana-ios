@@ -7,6 +7,7 @@ struct ProfileView: View {
     @AppStorage("theme") private var theme = ""   // подпись «Оформление» меняется сразу
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
+    @Environment(\.dynamicTypeSize) private var typeSize
     @StateObject private var store = MyListingsStore()
     @State private var pub: PublicUser?
     @State private var tab = "ads"
@@ -68,7 +69,9 @@ struct ProfileView: View {
     private var active: Int { store.count(.active) }
 
     private func ownActions(_ u: PublicUser) -> some View {
-        HStack(spacing: 8) {
+        // Крупный шрифт — кнопки друг под другом, подписи целиком.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             Button { nav.push(.settings(.profile)) } label: {
                 Label("Изменить профиль", systemImage: "person").font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(1)
                     .frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(T.surface))
@@ -76,7 +79,8 @@ struct ProfileView: View {
             .buttonStyle(.plain)
             ShareLink(item: API.shared.url("/u/\(u.id)"), subject: Text(u.name)) {
                 Label("Поделиться", systemImage: "square.and.arrow.up").font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(1).fixedSize()
-                    .padding(.horizontal, 16).frame(height: 46).background(Capsule().fill(T.surface))
+                    .padding(.horizontal, 16).frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil).frame(height: 46)
+                    .background(Capsule().fill(T.surface))
             }
         }
     }

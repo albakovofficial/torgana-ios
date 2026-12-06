@@ -78,6 +78,7 @@ struct LoginView: View {
             CategoryChips().padding(.horizontal, 10).padding(.top, 14)
             Text(register ? "Создайте профиль" : "С возвращением!")
                 .font(.on(30, .heavy)).foregroundStyle(.white).padding(.top, 18)
+                .lineLimit(1).minimumScaleFactor(0.45).padding(.horizontal, 16)   // крупный шрифт: меньше, но целым словом
             Text(register ? "Бесплатно — объявления, избранное и чаты" : "Войдите, чтобы писать продавцам")
                 .font(.on(15)).foregroundStyle(.white.opacity(0.85)).padding(.top, 5)
         }

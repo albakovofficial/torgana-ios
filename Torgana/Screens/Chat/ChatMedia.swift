@@ -7,14 +7,16 @@ import UniformTypeIdentifiers
 // Вложения в переписке: загрузка фото, видео и файлов, пузыри с видео и документом, загрузка с кольцом и отменой.
 // Загрузка фото на сервер: уменьшаем до 1600 px, JPEG, base64 (как сайт: POST /api/uploads).
 enum Uploader {
-    static func upload(_ image: UIImage) async throws -> String {
+    static func upload(_ image: UIImage) async throws -> String { try await uploadPhoto(image).file }
+
+    /// То же, с адресом загруженного (для превью без повторной загрузки — черновик объявления).
+    static func uploadPhoto(_ image: UIImage) async throws -> UploadResult {
         let small = image.resized(maxSide: 1600)
         guard let jpeg = small.jpegData(compressionQuality: 0.82) else { throw APIError(status: 0, message: "Не удалось прочитать фото") }
         let thumb = image.resized(maxSide: 480).jpegData(compressionQuality: 0.75)
         var body = ["data": "data:image/jpeg;base64," + jpeg.base64EncodedString()]
         if let thumb { body["thumb"] = "data:image/jpeg;base64," + thumb.base64EncodedString() }
-        let r: UploadResult = try await API.shared.post("/api/uploads", body)
-        return r.file
+        return try await API.shared.post("/api/uploads", body)
     }
 
     /// Видео (до минуты и 100 МБ, MP4 или MOV) — как видео объявления: начать загрузку, потом частями по offset.

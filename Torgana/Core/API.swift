@@ -16,6 +16,8 @@ extension Error {
     /// Текст для человека: ответ сервера или «нет связи» (APIError) — как есть, иначе — запасной текст места.
     func userMessage(_ fallback: String = "Не получилось") -> String { (self as? APIError)?.message ?? fallback }
     /// Отмена — ушли с экрана или начали заново: это не ошибка, показывать нечего.
+    /// Не дошло из-за сети (нет интернета, оборвалось): такое повторяют сами, когда сеть вернётся.
+    var isOffline: Bool { (self as? APIError).map { $0.status == 0 && $0.message == APIError.offline.message } ?? false }
     var isCancellation: Bool { self is CancellationError || (self as? URLError)?.code == .cancelled }
 }
 
@@ -57,6 +59,7 @@ final class API: Sendable {
     func data(_ path: String, query: [String: String] = [:]) async throws -> Data {
         var comps = URLComponents(url: url(path), resolvingAgainstBaseURL: true)!
         if !query.isEmpty { comps.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) } }
+        guard Connectivity.isOnline else { throw APIError.offline }
         let (data, resp): (Data, URLResponse)
         do { (data, resp) = try await session.data(from: comps.url!) } catch { throw APIError.offline }
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
@@ -100,6 +103,9 @@ final class API: Sendable {
             try? await Task.sleep(nanoseconds: 60_000_000_000)
         }
         #endif
+        // Сети нет совсем — сразу «Нет связи»: экран покажет это и повторит сам, когда сеть вернётся (Connectivity).
+        // Короткие провалы при живой сети по-прежнему пережидает URLSession (waitsForConnectivity).
+        guard Connectivity.isOnline else { throw APIError.offline }
         let data: Data, resp: URLResponse
         do {
             // Чтение (GET) не отменяется вместе с экраном: SwiftUI отменяет .task/.refreshable при перерисовке,
@@ -186,6 +192,8 @@ final class CookieSync: NSObject, WKHTTPCookieStoreObserver {
     private func ours(_ c: HTTPCookie) -> Bool { c.domain.hasSuffix(host) || host.hasSuffix(c.domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))) }
     private var sid: HTTPCookie? { (HTTPCookieStorage.shared.cookies ?? []).first { $0.name == name && ours($0) } }
     var hasSession: Bool { sid != nil }
+    /// Сессия, с которой приложение запустится, — до start(): из кук или из Связки ключей.
+    var savedSid: String? { sid?.value ?? SessionVault.load(host: host)?.value }
 
     private var adopting = false   // пока отдаём сессию страницам сайта, их старую куку не забираем
 

@@ -59,6 +59,26 @@ final class Nav: ObservableObject {
         }
     }
 
+    /// Ссылка снаружи (push, письмо, Universal Link): закрыть то, что открыто поверх экранов (меню, аккаунты, «Выйти?»),
+    /// иначе нужный экран откроется под ним и его не будет видно.
+    func openExternal(path: String) {
+        let app = AppState.shared
+        app.menuOpen = false
+        app.accountsOpen = false
+        app.askLogout = false
+        open(path: path)
+    }
+
+    /// Этот адрес уже на экране (открыт чат, о котором пришло уведомление).
+    func isShowing(path: String) -> Bool {
+        let top = paths[tab]?.last
+        switch SiteLink.resolve(path) {
+        case .tab(let t, let stack, _): return t == tab && stack.last != nil && stack.last == top
+        case .push(let r): return r == top
+        case .login: return false
+        }
+    }
+
     func reselect(_ t: Tab) {
         // Гостю вне главной — шторка входа; после входа откроется выбранная вкладка.
         if t != .home && AppState.shared.me == nil {
@@ -77,6 +97,9 @@ struct MainView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @ObservedObject private var push = PushManager.shared
+    @ObservedObject private var keyboard = Keyboard.shared
+    @ObservedObject private var net = Connectivity.shared
+    @Environment(\.scenePhase) private var phase
     @Namespace private var zoom
 
     /// Вкладка гостю недоступна — на главную и шторка входа; после входа — открыть её.
@@ -96,16 +119,22 @@ struct MainView: View {
                 stack(.messages) { MessagesView() }
                 stack(.profile) { ProfileView() }
             }
+            // Экраны — свои у каждого аккаунта: вошли, вышли или переключились — всё собирается заново, и ни лента, ни чаты,
+            // ни профиль не показывают данные прошлого аккаунта (стопки экранов живут в Nav — открытое по ссылке не теряется).
+            .id(app.session)
+            // Нет интернета — полоса сверху; встаёт в безопасную зону, поэтому шапки экранов опускаются под неё.
+            .safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }
             // Профиль временно удалён — после входа только экран «Восстановить» (как на сайте).
             .fullScreenCover(isPresented: Binding(get: { app.me?.deactivatedAt != nil }, set: { _ in })) {
                 if let at = app.me?.deactivatedAt { DeactivatedView(at: at).environmentObject(app).environmentObject(nav) }
             }
-            if nav.barVisible {
+            if nav.barVisible && !keyboard.visible {
                 TabBar()
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.easeOut(duration: 0.2), value: nav.barVisible)
+        .animation(.easeOut(duration: 0.2), value: keyboard.visible)
         .modifier(ToastHost())
         .sheet(item: $app.ask, onDismiss: { app.loginClosed() }) { LoginSheet(ask: $0) }
         .sheet(isPresented: $app.accountsOpen) { AccountSheet() }
@@ -116,6 +145,9 @@ struct MainView: View {
         // Ссылка или push открыли раздел, а профиля нет — на главную и шторка входа.
         .onChange(of: nav.tab) { _, _ in guestGuard() }
         .onChange(of: app.meKnown) { _, _ in guestGuard() }
+        // Вернулись в приложение или вернулась сеть — профиль, счётчики и значок сразу.
+        .onChange(of: phase) { _, p in if p == .active { Badge.invalidate(); Task { await app.resume() } } }
+        .onChange(of: net.restored) { _, _ in Task { await app.resume() } }
         // Один раз после входа, как на сайте; потом — системный запрос iPhone.
         .alert("Включить уведомления?", isPresented: $push.ask) {
             Button("Включить") {

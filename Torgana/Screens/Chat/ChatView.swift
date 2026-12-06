@@ -152,7 +152,10 @@ struct ChatView: View {
                 try? await Task.sleep(nanoseconds: 2_500_000_000)
             }
         }
-        .onChange(of: text) { _, t in chat.pingTyping(t) }
+        .onChange(of: text) { _, t in chat.pingTyping(t); chat.saveDraft(t) }
+        .onAppear { if text.isEmpty, let t = chat.takeDraft() { text = t } }
+        // Открыли переписку — её уведомления в Центре уведомлений прочитаны.
+        .task { if case .conv(let id) = kind { await PushManager.clearDelivered(path: "/messages/\(id)") } }
         .sheet(isPresented: $offerSheet) {
             PriceSheet(title: "Предложить цену", hint: chat.data?.listing?.price.map { "Сейчас — \(Fmt.price($0))" } ?? "") { price in await chat.makeOffer(price) }
         }
@@ -303,6 +306,8 @@ struct ChatView: View {
                         if m.sendState == .failed {
                             Button { chat.retry(m) } label: { Label("Отправить ещё раз", systemImage: "arrow.clockwise") }
                             Button(role: .destructive) { chat.discard(m) } label: { Label("Удалить", systemImage: "trash") }
+                        } else if m.sendState == .waiting {
+                            Button(role: .destructive) { chat.discard(m) } label: { Label("Не отправлять", systemImage: "xmark") }
                         } else if m.sendState == nil {
                             if kind != .support { Button { chat.editing = nil; chat.replyTo = m; focused = true } label: { Label("Ответить", systemImage: "arrowshape.turn.up.left") } }
                             if chat.canEdit(m) { Button { startEdit(m) } label: { Label("Изменить", systemImage: "pencil") } }
@@ -348,9 +353,9 @@ struct ChatView: View {
             }
             HStack(spacing: 4) {
                 Text((m.editedAt != nil ? "изменено · " : "") + Fmt.time(m.createdAt)).font(.on(11)).foregroundStyle(m.mine ? Color.white.opacity(0.75) : T.faint)
-                if m.sendState == .sending {
+                if m.sendState == .sending || m.sendState == .waiting {
                     Image(systemName: "clock").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.white.opacity(0.75))
-                        .accessibilityLabel("Отправляется")
+                        .accessibilityLabel(m.sendState == .waiting ? "Ждёт сети" : "Отправляется")
                 } else if m.sendState == .failed {
                     Image(systemName: "exclamationmark.circle.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                         .accessibilityLabel("Не отправлено")

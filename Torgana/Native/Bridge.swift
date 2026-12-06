@@ -61,18 +61,18 @@ enum Bridge {
     }
 }
 
-// Виброотклик: лёгкий щелчок на кнопках, «успех» после публикации и т. п.
+// Команда сайта «haptic» (страница сайта внутри приложения) — тот же виброотклик, что у родных экранов (Haptic).
 @MainActor
 enum Haptics {
     static func play(_ style: String) {
         switch style {
-        case "success": UINotificationFeedbackGenerator().notificationOccurred(.success)
-        case "warning": UINotificationFeedbackGenerator().notificationOccurred(.warning)
-        case "error": UINotificationFeedbackGenerator().notificationOccurred(.error)
-        case "selection": UISelectionFeedbackGenerator().selectionChanged()
-        case "medium": UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        case "heavy": UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
-        default: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        case "success": Haptic.success()
+        case "warning": Haptic.warning()
+        case "error": Haptic.error()
+        case "selection": Haptic.select()
+        case "medium": Haptic.impact(.medium)
+        case "heavy": Haptic.impact(.heavy)
+        default: Haptic.tap()
         }
     }
 }

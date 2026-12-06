@@ -83,7 +83,18 @@ struct EditorPhotosStep: View {
             .clipShape(shape)
             .overlay {
                 if p.file == nil && !p.failed { ProgressView().tint(.white).frame(width: size, height: size).background(.black.opacity(0.3)).clipShape(shape) }
-                if p.failed { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.white).frame(width: size, height: size).background(T.danger.opacity(0.6)).clipShape(shape) }
+                if p.failed {
+                    // Не загрузилось — нажать, чтобы повторить (без сети повторится само, когда она появится).
+                    Button { m.retry(p) } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: "arrow.clockwise").font(.system(size: 18, weight: .bold))
+                            if size > 90 { Text("Повторить").font(.on(12, .bold)) }
+                        }
+                        .foregroundStyle(.white).frame(width: size, height: size).background(T.danger.opacity(0.6)).clipShape(shape)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Фото не загрузилось. Повторить")
+                }
             }
             .overlay(alignment: .bottomLeading) {
                 if cover { Text("Обложка").font(.on(11, .bold)).foregroundStyle(.white).padding(.horizontal, 8).frame(height: 22).background(Capsule().fill(.black.opacity(0.55))).padding(8) }
@@ -262,7 +273,7 @@ struct EditorSendStep: View {
             }
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.card))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(T.line, lineWidth: 1))
-            Button { nav.push(.web("/page/rules")) } label: {
+            Button { nav.push(.page("rules")) } label: {
                 (Text("Проверка модератором — обычно пара часов. Публикуя, вы принимаете ") + Text("правила").foregroundColor(T.accent))
                     .font(.on(12.5)).foregroundStyle(T.muted).multilineTextAlignment(.center)
             }

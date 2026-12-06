@@ -16,6 +16,18 @@ on:
         description: 'Выгрузить сборку в TestFlight'
         type: boolean
         default: false
+      shots:
+        description: 'Снимать только эти экраны (адреса через пробел, например «/profile/following /page/help»); пусто — все'
+        type: string
+        default: ''
+      audit:
+        description: 'Аудит доступности Xcode по главным экранам и поиск утечек памяти (leaks) после прохода по экранам'
+        type: boolean
+        default: false
+      device:
+        description: 'iPhone для снимков: часть названия («SE», «Pro Max», «16e»); пусто — обычный Pro'
+        type: string
+        default: ''
       runner:
         description: 'Mac на GitHub (если macos-26 долго нет — попробуйте macos-15 или macos-15-intel, там тоже есть Xcode 26)'
         type: choice
@@ -32,7 +44,7 @@ jobs:
     # Для выгрузки в TestFlight отдельная проверочная сборка не нужна: архив и так всё собирает (и Mac на GitHub бывает в дефиците).
     if: ${{ !startsWith(github.ref, 'refs/tags/') && !(github.event_name == 'workflow_dispatch' && inputs.testflight) }}
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
-    timeout-minutes: 75   # снимки ждут загрузки каждого экрана — 58 экранов идут ~40 минут
+    timeout-minutes: 110  # снимки ждут загрузки каждого экрана — 82 экрана идут ~60 минут
     permissions:
       contents: write
     steps:
@@ -50,8 +62,26 @@ jobs:
           xcodegen generate
 
       - name: Симулятор iPhone
+        env:
+          DEVICE: ${{ inputs.device }}
         run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; a=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]; c=[x for x in a if 'Pro' in x['name'] and 'Max' not in x['name']] or a; print(c[-1]['udid'])")
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys,os
+          want=os.environ.get('DEVICE','').strip()
+          d=json.load(sys.stdin)['devices']
+          a=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]
+          if want:
+              c=[x for x in a if want.lower() in x['name'].lower()]
+          else:
+              c=[x for x in a if 'Pro' in x['name'] and 'Max' not in x['name']] or a
+          print(c[-1]['udid'] if c else '')")
+          if [ -z "$UDID" ] && [ -n "$DEVICE" ]; then
+            # нужного iPhone среди готовых нет — создать из типа устройства на самой новой iOS
+            TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys,os; w=os.environ['DEVICE'].lower(); t=[x for x in json.load(sys.stdin)['devicetypes'] if x['name'].startswith('iPhone') and w in x['name'].lower()]; print(t[-1]['identifier'] if t else '')")
+            RT=$(xcrun simctl list runtimes available -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS']; print(r[-1]['identifier'])")
+            [ -n "$TYPE" ] || { echo "::error::Нет iPhone «$DEVICE» среди типов устройств"; exit 1; }
+            UDID=$(xcrun simctl create "Shots $DEVICE" "$TYPE" "$RT")
+          fi
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl list devices | grep "$UDID"
 
@@ -80,11 +110,42 @@ jobs:
           set -o pipefail
           xcodebuild test \
             -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -only-testing:TorganaTests \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|Test Case .* (passed|failed)|Executed|TEST (SUCCEEDED|FAILED)" || true
           grep -q "TEST SUCCEEDED" test.log
 
+      - name: Доступность (аудит Xcode) и утечки памяти
+        if: ${{ inputs.audit }}
+        timeout-minutes: 40
+        run: |
+          node ci/demo-server.js > audit-demo.log 2>&1 &
+          SERVER=$!
+          sleep 2
+          set -o pipefail
+          xcodebuild test \
+            -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -only-testing:TorganaUITests \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1500 \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee audit.log | grep -E "AUDIT|error:|Test Case .* (passed|failed)|TEST (SUCCEEDED|FAILED)" || true
+          grep -o "AUDIT .*" audit.log | sort -u > audit.txt || true
+          echo "=== Находок аудита: $(wc -l < audit.txt | tr -d ' ')"; cat audit.txt
+          # Утечки: приложение само проходит главные экраны туда и обратно (-tour YES, ~2,5 минуты), потом leaks.
+          APP=$(ls -d build/Build/Products/Debug-iphonesimulator/Torgana.app | head -1)
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl install "$UDID" "$APP"
+          out=$(xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route / -tour YES)
+          pid="${out##*: }"
+          echo "pid $pid"
+          sleep 170
+          sudo leaks "$pid" > leaks.txt 2>&1 || true
+          echo "=== leaks"; grep -E "Process [0-9]+: [0-9]+ leaks? for" leaks.txt || true
+          grep -E "^(Leak|ROOT LEAK|ROOT CYCLE)" leaks.txt | sed -E 's/0x[0-9a-f]+//g' | sort | uniq -c | sort -rn | head -60 || true
+          xcrun simctl terminate "$UDID" ru.torgana.app || true
+          kill $SERVER || true
+
       - name: Снимки экранов (светлая и тёмная тема)
+        env:
+          MIN_SHOT: ${{ contains(inputs.device, 'SE') && '60000' || '150000' }}   # у SE экран меньше — и снимок легче
         run: |
           APP=$(ls -d build/Build/Products/Debug-iphonesimulator/*.app | head -1)
           node ci/demo-server.js >> demo.log 2>&1 &
@@ -94,9 +155,12 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           mkdir -p shots
           n=0
+          set -f   # адреса с «?» — не шаблоны файлов
+          ROUTES="${{ inputs.shots }}"
+          [ -n "$ROUTES" ] || ROUTES="/ /l/5 /l/5#bottom /search?q=%D0%B0 /favorites /messages /messages/1 /messages/1#attach /profile /profile?status=active#bottom /profile?status=scheduled#bottom /profile?status=rejected#bottom /profile/stats/1 /profile/reputation#bottom /profile/following /profile/settings#sf /profile/settings#sn /profile/settings#sp /menu /logout /new /new#step1 /new#step2 /profile/business /profile/business/shop /profile/settings#s-biz /profile/business/stats /accounts /u/2 /u/3 /u/4#bottom /u/5 /page/help /page/safety /page/rules /page/contacts /forgot /reset?token=demo /login /register /ask"
           for mode in light dark; do
             xcrun simctl ui "$UDID" appearance $mode
-            for r in "/" "/l/5" "/l/5#bottom" "/search?q=%D0%B0" "/favorites" "/messages" "/messages/1" "/messages/1#attach" "/profile" "/profile/settings#sf" "/profile/settings#sn" "/menu" "/logout" "/profile/listings" "/new" "/new#step1" "/new#step2" "/profile/business" "/profile/business/shop" "/profile/settings#s-biz" "/profile/business/stats" "/accounts" "/u/2" "/u/3" "/page/rules" "/page/help" "/login" "/register" "/ask"; do
+            for r in $ROUTES; do
               n=$((n+1))
               name=$(printf "%s-%02d-%s" "$mode" "$n" "$(echo "$r" | tr -c 'a-z0-9' '-' | sed 's/^-*//;s/-*$//')")
               echo "$(date -u +%H:%M:%S.000) === $mode $r" >> demo.log
@@ -108,18 +172,24 @@ jobs:
                 case "$r" in
                   *"#attach") route="${r%#attach}"; extra="-attach YES" ;;
                   *"#bottom") route="${r%#bottom}"; extra="-bottom YES" ;;
+                  *"#slow") route="${r%#slow}"; extra="-slow YES" ;;
+                  *"#kb") route="${r%#kb}"; extra="-kb YES" ;;              # с клавиатурой: курсор в поле экрана
+                  *"#offline") route="${r%#offline}"; extra="-offline YES" ;;
+                  *"#xl") route="${r%#xl}"; extra="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXL" ;;  # самый крупный шрифт  # без сети: полоса «Нет интернета», экраны «Нет связи»   # скелетоны: данные экрана задерживаются   # объявление — у блока продавца, профиль — у своих объявлений
                   "/new#step"*) route="/new"; extra="-step ${r##*#step}" ;;
                 esac
                 # ждём, пока экран сходит за данными и запросы к демо-серверу затихнут: иначе на медленном симуляторе снимаются крутилка и «Пока пусто»
                 start=$(stat -f%z demo.log)
-                xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route "$route" $extra > /dev/null
+                # симулятор иногда отказывает в запуске (FBSOpenApplicationServiceErrorDomain) — подождать и запустить ещё раз
+                xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route "$route" $extra > /dev/null \
+                  || { sleep 5; xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route "$route" $extra > /dev/null || true; }
                 for w in $(seq 1 40); do sleep 1; [ "$(stat -f%z demo.log)" -gt "$start" ] && break; done
                 # тишина — 6 секунд подряд без новых запросов (экран объявления догружает данные позже остальных)
                 last=0; quiet=0; for w in $(seq 1 30); do cur=$(stat -f%z demo.log); if [ "$cur" = "$last" ]; then quiet=$((quiet+1)); [ $quiet -ge 3 ] && break; else quiet=0; fi; last=$cur; sleep 2; done
                 sleep 2
                 for k in 1 2 3; do
                   xcrun simctl io "$UDID" screenshot "$f" > /dev/null
-                  [ "$(stat -f%z "$f")" -gt 150000 ] && break 2
+                  [ "$(stat -f%z "$f")" -gt "$MIN_SHOT" ] && break 2
                   sleep 6
                 done
                 echo "пустой экран: $mode $r (попытка $try)"

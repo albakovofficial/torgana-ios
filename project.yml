@@ -24,6 +24,7 @@ targets:
     scheme:                              # общая схема Torgana — нужна для xcodebuild в GitHub Actions
       testTargets:
         - TorganaTests
+        - TorganaUITests
     sources:
       - path: Torgana
     settings:
@@ -49,3 +50,17 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: ru.torgana.app.tests
         GENERATE_INFOPLIST_FILE: YES
         TARGETED_DEVICE_FAMILY: "1"
+  # Аудит доступности по главным экранам (по запросу: вход audit в GitHub Actions; нужен демо-сервер).
+  TorganaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: TorganaUITests
+    dependencies:
+      - target: Torgana
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ru.torgana.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        TEST_TARGET_NAME: Torgana

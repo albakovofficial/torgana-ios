@@ -1,40 +1,5 @@
 import SwiftUI
 
-// Экраны приложения. Адрес сайта (ссылка, push, «Поделиться») переводится в экран: свой, родной — или страница сайта,
-// пока раздел не переписан на Swift.
-enum Route: Hashable {
-    case listing(Int)
-    case search(SearchQuery)
-    case chat(Int)
-    case support
-    case notices
-    case edit(Int)
-    case user(Int)
-    case web(String)
-    case settings(SettingsSection)
-    case business(BizSection)
-
-    /// /l/123-velosiped → .listing(123); /search?q=… и /c/… → поиск; остальное — страница сайта.
-    static func from(path raw: String) -> Route? {
-        guard let comps = URLComponents(string: raw) else { return nil }
-        let path = comps.path.isEmpty ? "/" : comps.path
-        let items = Dictionary((comps.queryItems ?? []).compactMap { q in q.value.map { (q.name, $0) } }, uniquingKeysWith: { a, _ in a })
-        if let m = path.firstMatch(of: #/^\/l\/(\d+)/#), let id = Int(m.1) { return .listing(id) }
-        if path == "/messages/support" { return .support }
-        if let m = path.firstMatch(of: #/^\/edit\/(\d+)/#), let id = Int(m.1) { return .edit(id) }
-        if let m = path.firstMatch(of: #/^\/u\/(\d+)/#), let id = Int(m.1) { return .user(id) }
-        if let m = path.firstMatch(of: #/^\/messages\/(\d+)/#), let id = Int(m.1) { return .chat(id) }
-        if path == "/search" { return .search(SearchQuery(params: items)) }
-        if let m = path.firstMatch(of: #/^\/c\/([a-z]+)(?:\/([a-z0-9_-]+))?/#) {
-            var q = SearchQuery(params: items)
-            q.category = String(m.1)
-            if let sub = m.2 { q.sub = String(sub) }
-            return .search(q)
-        }
-        return nil
-    }
-}
-
 enum Tab: Int, CaseIterable {
     case home, favorites, post, messages, profile
 
@@ -59,7 +24,9 @@ final class Nav: ObservableObject {
     @Published var barHidden = 0
     /// Подача объявления во вкладке «+»: внизу своя панель «Назад / Далее».
     @Published var editorDock = false
-    /// Вкладка своих объявлений, которую открыть в профиле (из push: «/profile?status=scheduled» — «На проверке»).
+    /// Нажали на открытую вкладку, уже стоя в её начале, — прокрутить её экран наверх (как в iPhone).
+    @Published var toTop: [Tab: Int] = [:]
+    /// Что открыть в профиле по ссылке: статус своих объявлений («/profile?status=sold») или «rep» — репутацию.
     @Published var profileList: String?
     var barVisible: Bool { barHidden <= 0 && !(tab == .post && editorDock) }
 
@@ -76,39 +43,40 @@ final class Nav: ObservableObject {
     /// С чистого листа: все вкладки — к началу, открыта главная (после выхода из профиля).
     func reset() { paths = [:]; tab = .home }
 
-    /// Открыть адрес сайта: родной экран, если он есть, иначе — страницу сайта.
+    /// Открыть адрес сайта (ссылка, push, уведомление, Universal Link) — родным экраном (SiteLink, Links.swift).
     func open(path: String) {
-        let clean = path.hasPrefix("/") ? path : "/" + path
-        switch clean.split(separator: "?").first.map(String.init) ?? clean {
-        case "/": tab = .home; paths[.home] = []; return
-        case "/favorites": tab = .favorites; paths[.favorites] = []; return
-        case "/new": tab = .post; paths[.post] = []; return
-        case "/profile":
-            // ?status=… — сразу нужная вкладка своих объявлений: запланированные — «На проверке», снятые и проданные — «Архив».
-            let st = URLComponents(string: clean)?.queryItems?.first { $0.name == "status" }?.value
-            profileList = st.map { ["scheduled": "pending", "sold": "archived"][$0] ?? $0 }
-            tab = .profile; paths[.profile] = []; return
-        case "/profile/listings": tab = .profile; paths[.profile] = []; return   // свои объявления — первая вкладка профиля
-        case "/profile/settings": tab = .profile; paths[.profile] = []; return   // настройки — в профиле
-        default: break
+        switch SiteLink.resolve(path) {
+        case .tab(let t, let stack, let list):
+            if t == .profile { profileList = list }
+            tab = t
+            paths[t] = stack
+        case .push(let route):
+            push(route)
+        case .login(let register):
+            let app = AppState.shared
+            if app.me != nil { tab = .profile; paths[.profile] = []; return }
+            app.loginFull = register ? .register : .login
         }
-        // Разделы настроек сайта (#sf, #sn…) — родные экраны; «Пароль и вход» остаётся страницей сайта.
-        if clean.hasPrefix("/profile/settings#"), let s = SettingsSection(hash: String(clean.split(separator: "#").last ?? "")) {
-            tab = .profile; paths[.profile] = [Route.settings(s)]; return
+    }
+
+    /// Ссылка снаружи (push, письмо, Universal Link): закрыть то, что открыто поверх экранов (меню, аккаунты, «Выйти?»),
+    /// иначе нужный экран откроется под ним и его не будет видно.
+    func openExternal(path: String) {
+        let app = AppState.shared
+        app.menuOpen = false
+        app.accountsOpen = false
+        app.askLogout = false
+        open(path: path)
+    }
+
+    /// Этот адрес уже на экране (открыт чат, о котором пришло уведомление).
+    func isShowing(path: String) -> Bool {
+        let top = paths[tab]?.last
+        switch SiteLink.resolve(path) {
+        case .tab(let t, let stack, _): return t == tab && stack.last != nil && stack.last == top
+        case .push(let r): return r == top
+        case .login: return false
         }
-        // «Для бизнеса» — родные экраны: тарифы, «Мой магазин», витрина, статистика, проверка ИП (#s-biz).
-        let biz: [String: BizSection] = ["/business": .hub, "/profile/business": .hub, "/profile/business/shop": .shop, "/profile/business/stats": .stats, "/profile/settings#s-biz": .trust]
-        if let s = biz[clean.split(separator: "?").first.map(String.init) ?? clean] ?? biz[clean.replacingOccurrences(of: "#sh-about", with: "")] {
-            tab = .profile; paths[.profile] = s == .hub ? [Route.business(.hub)] : [Route.business(.hub), Route.business(s)]; return
-        }
-        if clean.hasPrefix("/messages") {
-            // Переписка — во вкладке «Сообщения», поверх списка.
-            tab = .messages
-            paths[.messages] = Route.from(path: clean).map { [$0] } ?? []
-            return
-        }
-        if clean.hasPrefix("/profile") { tab = .profile; paths[.profile] = [Route.web(clean)]; return }
-        push(Route.from(path: clean) ?? .web(clean))
     }
 
     func reselect(_ t: Tab) {
@@ -118,9 +86,9 @@ final class Nav: ObservableObject {
             return
         }
         if tab == t {
-            paths[t] = []
+            if (paths[t] ?? []).isEmpty { toTop[t, default: 0] += 1 } else { paths[t] = [] }
         } else { tab = t }
-        Haptics.play("selection")
+        Haptic.select()
     }
 }
 
@@ -129,6 +97,10 @@ struct MainView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @ObservedObject private var push = PushManager.shared
+    @ObservedObject private var keyboard = Keyboard.shared
+    @ObservedObject private var net = Connectivity.shared
+    @Environment(\.scenePhase) private var phase
+    @Namespace private var zoom
 
     /// Вкладка гостю недоступна — на главную и шторка входа; после входа — открыть её.
     private func guestGuard() {
@@ -147,12 +119,20 @@ struct MainView: View {
                 stack(.messages) { MessagesView() }
                 stack(.profile) { ProfileView() }
             }
-            if nav.barVisible {
+            // Экраны — свои у каждого аккаунта: вошли, вышли или переключились — всё собирается заново, и ни лента, ни чаты,
+            // ни профиль не показывают данные прошлого аккаунта (стопки экранов живут в Nav — открытое по ссылке не теряется).
+            .id(app.session)
+            // Профиль временно удалён — после входа только экран «Восстановить» (как на сайте).
+            .fullScreenCover(isPresented: Binding(get: { app.me?.deactivatedAt != nil }, set: { _ in })) {
+                if let at = app.me?.deactivatedAt { DeactivatedView(at: at).environmentObject(app).environmentObject(nav) }
+            }
+            if nav.barVisible && !keyboard.visible {
                 TabBar()
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.easeOut(duration: 0.2), value: nav.barVisible)
+        .animation(.easeOut(duration: 0.2), value: keyboard.visible)
         .modifier(ToastHost())
         .sheet(item: $app.ask, onDismiss: { app.loginClosed() }) { LoginSheet(ask: $0) }
         .sheet(isPresented: $app.accountsOpen) { AccountSheet() }
@@ -163,6 +143,9 @@ struct MainView: View {
         // Ссылка или push открыли раздел, а профиля нет — на главную и шторка входа.
         .onChange(of: nav.tab) { _, _ in guestGuard() }
         .onChange(of: app.meKnown) { _, _ in guestGuard() }
+        // Вернулись в приложение или вернулась сеть — профиль, счётчики и значок сразу.
+        .onChange(of: phase) { _, p in if p == .active { Badge.invalidate(); Task { await app.resume() } } }
+        .onChange(of: net.restored) { _, _ in Task { await app.resume() } }
         // Один раз после входа, как на сайте; потом — системный запрос iPhone.
         .alert("Включить уведомления?", isPresented: $push.ask) {
             Button("Включить") {
@@ -177,13 +160,24 @@ struct MainView: View {
     }
 
     private func stack<V: View>(_ tab: Tab, @ViewBuilder _ root: () -> V) -> some View {
+        // Нет интернета — полоса сверху каждого экрана (безопасную зону снаружи NavigationStack экраны не видят):
+        // шапка экрана опускается под неё, ничего не перекрыто.
         NavigationStack(path: nav.path(tab)) {
             root()
-                .navigationDestination(for: Route.self) { RouteView(route: $0) }
+                .safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }
+                .accessibilityHidden(nav.tab != tab)
+                .navigationDestination(for: Route.self) {
+                    RouteView(route: $0).safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }.accessibilityHidden(nav.tab != tab)
+                }
         }
+        .environment(\.zoomSpace, zoom)
         .tint(T.accent)
         .opacity(nav.tab == tab ? 1 : 0)
         .allowsHitTesting(nav.tab == tab)
+        // Остальные вкладки живут (сохраняют прокрутку и стопку), но VoiceOver их не видит: иначе он читал бы
+        // поверх открытого экрана содержимое невидимых вкладок (нашёл аудит доступности Xcode). Скрывать нужно и
+        // экраны внутри стопки: NavigationStack не передаёт это своим экранам.
+        .accessibilityHidden(nav.tab != tab)
     }
 }
 
@@ -193,16 +187,22 @@ struct RouteView: View {
     let route: Route
     var body: some View {
         switch route {
-        case .listing(let id): ListingView(id: id)
+        case .listing(let id): ListingView(id: id).zoomDestination(id)
         case .search(let q): SearchView(query: q)
         case .chat(let id): ChatView(kind: .conv(id))
         case .support: ChatView(kind: .support)
         case .notices: NoticesView()
         case .edit(let id): EditorView(editId: id).hidesTabBar()
         case .user(let id): UserView(id: id)
-        case .web(let path): WebScreen(path: path)
         case .settings(let s): SettingsScreen(section: s)
         case .business(let s): BusinessScreen(section: s)
+        case .listingStats(let id): ListingStatsView(id: id)
+        case .following: FollowingView()
+        case .page(let slug): PageView(slug: slug)
+        case .forgot: ForgotView()
+        case .reset(let token): ResetView(token: token)
+        case .mail(let link): MailLinkView(link: link)
+        case .web(let path): WebScreen(path: path)
         }
     }
 }
@@ -217,6 +217,7 @@ struct TabBarSpace: View {
 struct TabBar: View {
     @EnvironmentObject private var nav: Nav
     @EnvironmentObject private var app: AppState
+    @Namespace private var pill
 
     var body: some View {
         // Кнопки — своей ширины (открытая — с подписью), между ними поровну свободного места, как justify-content сайта.
@@ -235,6 +236,7 @@ struct TabBar: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Подать объявление")
+            .accessibilityShowsLargeContentViewer { Label("Подать объявление", systemImage: "plus") }
             Spacer(minLength: 2)
             item(.messages, "message", "Сообщения", badge: app.unread)
             Spacer(minLength: 2)
@@ -242,12 +244,16 @@ struct TabBar: View {
                 // Долгое нажатие — шторка «Аккаунты» (та же, что по имени в профиле; решение 27.11, вариант A).
                 .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
                     guard app.me != nil else { return }
-                    Haptics.play("medium")
+                    Haptic.impact(.medium)
                     app.accountsOpen = true
                 })
         }
         .padding(.horizontal, 8)
         .frame(height: 64)
+        // Как у панели вкладок iOS: подписи не растут с крупным шрифтом (иначе не помещаются), а при долгом нажатии
+        // с включённым крупным шрифтом показывается увеличенная подпись (Large Content Viewer).
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .animation(.spring(response: 0.36, dampingFraction: 0.82), value: nav.tab)   // «таблетка» переезжает к выбранной вкладке
         .background(Capsule().fill(T.card))
         .overlay(Capsule().strokeBorder(T.line, lineWidth: 1))
         .shadow(color: Color(hex: 0x101010).opacity(0.12), radius: 18, y: 12)
@@ -270,13 +276,17 @@ struct TabBar: View {
             .foregroundStyle(on ? Color.dyn(0x2F53B5, 0x8EA9F7) : T.text)
             .padding(.leading, on ? 12 : 0).padding(.trailing, on ? 16 : 0)
             .frame(minWidth: 46, minHeight: 46)
-            .background(Capsule().fill(on ? T.accentFill.opacity(0.12) : .clear))
+            .background {
+                if on { Capsule().fill(T.accentFill.opacity(0.12)).matchedGeometryEffect(id: "pill", in: pill) }
+            }
             .fixedSize()
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
-        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: on)
+        .accessibilityValue(badge > 0 ? "\(badge) непрочитанных" : "")
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: icon) }
     }
 }
 
@@ -292,4 +302,33 @@ struct HidesTabBar: ViewModifier {
 
 extension View {
     func hidesTabBar() -> some View { modifier(HidesTabBar()) }
+}
+
+// Объявление «вырастает» из своей карточки и уходит в неё обратно (iOS 18: переход «зум», как в Фото и App Store).
+// На iOS 17 и без карточки на экране (ссылка, push) — обычный переход.
+extension EnvironmentValues {
+    @Entry var zoomSpace: Namespace.ID? = nil
+}
+
+private struct ZoomSource: ViewModifier {
+    let id: Int
+    @Environment(\.zoomSpace) private var space
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *), let space { content.matchedTransitionSource(id: id, in: space) { $0.clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)) } }
+        else { content }
+    }
+}
+
+private struct ZoomDestination: ViewModifier {
+    let id: Int
+    @Environment(\.zoomSpace) private var space
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *), let space { content.navigationTransition(.zoom(sourceID: id, in: space)) }
+        else { content }
+    }
+}
+
+extension View {
+    func zoomSource(_ id: Int) -> some View { modifier(ZoomSource(id: id)) }
+    func zoomDestination(_ id: Int) -> some View { modifier(ZoomDestination(id: id)) }
 }

@@ -1,11 +1,12 @@
 # Торгана для iPhone
 
-Приложение площадки объявлений [torgana.ru](https://torgana.ru) для App Store.
-SwiftUI + WKWebView: сайт внутри приложения плюс то, чего у сайта в браузере нет, — push-уведомления Apple,
-«Войти с Apple», системное «Поделиться», виброотклик, значок с числом непрочитанных, ссылки torgana.ru
-сразу в приложении, пароли из «Связки ключей», экран «Нет соединения», обновление жестом.
+Приложение площадки объявлений [torgana.ru](https://torgana.ru) для App Store — родное, на SwiftUI (Swift 6),
+в стиле мобильного сайта (цвета, шрифт Onest, карточки, шапки, нижнее меню). Данные — те же /api/…, что у сайта.
+Страница сайта внутри (WKWebView) — только вход через Яндекс ID / VK ID и модерация. Плюс то, чего нет у сайта
+в браузере: push-уведомления Apple, «Войти с Apple», системное «Поделиться», значок с числом непрочитанных,
+ссылки torgana.ru сразу в приложении (Universal Links), пароли из «Связки ключей».
 
-- Bundle ID: `ru.torgana.app`, название «Торгана», iPhone, iOS 16+, светлая тема, портрет.
+- Bundle ID: `ru.torgana.app`, название «Торгана», iPhone, iOS 17+, светлая и тёмная тема, портрет.
 - Mac не нужен: проект собирается на GitHub Actions (`macos-26`, Xcode 26 — с 28 апреля 2026 App Store принимает только сборки Xcode 26 / iOS 26 SDK).
 - Файла `.xcodeproj` в репозитории нет — его создаёт [XcodeGen](https://github.com/yonaskolb/XcodeGen) из `project.yml`.
 
@@ -13,8 +14,11 @@ SwiftUI + WKWebView: сайт внутри приложения плюс то, �
 
 ```
 project.yml                     описание проекта (XcodeGen)
-Torgana/App/                    точка входа, Router (ссылки, push, torgana://), экраны заставки и «Нет соединения»
-Torgana/Web/WebController.swift WKWebView, правила переходов, мост window.TorganaApp
+Torgana/App/                    точка входа, Router, адреса сайта → экраны (Links.swift), вкладки и нижнее меню
+Torgana/Core/                   API, модели ответов, состояние приложения, аккаунты
+Torgana/Design/                 тема, шрифт, общие части экранов (шапка, обложка, плитки, статистика)
+Torgana/Screens/                экраны: лента, поиск, объявление, чат, профиль, мои объявления, настройки, бизнес, помощь, вход
+Torgana/Web/WebController.swift WKWebView (вход через Яндекс/VK, модерация), правила переходов, мост window.TorganaApp
 Torgana/Native/                 Bridge (команды сайта), PushManager (APNs), AppleSignIn, Haptics
 Torgana/Resources/              Info.plist, entitlements, PrivacyInfo.xcprivacy, иконка и цвета
 ci/ExportOptions.plist          настройки выгрузки в App Store Connect

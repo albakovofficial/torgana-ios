@@ -45,11 +45,13 @@ struct AppConfig: Codable {
     let operatorInfo: Operator?
     /// Письма включены на сервере — тогда в настройках есть переключатели «Почта».
     let mail: Bool?
+    /// Частые вопросы для «Помощи»: [вопрос, ответ].
+    let supportFaq: [[String]]?
 
     struct Operator: Codable { let name: String?; let inn: String?; let ogrnip: String? }
 
     enum CodingKeys: String, CodingKey {
-        case categories, cities, priceUnits, subcategories, supportEmail, oauth, mail
+        case categories, cities, priceUnits, subcategories, supportEmail, oauth, mail, supportFaq
         case operatorInfo = "operator"
     }
 
@@ -85,6 +87,11 @@ struct PublicShop: Codable, Hashable {
     let cover: String?
     let about: String?
     let official: Bool?
+    /// «О магазине»: часы, адрес, доставка, сайт.
+    let hours: String?
+    let address: String?
+    let delivery: String?
+    let site: String?
 }
 
 struct FirstMedal: Codable, Hashable { let no: Int?; let form: String?; let own: String? }
@@ -112,6 +119,13 @@ struct Me: Codable, Hashable {
     let deactivatedAt: Double?
     let phone: String?
     let emailVerified: Bool?
+    /// Владелец площадки (его профиль удалить нельзя).
+    let isOwner: Bool?
+    /// Привязанные сервисы входа: apple, yandex, vk. Телефон подтверждён через сервис — phoneVia (vk, yandex).
+    let oauth: [String]?
+    let phoneVia: String?
+    /// Витрина (тариф «Магазин» или официальный аккаунт): закреплённые объявления — у «Магазин Про».
+    let shop: MeShop?
     // Уведомления (NOTIFY_FIELDS сайта): push — на iPhone и в браузере, notify — письмом.
     let pushMessages: Bool?
     let pushSearches: Bool?
@@ -144,10 +158,21 @@ struct BlockedUser: Codable, Identifiable, Hashable {
 
 struct BlockList: Codable { let items: [BlockedUser] }
 
+struct MeShop: Codable, Hashable {
+    let plan: String?
+    let official: Bool?
+    let pins: [Int]?
+    /// Закреплять можно с тарифом «Магазин Про» и официальному аккаунту.
+    var canPin: Bool { official == true || plan == "pro" }
+}
+
 struct MeResponse: Codable {
     let user: Me?
     let unread: Int?
     let notices: Int?
+    /// Новое, что ещё не смотрели: объявления продавцов из подписок, снижение цен в избранном.
+    let fresh: Fresh?
+    struct Fresh: Codable { let follow: Int?; let price: Int? }
 }
 
 struct CardSeller: Codable, Hashable {
@@ -251,6 +276,12 @@ struct Listing: Codable, Identifiable, Hashable {
     let rejectReason: String?
     let attrs: [String: JSONValue]?
     let demo: Bool?
+    /// Только автору: когда опубликуется (запланированное) и до какого времени висит.
+    let publishAt: Double?
+    let expiresAt: Double?
+
+    /// Снято само: прошло 30 дней публикации.
+    var expired: Bool { status == "archived" && (expiresAt ?? .infinity) <= Date().timeIntervalSince1970 * 1000 }
 }
 
 struct Seller: Codable, Hashable {
@@ -336,6 +367,10 @@ struct Message: Codable, Identifiable, Hashable {
     let createdAt: Double?
     let read: Bool?
     var editedAt: Double?       // 1.57.0: изменено
+    /// Только в приложении: своё сообщение ещё летит на сервер или не отправилось (сервер такого поля не шлёт).
+    var sendState: SendState? = nil
+    /// sending — летит; waiting — нет сети, уйдёт само, когда появится; failed — сервер не принял (нажать — повторить).
+    enum SendState: String, Codable { case sending, waiting, failed }
 }
 
 struct ChatFile: Codable, Hashable { let url: String; let name: String; let size: Int }
@@ -379,7 +414,7 @@ struct VideoPart: Codable { let received: Int?; let ready: Bool? }
 
 // MARK: - Профиль
 
-/// Своё объявление в «Моих объявлениях» — карточка плюс просмотры, причина отклонения и т. п.
+/// Своё объявление в «Моих объявлениях» — карточка плюс просмотры, причина отклонения, апелляция, очередь проверки.
 struct MyListing: Codable, Identifiable, Hashable {
     let id: Int
     let title: String
@@ -387,13 +422,34 @@ struct MyListing: Codable, Identifiable, Hashable {
     let priceUnit: String?
     let city: String?
     let photo: String?
-    let status: String?          // active, pending, rejected, scheduled, sold, archived
+    let status: String?          // active, scheduled, pending, rejected, sold, archived
     let createdAt: Double?
     let views: Int?
     let favCount: Int?
     let rejectReason: String?
     let expiresAt: Double?
+    /// Запланированное: когда опубликуется (проверено модератором).
+    let publishAt: Double?
+    let appealAt: Double?
+    let appealReply: String?
+    /// На проверке: на что похоже («проверяем внимательнее») и сколько ждать.
+    let flags: String?
+    let review: ReviewEta?
+    let promo: MyPromo?
+
+    /// Снято само: прошло 30 дней публикации.
+    var expired: Bool { status == "archived" && (expiresAt ?? .infinity) <= Date().timeIntervalSince1970 * 1000 }
 }
+
+/// Сколько ждать проверки (reviewEta сервера): медиана решений, место в очереди, ночь.
+struct ReviewEta: Codable, Hashable {
+    let median: Double?
+    let place: Int?
+    let night: Bool?
+}
+
+/// Реклама объявления (блок «Реклама»): статус и до какого времени.
+struct MyPromo: Codable, Hashable { let status: String?; let endsAt: Double? }
 
 struct MyListings: Codable { let items: [MyListing] }
 
@@ -428,69 +484,18 @@ struct PublicUser: Codable, Hashable {
     let demo: Bool?
 }
 
-struct UserResponse: Codable { let user: PublicUser }
+struct UserResponse: Codable {
+    let user: PublicUser
+    /// Разделы витрины магазина (подкатегория или категория и число объявлений) и закреплённые («Магазин Про»).
+    let sections: [ShopSection]?
+    let pinned: [ListingCard]?
+}
+
+struct ShopSection: Codable, Hashable {
+    let sub: String?
+    let category: String?
+    let name: String
+    let n: Int
+    var key: String { sub.map { "sub:\($0)" } ?? "category:\(category ?? "")" }
+}
 struct FollowResult: Codable { let following: Bool; let followers: Int? }
-
-// MARK: - Для бизнеса (GET /api/my/business, /api/me/trademark, /api/my/shop/stats)
-
-struct BizHub: Decodable {
-    let plan: BizPlan?
-    let biz: BizCheck?
-    let shop: ShopInfo
-    let pinned: [PinnedItem]?
-    let promotions: [Promotion]?
-    let payments: [Payment]?
-}
-struct BizPlan: Decodable { let id: String; let name: String; let until: Double; let trial: Bool? }
-/// Заявка на проверку ИП или компании: status — pending, verified, rejected.
-struct BizCheck: Decodable { let status: String; let kind: String?; let name: String?; let inn: String?; let ogrn: String?; let note: String?; let at: Double? }
-struct ShopInfo: Decodable {
-    let official: Bool?
-    let cover: String?
-    let about: String?
-    let hours: String?
-    let address: String?
-    let site: String?
-    let delivery: String?
-}
-struct PinnedItem: Decodable, Identifiable { let id: Int; let title: String }
-struct Promotion: Decodable, Identifiable {
-    let id: Int
-    let listingId: Int?
-    let title: String
-    let status: String
-    let endsAt: Double?
-    let shows: Int?
-    let clicks: Int?
-    let note: String?
-}
-struct Payment: Decodable, Identifiable {
-    let id: Int
-    let title: String
-    let amount: Int
-    let status: String
-    let method: String?
-    let refunded: Int?
-    let createdAt: Double?
-}
-
-struct TrademarkResponse: Decodable {
-    let trademark: Trademark?
-    let code: String?
-    let letter: String?
-    let docs: [VerifyDoc]
-    let kinds: [String: String]
-}
-struct Trademark: Decodable { let status: String; let number: String?; let name: String?; let until: Double?; let note: String?; let at: Double?; let live: Bool? }
-struct VerifyDoc: Decodable, Identifiable { let id: Int; let kind: String; let kindName: String?; let mime: String?; let size: Int?; let name: String? }
-
-struct ShopStats: Decodable {
-    struct Sum: Decodable { let impressions: Int; let views: Int; let favs: Int }
-    struct Day: Decodable { let day: String; let views: Int }
-    struct Item: Decodable, Identifiable { let id: Int; let title: String; let photo: String?; let views: Int; let favs: Int }
-    let totals: Sum
-    let prev: Sum
-    let daily: [Day]
-    let listings: [Item]
-    let active: Int?
-}

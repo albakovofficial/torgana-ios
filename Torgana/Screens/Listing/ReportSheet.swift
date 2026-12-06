@@ -48,7 +48,7 @@ struct ReportSheet: View {
         do {
             _ = try await API.shared.post("/api/listings/\(listingId)/report", ["reason": reason, "text": text], as: JSONValue.self)
             app.show("Спасибо! Модератор проверит объявление")
-            Haptics.play("success")
+            Haptic.success()
             dismiss()
         } catch {
             app.fail(error)

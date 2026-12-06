@@ -34,7 +34,7 @@ struct ListingView: View {
         Group {
             if let d = data { content(d) }
             else if let error { LoadFailed(title: "Не открылось", error: error, retry: load).padding(20) }
-            else { LoadingView() }
+            else { ScrollView { BackButton().padding(.top, 10).frame(maxWidth: .infinity, alignment: .leading); SkeletonListing().padding(.top, 14) }.padding(.horizontal, 20).scrollDisabled(true) }
         }
         .sitePage()
         .task { if data == nil { await load() } }
@@ -132,16 +132,25 @@ struct ListingView: View {
                             .clipped()
                             .contentShape(Rectangle())
                             .onTapGesture { if let draft { draft.edit(.photos) } else { gallery = true } }
+                            // VoiceOver: фото — кнопка «Фото 2 из 5», двойное касание открывает на весь экран.
+                            .accessibilityElement()
+                            .accessibilityLabel("Фото \(i + 1) из \(list.count)")
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityHint(draft == nil ? "Открыть на весь экран" : "Изменить фото")
                             .tag(i)
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
+                    .onChange(of: page) { _, _ in Haptic.select() }
                 }
             }
             .overlay(alignment: .bottom) {
                 if list.count > 1 {
                     Text("\(page + 1) из \(list.count)")
-                        .font(.on(13, .semibold)).foregroundStyle(T.text)
+                        .font(.on(13, .semibold)).foregroundStyle(T.text).monospacedDigit()
+                        .accessibilityHidden(true)   // номер фото VoiceOver читает у самого фото
+                        .contentTransition(.numericText())
+                        .animation(.snappy, value: page)
                         .padding(.horizontal, 12).frame(height: 28)
                         .background(Capsule().fill(T.card.opacity(0.92)))
                         .padding(.bottom, 12)
@@ -180,12 +189,7 @@ struct ListingView: View {
                 Spacer(minLength: 0)
                 if draft == nil {
                 if l.isOwner != true {
-                    let on = app.isFav(l.id, l.isFav)
-                    Button { Task { _ = await app.toggleFav(l.id, current: on) } } label: {
-                        RoundIcon(icon: on ? "heart.fill" : "heart", tint: on ? Color(hex: 0xE5484D) : T.text)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(on ? "Убрать из избранного" : "В избранное")
+                    FavButton(id: l.id, initial: l.isFav, size: 44, fill: T.surface)
                 }
                 ShareLink(item: API.shared.url("/l/\(l.id)"), subject: Text(l.title), message: Text("\(l.title) — \(Fmt.price(l.price, unit: l.priceUnit))")) {
                     RoundIcon(icon: "square.and.arrow.up")
@@ -205,8 +209,7 @@ struct ListingView: View {
             if draft == nil {
             VStack(spacing: 10) {
                 if l.isOwner == true {
-                    Button { nav.push(.edit(l.id)) } label: { Label("Редактировать", systemImage: "pencil") }
-                        .buttonStyle(TButton(kind: .dark, height: 58))
+                    OwnerActions(l: l) { await load() }
                 } else if l.demo == true {
                     demoNote
                 } else if l.status == "active" {

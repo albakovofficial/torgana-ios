@@ -37,3 +37,22 @@ struct FlowLayout: Layout {
         }
     }
 }
+
+/// Две колонки, ячейки в ряду — одной высоты (grid-auto-rows: 1fr сайта): плитки тем, «главное» документа, числа статистики.
+/// Ячейка растягивается по высоте ряда, если её фон — внутри .frame(maxHeight: .infinity).
+struct PairGrid<Item, Cell: View>: View {
+    let items: [Item]
+    var spacing: CGFloat = 10
+    @ViewBuilder let cell: (Item) -> Cell
+
+    var body: some View {
+        Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
+            ForEach(Array(stride(from: 0, to: items.count, by: 2)), id: \.self) { i in
+                GridRow(alignment: .top) {
+                    cell(items[i])
+                    if i + 1 < items.count { cell(items[i + 1]) } else { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+                }
+            }
+        }
+    }
+}

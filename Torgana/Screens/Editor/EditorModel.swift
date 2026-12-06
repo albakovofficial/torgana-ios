@@ -38,7 +38,7 @@ final class EditorModel: ObservableObject {
     static let stepCount = 3
 
     struct EditorPhoto: Identifiable, Equatable {
-        let id = UUID()
+        var id = UUID()
         var image: UIImage?
         var url: URL?
         var file: String?
@@ -59,14 +59,22 @@ final class EditorModel: ObservableObject {
 
     /// Переход между шагами: вперёд — только если на текущем всё обязательное заполнено (как «Далее» на сайте).
     func go(_ to: Int) {
-        if to > step, let e = problem(upTo: to) { stepError = e; Haptics.play("error"); return }
+        if to > step, let e = problem(upTo: to) { stepError = e; Haptic.error(); return }
         stepError = nil
         withAnimation(.easeOut(duration: 0.2)) { step = max(0, min(Self.stepCount - 1, to)) }
         if step == Self.stepCount - 1 { Task { await loadAutoName() } }
     }
 
+    /// Черновик вернули в форму: тот же шаг, ИИ по фото уже не звать.
+    func jumpTo(step s: Int) {
+        aiTried = true
+        step = max(0, min(Self.stepCount - 1, s))
+        if step == Self.stepCount - 1 { Task { await loadAutoName() } }
+    }
+
     private func problem(upTo to: Int) -> String? {
         if uploading { return "Подождите, фото ещё загружаются" }
+        if photos.contains(where: \.failed) { return "Фото не загрузилось — нажмите на него, чтобы повторить, или удалите" }
         guard to >= 2 else { return nil }
         if category.isEmpty { return "Выберите категорию" }
         if !subs.isEmpty && sub.isEmpty { return "Выберите раздел" }
@@ -145,7 +153,7 @@ final class EditorModel: ObservableObject {
                         price: Int(price.filter(\.isNumber)), priceUnit: priceUnit, priceWas: nil, city: city, metro: nil, district: nil, condition: condition,
                         delivery: delivery, bargain: bargain, exchange: exchange, status: nil, views: nil, favCount: nil,
                         createdAt: Date().timeIntervalSince1970 * 1000, updatedAt: nil, photos: photos.map { $0.url?.absoluteString ?? "" },
-                        isFav: nil, isOwner: true, specs: specs, rejectReason: nil, attrs: nil, demo: nil)
+                        isFav: nil, isOwner: true, specs: specs, rejectReason: nil, attrs: nil, demo: nil, publishAt: nil, expiresAt: nil)
         let seller = app.me.map { Seller(id: $0.id, name: $0.name, avatar: $0.avatar, activeCount: nil,
                                          rep: $0.rep, badges: $0.badges, followers: nil, following: nil) }
         return ListingResponse(listing: l, seller: seller, similar: nil)
@@ -158,16 +166,31 @@ final class EditorModel: ObservableObject {
             guard let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) else { continue }
             let p = EditorPhoto(image: img)
             photos.append(p)
-            do {
-                let file = try await Uploader.upload(img)
-                if let i = photos.firstIndex(where: { $0.id == p.id }) { photos[i].file = file }
-                if !aiTried, photos.first?.id == p.id { aiTried = true; Task { await suggest(file) } }
-            } catch {
-                if let i = photos.firstIndex(where: { $0.id == p.id }) { photos[i].failed = true }
-                app.fail(error, "Фото не загрузилось")
-            }
+            await upload(p)
         }
     }
+
+    /// Загрузить фото; не вышло — плитка с «повторить». Без сети — молча: повторится, когда сеть вернётся (retryFailed).
+    private func upload(_ p: EditorPhoto) async {
+        guard let img = p.image else { return }
+        do {
+            let r = try await Uploader.uploadPhoto(img)
+            if let i = photos.firstIndex(where: { $0.id == p.id }) { photos[i].file = r.file; photos[i].url = API.shared.media(r.url) }
+            if !aiTried, photos.first?.id == p.id { aiTried = true; Task { await suggest(r.file) } }
+        } catch {
+            if let i = photos.firstIndex(where: { $0.id == p.id }) { photos[i].failed = true }
+            if !error.isOffline { app.fail(error, "Фото не загрузилось") }
+        }
+    }
+
+    /// Нажали на незагрузившееся фото или вернулась сеть — загрузить ещё раз.
+    func retry(_ p: EditorPhoto) {
+        guard let i = photos.firstIndex(where: { $0.id == p.id }), photos[i].failed else { return }
+        photos[i].failed = false
+        Task { await upload(photos[i]) }
+    }
+
+    func retryFailed() { for p in photos where p.failed { retry(p) } }
 
     func makeCover(_ p: EditorPhoto) {
         guard let i = photos.firstIndex(of: p) else { return }
@@ -238,6 +261,8 @@ final class EditorModel: ObservableObject {
             for (k, v) in l.attrs ?? [:] { if let x = Self.attrText(v) { attrs[k] = x } }
             photos = (l.photos ?? []).map { EditorPhoto(image: nil, url: API.shared.media($0), file: ($0 as NSString).lastPathComponent) }
             aiTried = true
+        } else if let d = EditorDrafts.load(), draft.photos.isEmpty && category.isEmpty {
+            restore(d)   // приложение выгружали посреди подачи — продолжить с того же места
         }
         loaded = true
     }
@@ -246,6 +271,7 @@ final class EditorModel: ObservableObject {
         if let e = problem(upTo: 2) { stepError = e; step = e == "Подождите, фото ещё загружаются" ? 0 : 1; return }
         busy = true
         defer { busy = false }
+        if !waitingNet { sentAt = Date().timeIntervalSince1970 * 1000 }
         let body: [String: JSONValue] = [
             "title": .string(title), "description": .string(text), "category": .string(category), "subcategory": .string(sub),
             "attrs": .object(attrsJSON), "price": price.filter(\.isNumber).isEmpty ? .null : .string(price.filter(\.isNumber)),
@@ -258,18 +284,54 @@ final class EditorModel: ObservableObject {
                 _ = try await API.shared.send("PATCH", "/api/listings/\(id)", body: body) as JSONValue
                 done = id
             } else {
+                // Отправку могло оборвать уже после того, как сервер принял объявление: прежде чем отправлять снова, проверить —
+                // иначе вышло бы второе такое же объявление.
+                if waitingNet, let id = await alreadyCreated() { finish(id); return }
                 let r: IdResult = try await API.shared.post("/api/listings", body)
                 done = r.id
             }
-            Haptics.play("success")
+            finish(done)
         } catch {
-            stepError = error.userMessage("Не получилось отправить")
-            Haptics.play("error")
+            waitingNet = error.isOffline
+            stepError = waitingNet ? "Нет связи — отправим сами, как только появится интернет" : error.userMessage("Не получилось отправить")
+            Haptic.error()
         }
+    }
+
+    /// Отправка не дошла из-за сети — повторить, когда сеть вернётся.
+    @Published private(set) var waitingNet = false
+    private var sentAt: Double = 0
+
+    func networkBack() {
+        retryFailed()
+        if waitingNet && !busy { Task { await submit() } }
+    }
+
+    private func finish(_ id: Int?) {
+        done = id
+        waitingNet = false
+        if editId == nil { EditorDrafts.clear() }
+        Haptic.success()
+    }
+
+    /// Своё объявление, созданное только что с тем же названием и обложкой: значит, прошлая отправка дошла.
+    private func alreadyCreated() async -> Int? {
+        guard let mine: MyListings = try? await API.shared.get("/api/my/listings") else { return nil }
+        return Self.match(mine.items, title: autoTitle ? nil : title, cover: photos.first?.file, since: sentAt)
+    }
+
+    nonisolated static func match(_ items: [MyListing], title: String?, cover: String?, since: Double) -> Int? {
+        items.first { l in
+            (l.createdAt ?? 0) >= since - 60_000
+                && (title.map { l.title.trimmingCharacters(in: .whitespaces) == $0.trimmingCharacters(in: .whitespaces) } ?? true)
+                && (cover.map { c in (l.photo ?? "").contains((c as NSString).deletingPathExtension) } ?? true)
+        }?.id
     }
 
     /// «Подать ещё» и «Мои объявления» после отправки: форма с начала.
     func reset() {
+        if editId == nil { EditorDrafts.clear() }
+        waitingNet = false
         photos = []; category = ""; sub = ""; attrs = [:]; title = ""; text = ""; price = ""; priceUnit = ""; condition = ""
         delivery = false; bargain = true; exchange = false; done = nil; aiTried = false; stepError = nil; step = 0
     }

@@ -71,10 +71,13 @@ final class Accounts: ObservableObject {
     func switchTo(_ a: Saved) async {
         let app = AppState.shared
         guard a.id != app.me?.id else { return }
+        // Push — только для того, кто сейчас в приложении: адрес iPhone у сервера один на человека, его заберёт новый
+        // аккаунт (если у него уведомления включены). Иначе нажатие на push прежнего открыло бы чужой чат.
+        await PushManager.shared.forget()
         await use(a)
         if app.me?.id == a.id {
             Nav.shared.paths = [:]
-            Haptics.play("success")
+            Haptic.success()
             app.show("Вы в аккаунте «\(a.name)»")
         } else {
             app.show("Аккаунта «\(a.name)» больше нет — он убран из списка", bad: true)
@@ -92,6 +95,7 @@ final class Accounts: ObservableObject {
     func startAdding() async {
         let app = AppState.shared
         addingFrom = app.me?.id
+        await PushManager.shared.forget()
         await CookieSync.shared.drop()
         app.favs = [:]
         await app.refreshMe()

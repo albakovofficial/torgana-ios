@@ -108,7 +108,7 @@ struct ShopEditView: View {
             newCover = nil; coverImage = nil
             await BizStore.shared.load()
             await app.refreshMe()
-            Haptics.play("success")
+            Haptic.success()
             app.show("Витрина сохранена")
         } catch { app.fail(error, "Не получилось сохранить") }
     }

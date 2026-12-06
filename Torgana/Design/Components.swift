@@ -186,6 +186,7 @@ struct ListingCardView: View {
                     .aspectRatio(1, contentMode: .fit)
                     .overlay(RemoteImage(url: API.shared.media(item.photo)))
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .zoomSource(item.id)     // из фото карточки «вырастает» объявление
                     .overlay(alignment: .topLeading) { if item.demo == true { DemoBadge() } }
                     .overlay(alignment: .bottomLeading) {
                         if item.hasVideo == true {

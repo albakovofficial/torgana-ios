@@ -75,11 +75,13 @@ final class Feed: ObservableObject {
     private var query = SearchQuery()
     private var done = false
     private var gen = 0
+    private var retried = false
 
     func reload(_ q: SearchQuery) async {
         query = q
         gen += 1
         done = false
+        retried = false
         error = nil
         if items.isEmpty { loading = true }
         await load(reset: true, gen: gen)
@@ -109,6 +111,13 @@ final class Feed: ObservableObject {
             return
         } catch {
             guard g == gen else { return }
+            // Первая загрузка не удалась (сеть просыпается после фона, лифт) — тихо пробуем ещё раз через 1,5 с.
+            if reset && items.isEmpty && !retried {
+                retried = true
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                if g == gen { await load(reset: true, gen: g) }
+                return
+            }
             if reset { items = [] }
             self.error = error.userMessage()
         }

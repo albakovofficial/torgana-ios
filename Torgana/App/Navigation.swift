@@ -77,6 +77,7 @@ struct MainView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @ObservedObject private var push = PushManager.shared
+    @Namespace private var zoom
 
     /// Вкладка гостю недоступна — на главную и шторка входа; после входа — открыть её.
     private func guestGuard() {
@@ -133,6 +134,7 @@ struct MainView: View {
             root()
                 .navigationDestination(for: Route.self) { RouteView(route: $0) }
         }
+        .environment(\.zoomSpace, zoom)
         .tint(T.accent)
         .opacity(nav.tab == tab ? 1 : 0)
         .allowsHitTesting(nav.tab == tab)
@@ -145,7 +147,7 @@ struct RouteView: View {
     let route: Route
     var body: some View {
         switch route {
-        case .listing(let id): ListingView(id: id)
+        case .listing(let id): ListingView(id: id).zoomDestination(id)
         case .search(let q): SearchView(query: q)
         case .chat(let id): ChatView(kind: .conv(id))
         case .support: ChatView(kind: .support)
@@ -250,4 +252,33 @@ struct HidesTabBar: ViewModifier {
 
 extension View {
     func hidesTabBar() -> some View { modifier(HidesTabBar()) }
+}
+
+// Объявление «вырастает» из своей карточки и уходит в неё обратно (iOS 18: переход «зум», как в Фото и App Store).
+// На iOS 17 и без карточки на экране (ссылка, push) — обычный переход.
+extension EnvironmentValues {
+    @Entry var zoomSpace: Namespace.ID? = nil
+}
+
+private struct ZoomSource: ViewModifier {
+    let id: Int
+    @Environment(\.zoomSpace) private var space
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *), let space { content.matchedTransitionSource(id: id, in: space) { $0.clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)) } }
+        else { content }
+    }
+}
+
+private struct ZoomDestination: ViewModifier {
+    let id: Int
+    @Environment(\.zoomSpace) private var space
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *), let space { content.navigationTransition(.zoom(sourceID: id, in: space)) }
+        else { content }
+    }
+}
+
+extension View {
+    func zoomSource(_ id: Int) -> some View { modifier(ZoomSource(id: id)) }
+    func zoomDestination(_ id: Int) -> some View { modifier(ZoomDestination(id: id)) }
 }

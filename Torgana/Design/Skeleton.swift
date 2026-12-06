@@ -108,7 +108,7 @@ struct SkeletonRows: View {
 struct SkeletonListing: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(T.surface).aspectRatio(1, contentMode: .fit)
+            RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.surface).aspectRatio(4 / 3, contentMode: .fit)
             VStack(alignment: .leading, spacing: 12) {
                 Bone(height: 22, radius: 8)
                 Bone(width: 200, height: 22, radius: 8)

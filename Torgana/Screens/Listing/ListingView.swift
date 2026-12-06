@@ -136,12 +136,15 @@ struct ListingView: View {
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
+                    .onChange(of: page) { _, _ in Haptic.select() }
                 }
             }
             .overlay(alignment: .bottom) {
                 if list.count > 1 {
                     Text("\(page + 1) из \(list.count)")
-                        .font(.on(13, .semibold)).foregroundStyle(T.text)
+                        .font(.on(13, .semibold)).foregroundStyle(T.text).monospacedDigit()
+                        .contentTransition(.numericText())
+                        .animation(.snappy, value: page)
                         .padding(.horizontal, 12).frame(height: 28)
                         .background(Capsule().fill(T.card.opacity(0.92)))
                         .padding(.bottom, 12)

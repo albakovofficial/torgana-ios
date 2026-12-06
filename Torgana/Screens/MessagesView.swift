@@ -105,7 +105,13 @@ struct MessagesView: View {
         } else if let error, items.isEmpty {
             LoadFailed(error: error, retry: load)
         } else if shown.isEmpty {
-            Text(emptyText).font(.on(15)).foregroundStyle(T.muted).padding(.horizontal, 20).padding(.vertical, 24)
+            if items.isEmpty {
+                EmptyState(icon: "bubble.left.and.bubble.right", title: "Пока нет переписок", text: "Напишите продавцу из объявления — переписка появится здесь.",
+                           button: "Смотреть объявления") { nav.open(path: "/") }
+                    .padding(.horizontal, 16).padding(.top, 12)
+            } else {
+                Text(emptyText).font(.on(15)).foregroundStyle(T.muted).padding(.horizontal, 20).padding(.vertical, 24)
+            }
         } else {
             ForEach(Array(shown.enumerated()), id: \.element.id) { i, c in
                 NavigationLink(value: Route.chat(c.id)) { ConvRow(c: c, divider: i > 0) }.buttonStyle(.plain)
@@ -138,12 +144,13 @@ struct MessagesView: View {
     }
 
     private func load() async {
-        guard app.me != nil else { loading = false; return }
+        // Профиль ещё не пришёл — продолжаем показывать скелетон (иначе мелькнёт «Пока нет переписок»).
+        guard app.me != nil else { if app.meKnown { loading = false }; return }
         do {
             let r: ConvList = try await API.shared.get("/api/conversations")
-            items = r.items
+            if r.items != items { withAnimation(.easeOut(duration: 0.2)) { items = r.items } }
             error = nil
-        } catch { self.error = error.userMessage() }
+        } catch is CancellationError { return } catch { if items.isEmpty { self.error = error.userMessage() } }
         loading = false
     }
 }

@@ -229,6 +229,7 @@ struct TabBar: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Подать объявление")
+            .accessibilityShowsLargeContentViewer { Label("Подать объявление", systemImage: "plus") }
             Spacer(minLength: 2)
             item(.messages, "message", "Сообщения", badge: app.unread)
             Spacer(minLength: 2)
@@ -242,6 +243,9 @@ struct TabBar: View {
         }
         .padding(.horizontal, 8)
         .frame(height: 64)
+        // Как у панели вкладок iOS: подписи не растут с крупным шрифтом (иначе не помещаются), а при долгом нажатии
+        // с включённым крупным шрифтом показывается увеличенная подпись (Large Content Viewer).
+        .dynamicTypeSize(...DynamicTypeSize.large)
         .animation(.spring(response: 0.36, dampingFraction: 0.82), value: nav.tab)   // «таблетка» переезжает к выбранной вкладке
         .background(Capsule().fill(T.card))
         .overlay(Capsule().strokeBorder(T.line, lineWidth: 1))
@@ -273,7 +277,9 @@ struct TabBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .accessibilityValue(badge > 0 ? "\(badge) непрочитанных" : "")
         .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: icon) }
     }
 }
 

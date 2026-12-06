@@ -73,6 +73,7 @@ final class AppState: ObservableObject {
                 }
             } else { Nav.shared.open(path: r) }
             // Снимок с клавиатурой: курсор — в поле открытого экрана, когда он загрузится.
+            if UserDefaults.standard.bool(forKey: "tour") { Task { await ScreenshotAids.tour() } }
             if UserDefaults.standard.bool(forKey: "kb") {
                 Task { try? await Task.sleep(for: .seconds(5)); ScreenshotAids.focusField() }
             }

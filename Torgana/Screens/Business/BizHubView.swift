@@ -70,7 +70,6 @@ struct BizHubView: View {
                 feature("pin", "Закреплённые товары — в «Магазин Про»")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text("Подключение тарифа в приложении скоро появится").font(.on(12.5)).foregroundStyle(T.faint).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .panel(radius: 22)

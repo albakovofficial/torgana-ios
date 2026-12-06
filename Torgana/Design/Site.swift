@@ -50,6 +50,7 @@ struct SiteHeader: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Уведомления")
+                .accessibilityValue(app.notices > 0 ? "\(app.notices) новых" : "")
                 .padding(.trailing, 8)
             }
             Button { app.menuOpen = true } label: {
@@ -72,6 +73,8 @@ struct SiteHeader: View {
         }
         .padding(.horizontal, 20)
         .frame(height: 64)
+        // Шапка — панель фиксированной высоты, как панели iOS: крупный шрифт в ней ограничен (экраны под ней — нет).
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .background(T.glass.opacity(0.92).background(.ultraThinMaterial).ignoresSafeArea(edges: .top))
     }
 }

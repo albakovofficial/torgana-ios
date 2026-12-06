@@ -43,6 +43,7 @@ struct MessagesView: View {
             TextField("Поиск по перепискам", text: $query).font(.on(16)).submitLabel(.search).autocorrectionDisabled()
             if !query.isEmpty {
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(.plain)
+                    .accessibilityLabel("Очистить поиск")
             }
         }
         .padding(.horizontal, 14).frame(height: 44)

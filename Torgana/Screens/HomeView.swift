@@ -8,16 +8,27 @@ struct HomeView: View {
     @State private var category: String?
     @State private var cityPicker = false
 
+    private var seeAll: some View {
+        Button("Смотреть все") { nav.push(.search(query)) }
+            .font(.on(15, .semibold)).foregroundStyle(T.text).frame(height: 44)
+    }
+
     var body: some View {
         TabScroll(tab: .home) {
             VStack(alignment: .leading, spacing: 0) {
                 searchBar.padding(.top, 4)
                 categories.padding(.top, 14)
-                HStack(alignment: .center) {
-                    Text(title).font(.on(22, .bold)).foregroundStyle(T.text).lineLimit(1)
-                    Spacer()
-                    Button("Смотреть все") { nav.push(.search(query)) }
-                        .font(.on(15, .semibold)).foregroundStyle(T.text).frame(height: 44)
+                // Не помещается в строку (крупный шрифт) — «Смотреть все» под заголовком, без обрезанных слов.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center) {
+                        Text(title).font(.on(22, .bold)).foregroundStyle(T.text).fixedSize()
+                        Spacer()
+                        seeAll.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(title).font(.on(22, .bold)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+                        seeAll
+                    }
                 }
                 .padding(.top, 16)
                 FeedView(feed: feed).padding(.top, 14)

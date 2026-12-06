@@ -16,6 +16,9 @@ struct TorganaApp: App {
                 .environmentObject(nav)
                 .font(.on(16))
                 .tint(T.accent)
+                // Крупный шрифт — до второго «крупного» размера Универсального доступа: дальше карточки ленты в две колонки
+                // и строки форм перестают помещаться (шапка и нижнее меню ограничены сильнее — как панели iOS).
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .onAppear { app.start(); LookSettings.apply(); Haptic.warmUp() }
                 .onOpenURL { Router.shared.open($0) }
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in

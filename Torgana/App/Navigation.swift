@@ -177,6 +177,7 @@ struct TabBarSpace: View {
 struct TabBar: View {
     @EnvironmentObject private var nav: Nav
     @EnvironmentObject private var app: AppState
+    @Namespace private var pill
 
     var body: some View {
         // Кнопки — своей ширины (открытая — с подписью), между ними поровну свободного места, как justify-content сайта.
@@ -208,6 +209,7 @@ struct TabBar: View {
         }
         .padding(.horizontal, 8)
         .frame(height: 64)
+        .animation(.spring(response: 0.36, dampingFraction: 0.82), value: nav.tab)   // «таблетка» переезжает к выбранной вкладке
         .background(Capsule().fill(T.card))
         .overlay(Capsule().strokeBorder(T.line, lineWidth: 1))
         .shadow(color: Color(hex: 0x101010).opacity(0.12), radius: 18, y: 12)
@@ -230,13 +232,15 @@ struct TabBar: View {
             .foregroundStyle(on ? Color.dyn(0x2F53B5, 0x8EA9F7) : T.text)
             .padding(.leading, on ? 12 : 0).padding(.trailing, on ? 16 : 0)
             .frame(minWidth: 46, minHeight: 46)
-            .background(Capsule().fill(on ? T.accentFill.opacity(0.12) : .clear))
+            .background {
+                if on { Capsule().fill(T.accentFill.opacity(0.12)).matchedGeometryEffect(id: "pill", in: pill) }
+            }
             .fixedSize()
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
-        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: on)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

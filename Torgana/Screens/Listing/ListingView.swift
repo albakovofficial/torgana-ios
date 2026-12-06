@@ -183,12 +183,7 @@ struct ListingView: View {
                 Spacer(minLength: 0)
                 if draft == nil {
                 if l.isOwner != true {
-                    let on = app.isFav(l.id, l.isFav)
-                    Button { Task { _ = await app.toggleFav(l.id, current: on) } } label: {
-                        RoundIcon(icon: on ? "heart.fill" : "heart", tint: on ? Color(hex: 0xE5484D) : T.text)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(on ? "Убрать из избранного" : "В избранное")
+                    FavButton(id: l.id, initial: l.isFav, size: 44, fill: T.surface)
                 }
                 ShareLink(item: API.shared.url("/l/\(l.id)"), subject: Text(l.title), message: Text("\(l.title) — \(Fmt.price(l.price, unit: l.priceUnit))")) {
                     RoundIcon(icon: "square.and.arrow.up")

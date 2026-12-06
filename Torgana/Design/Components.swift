@@ -133,6 +133,7 @@ struct FavButton: View {
     let initial: Bool?
     var size: CGFloat = 38
     var shadow = false
+    var fill: Color = T.card
     @EnvironmentObject private var app: AppState
     @State private var pulse = 0
 
@@ -150,7 +151,7 @@ struct FavButton: View {
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce, value: pulse)
                 .frame(width: size, height: size)
-                .background(Circle().fill(T.card))
+                .background(Circle().fill(fill))
                 .shadow(color: .black.opacity(shadow ? 0.06 : 0), radius: 5, y: 2)
                 .contentShape(Circle())
         }

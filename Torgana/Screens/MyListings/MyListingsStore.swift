@@ -121,22 +121,33 @@ final class MyListingsStore: ObservableObject {
     var toFix: [MyListing] { items.filter { $0.myStatus == .rejected } }
 
     /// Опубликовать снова, «Продано», снять, опубликовать сейчас или отменить публикацию — PATCH со статусом.
-    func setStatus(_ l: MyListing, _ status: MyStatus, _ done: String) async {
+    /// Общее для «Моих объявлений» и страницы своего объявления. true — получилось (сообщение уже показано).
+    @discardableResult
+    static func setStatus(_ id: Int, _ status: MyStatus, _ done: String) async -> Bool {
         do {
-            _ = try await API.shared.send("PATCH", "/api/listings/\(l.id)", body: ["status": status.rawValue]) as JSONValue
+            _ = try await API.shared.send("PATCH", "/api/listings/\(id)", body: ["status": status.rawValue]) as JSONValue
             Haptics.play("success")
             AppState.shared.show(done)
-            await load()
-        } catch { AppState.shared.fail(error) }
+            return true
+        } catch { AppState.shared.fail(error); return false }
+    }
+
+    /// Удалить объявление совсем (переписки остаются с пометкой «Объявление удалено»).
+    static func delete(_ id: Int) async -> Bool {
+        do {
+            _ = try await API.shared.send("DELETE", "/api/listings/\(id)", body: Optional<[String: String]>.none) as JSONValue
+            Haptics.play("success")
+            AppState.shared.show("Объявление удалено")
+            return true
+        } catch { AppState.shared.fail(error); return false }
+    }
+
+    func setStatus(_ l: MyListing, _ status: MyStatus, _ done: String) async {
+        if await Self.setStatus(l.id, status, done) { await load() }
     }
 
     func delete(_ l: MyListing) async {
-        do {
-            _ = try await API.shared.send("DELETE", "/api/listings/\(l.id)", body: Optional<[String: String]>.none) as JSONValue
-            withAnimation(.easeOut(duration: 0.2)) { items.removeAll { $0.id == l.id } }
-            Haptics.play("success")
-            AppState.shared.show("Объявление удалено")
-        } catch { AppState.shared.fail(error) }
+        if await Self.delete(l.id) { withAnimation(.easeOut(duration: 0.2)) { items.removeAll { $0.id == l.id } } }
     }
 
     /// Апелляция: текст увидит модератор-человек. Ошибку отдаём окну — оно остаётся открытым.

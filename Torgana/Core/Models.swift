@@ -276,6 +276,12 @@ struct Listing: Codable, Identifiable, Hashable {
     let rejectReason: String?
     let attrs: [String: JSONValue]?
     let demo: Bool?
+    /// Только автору: когда опубликуется (запланированное) и до какого времени висит.
+    let publishAt: Double?
+    let expiresAt: Double?
+
+    /// Снято само: прошло 30 дней публикации.
+    var expired: Bool { status == "archived" && (expiresAt ?? .infinity) <= Date().timeIntervalSince1970 * 1000 }
 }
 
 struct Seller: Codable, Hashable {

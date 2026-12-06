@@ -50,9 +50,13 @@ struct ChatView: View {
                     let all = chat.messages + chat.outbox
                     LazyVStack(spacing: 2) {
                         // Низ переписки виден? (первая строка перевёрнутой ленты — самый низ экрана)
+                        // По положению метки, а не по onAppear/onDisappear: в ленивом стеке они срабатывают и при подмене
+                        // содержимого (скелетон → сообщения), и кнопка «вниз» оставалась висеть, хотя низ на экране.
                         Color.clear.frame(height: 1).id("bottom")
-                            .onAppear { atBottom = true; unseen = 0 }
-                            .onDisappear { atBottom = false }
+                            .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY > -80 } action: { near in
+                                if near != atBottom { atBottom = near }
+                                if near { unseen = 0 }
+                            }
                         if let p = chat.pending {
                             PendingBubble(upload: p) { chat.cancelUpload() }.padding(.top, 6).flipped().id("pending")
                         }

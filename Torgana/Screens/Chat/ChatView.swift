@@ -29,6 +29,7 @@ struct ChatView: View {
     @State private var fileImporter = false
     @State private var attachOpen = false          // плитки «Фото, Видео, Файл, Своя цена» над «+»
     @State private var repOpen = false             // карточка репутации собеседника (нажали на имя)
+    @State private var viewer: PhotoViewer.Start?  // фото из переписки на весь экран
 
     init(kind: Kind) {
         self.kind = kind
@@ -43,21 +44,27 @@ struct ChatView: View {
                 // и закрытии клавиатуры, при новых сообщениях последние всегда остаются над полем ввода — без доводки и прыжков.
                 // Каждая строка перевёрнута обратно, порядок строк — от новых к старым.
                 ScrollView {
-                    LazyVStack(spacing: 6) {
+                    // Сообщения подряд от одного человека (в пределах 5 минут) — группа: между ними 2 точки, «хвостик» — у последнего.
+                    let all = chat.messages + chat.outbox
+                    LazyVStack(spacing: 2) {
                         if let p = chat.pending {
-                            PendingBubble(upload: p) { chat.cancelUpload() }.flipped().id("pending")
+                            PendingBubble(upload: p) { chat.cancelUpload() }.padding(.top, 6).flipped().id("pending")
                         }
-                        ForEach(Array(chat.messages.enumerated()).reversed(), id: \.element.id) { i, m in
+                        ForEach(Array(all.enumerated()).reversed(), id: \.element.id) { i, m in
+                            let first = i == 0 || !Self.joined(all[i - 1], m)
+                            let last = i == all.count - 1 || !Self.joined(m, all[i + 1])
                             VStack(spacing: 6) {
-                                if i == 0 || !Calendar.current.isDate(date(m), inSameDayAs: date(chat.messages[i - 1])) {
+                                if i == 0 || !Calendar.current.isDate(date(m), inSameDayAs: date(all[i - 1])) {
                                     Text(Fmt.day(m.createdAt).capitalizedFirst).font(.on(12, .semibold)).foregroundStyle(T.muted).padding(.vertical, 8)
                                 }
-                                bubble(m)
+                                bubble(m, first: first, last: last)
                             }
+                            .padding(.top, first ? 6 : 0)
+                            .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
                             .flipped().id(m.id)
                         }
                         if chat.messages.isEmpty && chat.error == nil {
-                            Group { if chat.data == nil && chat.convId != nil { LoadingView() } else { hint } }.flipped()
+                            Group { if chat.data == nil && chat.convId != nil { SkeletonChat() } else { hint } }.flipped()
                         }
                     }
                     .padding(.horizontal, 12).padding(.vertical, 10)
@@ -67,6 +74,9 @@ struct ChatView: View {
                 .simultaneousGesture(TapGesture().onEnded { focused = false }) // касание по переписке — убрать клавиатуру
                 .onChange(of: chat.messages.last?.id) { _, id in
                     if let id { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .top) } } // .top перевёрнутого — низ экрана
+                }
+                .onChange(of: chat.outbox.last?.id) { _, id in
+                    if let id { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .top) } }
                 }
                 .onChange(of: chat.pending == nil) { _, done in
                     if !done { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("pending", anchor: .top) } }
@@ -121,6 +131,7 @@ struct ChatView: View {
                 ChatRepSheet(person: o, buyer: chat.data?.conversation?.role != "seller") { repOpen = false; nav.push(.user(o.id)) }
             }
         }
+        .fullScreenCover(item: $viewer) { PhotoViewer(start: $0) }
         .sheet(isPresented: $confirmBlock) {
             if let o = chat.data?.other { BlockSheet(name: o.name, avatar: o.avatar, blocked: chat.data?.block == "me") { await chat.toggleBlock() } }
         }
@@ -132,6 +143,19 @@ struct ChatView: View {
     }
 
     private func date(_ m: Message) -> Date { Date(timeIntervalSince1970: (m.createdAt ?? 0) / 1000) }
+
+    /// Два сообщения подряд — одна группа: один автор, один день, не больше 5 минут, не предложения цены.
+    private static func joined(_ a: Message, _ b: Message) -> Bool {
+        a.mine == b.mine && a.kind != "offer" && b.kind != "offer"
+            && abs((b.createdAt ?? 0) - (a.createdAt ?? 0)) < 5 * 60_000
+            && Calendar.current.isDate(Date(timeIntervalSince1970: (a.createdAt ?? 0) / 1000), inSameDayAs: Date(timeIntervalSince1970: (b.createdAt ?? 0) / 1000))
+    }
+
+    /// Все фото переписки — листать на весь экран.
+    private func openPhoto(_ path: String) {
+        let photos = chat.messages.compactMap(\.photo)
+        viewer = PhotoViewer.Start(photos: photos, page: photos.firstIndex(of: path) ?? 0)
+    }
 
     // MARK: шапка (решение 27.11, «1+5 · аватар справа»): обложка, как у внутренних страниц — «‹», имя (нажатие —
     // карточка репутации), под ним уровень или «печатает…», «ещё», аватар справа; ниже — карточка объявления.
@@ -158,7 +182,7 @@ struct ChatView: View {
                                 if o?.badges?.official == true || o?.badges?.tm != nil { Verified(size: 17) }
                             }
                             if chat.typing {
-                                Text("печатает…").font(.on(13.5, .semibold)).foregroundStyle(T.accent)
+                                TypingLabel()
                             } else if let r = o?.rep, let name = r.levelName {
                                 HStack(spacing: 6) {
                                     LevelCoin(level: r.level ?? 0, size: 18)
@@ -228,7 +252,7 @@ struct ChatView: View {
     }
 
     // MARK: пузырь: свои — фирменный градиент, белый текст, угол 6 внизу справа; чужие — серые, угол 6 внизу слева; 16/400
-    @ViewBuilder private func bubble(_ m: Message) -> some View {
+    @ViewBuilder private func bubble(_ m: Message, first: Bool = true, last: Bool = true) -> some View {
         if m.kind == "offer", let oid = m.offerId, let o = chat.offers.first(where: { $0.id == oid }) {
             OfferCard(offer: o, mine: m.mine, role: chat.data?.conversation?.role ?? "") { action in
                 if action == "counter" { counterFor = o } else { Task { await chat.act(o, action) } }
@@ -237,23 +261,35 @@ struct ChatView: View {
         } else {
             HStack {
                 if m.mine { Spacer(minLength: 56) }
-                bubbleBody(m)
-                .contentShape(bubbleShape(m.mine))
-                // Своё превью меню: переписка перевёрнута, а снимок пузыря по умолчанию вышел бы вверх ногами.
-                .contextMenu {
-                    if kind != .support { Button { chat.editing = nil; chat.replyTo = m; focused = true } label: { Label("Ответить", systemImage: "arrowshape.turn.up.left") } }
-                    if chat.canEdit(m) { Button { startEdit(m) } label: { Label("Изменить", systemImage: "pencil") } }
-                    if let b = m.body, !b.isEmpty { Button { UIPasteboard.general.string = b } label: { Label("Копировать", systemImage: "doc.on.doc") } }
-                } preview: {
-                    bubbleBody(m).frame(maxWidth: 320)
+                VStack(alignment: .trailing, spacing: 4) {
+                    bubbleBody(m, first: first, last: last)
+                    .contentShape(bubbleShape(m.mine, first: first, last: last))
+                    .onTapGesture { if m.sendState == .failed { chat.retry(m) } }
+                    // Своё превью меню: переписка перевёрнута, а снимок пузыря по умолчанию вышел бы вверх ногами.
+                    .contextMenu {
+                        if m.sendState == .failed {
+                            Button { chat.retry(m) } label: { Label("Отправить ещё раз", systemImage: "arrow.clockwise") }
+                            Button(role: .destructive) { chat.discard(m) } label: { Label("Удалить", systemImage: "trash") }
+                        } else if m.sendState == nil {
+                            if kind != .support { Button { chat.editing = nil; chat.replyTo = m; focused = true } label: { Label("Ответить", systemImage: "arrowshape.turn.up.left") } }
+                            if chat.canEdit(m) { Button { startEdit(m) } label: { Label("Изменить", systemImage: "pencil") } }
+                        }
+                        if let b = m.body, !b.isEmpty { Button { UIPasteboard.general.string = b; Haptic.tap() } label: { Label("Копировать", systemImage: "doc.on.doc") } }
+                    } preview: {
+                        bubbleBody(m, first: true, last: true).frame(maxWidth: 320)
+                    }
+                    .modifier(SwipeToReply(enabled: kind != .support && m.sendState == nil) { chat.replyTo = m; focused = true })
+                    if m.sendState == .failed {
+                        Label("Не отправлено · нажмите, чтобы повторить", systemImage: "exclamationmark.circle.fill")
+                            .font(.on(12, .semibold)).foregroundStyle(T.danger).labelStyle(TightLabel())
+                    }
                 }
-                .modifier(SwipeToReply(enabled: kind != .support) { chat.replyTo = m; focused = true })
                 if !m.mine { Spacer(minLength: 56) }
             }
         }
     }
 
-    private func bubbleBody(_ m: Message) -> some View {
+    private func bubbleBody(_ m: Message, first: Bool, last: Bool) -> some View {
         BubbleStack {
             if let r = m.reply {
                 HStack(spacing: 8) {
@@ -267,6 +303,10 @@ struct ChatView: View {
             }
             if let p = m.photo, let u = API.shared.media(p) {
                 RemoteImage(url: u).frame(width: 220, height: 220).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .onTapGesture { openPhoto(p) }
+                    .accessibilityLabel("Фото, открыть")
+                    .accessibilityAddTraits(.isButton)
             }
             if let v = m.video, let u = API.shared.media(v) { VideoBubble(url: u) }
             if let f = m.file { FileBubble(file: f, mine: m.mine) }
@@ -275,15 +315,27 @@ struct ChatView: View {
             }
             HStack(spacing: 4) {
                 Text((m.editedAt != nil ? "изменено · " : "") + Fmt.time(m.createdAt)).font(.on(11)).foregroundStyle(m.mine ? Color.white.opacity(0.75) : T.faint)
-                if m.mine && kind != .support { Ticks(read: m.id <= chat.readUpTo, tint: Color.white.opacity(m.id <= chat.readUpTo ? 0.95 : 0.7)) }
+                if m.sendState == .sending {
+                    Image(systemName: "clock").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.white.opacity(0.75))
+                        .accessibilityLabel("Отправляется")
+                } else if m.sendState == .failed {
+                    Image(systemName: "exclamationmark.circle.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                        .accessibilityLabel("Не отправлено")
+                } else if m.mine && kind != .support {
+                    Ticks(read: m.id <= chat.readUpTo, tint: Color.white.opacity(m.id <= chat.readUpTo ? 0.95 : 0.7))
+                }
             }
         }
         .padding(.horizontal, 13).padding(.top, 9).padding(.bottom, 7)
-        .background(bubbleShape(m.mine).fill(m.mine ? AnyShapeStyle(T.grad) : AnyShapeStyle(T.surface)))
+        .background(bubbleShape(m.mine, first: first, last: last).fill(m.mine ? AnyShapeStyle(T.grad) : AnyShapeStyle(T.surface)))
+        .opacity(m.sendState == .failed ? 0.75 : 1)
     }
 
-    private func bubbleShape(_ mine: Bool) -> UnevenRoundedRectangle {
-        UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: mine ? 20 : 6, bottomTrailingRadius: mine ? 6 : 20, topTrailingRadius: 20, style: .continuous)
+    /// Пузырь: со стороны автора внутри группы углы меньше (8), у последнего — «хвостик» 6 внизу (как в Telegram).
+    private func bubbleShape(_ mine: Bool, first: Bool = true, last: Bool = true) -> UnevenRoundedRectangle {
+        let top: CGFloat = first ? 20 : 8, bottom: CGFloat = last ? 6 : 8
+        return UnevenRoundedRectangle(topLeadingRadius: mine ? 20 : top, bottomLeadingRadius: mine ? 20 : bottom,
+                                      bottomTrailingRadius: mine ? bottom : 20, topTrailingRadius: mine ? top : 20, style: .continuous)
     }
 
     /// Быстрые вопросы покупателя — под это объявление (как buyerAsks сайта): торг — если разрешён, доставка — если отправляет.
@@ -364,11 +416,14 @@ struct ChatView: View {
                         .focused($focused)
                         .padding(.horizontal, 16).padding(.vertical, 11)
                         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.surface))
-                    Button { Task { if await chat.sendText(text) { text = "" } } } label: {
+                    Button { send() } label: {
                         Image(systemName: chat.editing != nil ? "checkmark" : "arrow.up").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
+                            .contentTransition(.symbolEffect(.replace))
                             .frame(width: 44, height: 44)
                             .background(Circle().fill(T.grad))
                             .opacity(canSend ? 1 : 0.4)
+                            .scaleEffect(canSend ? 1 : 0.9)
+                            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: canSend)
                     }
                     .buttonStyle(.plain)
                     .disabled(!canSend)
@@ -417,6 +472,13 @@ struct ChatView: View {
     }
 
     private var canSend: Bool { !chat.sending && chat.pending == nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// Отправить: новое — сразу в ленту (ChatModel.enqueue), правка — после ответа сервера.
+    private func send() {
+        let t = text
+        if chat.editing != nil { Task { if await chat.saveEdit(t) { text = "" } } }
+        else if chat.enqueue(t) { text = "" }
+    }
 
     private func startEdit(_ m: Message) {
         chat.replyTo = nil

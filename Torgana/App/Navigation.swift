@@ -24,6 +24,8 @@ final class Nav: ObservableObject {
     @Published var barHidden = 0
     /// Подача объявления во вкладке «+»: внизу своя панель «Назад / Далее».
     @Published var editorDock = false
+    /// Нажали на открытую вкладку, уже стоя в её начале, — прокрутить её экран наверх (как в iPhone).
+    @Published var toTop: [Tab: Int] = [:]
     /// Что открыть в профиле по ссылке: статус своих объявлений («/profile?status=sold») или «rep» — репутацию.
     @Published var profileList: String?
     var barVisible: Bool { barHidden <= 0 && !(tab == .post && editorDock) }
@@ -64,9 +66,9 @@ final class Nav: ObservableObject {
             return
         }
         if tab == t {
-            paths[t] = []
+            if (paths[t] ?? []).isEmpty { toTop[t, default: 0] += 1 } else { paths[t] = [] }
         } else { tab = t }
-        Haptics.play("selection")
+        Haptic.select()
     }
 }
 
@@ -198,7 +200,7 @@ struct TabBar: View {
                 // Долгое нажатие — шторка «Аккаунты» (та же, что по имени в профиле; решение 27.11, вариант A).
                 .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
                     guard app.me != nil else { return }
-                    Haptics.play("medium")
+                    Haptic.impact(.medium)
                     app.accountsOpen = true
                 })
         }

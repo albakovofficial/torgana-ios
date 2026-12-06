@@ -16,7 +16,7 @@ struct TorganaApp: App {
                 .environmentObject(nav)
                 .font(.on(16))
                 .tint(T.accent)
-                .onAppear { app.start(); LookSettings.apply() }
+                .onAppear { app.start(); LookSettings.apply(); Haptic.warmUp() }
                 .onOpenURL { Router.shared.open($0) }
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                     if let url = activity.webpageURL { Router.shared.open(url) }

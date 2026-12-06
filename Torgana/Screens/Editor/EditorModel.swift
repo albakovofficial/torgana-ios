@@ -59,7 +59,7 @@ final class EditorModel: ObservableObject {
 
     /// Переход между шагами: вперёд — только если на текущем всё обязательное заполнено (как «Далее» на сайте).
     func go(_ to: Int) {
-        if to > step, let e = problem(upTo: to) { stepError = e; Haptics.play("error"); return }
+        if to > step, let e = problem(upTo: to) { stepError = e; Haptic.error(); return }
         stepError = nil
         withAnimation(.easeOut(duration: 0.2)) { step = max(0, min(Self.stepCount - 1, to)) }
         if step == Self.stepCount - 1 { Task { await loadAutoName() } }
@@ -261,10 +261,10 @@ final class EditorModel: ObservableObject {
                 let r: IdResult = try await API.shared.post("/api/listings", body)
                 done = r.id
             }
-            Haptics.play("success")
+            Haptic.success()
         } catch {
             stepError = error.userMessage("Не получилось отправить")
-            Haptics.play("error")
+            Haptic.error()
         }
     }
 

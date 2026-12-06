@@ -10,15 +10,15 @@ struct FavoritesView: View {
     @EnvironmentObject private var nav: Nav
 
     var body: some View {
-        ScrollView {
+        TabScroll(tab: .favorites) {
             VStack(alignment: .leading, spacing: 24) {
                 Text("Избранное").font(.on(22, .bold)).foregroundStyle(T.text).padding(.top, 24)
                 if loading && items.isEmpty {
-                    LoadingView()
+                    SkeletonGrid().padding(.top, 16)
                 } else if let error, items.isEmpty {
                     LoadFailed(error: error, retry: load)
                 } else if shown.isEmpty {
-                    EmptyState(title: "Пока пусто", text: "Нажимайте на сердечко у объявлений, чтобы сохранить их здесь.", button: "Смотреть объявления") { nav.open(path: "/") }
+                    EmptyState(icon: "heart", title: "Пока пусто", text: "Нажимайте на сердечко у объявлений, чтобы сохранить их здесь.", button: "Смотреть объявления") { nav.open(path: "/") }
                 } else {
                     ListingGrid(items: shown)
                 }

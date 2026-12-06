@@ -99,7 +99,7 @@ struct LoginView: View {
                       content: register ? .newPassword : .password)
             if register {
                 if !password.isEmpty { Strength(password: password) }
-                Button { consent.toggle(); Haptics.play("light") } label: {
+                Button { consent.toggle(); Haptic.tap() } label: {
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: "checkmark").font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
                             .opacity(consent ? 1 : 0)

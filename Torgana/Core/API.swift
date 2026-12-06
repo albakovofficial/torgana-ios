@@ -94,6 +94,12 @@ final class API: Sendable {
             req.httpBody = raw
             req.timeoutInterval = 180
         }
+        #if DEBUG
+        // Снимок скелетонов: запуск с -slow YES — данные экранов приходят через минуту (профиль и справочники — сразу).
+        if method == "GET", UserDefaults.standard.bool(forKey: "slow"), !["/api/config", "/api/me"].contains(path) {
+            try? await Task.sleep(nanoseconds: 60_000_000_000)
+        }
+        #endif
         let data: Data, resp: URLResponse
         do {
             // Чтение (GET) не отменяется вместе с экраном: SwiftUI отменяет .task/.refreshable при перерисовке,

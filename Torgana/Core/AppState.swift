@@ -115,7 +115,7 @@ final class AppState: ObservableObject {
 
     func show(_ text: String, bad: Bool = false) {
         toast = Toast(text: text, bad: bad)
-        if bad { Haptics.play("error") }
+        if bad { Haptic.error() }
     }
 
     /// Ошибка действия — плашкой; отмену (ушли с экрана) не показываем.
@@ -150,7 +150,7 @@ final class AppState: ObservableObject {
             return current
         }
         favs[id] = !current
-        Haptics.play("light")
+        Haptic.tap()
         do {
             let r: FavResult = try await API.shared.post("/api/favorites/\(id)", [String: String]())
             favs[id] = r.fav
@@ -193,7 +193,7 @@ final class AppState: ObservableObject {
         }
         do {
             let r: FollowResult = try await API.shared.post("/api/users/\(userId)/follow", ["follow": on])
-            Haptics.play("light")
+            Haptic.tap()
             return r
         } catch {
             fail(error)

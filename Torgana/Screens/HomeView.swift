@@ -9,7 +9,7 @@ struct HomeView: View {
     @State private var cityPicker = false
 
     var body: some View {
-        ScrollView {
+        TabScroll(tab: .home) {
             VStack(alignment: .leading, spacing: 0) {
                 searchBar.padding(.top, 4)
                 categories.padding(.top, 14)
@@ -51,9 +51,10 @@ struct HomeView: View {
     private var categories: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Chip(title: "Все", icon: "list.bullet", on: category == nil) { category = nil }
+                Chip(title: "Все", icon: "list.bullet", on: category == nil) { Haptic.select(); category = nil }
                 ForEach(app.config?.categories ?? []) { c in
                     Chip(title: c.name, icon: CatIcon.of(c.id), on: category == c.id) {
+                        Haptic.select()
                         category = category == c.id ? nil : c.id
                     }
                 }
@@ -116,15 +117,16 @@ final class Feed: ObservableObject {
 
 struct FeedView: View {
     @ObservedObject var feed: Feed
+    var emptyIcon = "square.grid.2x2"
     var emptyTitle = "Здесь появятся первые объявления"
     var emptyText = "Разместите своё — это бесплатно и займёт пару минут."
     var seller = true
 
     var body: some View {
         if feed.items.isEmpty {
-            if feed.loading { LoadingView() }
+            if feed.loading { SkeletonGrid() }
             else if let e = feed.error { LoadFailed(error: e) { feed.retry() } }
-            else { EmptyState(title: emptyTitle, text: emptyText) }
+            else { EmptyState(icon: emptyIcon, title: emptyTitle, text: emptyText) }
         } else {
             ListingGrid(items: feed.items, seller: seller) { feed.more() }
             if feed.loading { ProgressView().tint(T.accent).frame(maxWidth: .infinity).padding(.vertical, 20) }
@@ -166,7 +168,7 @@ struct OptionPicker: View {
     private func row(_ title: String, value: String) -> some View {
         Button {
             self.value = value
-            Haptics.play("selection")
+            Haptic.select()
             dismiss()
         } label: {
             HStack {

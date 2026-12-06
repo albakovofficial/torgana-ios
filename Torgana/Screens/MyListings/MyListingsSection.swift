@@ -12,14 +12,14 @@ struct MyListingsSection: View {
             if !store.items.isEmpty { chips }
             if let fix = store.toFix.first { attention(fix, count: store.toFix.count) }
             if store.loading && store.items.isEmpty {
-                LoadingView()
+                SkeletonRows(count: 3, image: 84, round: false)
             } else if let error = store.error, store.items.isEmpty {
                 LoadFailed(error: error, retry: store.load)
             } else if store.items.isEmpty {
                 EmptyState(icon: "tag", title: "Пока нет объявлений", text: "Бесплатно и за пару минут.",
                            button: "Создать первое объявление") { nav.open(path: "/new") }
             } else if store.shown.isEmpty {
-                EmptyState(title: "Здесь пусто", text: store.tab.empty)
+                EmptyState(icon: "tray", title: "Здесь пусто", text: store.tab.empty)
             } else {
                 LazyVStack(spacing: 12) {
                     ForEach(store.shown) { l in MyCard(l: l, store: store) }
@@ -37,7 +37,7 @@ struct MyListingsSection: View {
                     ForEach(store.tabs) { s in
                         let on = store.tab == s
                         let n = store.count(s)
-                        Button { store.tab = s; Haptics.play("selection") } label: {
+                        Button { store.tab = s; Haptic.select() } label: {
                             HStack(spacing: 6) {
                                 Text(s.title).font(.on(14, on ? .semibold : .medium))
                                 Text("\(n)").font(.on(12, .bold)).opacity(on ? 0.85 : n == 0 ? 0.55 : 0.7)

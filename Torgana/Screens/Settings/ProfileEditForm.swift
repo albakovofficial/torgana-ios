@@ -98,7 +98,7 @@ struct ProfileEditForm: View {
             CodeStep(email: t.email, back: { verifyEmail = nil }, done: {
                 await app.refreshMe()
                 verifyEmail = nil
-                Haptics.play("success")
+                Haptic.success()
                 app.show("Почта подтверждена")
             }, resendCode: { _ = try await API.shared.post("/api/me/verify") }, canChange: false)
             .presentationDragIndicator(.visible)
@@ -202,7 +202,7 @@ struct ProfileEditForm: View {
         defer { saving = false }
         do {
             try await patchMe(["name": .string(name.trimmingCharacters(in: .whitespaces)), "phone": .string(phone)])
-            Haptics.play("success")
+            Haptic.success()
             app.show("Сохранено")
         } catch { app.fail(error, "Не получилось сохранить") }
     }

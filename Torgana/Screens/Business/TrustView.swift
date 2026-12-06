@@ -117,7 +117,7 @@ struct TrustView: View {
         do {
             let _: JSONValue = try await API.shared.post("/api/me/business", ["name": name, "inn": inn, "ogrn": ogrn])
             await BizStore.shared.load()
-            Haptics.play("success")
+            Haptic.success()
             app.show("Отправлено на проверку")
         } catch { app.fail(error, "Не получилось отправить") }
     }

@@ -172,7 +172,7 @@ struct Seg: View {
         HStack(spacing: 0) {
             ForEach(0..<items.count, id: \.self) { i in
                 let on = value == items[i].0
-                Button { value = items[i].0; Haptics.play("selection") } label: {
+                Button { value = items[i].0; Haptic.select() } label: {
                     HStack(spacing: 6) {
                         if level?.key == items[i].0 { LevelCoin(level: level?.level ?? 0, size: 18) }
                         Text(items[i].1).font(.on(14, on ? .bold : .semibold)).foregroundStyle(on ? T.text : T.text2).lineLimit(1).minimumScaleFactor(0.8)
@@ -221,6 +221,23 @@ struct SitePage: ViewModifier {
 
 extension View {
     func sitePage(header: Bool = true) -> some View { modifier(SitePage(header: header)) }
+}
+
+/// Прокрутка корневого экрана вкладки: повторное нажатие на открытую вкладку — плавно наверх.
+struct TabScroll<Content: View>: View {
+    let tab: Tab
+    @ViewBuilder let content: () -> Content
+    @EnvironmentObject private var nav: Nav
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                Color.clear.frame(height: 0).id("tab-top")
+                content()
+            }
+            .onChange(of: nav.toTop[tab]) { _, _ in withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { proxy.scrollTo("tab-top", anchor: .top) } }
+        }
+    }
 }
 
 /// Кнопка «назад» на всех экранах (решение 25.11): круглая стрелка без подписи и без «хлебных крошек».

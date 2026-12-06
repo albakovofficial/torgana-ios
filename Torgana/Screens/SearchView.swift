@@ -119,7 +119,7 @@ struct SearchView: View {
                     }
                 }
                 .padding(.top, 12)
-                FeedView(feed: feed, emptyTitle: "Ничего не нашлось", emptyText: "Попробуйте другие слова, уберите фильтры или выберите всю Россию.")
+                FeedView(feed: feed, emptyIcon: "magnifyingglass", emptyTitle: "Ничего не нашлось", emptyText: "Попробуйте другие слова, уберите фильтры или выберите всю Россию.")
                     .padding(.top, 20)
             }
             .padding(.horizontal, 20)

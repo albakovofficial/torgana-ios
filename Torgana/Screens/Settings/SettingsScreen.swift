@@ -206,7 +206,7 @@ private struct BlocksSettings: View {
             } else if let error, items.isEmpty {
                 LoadFailed(error: error, retry: load)
             } else if items.isEmpty {
-                EmptyState(title: "Список пуст", text: "Заблокировать можно в переписке или на странице продавца: он не сможет вам писать, а его объявления пропадут из выдачи.")
+                EmptyState(icon: "hand.raised", title: "Список пуст", text: "Заблокировать можно в переписке или на странице продавца: он не сможет вам писать, а его объявления пропадут из выдачи.")
             } else {
                 SettingsGroup {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, u in

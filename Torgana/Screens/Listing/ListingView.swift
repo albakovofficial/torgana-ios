@@ -34,7 +34,7 @@ struct ListingView: View {
         Group {
             if let d = data { content(d) }
             else if let error { LoadFailed(title: "Не открылось", error: error, retry: load).padding(20) }
-            else { LoadingView() }
+            else { ScrollView { BackButton().padding(.top, 10).frame(maxWidth: .infinity, alignment: .leading); SkeletonListing().padding(.top, 14) }.padding(.horizontal, 20).scrollDisabled(true) }
         }
         .sitePage()
         .task { if data == nil { await load() } }

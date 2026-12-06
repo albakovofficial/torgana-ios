@@ -165,14 +165,18 @@ struct MainView: View {
         NavigationStack(path: nav.path(tab)) {
             root()
                 .safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }
-                .navigationDestination(for: Route.self) { RouteView(route: $0).safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() } }
+                .accessibilityHidden(nav.tab != tab)
+                .navigationDestination(for: Route.self) {
+                    RouteView(route: $0).safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }.accessibilityHidden(nav.tab != tab)
+                }
         }
         .environment(\.zoomSpace, zoom)
         .tint(T.accent)
         .opacity(nav.tab == tab ? 1 : 0)
         .allowsHitTesting(nav.tab == tab)
         // Остальные вкладки живут (сохраняют прокрутку и стопку), но VoiceOver их не видит: иначе он читал бы
-        // поверх открытого экрана содержимое невидимых вкладок (нашёл аудит доступности Xcode).
+        // поверх открытого экрана содержимое невидимых вкладок (нашёл аудит доступности Xcode). Скрывать нужно и
+        // экраны внутри стопки: NavigationStack не передаёт это своим экранам.
         .accessibilityHidden(nav.tab != tab)
     }
 }

@@ -7,6 +7,7 @@ struct ProfileView: View {
     @AppStorage("theme") private var theme = ""   // подпись «Оформление» меняется сразу
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
+    @Environment(\.dynamicTypeSize) private var typeSize
     @StateObject private var store = MyListingsStore()
     @State private var pub: PublicUser?
     @State private var tab = "ads"
@@ -14,12 +15,13 @@ struct ProfileView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
+                Color.clear.frame(height: 0).id("tab-top")
                 VStack(alignment: .leading, spacing: 0) {
                     if let me = app.me {
                         if let u = pub {
                             SellerCard(user: u, count: active, own: true) { ownActions(u) }.padding(.top, 12)
                         } else {
-                            LoadingView()
+                            SkeletonProfile().padding(.top, 12)
                         }
                         // 1.66.0: только «Объявления» и «Репутация»; всё из бывшего «Ещё» — в меню ≡ (SiteMenu, вариант A «Плитки»).
                         Seg(items: [("ads", "Объявления"), ("rep", "Репутация")], value: $tab,
@@ -35,6 +37,7 @@ struct ProfileView: View {
                 .padding(.horizontal, 20)
                 TabBarSpace()
             }
+            .onChange(of: nav.toTop[.profile]) { _, _ in withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { proxy.scrollTo("tab-top", anchor: .top) } }
             #if DEBUG
             .task {   // снимок «/profile?status=…#bottom» — сразу к своим объявлениям
                 guard UserDefaults.standard.bool(forKey: "bottom") else { return }
@@ -66,7 +69,9 @@ struct ProfileView: View {
     private var active: Int { store.count(.active) }
 
     private func ownActions(_ u: PublicUser) -> some View {
-        HStack(spacing: 8) {
+        // Крупный шрифт — кнопки друг под другом, подписи целиком.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             Button { nav.push(.settings(.profile)) } label: {
                 Label("Изменить профиль", systemImage: "person").font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(1)
                     .frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(T.surface))
@@ -74,7 +79,8 @@ struct ProfileView: View {
             .buttonStyle(.plain)
             ShareLink(item: API.shared.url("/u/\(u.id)"), subject: Text(u.name)) {
                 Label("Поделиться", systemImage: "square.and.arrow.up").font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(1).fixedSize()
-                    .padding(.horizontal, 16).frame(height: 46).background(Capsule().fill(T.surface))
+                    .padding(.horizontal, 16).frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil).frame(height: 46)
+                    .background(Capsule().fill(T.surface))
             }
         }
     }
@@ -94,11 +100,11 @@ struct NoticesView: View {
                 PageCover(title: "Уведомления", sub: "Модерация, цены в избранном, новое в подписках", icon: "bell.fill", tone: .red)
                 PushCard().padding(.top, 18)
                 if loading && items.isEmpty {
-                    LoadingView()
+                    SkeletonRows(count: 5, image: 40).padding(.top, 16)
                 } else if let error, items.isEmpty {
                     LoadFailed(error: error, retry: load).padding(.top, 16)
                 } else if items.isEmpty {
-                    EmptyState(title: "Уведомлений нет", text: "Здесь появятся решения модерации, снижение цен в избранном и новое у продавцов из подписок.").padding(.top, 16)
+                    EmptyState(icon: "bell", title: "Уведомлений нет", text: "Здесь появятся решения модерации, снижение цен в избранном и новое у продавцов из подписок.").padding(.top, 16)
                 } else {
                     VStack(spacing: 0) {
                         ForEach(items) { n in

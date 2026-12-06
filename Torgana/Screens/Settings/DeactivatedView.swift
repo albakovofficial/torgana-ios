@@ -41,7 +41,7 @@ struct DeactivatedView: View {
         do {
             _ = try await API.shared.post("/api/me/restore")
             await app.refreshMe()
-            Haptics.play("success")
+            Haptic.success()
             app.show("С возвращением! Объявления — в архиве «Моих объявлений»")
             Nav.shared.open(path: "/profile?status=archived")
         } catch { app.fail(error) }

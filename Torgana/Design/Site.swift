@@ -32,10 +32,10 @@ struct SiteHeader: View {
     var body: some View {
         HStack(spacing: 0) {
             Button { nav.open(path: "/") } label: {
-                HStack(spacing: 10) {
-                    Image("Logo").resizable().frame(width: 36, height: 36).clipShape(Circle())
-                    Text("торгана").font(.on(20, .bold)).foregroundStyle(T.text)
-                }
+                // Логотип одним словом — знак на месте первой «т» (Design/Brand.swift).
+                BrandWordmark(size: 25)
+                    .frame(height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Торгана, на главную")
@@ -50,6 +50,7 @@ struct SiteHeader: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Уведомления")
+                .accessibilityValue(app.notices > 0 ? "\(app.notices) новых" : "")
                 .padding(.trailing, 8)
             }
             Button { app.menuOpen = true } label: {
@@ -72,6 +73,8 @@ struct SiteHeader: View {
         }
         .padding(.horizontal, 20)
         .frame(height: 64)
+        // Шапка — панель фиксированной высоты, как панели iOS: крупный шрифт в ней ограничен (экраны под ней — нет).
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .background(T.glass.opacity(0.92).background(.ultraThinMaterial).ignoresSafeArea(edges: .top))
     }
 }
@@ -172,7 +175,7 @@ struct Seg: View {
         HStack(spacing: 0) {
             ForEach(0..<items.count, id: \.self) { i in
                 let on = value == items[i].0
-                Button { value = items[i].0; Haptics.play("selection") } label: {
+                Button { value = items[i].0; Haptic.select() } label: {
                     HStack(spacing: 6) {
                         if level?.key == items[i].0 { LevelCoin(level: level?.level ?? 0, size: 18) }
                         Text(items[i].1).font(.on(14, on ? .bold : .semibold)).foregroundStyle(on ? T.text : T.text2).lineLimit(1).minimumScaleFactor(0.8)
@@ -221,6 +224,23 @@ struct SitePage: ViewModifier {
 
 extension View {
     func sitePage(header: Bool = true) -> some View { modifier(SitePage(header: header)) }
+}
+
+/// Прокрутка корневого экрана вкладки: повторное нажатие на открытую вкладку — плавно наверх.
+struct TabScroll<Content: View>: View {
+    let tab: Tab
+    @ViewBuilder let content: () -> Content
+    @EnvironmentObject private var nav: Nav
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                Color.clear.frame(height: 0).id("tab-top")
+                content()
+            }
+            .onChange(of: nav.toTop[tab]) { _, _ in withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { proxy.scrollTo("tab-top", anchor: .top) } }
+        }
+    }
 }
 
 /// Кнопка «назад» на всех экранах (решение 25.11): круглая стрелка без подписи и без «хлебных крошек».

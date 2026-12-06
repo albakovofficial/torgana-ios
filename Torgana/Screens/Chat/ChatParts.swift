@@ -6,18 +6,29 @@ extension View {
     func flipped() -> some View { scaleEffect(x: 1, y: -1, anchor: .center) }
 }
 
-// Свайп пузыря вправо — ответить на это сообщение.
+// Свайп пузыря вправо — ответить на это сообщение. Стрелка проявляется и растёт; на пороге (60) — мягкий отклик,
+// дальше — «резинка». Отпустили за порогом — ответ.
 struct SwipeToReply: ViewModifier {
     let enabled: Bool
     let action: () -> Void
     @State private var dx: CGFloat = 0
+    @State private var armed = false
+
+    private static let threshold: CGFloat = 60
 
     func body(content: Content) -> some View {
         content
             .offset(x: dx)
             .overlay(alignment: .leading) {
-                if dx > 10 {
-                    Image(systemName: "arrowshape.turn.up.left.fill").foregroundStyle(T.accent).opacity(Double(min(dx / 60, 1))).offset(x: -26)
+                if dx > 8 {
+                    Image(systemName: "arrowshape.turn.up.left.fill").font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(armed ? .white : T.accent)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(armed ? AnyShapeStyle(T.grad) : AnyShapeStyle(T.accentSoft)))
+                        .scaleEffect(armed ? 1 : 0.6 + 0.4 * min(dx / Self.threshold, 1))
+                        .opacity(Double(min(dx / Self.threshold, 1)))
+                        .offset(x: -38)
+                        .animation(.spring(response: 0.25, dampingFraction: 0.6), value: armed)
                 }
             }
             .simultaneousGesture(drag, including: enabled ? .all : .subviews)
@@ -27,11 +38,39 @@ struct SwipeToReply: ViewModifier {
         DragGesture(minimumDistance: 20)
             .onChanged { v in
                 guard abs(v.translation.width) > abs(v.translation.height) * 1.5, v.translation.width > 0 else { return }
-                dx = min(v.translation.width, 80)
+                let t = v.translation.width
+                dx = t < Self.threshold ? t : Self.threshold + (t - Self.threshold) * 0.25
+                let now = t >= Self.threshold
+                if now != armed { armed = now; if now { Haptic.soft() } }
             }
             .onEnded { _ in
-                if dx > 60 { Haptics.play("light"); action() }
+                if armed { action() }
+                armed = false
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { dx = 0 }
             }
+    }
+}
+
+/// «печатает» и три точки, которые по очереди загораются (как в мессенджерах). С «Уменьшить движение» — без мигания.
+struct TypingLabel: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("печатает").font(.on(13.5, .semibold))
+            TimelineView(.periodic(from: .now, by: 0.3)) { ctx in
+                let n = reduce ? -1 : Int(ctx.date.timeIntervalSinceReferenceDate / 0.3) % 3
+                HStack(spacing: 3) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Circle().frame(width: 4.5, height: 4.5).opacity(n < 0 || i == n ? 1 : 0.35)
+                            .offset(y: i == n ? -1.5 : 0)
+                    }
+                }
+                .animation(.easeInOut(duration: 0.25), value: n)
+            }
+        }
+        .foregroundStyle(T.accent)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Печатает")
     }
 }

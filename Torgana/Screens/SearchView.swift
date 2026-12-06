@@ -91,6 +91,7 @@ struct SearchView: View {
                     Text(title).font(.on(24, .bold)).foregroundStyle(T.text).lineLimit(2)
                     if let total = feed.total {
                         Text("\(Fmt.number(total)) \(Fmt.plural(total, "объявление", "объявления", "объявлений"))").font(.on(14)).foregroundStyle(T.muted)
+                            .contentTransition(.numericText()).animation(.snappy, value: total)
                     }
                 }
                 .padding(.top, 16)
@@ -119,7 +120,7 @@ struct SearchView: View {
                     }
                 }
                 .padding(.top, 12)
-                FeedView(feed: feed, emptyTitle: "Ничего не нашлось", emptyText: "Попробуйте другие слова, уберите фильтры или выберите всю Россию.")
+                FeedView(feed: feed, emptyIcon: "magnifyingglass", emptyTitle: "Ничего не нашлось", emptyText: "Попробуйте другие слова, уберите фильтры или выберите всю Россию.")
                     .padding(.top, 20)
             }
             .padding(.horizontal, 20)

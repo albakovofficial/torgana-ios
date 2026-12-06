@@ -163,7 +163,7 @@ struct BrandView: View {
         do {
             let _: JSONValue = try await API.shared.post("/api/me/trademark", ["number": number, "name": name, "until": f.string(from: until)])
             await load()
-            Haptics.play("success")
+            Haptic.success()
             app.show("Отправлено на проверку")
         } catch { app.fail(error, "Не получилось отправить") }
     }

@@ -159,18 +159,36 @@ final class PushManager: NSObject, ObservableObject {
 
 // Уведомления на экране и нажатия на них.
 extension PushManager: UNUserNotificationCenterDelegate {
-    // Приложение открыто — всё равно показываем баннер (новое сообщение в чате и т. п.).
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
-                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .list, .sound, .badge])
+    // Приложение открыто: счётчики — сразу; баннер — если человек не смотрит на этот же экран (открытый чат сам покажет
+    // новое сообщение, как в Telegram).
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        let path = Self.path(notification.request.content.userInfo["url"] as? String)
+        let showing = await MainActor.run { () -> Bool in
+            Task { await AppState.shared.refreshMe() }
+            return path.map { Nav.shared.isShowing(path: $0) } ?? false
+        }
+        return showing ? [] : [.banner, .list, .sound, .badge]
     }
 
-    // Нажали на уведомление — открываем экран из поля "url" (полный адрес или путь: "/messages/42").
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
-                                            withCompletionHandler completionHandler: @escaping () -> Void) {
-        if let link = response.notification.request.content.userInfo["url"] as? String, !link.isEmpty {
-            if let url = URL(string: link), url.scheme != nil { Router.shared.open(url) } else { Router.shared.open(path: link) }
-        }
-        completionHandler()
+    // Нажали на уведомление (и когда приложение было закрыто) — открываем экран из поля "url" (полный адрес или путь: "/messages/42").
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard let path = Self.path(response.notification.request.content.userInfo["url"] as? String) else { return }
+        await MainActor.run { Nav.shared.openExternal(path: path) }
+    }
+
+    /// Адрес из уведомления → путь сайта: «https://torgana.ru/l/5» и «/l/5» — одно и то же.
+    nonisolated static func path(_ link: String?) -> String? {
+        guard let link, !link.isEmpty else { return nil }
+        if let url = URL(string: link), url.scheme != nil { return Router.path(of: url, base: Router.shared.baseURL) }
+        return link.hasPrefix("/") ? link : "/" + link
+    }
+
+    /// Открыли чат — его уведомления из Центра уведомлений убрать (прочитано).
+    nonisolated static func clearDelivered(path: String) async {
+        let center = UNUserNotificationCenter.current()
+        let ids = await center.deliveredNotifications()
+            .filter { Self.path($0.request.content.userInfo["url"] as? String) == path }
+            .map(\.request.identifier)
+        if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
     }
 }

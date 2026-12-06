@@ -121,7 +121,7 @@ struct AuthButtons: View {
     /// Вошли: сессия — страницам сайта и в Связку ключей, профиль — родным экранам.
     @MainActor
     static func signedIn() async {
-        Haptics.play("success")
+        Haptic.success()
         await CookieSync.shared.adoptNative()
         await AppState.shared.refreshMe()
     }

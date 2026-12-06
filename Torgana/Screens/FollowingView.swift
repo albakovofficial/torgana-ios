@@ -21,7 +21,7 @@ struct FollowingView: View {
                         sellers(d.sellers)
                         Text("Свежее у продавцов").font(.on(20, .heavy)).foregroundStyle(T.text).padding(.top, 10)
                         if d.items.isEmpty {
-                            EmptyState(title: "Пока нет объявлений", text: "Как только продавцы что-то опубликуют, объявления появятся здесь.")
+                            EmptyState(icon: "square.grid.2x2", title: "Пока нет объявлений", text: "Как только продавцы что-то опубликуют, объявления появятся здесь.")
                         } else {
                             ListingGrid(items: d.items)
                         }
@@ -29,7 +29,8 @@ struct FollowingView: View {
                 } else if let error {
                     LoadFailed(error: error) { await load() }
                 } else {
-                    LoadingView()
+                    SkeletonRows(count: 2, image: 44)
+                    SkeletonGrid(count: 4).padding(.top, 10)
                 }
             }
             .padding(.horizontal, 20)

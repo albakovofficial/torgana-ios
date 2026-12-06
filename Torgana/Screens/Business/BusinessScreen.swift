@@ -57,6 +57,9 @@ final class BizStore: ObservableObject {
     }
 
     var open: Bool { hub?.plan != nil || hub?.shop.official == true }
+
+    /// Другой аккаунт — данные прошлого не показывать.
+    func reset() { hub = nil; error = nil }
 }
 
 struct BusinessScreen: View {

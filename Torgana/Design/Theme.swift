@@ -40,6 +40,7 @@ enum T {
     static let danger = Color.dyn(0xB42318, 0xFF8D7E)
     static let dangerSoft = Color.dyn(0xFDECEA, 0x3A1E1E)
     static let warnSoft = Color.dyn(0xFFF6E5, 0x33290F)
+    static let warn = Color.dyn(0xB25E09, 0xF2B25C)       // «подождите»: нет сети, проверка
     static let good = Color.dyn(0x1F8A4C, 0x4CC07E)
     static let goodSoft = Color.dyn(0xE6F5EC, 0x142A1E)
     static let msgOut = Color.dyn(0xE4EAFC, 0x24315A)
@@ -136,15 +137,25 @@ extension View {
 }
 
 enum Fmt {
-    /// «45 000»: разряды через неразрывный пробел. Форматтер — на вызов: общий нельзя делить между потоками.
-    static func number(_ n: Int) -> String {
+    // Форматтеры создаются один раз: создание дорогое, а цены и даты рисуются в каждой карточке и каждом пузыре.
+    // NumberFormatter и DateFormatter потокобезопасны (Sendable), настройки после создания не меняются.
+    private static let numbers: NumberFormatter = {
         let f = NumberFormatter()
         f.numberStyle = .decimal
         f.groupingSeparator = "\u{00A0}"
         f.maximumFractionDigits = 0
         f.locale = Locale(identifier: "ru_RU")
-        return f.string(from: NSNumber(value: n)) ?? String(n)
-    }
+        return f
+    }()
+    static let ruDates: [String: DateFormatter] = Dictionary(uniqueKeysWithValues: ["d MMMM", "d MMMM yyyy", "d MMM", "HH:mm"].map { p in
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "ru_RU")
+        f.dateFormat = p
+        return (p, f)
+    })
+
+    /// «45 000»: разряды через неразрывный пробел.
+    static func number(_ n: Int) -> String { numbers.string(from: NSNumber(value: n)) ?? String(n) }
 
     /// «45 000 ₽», «35 000 ₽ / мес», «Цена не указана»
     static func price(_ value: Int?, unit: String? = nil) -> String {
@@ -162,20 +173,15 @@ enum Fmt {
         let cal = Calendar.current
         if cal.isDateInToday(d) { return "сегодня" }
         if cal.isDateInYesterday(d) { return "вчера" }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "ru_RU")
-        f.dateFormat = cal.component(.year, from: d) == cal.component(.year, from: Date()) ? "d MMMM" : "d MMMM yyyy"
-        return f.string(from: d)
+        let p = cal.component(.year, from: d) == cal.component(.year, from: Date()) ? "d MMMM" : "d MMMM yyyy"
+        return ruDates[p]?.string(from: d) ?? ""
     }
 
     /// «сегодня в 15:17»
     static func dayTime(_ ms: Double?) -> String {
         guard let ms else { return "" }
         let d = Date(timeIntervalSince1970: ms / 1000)
-        let t = DateFormatter()
-        t.locale = Locale(identifier: "ru_RU")
-        t.dateFormat = "HH:mm"
-        return "\(day(ms)) в \(t.string(from: d))"
+        return "\(day(ms)) в \(ruDates["HH:mm"]?.string(from: d) ?? "")"
     }
 
     /// Склонение: plural(5, "объявление", "объявления", "объявлений")

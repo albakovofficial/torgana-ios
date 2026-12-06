@@ -51,7 +51,7 @@ struct TextAskSheet: View {
             Button {
                 busy = true
                 Task {
-                    do { try await send(trimmed); Haptics.play("success"); dismiss() }
+                    do { try await send(trimmed); Haptic.success(); dismiss() }
                     catch { if !error.isCancellation { self.error = error.userMessage() } }
                     busy = false
                 }

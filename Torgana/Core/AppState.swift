@@ -109,9 +109,9 @@ final class AppState: ObservableObject {
         // Ответ применяется, только если он последний и пришёл для той же сессии: иначе опрос, ушедший до входа, выхода
         // или переключения аккаунта, вернул бы прежнего человека (или стёр бы только что полученный вход).
         meAsk += 1
-        let ask = meAsk, sid = CookieSync.shared.current?.value
+        let n = meAsk, sid = CookieSync.shared.current?.value
         guard let r: MeResponse = try? await API.shared.get("/api/me") else { return }   // нет сети — профиль не трогаем
-        guard ask == meAsk, sid == CookieSync.shared.current?.value else { return }
+        guard n == meAsk, sid == CookieSync.shared.current?.value else { return }
         lastMe = Date()
         var lost: Int?
         if r.user == nil && CookieSync.shared.hasSession {

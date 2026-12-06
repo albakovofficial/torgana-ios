@@ -190,7 +190,7 @@ final class EditorModel: ObservableObject {
         Task { await upload(photos[i]) }
     }
 
-    func retryFailed() { photos.filter(\.failed).forEach(retry) }
+    func retryFailed() { for p in photos where p.failed { retry(p) } }
 
     func makeCover(_ p: EditorPhoto) {
         guard let i = photos.firstIndex(of: p) else { return }

@@ -69,6 +69,7 @@ struct BusinessScreen: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 PageCover(title: section.title, icon: section.icon, tone: section.tone).padding(.bottom, 16)
@@ -87,9 +88,17 @@ struct BusinessScreen: View {
                 } else { LoadingView() }
             }
             .padding(.horizontal, 20)
-            TabBarSpace()
+            TabBarSpace().id("biz-bottom")
         }
         .scrollDismissesKeyboard(.interactively)
+        #if DEBUG
+        .task {   // снимок «/profile/business#bottom» — низ раздела (тарифы)
+            guard UserDefaults.standard.bool(forKey: "bottom") else { return }
+            try? await Task.sleep(for: .seconds(3))
+            proxy.scrollTo("biz-bottom", anchor: .bottom)
+        }
+        #endif
+        }
         .refreshable { await store.load() }
         .task { await store.load() }
         // Вернулись в приложение — тариф могли подключить или продлить на сайте: статус сразу, без «потянуть вниз».

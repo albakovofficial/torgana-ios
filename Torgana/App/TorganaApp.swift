@@ -57,7 +57,7 @@ final class Router: Sendable {
     }
 
     func open(path: String) {
-        Task { @MainActor in Nav.shared.open(path: path) }
+        Task { @MainActor in Nav.shared.openExternal(path: path) }
     }
 
     func isInternal(_ url: URL) -> Bool {

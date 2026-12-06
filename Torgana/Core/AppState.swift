@@ -9,6 +9,9 @@ final class AppState: ObservableObject {
     @Published var me: Me?
     /// Сервер уже ответил, кто вошёл: до этого вкладки гостя не закрываем (ссылка при запуске открывается раньше профиля).
     @Published var meKnown = false
+    /// Чей сейчас вход — по нему экраны собираются заново (MainView .id). При запуске — аккаунт сохранённой сессии,
+    /// чтобы ответ /api/me с тем же человеком не пересобирал уже открытые экраны.
+    @Published private(set) var session: Int? = Accounts.shared.owner(sid: CookieSync.shared.savedSid)
     @Published var config: AppConfig?
     @Published var unread = 0
     @Published var notices = 0
@@ -37,6 +40,8 @@ final class AppState: ObservableObject {
     struct Toast: Equatable { let text: String; let bad: Bool; let id = UUID() }
 
     private var started = false
+    private var meAsk = 0                  // номер последнего запроса /api/me
+    private var lastMe = Date.distantPast  // когда профиль и счётчики последний раз пришли
 
     func start() {
         guard !started else { return }
@@ -67,6 +72,10 @@ final class AppState: ObservableObject {
                     if r == "/ask" { ask = Tab.profile.loginAsk } else { loginFull = r == "/login" ? .login : .register }
                 }
             } else { Nav.shared.open(path: r) }
+            // Снимок с клавиатурой: курсор — в поле открытого экрана, когда он загрузится.
+            if UserDefaults.standard.bool(forKey: "kb") {
+                Task { try? await Task.sleep(for: .seconds(5)); ScreenshotAids.focusField() }
+            }
         }
         #endif
         Task {
@@ -83,12 +92,29 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Вернулись в приложение или вернулась сеть: счётчики, значок и «кто вошёл» — сразу, а не через полминуты.
+    /// Справочники, не загрузившиеся при запуске без сети, — тоже.
+    func resume() async {
+        if config == nil { await loadConfig() }
+        guard Date().timeIntervalSince(lastMe) > 3 else { return }
+        await refreshMe()
+        if !Accounts.shared.others.isEmpty { await Accounts.shared.refreshUnread() }
+    }
+
     func loadConfig() async {
         if let c: AppConfig = try? await API.shared.get("/api/config") { config = c }
     }
 
     func refreshMe() async {
+        // Ответ применяется, только если он последний и сессию за это время не сменили: иначе опрос, ушедший до выхода
+        // или переключения аккаунта, вернул бы прежнего человека. «Никто не вошёл» на запрос без сессии, когда сессия
+        // уже появилась (вход прямо сейчас), — тоже устарел: иначе он стёр бы только что полученный вход.
+        meAsk += 1
+        let n = meAsk, epoch = CookieSync.shared.epoch, hadSession = CookieSync.shared.hasSession
         guard let r: MeResponse = try? await API.shared.get("/api/me") else { return }   // нет сети — профиль не трогаем
+        guard n == meAsk, epoch == CookieSync.shared.epoch else { return }
+        if r.user == nil && !hadSession && CookieSync.shared.hasSession { return }
+        lastMe = Date()
         var lost: Int?
         if r.user == nil && CookieSync.shared.hasSession {
             // Сервер не узнал сессию (вышли на сайте, удалили профиль навсегда или временно, истёк срок) — только тогда
@@ -103,6 +129,7 @@ final class AppState: ObservableObject {
         // (сердечки в каждой карточке ленты, шапка, нижнее меню).
         if me != r.user { me = r.user }
         if !meKnown { meKnown = true }
+        if session != r.user?.id { endSession(); session = r.user?.id }
         if let u = r.user { Accounts.shared.remember(u) }
         // вышли — с главной, гостем (кроме «Добавить аккаунт»: окно входа открывается поверх текущего экрана)
         if changed && r.user == nil && Accounts.shared.addingFrom == nil { Nav.shared.reset() }
@@ -113,6 +140,12 @@ final class AppState: ObservableObject {
         if freshFollow != r.fresh?.follow ?? 0 { freshFollow = r.fresh?.follow ?? 0 }
         Badge.set(unread + notices)
         if let lost { await Accounts.shared.lost(lost) }   // есть другие сохранённые аккаунты — сразу в следующий
+    }
+
+    /// Сменился человек (вход, выход, другой аккаунт): забыть всё, что было его, — общие хранилища и метки избранного.
+    private func endSession() {
+        favs = [:]
+        BizStore.shared.reset()
     }
 
     func show(_ text: String, bad: Bool = false) {
@@ -207,6 +240,7 @@ final class AppState: ObservableObject {
     /// Есть другие сохранённые аккаунты — сразу в следующий.
     func logout() async {
         let id = me?.id
+        if let id { ChatDrafts.forget(user: id) }
         await PushManager.shared.forget()
         _ = try? await API.shared.post("/api/auth/logout")
         favs = [:]
@@ -219,8 +253,16 @@ final class AppState: ObservableObject {
 }
 
 // Число на значке приложения: непрочитанные сообщения и уведомления (из профиля и от страниц сайта).
+// Push приносит своё число от сервера; приложение ставит его заново при каждом ответе /api/me — только если оно другое.
+@MainActor
 enum Badge {
+    private static var last: Int?
     static func set(_ n: Int) {
-        Task { try? await UNUserNotificationCenter.current().setBadgeCount(max(0, n)) }
+        let n = max(0, n)
+        guard n != last else { return }
+        last = n
+        Task { try? await UNUserNotificationCenter.current().setBadgeCount(n) }
     }
+    /// Push мог поменять число, пока приложение было в фоне, — при возврате поставить своё ещё раз.
+    static func invalidate() { last = nil }
 }

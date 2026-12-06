@@ -20,6 +20,10 @@ on:
         description: 'Снимать только эти экраны (адреса через пробел, например «/profile/following /page/help»); пусто — все'
         type: string
         default: ''
+      device:
+        description: 'iPhone для снимков: часть названия («SE», «Pro Max», «16e»); пусто — обычный Pro'
+        type: string
+        default: ''
       runner:
         description: 'Mac на GitHub (если macos-26 долго нет — попробуйте macos-15 или macos-15-intel, там тоже есть Xcode 26)'
         type: choice
@@ -54,8 +58,26 @@ jobs:
           xcodegen generate
 
       - name: Симулятор iPhone
+        env:
+          DEVICE: ${{ inputs.device }}
         run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; a=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]; c=[x for x in a if 'Pro' in x['name'] and 'Max' not in x['name']] or a; print(c[-1]['udid'])")
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys,os
+          want=os.environ.get('DEVICE','').strip()
+          d=json.load(sys.stdin)['devices']
+          a=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]
+          if want:
+              c=[x for x in a if want.lower() in x['name'].lower()]
+          else:
+              c=[x for x in a if 'Pro' in x['name'] and 'Max' not in x['name']] or a
+          print(c[-1]['udid'] if c else '')")
+          if [ -z "$UDID" ] && [ -n "$DEVICE" ]; then
+            # нужного iPhone среди готовых нет — создать из типа устройства на самой новой iOS
+            TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys,os; w=os.environ['DEVICE'].lower(); t=[x for x in json.load(sys.stdin)['devicetypes'] if x['name'].startswith('iPhone') and w in x['name'].lower()]; print(t[-1]['identifier'] if t else '')")
+            RT=$(xcrun simctl list runtimes available -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS']; print(r[-1]['identifier'])")
+            [ -n "$TYPE" ] || { echo "::error::Нет iPhone «$DEVICE» среди типов устройств"; exit 1; }
+            UDID=$(xcrun simctl create "Shots $DEVICE" "$TYPE" "$RT")
+          fi
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl list devices | grep "$UDID"
 
@@ -89,6 +111,8 @@ jobs:
           grep -q "TEST SUCCEEDED" test.log
 
       - name: Снимки экранов (светлая и тёмная тема)
+        env:
+          MIN_SHOT: ${{ contains(inputs.device, 'SE') && '60000' || '150000' }}   # у SE экран меньше — и снимок легче
         run: |
           APP=$(ls -d build/Build/Products/Debug-iphonesimulator/*.app | head -1)
           node ci/demo-server.js >> demo.log 2>&1 &
@@ -115,7 +139,9 @@ jobs:
                 case "$r" in
                   *"#attach") route="${r%#attach}"; extra="-attach YES" ;;
                   *"#bottom") route="${r%#bottom}"; extra="-bottom YES" ;;
-                  *"#slow") route="${r%#slow}"; extra="-slow YES" ;;   # скелетоны: данные экрана задерживаются   # объявление — у блока продавца, профиль — у своих объявлений
+                  *"#slow") route="${r%#slow}"; extra="-slow YES" ;;
+                  *"#kb") route="${r%#kb}"; extra="-kb YES" ;;              # с клавиатурой: курсор в поле экрана
+                  *"#offline") route="${r%#offline}"; extra="-offline YES" ;;  # без сети: полоса «Нет интернета», экраны «Нет связи»   # скелетоны: данные экрана задерживаются   # объявление — у блока продавца, профиль — у своих объявлений
                   "/new#step"*) route="/new"; extra="-step ${r##*#step}" ;;
                 esac
                 # ждём, пока экран сходит за данными и запросы к демо-серверу затихнут: иначе на медленном симуляторе снимаются крутилка и «Пока пусто»
@@ -129,7 +155,7 @@ jobs:
                 sleep 2
                 for k in 1 2 3; do
                   xcrun simctl io "$UDID" screenshot "$f" > /dev/null
-                  [ "$(stat -f%z "$f")" -gt 150000 ] && break 2
+                  [ "$(stat -f%z "$f")" -gt "$MIN_SHOT" ] && break 2
                   sleep 6
                 done
                 echo "пустой экран: $mode $r (попытка $try)"

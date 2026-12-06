@@ -40,6 +40,7 @@ enum T {
     static let danger = Color.dyn(0xB42318, 0xFF8D7E)
     static let dangerSoft = Color.dyn(0xFDECEA, 0x3A1E1E)
     static let warnSoft = Color.dyn(0xFFF6E5, 0x33290F)
+    static let warn = Color.dyn(0xB25E09, 0xF2B25C)       // «подождите»: нет сети, проверка
     static let good = Color.dyn(0x1F8A4C, 0x4CC07E)
     static let goodSoft = Color.dyn(0xE6F5EC, 0x142A1E)
     static let msgOut = Color.dyn(0xE4EAFC, 0x24315A)

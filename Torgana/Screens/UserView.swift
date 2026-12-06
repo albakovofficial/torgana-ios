@@ -56,7 +56,7 @@ struct UserView: View {
             #if DEBUG
             .task {   // снимок «/u/4#bottom» — витрина магазина
                 guard UserDefaults.standard.bool(forKey: "bottom") else { return }
-                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                try? await Task.sleep(nanoseconds: 3_000_000_000)   // медленный симулятор CI: дождаться данных
                 proxy.scrollTo("tabs", anchor: .top)
             }
             #endif
@@ -139,20 +139,22 @@ struct UserView: View {
         }
     }
 
-    // «Вы заблокировали …» — с кнопкой «Разблокировать» (.pub-blocked).
+    // «Вы заблокировали …» — с кнопкой «Разблокировать» (.pub-blocked); кнопка — под текстом.
     private func blocked(_ u: PublicUser) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "nosign").font(.system(size: 16, weight: .semibold)).foregroundStyle(T.danger)
-                .frame(width: 36, height: 36).background(Circle().fill(T.card))
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Вы заблокировали \(u.name)").font(.on(14.5, .bold)).foregroundStyle(T.text)
-                Text("Он не может писать вам, его объявлений нет в вашей ленте и поиске.").font(.on(13)).foregroundStyle(T.text2)
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "nosign").font(.system(size: 16, weight: .semibold)).foregroundStyle(T.danger)
+                    .frame(width: 36, height: 36).background(Circle().fill(T.card))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Вы заблокировали \(u.name)").font(.on(14.5, .bold)).foregroundStyle(T.text)
+                    Text("Он не может писать вам, его объявлений нет в вашей ленте и поиске.").font(.on(13)).foregroundStyle(T.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
             Button("Разблокировать") { confirmBlock = true }
-                .font(.on(13.5, .semibold)).foregroundStyle(T.text)
-                .padding(.horizontal, 12).frame(height: 34).background(Capsule().fill(T.card))
+                .font(.on(14, .semibold)).foregroundStyle(T.text)
+                .padding(.horizontal, 16).frame(height: 36).background(Capsule().fill(T.card))
                 .buttonStyle(.plain)
         }
         .padding(14)

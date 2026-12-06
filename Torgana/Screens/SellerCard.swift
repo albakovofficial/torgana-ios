@@ -34,7 +34,9 @@ struct SellerCard<Actions: View>: View {
                 .frame(height: 100).frame(maxWidth: .infinity).clipped()
             }
             VStack(alignment: .leading, spacing: 0) {
-                Button { if own { nav.push(.settings(.profile)) } } label: {
+                // Свои фото и имя — кнопки (фото — в настройки профиля, имя — шторка «Аккаунты»); у чужого профиля — просто
+                // фото и имя (выключенная кнопка была бы бледной).
+                OwnTap(own: own, action: { nav.push(.settings(.profile)) }) {
                     Avatar(name: u.name, url: u.avatar, size: 84)
                         .overlay(Circle().strokeBorder(T.card, lineWidth: 4))
                         .overlay(alignment: .bottomTrailing) {
@@ -45,22 +47,17 @@ struct SellerCard<Actions: View>: View {
                         }
                         .shadow(color: Color(hex: 0x161A2B).opacity(0.15), radius: 10, y: 6)
                 }
-                .buttonStyle(.plain)
-                .disabled(!own)
                 .accessibilityLabel(own ? "Сменить фото профиля" : u.name)
                 .padding(.top, shop != nil ? -42 : 18)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .topTrailing) { if shop == nil { corner(dark: false).padding(.top, 16) } }
-                // Своё имя — кнопка: шторка «Аккаунты» (переключить или добавить).
-                Button { app.accountsOpen = true } label: {
+                OwnTap(own: own, action: { app.accountsOpen = true }) {
                     HStack(spacing: 6) {
                         Text(shop?.name ?? u.name).font(.on(22, .heavy)).foregroundStyle(T.text)
                         if u.badges?.official == true || u.badges?.shop == true { Verified(size: 22) }
                         if own { Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(T.muted) }
                     }
                 }
-                .buttonStyle(.plain)
-                .disabled(!own)
                 .accessibilityHint(own ? "Переключить аккаунт" : "")
                 .padding(.top, 10)
                 if !sub.isEmpty { Text(sub).font(.on(13.5)).foregroundStyle(T.muted).padding(.top, 3).fixedSize(horizontal: false, vertical: true) }
@@ -110,10 +107,6 @@ struct SellerCard<Actions: View>: View {
                 }
                 .padding(.top, 14)
                 actions().padding(.top, 14)
-                if u.block == "me" {
-                    Label("Вы заблокировали продавца — он не может вам писать", systemImage: "hand.raised.fill")
-                        .font(.on(13.5, .semibold)).foregroundStyle(T.danger).padding(.top, 12)
-                }
             }
             .padding(.horizontal, 16).padding(.bottom, 16)
         }
@@ -142,6 +135,16 @@ struct SellerCard<Actions: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12).padding(.vertical, 9)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+    }
+}
+
+/// Своё — кнопка, чужое — просто содержимое (без бледности выключенной кнопки).
+private struct OwnTap<Label: View>: View {
+    let own: Bool
+    let action: () -> Void
+    @ViewBuilder let label: () -> Label
+    var body: some View {
+        if own { Button(action: action, label: label).buttonStyle(.plain) } else { label() }
     }
 }
 

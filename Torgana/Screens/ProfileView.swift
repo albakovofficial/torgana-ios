@@ -38,7 +38,7 @@ struct ProfileView: View {
             #if DEBUG
             .task {   // снимок «/profile?status=…#bottom» — сразу к своим объявлениям
                 guard UserDefaults.standard.bool(forKey: "bottom") else { return }
-                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                try? await Task.sleep(nanoseconds: 3_000_000_000)   // медленный симулятор CI: дождаться данных
                 proxy.scrollTo("tabs", anchor: .top)
             }
             #endif

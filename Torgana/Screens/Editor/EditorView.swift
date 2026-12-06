@@ -12,6 +12,7 @@ struct EditorView: View {
     @EnvironmentObject private var nav: Nav
     @Environment(\.dismiss) private var dismiss
     @StateObject private var m: EditorModel
+    @ObservedObject private var net = Connectivity.shared
     @State private var picked: [PhotosPickerItem] = []
     @State private var gridW: CGFloat = 0
     @State private var cityPicker = false
@@ -38,6 +39,10 @@ struct EditorView: View {
         .onAppear { syncDock() }
         .onChange(of: m.done) { _, _ in syncDock() }
         .onChange(of: app.me?.id) { _, _ in syncDock() }
+        // Заполненное — сразу в черновик (новое объявление): выгрузка приложения ничего не теряет.
+        .onChange(of: m.draft) { _, d in if editId == nil && m.loaded && m.done == nil { EditorDrafts.save(d) } }
+        // Сеть вернулась — догрузить фото и отправить, если отправку оборвало.
+        .onChange(of: net.restored) { _, _ in m.networkBack() }
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }
             picked = []
@@ -94,16 +99,18 @@ struct EditorView: View {
                     .padding(.top, 20)
                 }
                 .padding(.horizontal, 20)
-                Color.clear.frame(height: 110)
+                Color.clear.frame(height: 24)
             }
             .scrollDismissesKeyboard(.interactively)
+            // Панель «Далее» — частью безопасной зоны: прокрутка знает о ней и не прячет под ней поле, в котором печатают
+            // (над клавиатурой панель поднимается вместе с ней).
+            .safeAreaInset(edge: .bottom, spacing: 0) { dock }
             .onChange(of: m.step) { _, _ in
                 let to = m.jump ?? "top"
                 m.jump = nil
                 Task { @MainActor in try? await Task.sleep(for: .milliseconds(60)); withAnimation { proxy.scrollTo(to, anchor: .top) } }
             }
         }
-        .overlay(alignment: .bottom) { dock }
     }
 
     private var stepsBar: some View {

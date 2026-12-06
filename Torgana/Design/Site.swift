@@ -32,10 +32,10 @@ struct SiteHeader: View {
     var body: some View {
         HStack(spacing: 0) {
             Button { nav.open(path: "/") } label: {
-                HStack(spacing: 10) {
-                    Image("Logo").resizable().frame(width: 36, height: 36).clipShape(Circle())
-                    Text("торгана").font(.on(20, .bold)).foregroundStyle(T.text)
-                }
+                // Логотип одним словом — знак на месте первой «т» (Design/Brand.swift).
+                BrandWordmark(size: 25)
+                    .frame(height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Торгана, на главную")
@@ -50,6 +50,7 @@ struct SiteHeader: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Уведомления")
+                .accessibilityValue(app.notices > 0 ? "\(app.notices) новых" : "")
                 .padding(.trailing, 8)
             }
             Button { app.menuOpen = true } label: {
@@ -72,6 +73,8 @@ struct SiteHeader: View {
         }
         .padding(.horizontal, 20)
         .frame(height: 64)
+        // Шапка — панель фиксированной высоты, как панели iOS: крупный шрифт в ней ограничен (экраны под ней — нет).
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .background(T.glass.opacity(0.92).background(.ultraThinMaterial).ignoresSafeArea(edges: .top))
     }
 }

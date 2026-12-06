@@ -70,8 +70,10 @@ struct RemoteImage: View {
     @State private var image: UIImage?
     @State private var loaded: URL?     // чья это картинка: адрес сменился — старую не показываем
     @State private var px = 0
+    @ObservedObject private var net = Connectivity.shared
 
-    private struct Want: Hashable { let url: URL?; let px: Int }
+    /// Что грузить; retry — не загрузилась без сети: когда сеть вернётся, загрузить снова.
+    private struct Want: Hashable { let url: URL?; let px: Int; var retry = 0 }
 
     var body: some View {
         let s = scale
@@ -88,7 +90,7 @@ struct RemoteImage: View {
             }
         }
         .onGeometryChange(for: Int.self) { g in Self.bucket(max(g.size.width, g.size.height) * s) } action: { px = $0 }
-        .task(id: Want(url: url, px: want)) {
+        .task(id: Want(url: url, px: want, retry: shown == nil ? net.restored : 0)) {
             guard let url else { image = nil; loaded = nil; return }
             guard want > 0 else { return }
             if let c = ImageCache.shared.cached(url, px: want) { image = c; loaded = url; return }
@@ -285,16 +287,21 @@ struct ListingGrid: View {
     let items: [ListingCard]
     var seller = true
     var onAppearLast: (() -> Void)? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // Самый крупный шрифт — одна карточка в ряд: в две колонки цена и название не помещались бы.
+        let cols = typeSize.isAccessibilitySize ? 1 : 2
         LazyVStack(spacing: 26) {
-            ForEach(Array(stride(from: 0, to: items.count, by: 2)), id: \.self) { i in
+            ForEach(Array(stride(from: 0, to: items.count, by: cols)), id: \.self) { i in
                 HStack(alignment: .top, spacing: 12) {
                     cell(items[i])
-                    if i + 1 < items.count { cell(items[i + 1]) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                    if cols == 2 {
+                        if i + 1 < items.count { cell(items[i + 1]) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .onAppear { if i + 2 >= items.count { onAppearLast?() } }
+                .onAppear { if i + cols >= items.count { onAppearLast?() } }
             }
         }
     }
@@ -365,15 +372,20 @@ struct LoadFailed: View {
     var title = "Не загрузилось"
     let error: String
     var retry: (() async -> Void)? = nil
+    @ObservedObject private var net = Connectivity.shared
 
     private var icon: String { error == APIError.offline.message ? "wifi.slash" : "exclamationmark.triangle" }
 
     var body: some View {
-        if let retry {
-            EmptyState(icon: icon, title: title, text: error, button: "Повторить") { Haptic.tap(); Task { await retry() } }
-        } else {
-            EmptyState(icon: icon, title: title, text: error)
+        Group {
+            if let retry {
+                EmptyState(icon: icon, title: title, text: error, button: "Повторить") { Haptic.tap(); Task { await retry() } }
+            } else {
+                EmptyState(icon: icon, title: title, text: error)
+            }
         }
+        // Сеть вернулась — повторить самим, без нажатия.
+        .onChange(of: net.restored) { _, _ in if let retry { Task { await retry() } } }
     }
 }
 

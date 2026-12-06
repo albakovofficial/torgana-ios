@@ -9,7 +9,9 @@ final class ChatModel: ObservableObject {
     @Published private(set) var data: ChatData?
     @Published private(set) var messages: [Message] = []
     /// Свои сообщения, которые ещё летят или не отправились, — в ленте сразу, в конце (как в Telegram).
-    @Published private(set) var outbox: [Message] = []
+    @Published private(set) var outbox: [Message] = [] {
+        didSet { if outbox != oldValue { ChatDrafts.update(kind) { $0.outbox = outbox } } }
+    }
     @Published private(set) var offers: [Offer] = []
     @Published private(set) var deal: DealState?
     @Published private(set) var readUpTo = 0
@@ -25,14 +27,38 @@ final class ChatModel: ObservableObject {
     private var editsSince: Double = 0                 // время сервера прошлого опроса — правки после него
     private var lastTypingPing = Date.distantPast
     private var localID = 0
+    private var seenReported = false                   // счётчики непрочитанного обновлены после открытия
+    /// Чья это переписка: после переключения аккаунта ничего не отправлять и не запрашивать от имени другого.
+    private let owner = AppState.shared.session
+    /// Текст, набранный в прошлый раз (приложение выгружалось), — полю ввода один раз.
+    private var restoredText: String?
 
-    init(kind: ChatView.Kind) { self.kind = kind }
+    init(kind: ChatView.Kind) {
+        self.kind = kind
+        // Неотправленное в прошлый раз — снова в очередь: уйдёт после первого опроса (если сервер его уже принял — опрос это покажет).
+        let draft = ChatDrafts.load(kind)
+        restoredText = draft.text.isEmpty ? nil : draft.text
+        localID = draft.outbox.map(\.id).min().map { min($0, 0) } ?? 0
+        outbox = draft.outbox.map { var m = $0; if m.sendState != .failed { m.sendState = .waiting }; return m }
+    }
+
+    /// Набранный в прошлый раз текст — один раз, при открытии.
+    func takeDraft() -> String? { defer { restoredText = nil }; return restoredText }
+
+    /// Поле ввода изменилось — запомнить (правка своего сообщения — не черновик).
+    func saveDraft(_ text: String) {
+        guard editing == nil else { return }
+        ChatDrafts.update(kind) { $0.text = text }
+    }
+
+    private var mine: Bool { AppState.shared.session == owner }
 
     var convId: Int? { if case .conv(let id) = kind { return id } else { return nil } }
 
     // MARK: опрос
 
     func poll() async {
+        guard mine else { return }
         let after = messages.last?.id ?? 0
         do {
             switch kind {
@@ -53,6 +79,10 @@ final class ChatModel: ObservableObject {
                 merge(r.messages)
             }
             error = nil
+            // Прочитали — число на вкладке «Сообщения» и на значке приложения сразу, а не через полминуты.
+            if !seenReported, convId != nil { seenReported = true; Task { await AppState.shared.refreshMe() } }
+            // Опрос прошёл — связь есть: ждавшее сети уходит (уже принятое сервером опрос убрал из очереди выше).
+            flushWaiting()
         } catch {
             if messages.isEmpty { self.error = error.userMessage() }
         }
@@ -82,6 +112,22 @@ final class ChatModel: ObservableObject {
         let fresh = new.filter { !known.contains($0.id) }
         guard !fresh.isEmpty else { return }
         messages = (messages + fresh).sorted { $0.id < $1.id }
+        let left = Self.settle(outbox, arrived: fresh)
+        if left.count != outbox.count { outbox = left }
+    }
+
+    /// Своё сообщение уже на сервере (ответ на отправку потерялся при обрыве связи или опрос пришёл раньше ответа) —
+    /// его копия из очереди убирается: ни дубля в ленте, ни повторной отправки. Пара — тот же текст, тот же ответ на,
+    /// время в пределах 15 минут; каждое пришедшее закрывает одну, самую раннюю копию.
+    nonisolated static func settle(_ outbox: [Message], arrived: [Message]) -> [Message] {
+        var left = outbox
+        for m in arrived where m.mine {
+            if let i = left.firstIndex(where: { $0.body == m.body && $0.reply?.id == m.reply?.id
+                && abs(($0.createdAt ?? 0) - (m.createdAt ?? 0)) < 15 * 60_000 }) {
+                left.remove(at: i)
+            }
+        }
+        return left
     }
 
     // MARK: текст
@@ -99,6 +145,7 @@ final class ChatModel: ObservableObject {
         Haptic.tap()
         let replyID = replyTo?.id
         replyTo = nil
+        ChatDrafts.update(kind) { $0.text = "" }
         Task { await deliver(m, replyID: replyID) }
         return true
     }
@@ -111,12 +158,24 @@ final class ChatModel: ObservableObject {
         Task { await deliver(outbox[i], replyID: m.reply?.id) }
     }
 
+    /// Связь есть — отправить всё, что ждало сети, по порядку.
+    func flushWaiting() {
+        let ready = outbox.filter { $0.sendState == .waiting }
+        guard !ready.isEmpty, Connectivity.isOnline else { return }
+        for m in ready {
+            if let i = outbox.firstIndex(where: { $0.id == m.id }) { outbox[i].sendState = .sending }
+        }
+        Task { for m in ready { await deliver(m, replyID: m.reply?.id) } }
+    }
+
     /// Убрать неотправленное.
     func discard(_ m: Message) {
         withAnimation(.easeOut(duration: 0.2)) { outbox.removeAll { $0.id == m.id } }
     }
 
     private func deliver(_ m: Message, replyID: Int?) async {
+        // Убрали из очереди, пока ждало, или опрос показал, что сервер его уже принял, — не отправлять.
+        guard mine, outbox.contains(where: { $0.id == m.id }) else { return }
         var payload: [String: JSONValue] = ["body": .string(m.body ?? "")]
         if let replyID { payload["replyTo"] = .number(Double(replyID)) }
         do {
@@ -126,8 +185,10 @@ final class ChatModel: ObservableObject {
                 merge([r.message])
             }
         } catch {
-            if let i = outbox.firstIndex(where: { $0.id == m.id }) { outbox[i].sendState = .failed }
-            Haptic.error()
+            guard let i = outbox.firstIndex(where: { $0.id == m.id }) else { return }
+            // Нет сети или оборвалось — часики остаются, уйдёт само (flushWaiting после первого удачного опроса).
+            // Сервер отказал (заблокирован, слишком длинно) — «Не отправлено» с причиной по нажатию.
+            if error.isOffline { outbox[i].sendState = .waiting } else { outbox[i].sendState = .failed; Haptic.error() }
         }
     }
 

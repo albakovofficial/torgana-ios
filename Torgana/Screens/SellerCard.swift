@@ -92,7 +92,7 @@ struct SellerCard<Actions: View>: View {
                             Image(systemName: "lock.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(T.muted)
                             Text("Обложка и витрина — с тарифом «Магазин»").font(.on(13.5)).foregroundStyle(T.text2)
                                 .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-                            Text("Подробнее").font(.on(13.5, .bold)).foregroundStyle(T.accent)
+                            Text("Подробнее").font(.on(13.5, .bold)).foregroundStyle(T.accent).fixedSize()
                         }
                         .padding(.horizontal, 14).padding(.vertical, 11)
                         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.surface))
@@ -130,7 +130,7 @@ struct SellerCard<Actions: View>: View {
     private func num(_ n: Int, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("\(n)").font(.on(18, .heavy)).foregroundStyle(T.text)
-            Text(label).font(.on(12)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.8)
+            Text(label).font(.on(12)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12).padding(.vertical, 9)

@@ -39,6 +39,7 @@ struct HelpHubView: View {
                         TextField("Найти ответ", text: $q).font(.on(16)).submitLabel(.search)
                         if !q.isEmpty {
                             Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(.plain)
+                                .accessibilityLabel("Очистить поиск")
                         }
                     }
                     .padding(.horizontal, 16).frame(height: 52)

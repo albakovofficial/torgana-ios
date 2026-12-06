@@ -43,6 +43,7 @@ struct MessagesView: View {
             TextField("Поиск по перепискам", text: $query).font(.on(16)).submitLabel(.search).autocorrectionDisabled()
             if !query.isEmpty {
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(.plain)
+                    .accessibilityLabel("Очистить поиск")
             }
         }
         .padding(.horizontal, 14).frame(height: 44)
@@ -194,8 +195,13 @@ struct ConvRow: View {
                     }
                 }
                 HStack(spacing: 6) {
-                    if let mine = c.lastMine, mine > 0 { Ticks(read: mine == 2) }
-                    Text(c.lastBody ?? "Нет сообщений").font(.on(15, unread ? .medium : .regular)).foregroundStyle(unread ? T.text : T.muted).lineLimit(1)
+                    // Начали писать и не отправили — «Черновик: …», как в Telegram (текст хранится на этом iPhone).
+                    if let draft = ChatDrafts.text(conv: c.id) {
+                        (Text("Черновик: ").foregroundStyle(T.danger) + Text(draft).foregroundStyle(T.muted)).font(.on(15)).lineLimit(1)
+                    } else {
+                        if let mine = c.lastMine, mine > 0 { Ticks(read: mine == 2) }
+                        Text(c.lastBody ?? "Нет сообщений").font(.on(15, unread ? .medium : .regular)).foregroundStyle(unread ? T.text : T.muted).lineLimit(1)
+                    }
                     Spacer(minLength: 6)
                     if let n = c.unread, n > 0 {
                         Text("\(n)").font(.on(12, .bold)).foregroundStyle(.white)

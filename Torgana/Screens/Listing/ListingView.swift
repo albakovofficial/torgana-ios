@@ -132,6 +132,11 @@ struct ListingView: View {
                             .clipped()
                             .contentShape(Rectangle())
                             .onTapGesture { if let draft { draft.edit(.photos) } else { gallery = true } }
+                            // VoiceOver: фото — кнопка «Фото 2 из 5», двойное касание открывает на весь экран.
+                            .accessibilityElement()
+                            .accessibilityLabel("Фото \(i + 1) из \(list.count)")
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityHint(draft == nil ? "Открыть на весь экран" : "Изменить фото")
                             .tag(i)
                         }
                     }
@@ -143,6 +148,7 @@ struct ListingView: View {
                 if list.count > 1 {
                     Text("\(page + 1) из \(list.count)")
                         .font(.on(13, .semibold)).foregroundStyle(T.text).monospacedDigit()
+                        .accessibilityHidden(true)   // номер фото VoiceOver читает у самого фото
                         .contentTransition(.numericText())
                         .animation(.snappy, value: page)
                         .padding(.horizontal, 12).frame(height: 28)

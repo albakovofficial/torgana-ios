@@ -106,12 +106,14 @@ final class AppState: ObservableObject {
     }
 
     func refreshMe() async {
-        // Ответ применяется, только если он последний и пришёл для той же сессии: иначе опрос, ушедший до входа, выхода
-        // или переключения аккаунта, вернул бы прежнего человека (или стёр бы только что полученный вход).
+        // Ответ применяется, только если он последний и сессию за это время не сменили: иначе опрос, ушедший до выхода
+        // или переключения аккаунта, вернул бы прежнего человека. «Никто не вошёл» на запрос без сессии, когда сессия
+        // уже появилась (вход прямо сейчас), — тоже устарел: иначе он стёр бы только что полученный вход.
         meAsk += 1
-        let n = meAsk, sid = CookieSync.shared.current?.value
+        let n = meAsk, epoch = CookieSync.shared.epoch, hadSession = CookieSync.shared.hasSession
         guard let r: MeResponse = try? await API.shared.get("/api/me") else { return }   // нет сети — профиль не трогаем
-        guard n == meAsk, sid == CookieSync.shared.current?.value else { return }
+        guard n == meAsk, epoch == CookieSync.shared.epoch else { return }
+        if r.user == nil && !hadSession && CookieSync.shared.hasSession { return }
         lastMe = Date()
         var lost: Int?
         if r.user == nil && CookieSync.shared.hasSession {

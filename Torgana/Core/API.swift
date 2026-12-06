@@ -196,6 +196,9 @@ final class CookieSync: NSObject, WKHTTPCookieStoreObserver {
     var savedSid: String? { sid?.value ?? SessionVault.load(host: host)?.value }
 
     private var adopting = false   // пока отдаём сессию страницам сайта, их старую куку не забираем
+    /// Номер смены сессии приложением (переключение аккаунта, выход, вход на странице сайта). Продление сессии
+    /// сервером (Set-Cookie) его не меняет. Ответ, запрошенный до смены, к новому человеку не относится.
+    private(set) var epoch = 0
 
     /// Запуск: сессия из Связки ключей — родным экранам и страницам сайта, до первого запроса.
     func start() {
@@ -218,6 +221,7 @@ final class CookieSync: NSObject, WKHTTPCookieStoreObserver {
         guard web.value != lastSid else { return }
         HTTPCookieStorage.shared.setCookie(web)
         SessionVault.save(web)
+        if lastSid != nil { epoch += 1 }
         lastSid = web.value
         onChange?()
     }
@@ -251,6 +255,7 @@ final class CookieSync: NSObject, WKHTTPCookieStoreObserver {
     /// Переключиться на сохранённый аккаунт: его сессия — родным экранам, страницам сайта и в Связку ключей.
     func use(_ value: String, expires: Double) async {
         await drop()
+        epoch += 1
         guard let c = SessionVault.cookie(value, expires: expires, host: host) else { return }
         HTTPCookieStorage.shared.setCookie(c)
         await adoptNative()
@@ -258,6 +263,7 @@ final class CookieSync: NSObject, WKHTTPCookieStoreObserver {
 
     /// Выход: «Выйти», удаление профиля или сервер не узнал сессию.
     func drop() async {
+        epoch += 1
         for c in HTTPCookieStorage.shared.cookies ?? [] where c.name == name && ours(c) { HTTPCookieStorage.shared.deleteCookie(c) }
         SessionVault.clear()
         lastSid = nil

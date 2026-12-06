@@ -20,7 +20,7 @@ struct MessagesView: View {
                     .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 12)
                 search
                 filters
-                NavigationLink(value: Route.support) { supportRow }.buttonStyle(.plain)
+                NavigationLink(value: Route.support) { supportRow }.buttonStyle(RowPress())
                 list
             }
             TabBarSpace()
@@ -114,7 +114,7 @@ struct MessagesView: View {
             }
         } else {
             ForEach(Array(shown.enumerated()), id: \.element.id) { i, c in
-                NavigationLink(value: Route.chat(c.id)) { ConvRow(c: c, divider: i > 0) }.buttonStyle(.plain)
+                NavigationLink(value: Route.chat(c.id)) { ConvRow(c: c, divider: i > 0) }.buttonStyle(RowPress())
             }
         }
     }

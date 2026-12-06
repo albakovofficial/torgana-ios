@@ -99,16 +99,18 @@ final class AppState: ObservableObject {
             CookieSync.shared.remember()
         }
         let changed = me?.id != r.user?.id
-        me = r.user
-        meKnown = true
+        // Раз в 30 секунд — менять только то, что изменилось: иначе перерисовывались бы все экраны, что следят за профилем
+        // (сердечки в каждой карточке ленты, шапка, нижнее меню).
+        if me != r.user { me = r.user }
+        if !meKnown { meKnown = true }
         if let u = r.user { Accounts.shared.remember(u) }
         // вышли — с главной, гостем (кроме «Добавить аккаунт»: окно входа открывается поверх текущего экрана)
         if changed && r.user == nil && Accounts.shared.addingFrom == nil { Nav.shared.reset() }
         if changed && r.user != nil, let then = pending { pending = nil; Task { await then() } }
         if changed { Task { await PushManager.shared.sync(); await PushManager.shared.askOnce() } }
-        unread = r.unread ?? 0
-        notices = r.notices ?? 0
-        freshFollow = r.fresh?.follow ?? 0
+        if unread != r.unread ?? 0 { unread = r.unread ?? 0 }
+        if notices != r.notices ?? 0 { notices = r.notices ?? 0 }
+        if freshFollow != r.fresh?.follow ?? 0 { freshFollow = r.fresh?.follow ?? 0 }
         Badge.set(unread + notices)
         if let lost { await Accounts.shared.lost(lost) }   // есть другие сохранённые аккаунты — сразу в следующий
     }

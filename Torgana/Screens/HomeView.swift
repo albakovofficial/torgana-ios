@@ -71,6 +71,8 @@ final class Feed: ObservableObject {
     @Published var items: [ListingCard] = []
     @Published var total: Int?
     @Published var loading = false
+    /// Загружается заново (другой запрос, фильтр, город) — старое приглушено, пока не придёт новое.
+    @Published var refreshing = false
     @Published var error: String?
     private var query = SearchQuery()
     private var done = false
@@ -83,8 +85,9 @@ final class Feed: ObservableObject {
         done = false
         retried = false
         error = nil
-        if items.isEmpty { loading = true }
+        if items.isEmpty { loading = true } else { refreshing = true }
         await load(reset: true, gen: gen)
+        refreshing = false
     }
 
     func retry() { Task { await reload(query) } }
@@ -138,6 +141,8 @@ struct FeedView: View {
             else { EmptyState(icon: emptyIcon, title: emptyTitle, text: emptyText) }
         } else {
             ListingGrid(items: feed.items, seller: seller) { feed.more() }
+                .opacity(feed.refreshing ? 0.45 : 1)
+                .animation(.easeOut(duration: 0.2), value: feed.refreshing)
             if feed.loading { ProgressView().tint(T.accent).frame(maxWidth: .infinity).padding(.vertical, 20) }
         }
     }

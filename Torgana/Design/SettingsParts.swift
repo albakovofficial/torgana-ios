@@ -51,7 +51,7 @@ struct SettingsRow: View {
             .padding(.horizontal, 14).frame(minHeight: 56)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowPress())
         .overlay(alignment: .bottom) { if !last { T.line.opacity(0.6).frame(height: 1).padding(.leading, 58) } }
     }
 }

@@ -249,6 +249,15 @@ struct ListingCardView: View {
     }
 }
 
+/// Нажатие на строку списка (переписка, настройки): подсветка фона, как у ячеек iPhone.
+struct RowPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(T.surface.opacity(configuration.isPressed ? 1 : 0))
+            .animation(.easeOut(duration: configuration.isPressed ? 0.05 : 0.25), value: configuration.isPressed)
+    }
+}
+
 /// Нажатие на карточку: лёгкое «утапливание» (как :active сайта, scale .98) с пружиной — карточка отзывается на палец.
 struct CardPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

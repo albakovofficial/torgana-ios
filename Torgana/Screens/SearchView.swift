@@ -91,6 +91,7 @@ struct SearchView: View {
                     Text(title).font(.on(24, .bold)).foregroundStyle(T.text).lineLimit(2)
                     if let total = feed.total {
                         Text("\(Fmt.number(total)) \(Fmt.plural(total, "объявление", "объявления", "объявлений"))").font(.on(14)).foregroundStyle(T.muted)
+                            .contentTransition(.numericText()).animation(.snappy, value: total)
                     }
                 }
                 .padding(.top, 16)

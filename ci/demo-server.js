@@ -68,7 +68,9 @@ http.createServer((req, res) => {
   if (p === '/api/config') return json(res, config);
   if (p === '/api/listings/title') return json(res, { title: 'iPhone 15 Pro\u00a0· 256 ГБ' });
   // «Для бизнеса»: тариф «Магазин», витрина заполнена на 4 из 6, ИП ещё не проверен.
-  if (p === '/api/my/business') return json(res, { plan: { id: 'shop', name: 'Магазин', until: now + 47 * 24 * H, trial: false }, biz: null,
+  // Снимки «без тарифа» (#noplan): CI кладёт /tmp/demo-noplan на время запуска.
+  if (p === '/api/my/business') return json(res, { plan: fs.existsSync('/tmp/demo-noplan') ? null : { id: 'shop', name: 'Магазин', until: now + 47 * 24 * H, trial: false }, biz: null,
+    prices: { shop: { 1: 490, 3: 1290, 12: 4490 }, pro: { 1: 1490, 3: 3990, 12: 13990 }, proDiscount: 30 },
     shop: { official: false, cover: '/demo/p1.jpg', about: 'Оригинальная техника Apple с гарантией. Доставка по России, самовывоз у метро.', hours: '10:00–21:00', address: 'Москва, Тверская, 12', site: '', delivery: '' },
     pinned: [], promotions: [{ id: 1, listingId: 2, title: 'iPhone 15 Pro 256 ГБ, как новый', status: 'active', endsAt: now + 6 * 24 * H, shows: 3120, clicks: 94, note: '' }],
     payments: [{ id: 2, title: 'Продвижение объявления на 7 дн. на Торгане', amount: 199, status: 'succeeded', method: 'Банковская карта', refunded: 0, createdAt: now - 24 * H },

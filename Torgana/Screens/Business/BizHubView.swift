@@ -1,6 +1,7 @@
 import SwiftUI
 
-// Главный экран: тариф, чек-лист запуска, витрина, статистика, продвижение, доверие, платежи
+// Главный экран: тарифы (карточки — TariffCards.swift), чек-лист запуска, доверие, платежи; у официального аккаунта —
+// витрина, статистика и продвижение без тарифа.
 struct BizHubView: View {
     let h: BizHub
     @EnvironmentObject private var nav: Nav
@@ -11,9 +12,8 @@ struct BizHubView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if open { planCard } else { intro }
-            if open && !launched { checklist }
-            if open {
+            if official {
+                planCard
                 SettingsGroup {
                     row(.shop, sub: "заполнено \(shopFilled) из 6 · обложка, описание, адрес", last: true) { nav.push(.business(.shop)) }
                 }
@@ -21,6 +21,15 @@ struct BizHubView: View {
                     tile(.stats, "просмотры и избранное")
                     tile(.promo, promoSub)
                 }
+            } else {
+                if !open { intro }
+                if open && !launched { checklist }
+                // Тарифы — для информации, подключённый первым (TariffCards.swift). Ничего у тарифа не ведёт к оплате:
+                // только строка под карточками, без ссылки и без привязки к тарифу и цене.
+                ForEach(h.plan?.id == "pro" ? ["pro", "shop"] : ["shop", "pro"], id: \.self) { TariffCard(plan: $0, hub: h) }
+                Text("Подключить тариф можно на сайте torgana.ru")
+                    .font(.on(12.5)).foregroundStyle(T.muted)
+                    .frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, -2)
             }
             SettingsGroup(title: "Доверие покупателей") {
                 row(.trust, title: bizTitle, sub: "значок у имени", status: bizStatus) { nav.push(.business(.trust)) }
@@ -64,19 +73,9 @@ struct BizHubView: View {
                 Text("Объявления бесплатны для всех. Тариф добавляет витрину, статистику и значок «Магазин».")
                     .font(.on(14)).foregroundStyle(T.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
-            VStack(alignment: .leading, spacing: 10) {
-                feature("storefront", "Витрина с обложкой и описанием")
-                feature("chart.bar", "Статистика и выгрузка в Excel")
-                feature("pin", "Закреплённые товары — в «Магазин Про»")
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity)
         .panel(radius: 22)
-    }
-
-    private func feature(_ icon: String, _ text: String) -> some View {
-        Label { Text(text).font(.on(14.5, .medium)).foregroundStyle(T.text) } icon: { Image(systemName: icon).foregroundStyle(T.accent) }
     }
 
     // Чек-лист запуска: тариф, обложка и описание, проверка ИП; галочка — по желанию.

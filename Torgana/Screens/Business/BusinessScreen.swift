@@ -2,7 +2,8 @@ import SwiftUI
 
 // «Для бизнеса» — родные экраны (решение 26.11: хаб с карточками, сверху чек-лист запуска, пока магазин не настроен).
 // Запросы те же, что у сайта: /api/my/business, /api/my/shop, /api/me/business, /api/me/trademark, /api/my/shop/stats.
-// Купить тариф или продвижение в приложении нельзя (правила App Store) — только посмотреть, что подключено.
+// Купить тариф или продвижение в приложении нельзя (правила App Store) — только посмотреть, что подключено;
+// тарифы — для информации (TariffCards.swift).
 enum BizSection: String, Hashable {
     case hub, shop, trust, brand, stats, promo, payments
 
@@ -65,6 +66,7 @@ final class BizStore: ObservableObject {
 struct BusinessScreen: View {
     let section: BizSection
     @ObservedObject private var store = BizStore.shared
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         ScrollView {
@@ -90,6 +92,8 @@ struct BusinessScreen: View {
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await store.load() }
         .task { await store.load() }
+        // Вернулись в приложение — тариф могли подключить или продлить на сайте: статус сразу, без «потянуть вниз».
+        .onChange(of: phase) { _, p in if p == .active { Task { await store.load() } } }
         .sitePage()
     }
 }

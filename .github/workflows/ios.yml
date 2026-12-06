@@ -119,7 +119,9 @@ jobs:
                 esac
                 # ждём, пока экран сходит за данными и запросы к демо-серверу затихнут: иначе на медленном симуляторе снимаются крутилка и «Пока пусто»
                 start=$(stat -f%z demo.log)
-                xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route "$route" $extra > /dev/null
+                # симулятор иногда отказывает в запуске (FBSOpenApplicationServiceErrorDomain) — подождать и запустить ещё раз
+                xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route "$route" $extra > /dev/null \
+                  || { sleep 5; xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route "$route" $extra > /dev/null || true; }
                 for w in $(seq 1 40); do sleep 1; [ "$(stat -f%z demo.log)" -gt "$start" ] && break; done
                 # тишина — 6 секунд подряд без новых запросов (экран объявления догружает данные позже остальных)
                 last=0; quiet=0; for w in $(seq 1 30); do cur=$(stat -f%z demo.log); if [ "$cur" = "$last" ]; then quiet=$((quiet+1)); [ $quiet -ge 3 ] && break; else quiet=0; fi; last=$cur; sleep 2; done

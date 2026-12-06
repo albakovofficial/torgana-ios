@@ -63,7 +63,8 @@ final class WebController: NSObject {
         let mark = "var mark = function () { document.documentElement.classList.add(" + classes + "); " + style + " };"
             + "if (document.documentElement) mark(); else document.addEventListener('DOMContentLoaded', mark);"
         let links = embedded ? #"""
-          var NATIVE = /^\/(?:$|l\/\d+|search$|c\/|favorites$|messages(?:\/(?:\d+|support))?$|u\/\d+$|edit\/\d+$|new$|profile(?:\/listings)?$)/;
+          // Всё, кроме модерации, — родные экраны приложения (Links.swift); модерация остаётся страницей сайта.
+          var NATIVE = /^\/(?!admin(?:\/|$)|api\/|uploads\/)/;
           window.addEventListener('click', function (e) {
             var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
             if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
@@ -298,25 +299,29 @@ struct WebScreen: View {
     let path: String
     var title: String = ""
     var closeOnLogin = false
+    /// Окно входа сервиса (привязка Яндекса или VK): закрыть, когда сайт вернул на свою страницу — finish(путь) == true.
+    var finish: ((String) -> Bool)? = nil
     @StateObject private var page: WebPage
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var app: AppState
 
-    init(path: String, title: String = "", closeOnLogin: Bool = false) {
+    init(path: String, title: String = "", closeOnLogin: Bool = false, finish: ((String) -> Bool)? = nil) {
         self.path = path
         self.title = title
         self.closeOnLogin = closeOnLogin
+        self.finish = finish
         _page = StateObject(wrappedValue: WebPage(path: path))
     }
 
     var body: some View {
-        if closeOnLogin {
-            // Вход через Яндекс/VK — в окне поверх экрана входа.
+        if closeOnLogin || finish != nil {
+            // Вход через Яндекс/VK — в окне поверх экрана входа или настроек.
             WebPageView(page: page)
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } } }
-                .onChange(of: app.me?.id) { _, id in if id != nil { dismiss() } }
+                .onChange(of: app.me?.id) { _, id in if closeOnLogin && id != nil { dismiss() } }
+                .onChange(of: page.path) { _, p in if finish?(p) == true { dismiss() } }
         } else {
             // Раздел сайта внутри приложения: шапка и нижнее меню — родные, как на остальных экранах.
             VStack(alignment: .leading, spacing: 0) {

@@ -56,20 +56,9 @@ struct StatsView: View {
 
     // Плитка: число, стрелка вверх (зелёная) или вниз (красная) с процентом и «было N за прошлую неделю» — как на сайте.
     private func metric(_ title: String, _ n: Int, _ prev: Int?) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.on(12.5)).foregroundStyle(T.muted)
-            Text(Fmt.number(n)).font(.on(22, .heavy)).foregroundStyle(T.text)
-            if let prev {
-                TrendBadge(now: n, was: prev)
-                Text("было \(Fmt.number(prev)) \(Self.past[days] ?? "раньше")").font(.on(11.5)).foregroundStyle(T.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text("активных сейчас").font(.on(11.5)).foregroundStyle(T.muted)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
-        .panel(radius: 18, padding: 14)
+        KpiTile(title: title, value: Fmt.number(n), sub: prev == nil ? "активных сейчас" : nil,
+                trend: prev.map { (n, $0, Int(days) ?? 30) }, minHeight: 90)
     }
-    private static let past = ["7": "за прошлую неделю", "30": "за прошлые 30 дней", "90": "за прошлые 90 дней"]
 
     private func load() async {
         do { s = try await API.shared.get("/api/my/shop/stats", query: ["days": days]) }
@@ -85,30 +74,5 @@ struct StatsView: View {
             try data.write(to: url)
             Bridge.present([url])
         } catch { app.fail(error, "Не получилось выгрузить") }
-    }
-}
-
-/// Стрелка вверх (зелёная), вниз (красная) или вправо (без изменений) и процент к прошлому периоду.
-struct TrendBadge: View {
-    let now: Int
-    let was: Int
-
-    private var tone: RowStatus.Tone { now == was ? .off : now > was ? .ok : .bad }
-    private var icon: String { now == was ? "arrow.right" : now > was ? "arrow.up" : "arrow.down" }
-    private var label: String {
-        if now == was { return "0%" }
-        guard was > 0 else { return "новое" }
-        let pct = (Double(now) - Double(was)) / Double(was) * 100
-        return "\(abs(Int(pct.rounded())))%"
-    }
-
-    var body: some View {
-        HStack(spacing: 2) {
-            Image(systemName: icon).font(.system(size: 11, weight: .heavy))
-            Text(label).font(.on(12.5, .heavy))
-        }
-        .foregroundStyle(tone.ink)
-        .padding(.leading, 6).padding(.trailing, 8).frame(height: 22)
-        .background(Capsule().fill(tone.fill))
     }
 }

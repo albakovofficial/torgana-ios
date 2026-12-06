@@ -36,6 +36,17 @@ final class AppleSignIn: NSObject {
         return true
     }
 
+    /// Привязать Apple ID к своему профилю («Пароль и вход»): свой одноразовый код с link — не из запаса для входа
+    /// (иначе следующий вход привязал бы Apple ID вместо входа). Что отправить — POST /api/auth/apple.
+    func link() async throws -> [String: JSONValue] {
+        let body: [String: JSONValue] = ["link": .bool(true), "next": .string("/profile/settings#sp")]
+        let r: JSONValue = try await API.shared.post("/api/auth/apple/nonce", body)
+        guard let n = r["nonce"]?.string else { throw APIError.offline }
+        let keep = serverNonce
+        serverNonce = (n, Date())
+        do { return try await authorize() } catch { serverNonce = keep; throw error }
+    }
+
     /// Запрос Apple: имя и почта, nonce — его SHA-256 (сам nonce уходит на сервер вместе с токеном).
     private func makeRequest(nonce: String?) -> ASAuthorizationAppleIDRequest {
         let raw = nonce.flatMap { $0.isEmpty ? nil : $0 } ?? AppleSignIn.randomNonce()

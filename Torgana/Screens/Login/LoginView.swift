@@ -32,7 +32,7 @@ struct LoginView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: Binding(get: { doc.map(DocLink.init) }, set: { doc = $0?.slug })) { d in
-            NavigationStack { WebScreen(path: "/page/\(d.slug)", title: DocLink.titles[d.slug] ?? "Документ", closeOnLogin: true) }
+            DocView(slug: d.slug, close: { doc = nil }).presentationDragIndicator(.visible)
         }
         .onChange(of: app.me?.id) { _, id in if id != nil { dismiss() } }
         .onAppear { mode = start }
@@ -115,7 +115,7 @@ struct LoginView: View {
             } else {
                 HStack {
                     Spacer()
-                    Button("Забыли пароль?") { nav.push(.web("/forgot")); dismiss() }
+                    Button("Забыли пароль?") { nav.push(.forgot); dismiss() }
                         .font(.on(14.5, .semibold)).foregroundStyle(T.accent)
                 }
             }
@@ -169,16 +169,15 @@ struct LoginView: View {
 
 }
 
+/// Документ (соглашение, согласие) — родной экран в окне поверх входа.
 private struct DocLink: Identifiable {
     let slug: String
     var id: String { slug }
-    /// Документ — страница сайта (вариант A, решение 27.11) в окне поверх входа.
-    static let titles = ["terms": "Соглашение", "privacy": "Конфиденциальность", "consent": "Согласие на обработку данных", "rules": "Правила", "contacts": "Реквизиты и контакты"]
 }
 
 // MARK: - Поле с значком: подсветка при вводе, «глазок» у пароля
 
-private struct AuthField: View {
+struct AuthField: View {
     let icon: String
     let placeholder: String
     @Binding var text: String
@@ -187,6 +186,16 @@ private struct AuthField: View {
     var content: UITextContentType? = nil
     @State private var shown = false
     @FocusState private var focused: Bool
+
+    init(icon: String, placeholder: String, text: Binding<String>, keyboard: UIKeyboardType = .default, secure: Bool = false,
+         content: UITextContentType? = nil) {
+        self.icon = icon
+        self.placeholder = placeholder
+        _text = text
+        self.keyboard = keyboard
+        self.secure = secure
+        self.content = content
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -248,98 +257,5 @@ private struct Strength: View {
             Text(label).font(.on(12.5, .semibold)).foregroundStyle(color)
         }
         .padding(.horizontal, 4)
-    }
-}
-
-// MARK: - Код из письма
-
-private struct CodeStep: View {
-    let email: String
-    let back: () -> Void
-    let done: () async -> Void
-    @EnvironmentObject private var app: AppState
-    @State private var code = ""
-    @State private var busy = false
-    @State private var wait = 60
-    @FocusState private var focused: Bool
-    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                BackButton(action: back)
-                Image(systemName: "envelope").font(.system(size: 28, weight: .medium)).foregroundStyle(T.accent)
-                    .frame(width: 64, height: 64).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.accentSoft))
-                    .padding(.top, 28)
-                Text("Подтвердите почту").font(.on(30, .heavy)).foregroundStyle(T.text).padding(.top, 18)
-                (Text("Отправили код на ").foregroundStyle(T.muted) + Text(email).foregroundStyle(T.text).fontWeight(.bold))
-                    .font(.on(15)).padding(.top, 8)
-                ZStack {
-                    TextField("", text: $code)
-                        .keyboardType(.numberPad).textContentType(.oneTimeCode)
-                        .focused($focused).opacity(0.02)
-                        .onChange(of: code) { _, v in
-                            let d = String(v.filter(\.isNumber).prefix(6))
-                            if d != v { code = d }
-                            if d.count == 6 { Task { await submit() } }
-                        }
-                    HStack(spacing: 8) {
-                        ForEach(0..<6, id: \.self) { i in
-                            let ch = i < code.count ? String(code[code.index(code.startIndex, offsetBy: i)]) : ""
-                            let cur = focused && i == min(code.count, 5)
-                            Text(ch).font(.on(26, .bold)).foregroundStyle(T.text)
-                                .frame(maxWidth: .infinity).frame(height: 60)
-                                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(cur ? T.card : T.surface))
-                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(cur ? T.accent : .clear, lineWidth: 2))
-                        }
-                    }
-                    .allowsHitTesting(false)
-                }
-                .contentShape(Rectangle())
-                .onTapGesture { focused = true }
-                .padding(.top, 26)
-                if busy { ProgressView().padding(.top, 16) }
-                Group {
-                    if wait > 0 {
-                        (Text("Отправить ещё раз через ").foregroundStyle(T.muted) + Text(String(format: "0:%02d", wait)).foregroundStyle(T.text).fontWeight(.bold))
-                    } else {
-                        Text("Отправить код ещё раз").foregroundStyle(T.accent).fontWeight(.semibold)
-                    }
-                }
-                .font(.on(14.5)).padding(.top, 18)
-                .onTapGesture { if wait == 0 { Task { await resend() } } }
-                Button("Изменить почту", action: back).font(.on(14.5, .semibold)).foregroundStyle(T.accent).padding(.top, 12)
-                Text("Письма нет? Проверьте папку «Спам» — код приходит в течение минуты.")
-                    .font(.on(13)).foregroundStyle(T.muted).padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.surface))
-                    .padding(.top, 28)
-            }
-            .padding(.horizontal, 22).padding(.top, 12)
-        }
-        .background(T.bg.ignoresSafeArea())
-        .onAppear { focused = true }
-        .onReceive(tick) { _ in if wait > 0 { wait -= 1 } }
-    }
-
-    private func submit() async {
-        guard !busy else { return }
-        busy = true
-        defer { busy = false }
-        do {
-            _ = try await API.shared.post("/api/auth/code", ["email": email, "code": code], as: JSONValue.self)
-            await done()
-        } catch {
-            app.fail(error, "Неверный код")
-            code = ""
-        }
-    }
-
-    private func resend() async {
-        do {
-            _ = try await API.shared.post("/api/auth/code/resend", ["email": email], as: JSONValue.self)
-            wait = 60
-            app.show("Отправили новый код")
-        } catch { app.fail(error) }
     }
 }

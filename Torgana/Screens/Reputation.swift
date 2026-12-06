@@ -63,9 +63,21 @@ struct RepCard: View {
     }
 }
 
-/// Репутация — как вкладка сайта (repCard + «Как считается»).
+/// Репутация продавца — как вкладка сайта (repCard + «Как считается»).
 struct ReputationPanel: View {
     let rep: Rep?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            RepCard(rep: rep)
+            RepHow(level: rep?.level ?? 0)
+        }
+    }
+}
+
+/// «Как считается»: четыре уровня и что нужно для каждого (repHow сайта); текущий — синим.
+struct RepHow: View {
+    let level: Int
 
     private static let steps = [("Новичок", "с первого дня"),
                                 ("Надёжный", "телефон и фото профиля · 5 сделок · 3 комплимента · ответ в течение дня"),
@@ -73,14 +85,13 @@ struct ReputationPanel: View {
                                 ("Мастер Торганы", "100 сделок · 50 комплиментов · ответ за час · 3 месяца без жалоб")]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            RepCard(rep: rep)
+        VStack(alignment: .leading, spacing: 8) {
             SettingsGroup(title: "Как считается") {
                 ForEach(Array(Self.steps.enumerated()), id: \.offset) { i, s in
                     HStack(alignment: .top, spacing: 12) {
                         LevelCoin(level: i, size: 30)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(s.0).font(.on(15, .bold)).foregroundStyle(i == (rep?.level ?? 0) ? T.accent : T.text)
+                            Text(s.0).font(.on(15, .bold)).foregroundStyle(i == level ? T.accent : T.text)
                             Text(s.1).font(.on(12.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 0)

@@ -117,6 +117,8 @@ struct DemoBadge: View {
 // характеристики и город — 12.5, «Доставка» — синим, продавец — аватарка 20 и имя.
 struct ListingCardView: View {
     let item: ListingCard
+    /// Строка продавца под карточкой; на странице продавца она не нужна (все объявления — его).
+    var seller = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -168,7 +170,7 @@ struct ListingCardView: View {
                     Label("Доставка", systemImage: "truck.box").font(.on(12.5, .semibold)).foregroundStyle(T.accent)
                         .labelStyle(TightLabel()).padding(.top, 3)
                 }
-                if let s = item.seller {
+                if seller, let s = item.seller {
                     HStack(spacing: 6) {
                         Avatar(name: s.name, url: s.avatar, size: 20)
                         Text(s.name).font(.on(12.5)).foregroundStyle(T.text2).lineLimit(1)
@@ -197,6 +199,7 @@ struct TightLabel: LabelStyle {
 // Сетка карточек в две колонки.
 struct ListingGrid: View {
     let items: [ListingCard]
+    var seller = true
     var onAppearLast: (() -> Void)? = nil
 
     private let cols = [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), spacing: 12, alignment: .top)]
@@ -205,7 +208,7 @@ struct ListingGrid: View {
         LazyVGrid(columns: cols, spacing: 22) {
             ForEach(items) { item in
                 NavigationLink(value: Route.listing(item.id)) {
-                    ListingCardView(item: item)
+                    ListingCardView(item: item, seller: seller)
                 }
                 .buttonStyle(.plain)
                 .onAppear { if item.id == items.last?.id { onAppearLast?() } }

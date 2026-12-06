@@ -1,40 +1,5 @@
 import SwiftUI
 
-// Экраны приложения. Адрес сайта (ссылка, push, «Поделиться») переводится в экран: свой, родной — или страница сайта,
-// пока раздел не переписан на Swift.
-enum Route: Hashable {
-    case listing(Int)
-    case search(SearchQuery)
-    case chat(Int)
-    case support
-    case notices
-    case edit(Int)
-    case user(Int)
-    case web(String)
-    case settings(SettingsSection)
-    case business(BizSection)
-
-    /// /l/123-velosiped → .listing(123); /search?q=… и /c/… → поиск; остальное — страница сайта.
-    static func from(path raw: String) -> Route? {
-        guard let comps = URLComponents(string: raw) else { return nil }
-        let path = comps.path.isEmpty ? "/" : comps.path
-        let items = Dictionary((comps.queryItems ?? []).compactMap { q in q.value.map { (q.name, $0) } }, uniquingKeysWith: { a, _ in a })
-        if let m = path.firstMatch(of: #/^\/l\/(\d+)/#), let id = Int(m.1) { return .listing(id) }
-        if path == "/messages/support" { return .support }
-        if let m = path.firstMatch(of: #/^\/edit\/(\d+)/#), let id = Int(m.1) { return .edit(id) }
-        if let m = path.firstMatch(of: #/^\/u\/(\d+)/#), let id = Int(m.1) { return .user(id) }
-        if let m = path.firstMatch(of: #/^\/messages\/(\d+)/#), let id = Int(m.1) { return .chat(id) }
-        if path == "/search" { return .search(SearchQuery(params: items)) }
-        if let m = path.firstMatch(of: #/^\/c\/([a-z]+)(?:\/([a-z0-9_-]+))?/#) {
-            var q = SearchQuery(params: items)
-            q.category = String(m.1)
-            if let sub = m.2 { q.sub = String(sub) }
-            return .search(q)
-        }
-        return nil
-    }
-}
-
 enum Tab: Int, CaseIterable {
     case home, favorites, post, messages, profile
 
@@ -59,7 +24,7 @@ final class Nav: ObservableObject {
     @Published var barHidden = 0
     /// Подача объявления во вкладке «+»: внизу своя панель «Назад / Далее».
     @Published var editorDock = false
-    /// Вкладка своих объявлений, которую открыть в профиле (из push: «/profile?status=scheduled» — «На проверке»).
+    /// Что открыть в профиле по ссылке: статус своих объявлений («/profile?status=sold») или «rep» — репутацию.
     @Published var profileList: String?
     var barVisible: Bool { barHidden <= 0 && !(tab == .post && editorDock) }
 
@@ -76,39 +41,20 @@ final class Nav: ObservableObject {
     /// С чистого листа: все вкладки — к началу, открыта главная (после выхода из профиля).
     func reset() { paths = [:]; tab = .home }
 
-    /// Открыть адрес сайта: родной экран, если он есть, иначе — страницу сайта.
+    /// Открыть адрес сайта (ссылка, push, уведомление, Universal Link) — родным экраном (SiteLink, Links.swift).
     func open(path: String) {
-        let clean = path.hasPrefix("/") ? path : "/" + path
-        switch clean.split(separator: "?").first.map(String.init) ?? clean {
-        case "/": tab = .home; paths[.home] = []; return
-        case "/favorites": tab = .favorites; paths[.favorites] = []; return
-        case "/new": tab = .post; paths[.post] = []; return
-        case "/profile":
-            // ?status=… — сразу нужная вкладка своих объявлений: запланированные — «На проверке», снятые и проданные — «Архив».
-            let st = URLComponents(string: clean)?.queryItems?.first { $0.name == "status" }?.value
-            profileList = st.map { ["scheduled": "pending", "sold": "archived"][$0] ?? $0 }
-            tab = .profile; paths[.profile] = []; return
-        case "/profile/listings": tab = .profile; paths[.profile] = []; return   // свои объявления — первая вкладка профиля
-        case "/profile/settings": tab = .profile; paths[.profile] = []; return   // настройки — в профиле
-        default: break
+        switch SiteLink.resolve(path) {
+        case .tab(let t, let stack, let list):
+            if t == .profile { profileList = list }
+            tab = t
+            paths[t] = stack
+        case .push(let route):
+            push(route)
+        case .login(let register):
+            let app = AppState.shared
+            if app.me != nil { tab = .profile; paths[.profile] = []; return }
+            app.loginFull = register ? .register : .login
         }
-        // Разделы настроек сайта (#sf, #sn…) — родные экраны; «Пароль и вход» остаётся страницей сайта.
-        if clean.hasPrefix("/profile/settings#"), let s = SettingsSection(hash: String(clean.split(separator: "#").last ?? "")) {
-            tab = .profile; paths[.profile] = [Route.settings(s)]; return
-        }
-        // «Для бизнеса» — родные экраны: тарифы, «Мой магазин», витрина, статистика, проверка ИП (#s-biz).
-        let biz: [String: BizSection] = ["/business": .hub, "/profile/business": .hub, "/profile/business/shop": .shop, "/profile/business/stats": .stats, "/profile/settings#s-biz": .trust]
-        if let s = biz[clean.split(separator: "?").first.map(String.init) ?? clean] ?? biz[clean.replacingOccurrences(of: "#sh-about", with: "")] {
-            tab = .profile; paths[.profile] = s == .hub ? [Route.business(.hub)] : [Route.business(.hub), Route.business(s)]; return
-        }
-        if clean.hasPrefix("/messages") {
-            // Переписка — во вкладке «Сообщения», поверх списка.
-            tab = .messages
-            paths[.messages] = Route.from(path: clean).map { [$0] } ?? []
-            return
-        }
-        if clean.hasPrefix("/profile") { tab = .profile; paths[.profile] = [Route.web(clean)]; return }
-        push(Route.from(path: clean) ?? .web(clean))
     }
 
     func reselect(_ t: Tab) {
@@ -146,6 +92,10 @@ struct MainView: View {
                 stack(.post) { EditorView() }
                 stack(.messages) { MessagesView() }
                 stack(.profile) { ProfileView() }
+            }
+            // Профиль временно удалён — после входа только экран «Восстановить» (как на сайте).
+            .fullScreenCover(isPresented: Binding(get: { app.me?.deactivatedAt != nil }, set: { _ in })) {
+                if let at = app.me?.deactivatedAt { DeactivatedView(at: at).environmentObject(app).environmentObject(nav) }
             }
             if nav.barVisible {
                 TabBar()
@@ -200,9 +150,15 @@ struct RouteView: View {
         case .notices: NoticesView()
         case .edit(let id): EditorView(editId: id).hidesTabBar()
         case .user(let id): UserView(id: id)
-        case .web(let path): WebScreen(path: path)
         case .settings(let s): SettingsScreen(section: s)
         case .business(let s): BusinessScreen(section: s)
+        case .listingStats(let id): ListingStatsView(id: id)
+        case .following: FollowingView()
+        case .page(let slug): PageView(slug: slug)
+        case .forgot: ForgotView()
+        case .reset(let token): ResetView(token: token)
+        case .mail(let link): MailLinkView(link: link)
+        case .web(let path): WebScreen(path: path)
         }
     }
 }

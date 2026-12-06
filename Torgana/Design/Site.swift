@@ -32,10 +32,10 @@ struct SiteHeader: View {
     var body: some View {
         HStack(spacing: 0) {
             Button { nav.open(path: "/") } label: {
-                HStack(spacing: 10) {
-                    Image("Logo").resizable().frame(width: 36, height: 36).clipShape(Circle())
-                    Text("торгана").font(.on(20, .bold)).foregroundStyle(T.text)
-                }
+                // Логотип одним словом — знак на месте первой «т» (Design/Brand.swift).
+                BrandWordmark(size: 25)
+                    .frame(height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Торгана, на главную")

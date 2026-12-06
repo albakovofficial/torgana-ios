@@ -72,7 +72,7 @@ struct LoginView: View {
                 }
                 .accessibilityLabel("Закрыть")
                 Spacer()
-                Image("Logo").resizable().frame(width: 40, height: 40).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                BrandTile(size: 40)
             }
             .padding(.horizontal, 22).padding(.top, 8)
             CategoryChips().padding(.horizontal, 10).padding(.top, 14)

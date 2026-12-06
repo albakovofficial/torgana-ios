@@ -139,7 +139,7 @@ struct FavButton: View {
     @EnvironmentObject private var app: AppState
     @State private var pulse = 0
 
-    static let heart = LinearGradient(colors: [Color(hex: 0xFF6B6B), Color(hex: 0xE0115F)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let heart = LinearGradient(colors: [Color(hex: 0xFF7A6E), Color(hex: 0xFF5A4E)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
     var body: some View {
         let on = app.isFav(id, initial)

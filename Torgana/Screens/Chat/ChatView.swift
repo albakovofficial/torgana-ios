@@ -479,7 +479,7 @@ struct ChatView: View {
     // MARK: плитки над «+» (вариант B): значок с градиентом, название, подсказка
     private var attachMenu: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-            attachTile("photo.on.rectangle.angled", [0x4C86E0, 0x3D67D0], "Фото", "до 10 сразу") { photoPicker = true }
+            attachTile("photo.on.rectangle.angled", [0x4A85FF, 0x2F6BFF], "Фото", "до 10 сразу") { photoPicker = true }
             attachTile("video.fill", [0x7B7FF0, 0x5B3DF5], "Видео", "до минуты, покажите товар в деле") { videoPicker = true }
             attachTile("doc.fill", [0x5BA7E6, 0x2D78C4], "Файл", "PDF, Word, Excel, ZIP до 10 МБ") { fileImporter = true }
             if chat.canOffer { attachTile("tag.fill", [0xF6C453, 0xE08A1E], "Своя цена", "продавец ответит в чате") { offerSheet = true } }

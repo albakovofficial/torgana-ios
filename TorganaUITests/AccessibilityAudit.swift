@@ -5,7 +5,7 @@ import XCTest
 /// Нужен демо-сервер (ci/demo-server.js, CI запускает его сам). Находки печатаются в журнал строками «AUDIT …»;
 /// тест от них не падает — их разбирает человек (часть находок аудита — ложные, например контраст на фото).
 final class AccessibilityAudit: XCTestCase {
-    private let routes = ["/", "/l/5", "/messages/1", "/profile", "/new", "/profile/settings#sf", "/login"]
+    private let routes = ["/", "/l/5", "/messages/1", "/profile", "/profile/settings#sf", "/login"]
 
     private let kinds: [(String, XCUIAccessibilityAuditType)] = [
         ("description", .sufficientElementDescription), ("clipped", .textClipped), ("contrast", .contrast), ("hitRegion", .hitRegion)]

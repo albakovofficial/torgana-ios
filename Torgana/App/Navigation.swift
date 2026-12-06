@@ -171,6 +171,9 @@ struct MainView: View {
         .tint(T.accent)
         .opacity(nav.tab == tab ? 1 : 0)
         .allowsHitTesting(nav.tab == tab)
+        // Остальные вкладки живут (сохраняют прокрутку и стопку), но VoiceOver их не видит: иначе он читал бы
+        // поверх открытого экрана содержимое невидимых вкладок (нашёл аудит доступности Xcode).
+        .accessibilityHidden(nav.tab != tab)
     }
 }
 

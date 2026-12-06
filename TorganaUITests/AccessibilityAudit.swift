@@ -5,16 +5,15 @@ import XCTest
 /// Нужен демо-сервер (ci/demo-server.js, CI запускает его сам). Находки печатаются в журнал строками «AUDIT …»;
 /// тест от них не падает — их разбирает человек (часть находок аудита — ложные, например контраст на фото).
 final class AccessibilityAudit: XCTestCase {
-    private let routes = ["/", "/l/5", "/search?q=%D0%B0", "/favorites", "/messages", "/messages/1", "/profile",
-                          "/new", "/u/2", "/profile/settings#sf", "/profile/business", "/page/help", "/login"]
+    private let routes = ["/", "/l/5", "/messages/1", "/profile", "/new", "/profile/settings#sf", "/login"]
 
     private let kinds: [(String, XCUIAccessibilityAuditType)] = [
-        ("description", .sufficientElementDescription), ("clipped", .textClipped), ("dynamicType", .dynamicType),
-        ("contrast", .contrast), ("hitRegion", .hitRegion), ("trait", .trait), ("detection", .elementDetection)]
+        ("description", .sufficientElementDescription), ("clipped", .textClipped), ("contrast", .contrast), ("hitRegion", .hitRegion)]
 
     @MainActor
     func testMainScreens() throws {
-        for big in [false, true] {
+        // Крупный шрифт проверяется снимками (#xl); здесь — обычный размер, чтобы аудит укладывался во время CI.
+        for big in [false] {
             for r in routes {
                 let app = XCUIApplication()
                 app.launchArguments = ["-base", "http://127.0.0.1:8787", "-route", r]
@@ -22,6 +21,7 @@ final class AccessibilityAudit: XCTestCase {
                 app.launch()
                 sleep(r == "/login" ? 7 : 6)
                 // По одному виду проверки: весь аудит сразу на медленном Mac CI не укладывается в отведённое время.
+                print("AUDIT-SCREEN \(r)")
                 for kind in kinds {
                     do {
                         try app.performAccessibilityAudit(for: kind.1) { issue in

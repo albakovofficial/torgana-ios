@@ -22,11 +22,11 @@ struct BizHubView: View {
                     tile(.promo, promoSub)
                 }
             } else {
-                if !open { intro }
+                // Тарифы — для информации (TariffCards.swift). Подключённый — первым, над чек-листом запуска: это главное
+                // в разделе. Ничего у тарифа не ведёт к оплате: только строка под карточками, без ссылки, тарифа и цены.
+                if let mine = h.plan?.id { TariffCard(plan: mine, hub: h) } else { intro }
                 if open && !launched { checklist }
-                // Тарифы — для информации, подключённый первым (TariffCards.swift). Ничего у тарифа не ведёт к оплате:
-                // только строка под карточками, без ссылки и без привязки к тарифу и цене.
-                ForEach(h.plan?.id == "pro" ? ["pro", "shop"] : ["shop", "pro"], id: \.self) { TariffCard(plan: $0, hub: h) }
+                ForEach(["shop", "pro"].filter { $0 != h.plan?.id }, id: \.self) { TariffCard(plan: $0, hub: h) }
                 Text("Подключить тариф можно на сайте torgana.ru")
                     .font(.on(12.5)).foregroundStyle(T.muted)
                     .frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, -2)

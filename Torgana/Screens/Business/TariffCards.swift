@@ -108,10 +108,7 @@ struct TariffCard: View {
                         .font(.on(13.5, .semibold)).foregroundStyle(T.text)
                 } icon: { Image(systemName: "checkmark.seal.fill").foregroundStyle(T.good) }
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { manageButtons }
-                VStack(spacing: 8) { manageButtons }
-            }
+            HStack(spacing: 8) { manageButtons }
         }
         .padding(.top, 18)
     }
@@ -123,10 +120,15 @@ struct TariffCard: View {
     }
 
     private func manageButton(_ title: String, _ icon: String, _ to: BizSection) -> some View {
+        // Три плитки в ряд: значок над подписью — помещается и на iPhone SE.
         Button { Haptic.tap(); nav.push(.business(to)) } label: {
-            Label(title, systemImage: icon).font(.on(14, .semibold)).foregroundStyle(T.accent).lineLimit(1)
-                .frame(maxWidth: .infinity).frame(height: 42)
-                .background(Capsule().fill(T.accentSoft))
+            VStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 17, weight: .semibold))
+                Text(title).font(.on(13, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(T.accent)
+            .frame(maxWidth: .infinity).frame(height: 64)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.accentSoft))
         }
         .buttonStyle(CardPress())
         .accessibilityLabel(to == .shop ? "Редактировать витрину" : title)

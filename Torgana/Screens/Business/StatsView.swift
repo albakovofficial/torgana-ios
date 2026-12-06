@@ -13,12 +13,8 @@ struct StatsView: View {
         VStack(alignment: .leading, spacing: 14) {
             Seg(items: [("7", "7 дней"), ("30", "30 дней"), ("90", "90 дней")], value: $days)
             if let s {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    metric("Показы в ленте", s.totals.impressions, s.prev.impressions)
-                    metric("Просмотры", s.totals.views, s.prev.views)
-                    metric("В избранное", s.totals.favs, s.prev.favs)
-                    metric("Объявлений", s.active ?? 0, nil)
-                }
+                PairGrid(items: [("Показы в ленте", s.totals.impressions, Optional(s.prev.impressions)), ("Просмотры", s.totals.views, s.prev.views),
+                                 ("В избранное", s.totals.favs, s.prev.favs), ("Объявлений", s.active ?? 0, nil)]) { m in metric(m.0, m.1, m.2) }
                 Chart(Array(s.daily.enumerated()), id: \.offset) { _, d in
                     BarMark(x: .value("День", d.day), y: .value("Просмотры", d.views)).foregroundStyle(T.accent).cornerRadius(3)
                 }
@@ -57,7 +53,7 @@ struct StatsView: View {
     // Плитка: число, стрелка вверх (зелёная) или вниз (красная) с процентом и «было N за прошлую неделю» — как на сайте.
     private func metric(_ title: String, _ n: Int, _ prev: Int?) -> some View {
         KpiTile(title: title, value: Fmt.number(n), sub: prev == nil ? "активных сейчас" : nil,
-                trend: prev.map { (n, $0, Int(days) ?? 30) }, minHeight: 90)
+                trend: prev.map { (n, $0, Int(days) ?? 30) })
     }
 
     private func load() async {

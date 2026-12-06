@@ -61,17 +61,16 @@ struct DocView: View {
                 .lineSpacing(4).fixedSize(horizontal: false, vertical: true).padding(.top, 18)
         }
         if let brief = p.brief, !brief.isEmpty {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                ForEach(Array(brief.enumerated()), id: \.offset) { i, b in
-                    VStack(alignment: .leading, spacing: 8) {
-                        ToneTile(icon: Self.symbol(b[safe: 0] ?? ""), tone: [Tone.blue, .red, .purple, .yellow][i % 4], size: 38)
-                        Text(b[safe: 1] ?? "").font(.on(14.5, .bold)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
-                        Text(b[safe: 2] ?? "").font(.on(13)).foregroundStyle(T.text2).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface))
+            PairGrid(items: Array(brief.enumerated()), spacing: 8) { item in
+                let b = item.element
+                VStack(alignment: .leading, spacing: 8) {
+                    ToneTile(icon: Self.symbol(b[safe: 0] ?? ""), tone: [Tone.blue, .red, .purple, .yellow][item.offset % 4], size: 38)
+                    Text(b[safe: 1] ?? "").font(.on(14.5, .bold)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+                    Text(b[safe: 2] ?? "").font(.on(13)).foregroundStyle(T.text2).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                 }
+                .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface))
             }
             .padding(.top, 16)
         }

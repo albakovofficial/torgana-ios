@@ -63,19 +63,22 @@ struct MyListingsSection: View {
 
     // «1 объявление нужно исправить» (.pf-attn): жёлтая плашка, причина и «Исправить».
     private func attention(_ l: MyListing, count: Int) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(T.warnIcon)
-                .frame(width: 40, height: 40).background(Circle().fill(T.card))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(count == 1 ? "1 объявление нужно исправить" : "\(count) \(Fmt.plural(count, "объявление", "объявления", "объявлений")) нужно исправить")
-                    .font(.on(15, .bold)).foregroundStyle(T.text)
-                Text("«\(l.title)» — \(l.rejectReason.flatMap { $0.isEmpty ? nil : $0 } ?? "причина не указана")")
-                    .font(.on(14)).foregroundStyle(T.warnInk).lineLimit(3)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(T.warnIcon)
+                    .frame(width: 40, height: 40).background(Circle().fill(T.card))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(count == 1 ? "1 объявление нужно исправить" : "\(count) \(Fmt.plural(count, "объявление", "объявления", "объявлений")) нужно исправить")
+                        .font(.on(15, .bold)).foregroundStyle(T.text)
+                    Text("«\(l.title)» — \(l.rejectReason.flatMap { $0.isEmpty ? nil : $0 } ?? "причина не указана")")
+                        .font(.on(14)).foregroundStyle(T.warnInk).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            // Кнопка — под текстом, как перенос строки у .pf-attn сайта на телефоне.
             Button("Исправить") { nav.push(.edit(l.id)) }
                 .font(.on(14, .semibold)).foregroundStyle(T.onInk)
-                .padding(.horizontal, 14).frame(height: 36).background(Capsule().fill(T.ink))
+                .padding(.horizontal, 16).frame(height: 36).background(Capsule().fill(T.ink))
                 .buttonStyle(.plain)
         }
         .padding(.horizontal, 16).padding(.vertical, 14)

@@ -52,22 +52,26 @@ struct FollowingView: View {
                     Button { nav.push(.user(x.id)) } label: {
                         HStack(spacing: 12) {
                             Avatar(name: x.name, url: x.avatar, size: 44)
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 6) {
                                     Text(x.name).font(.on(15.5, .semibold)).foregroundStyle(T.text).lineLimit(1)
                                     if x.shop == true {
                                         Label("Магазин", systemImage: "storefront.fill").labelStyle(TightLabel())
                                             .font(.on(11, .bold)).foregroundStyle(T.onInk)
                                             .padding(.horizontal, 7).frame(height: 20).background(Capsule().fill(T.ink))
+                                            .fixedSize()
                                     }
                                 }
-                                Text("\(x.active) \(Fmt.plural(x.active, "объявление", "объявления", "объявлений"))").font(.on(13)).foregroundStyle(T.muted)
+                                HStack(spacing: 6) {
+                                    Text("\(x.active) \(Fmt.plural(x.active, "объявление", "объявления", "объявлений"))")
+                                        .font(.on(13)).foregroundStyle(T.muted).lineLimit(1).fixedSize()
+                                    if x.fresh > 0 {
+                                        Text("\(x.fresh) \(Fmt.plural(x.fresh, "новое", "новых", "новых"))").font(.on(11.5, .bold)).foregroundStyle(.white)
+                                            .padding(.horizontal, 7).frame(height: 20).background(Capsule().fill(T.accentFill)).fixedSize()
+                                    }
+                                }
                             }
                             Spacer(minLength: 4)
-                            if x.fresh > 0 {
-                                Text("\(x.fresh) \(Fmt.plural(x.fresh, "новое", "новых", "новых"))").font(.on(12, .bold)).foregroundStyle(.white)
-                                    .padding(.horizontal, 8).frame(height: 22).background(Capsule().fill(T.accentFill))
-                            }
                         }
                         .contentShape(Rectangle())
                     }
@@ -77,6 +81,7 @@ struct FollowingView: View {
                         .padding(.horizontal, 12).frame(height: 34)
                         .overlay(Capsule().strokeBorder(T.line, lineWidth: 1))
                         .buttonStyle(.plain)
+                        .fixedSize()
                 }
                 .padding(.horizontal, 14).frame(minHeight: 68)
                 .overlay(alignment: .bottom) { if i < list.count - 1 { T.line.opacity(0.6).frame(height: 1).padding(.leading, 70) } }

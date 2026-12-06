@@ -45,10 +45,7 @@ struct HelpHubView: View {
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.card).shadow(color: Color(hex: 0x161A2B).opacity(0.06), radius: 5, y: 3))
                 }
                 if !topics.isEmpty {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        ForEach(topics) { t in TopicTile(topic: t) }
-                    }
-                    .padding(.top, 18)
+                    PairGrid(items: topics) { TopicTile(topic: $0) }.padding(.top, 18)
                 }
                 if !faq.isEmpty {
                     HelpHeading("Частые вопросы")
@@ -110,9 +107,7 @@ struct HelpTopicView: View {
                 ForEach(Array(HelpContent.body(topic.id, email: app.config?.supportEmail).enumerated()), id: \.offset) { _, b in block(b) }
                 if !topic.more.isEmpty {
                     HelpHeading("Другие темы")
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        ForEach(topic.more.compactMap(HelpContent.topic)) { t in TopicTile(topic: t, small: true) }
-                    }
+                    PairGrid(items: topic.more.compactMap(HelpContent.topic)) { TopicTile(topic: $0, small: true) }
                 }
                 if topic.id != "support" { AskSupportCard().padding(.top, 16) }
             }

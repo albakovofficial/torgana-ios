@@ -51,8 +51,6 @@ struct KpiTile: View {
     var sub: String? = nil
     var trend: (now: Int, was: Int, days: Int)? = nil
     var accent = false
-    /// Плитки в ряд — одной высоты.
-    var minHeight: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -67,7 +65,7 @@ struct KpiTile: View {
                 Text(sub).font(.on(12)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)   // в PairGrid — по высоте ряда
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(accent ? T.accentSoft : T.surface))
         .accessibilityElement(children: .combine)

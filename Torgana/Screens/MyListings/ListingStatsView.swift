@@ -35,16 +35,16 @@ struct ListingStatsView: View {
         let t = d.totals
         let ctr = d.ctr
         item(d.listing)
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+        PairGrid(items: [
             KpiTile(title: "Показы", value: Fmt.number(t.impressions), sub: "в поиске, ленте и категориях",
-                    trend: d.prev.map { (t.impressions, $0.impressions, d.period) }, minHeight: 104)
+                    trend: d.prev.map { (t.impressions, $0.impressions, d.period) }),
             KpiTile(title: "Переходы", value: Fmt.number(t.views), sub: "сегодня \(Fmt.number(d.today.views))",
-                    trend: d.prev.map { (t.views, $0.views, d.period) }, accent: true, minHeight: 104)
+                    trend: d.prev.map { (t.views, $0.views, d.period) }, accent: true),
             KpiTile(title: "Из показа в переход", value: ctr.map { "\(Self.pct($0))%" } ?? "—",
-                    sub: ctr == nil ? "появится после первых показов" : "доля открывших карточку", minHeight: 104)
+                    sub: ctr == nil ? "появится после первых показов" : "доля открывших карточку"),
             KpiTile(title: "В избранное", value: Fmt.number(t.favs), sub: "сейчас в избранном у \(Fmt.number(d.favNow))",
-                    trend: d.prev.map { (t.favs, $0.favs, d.period) }, minHeight: 104)
-        }
+                    trend: d.prev.map { (t.favs, $0.favs, d.period) })
+        ]) { $0 }
         StatCard(title: "Переходы по дням") {
             DailyChart(daily: d.daily)
             HStack(spacing: 14) {

@@ -48,10 +48,15 @@ struct MyReputationPanel: View {
                 }
                 .padding(14)
                 ForEach(next.tasks, id: \.key) { t in
-                    let link = !t.done && (t.key == "phone" || t.key == "photo")
-                    Button { if link { nav.push(.settings(.profile)) } } label: { taskRow(t, link: link) }
-                        .buttonStyle(.plain).disabled(!link)
-                        .overlay(alignment: .top) { T.line.opacity(0.6).frame(height: 1).padding(.leading, 50) }
+                    // Телефон и фото — в настройках профиля: невыполненное задание ведёт туда.
+                    Group {
+                        if !t.done && (t.key == "phone" || t.key == "photo") {
+                            Button { nav.push(.settings(.profile)) } label: { taskRow(t, link: true) }.buttonStyle(.plain)
+                        } else {
+                            taskRow(t, link: false)
+                        }
+                    }
+                    .overlay(alignment: .top) { T.line.opacity(0.6).frame(height: 1).padding(.leading, 50) }
                 }
             }
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))

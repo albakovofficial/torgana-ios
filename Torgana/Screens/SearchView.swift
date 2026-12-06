@@ -13,6 +13,8 @@ struct SearchQuery: Hashable {
     var bargain = false
     var exchange = false
     var trusted = false
+    /// Объявления одного продавца (страница продавца и витрина магазина).
+    var user = ""
     var attrs: [String: String] = [:]
     /// Открыть поиск сразу с клавиатурой.
     var focus = false
@@ -31,6 +33,7 @@ struct SearchQuery: Hashable {
         bargain = p["bargain"] == "1"
         exchange = p["exchange"] == "1"
         trusted = p["trusted"] == "1"
+        user = p["user"] ?? ""
         for (k, v) in p where k.hasPrefix("a_") { attrs[k] = v }
     }
 
@@ -47,6 +50,7 @@ struct SearchQuery: Hashable {
         if bargain { p["bargain"] = "1" }
         if exchange { p["exchange"] = "1" }
         if trusted { p["trusted"] = "1" }
+        if !user.isEmpty { p["user"] = user }
         for (k, v) in attrs where !v.isEmpty { p[k] = v }
         return p
     }

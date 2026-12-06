@@ -142,7 +142,8 @@ struct EditorView: View {
             Text(editId == nil ? "Отправили на проверку" : "Изменения отправлены").font(.on(26, .heavy)).foregroundStyle(T.text)
             Text("Модератор проверит объявление и опубликует его. Мы пришлём уведомление.")
                 .font(.on(16)).foregroundStyle(T.muted).multilineTextAlignment(.center)
-            Button("Мои объявления") { reset(); nav.open(path: "/profile/listings") }.buttonStyle(TButton(kind: .dark))
+            // Отправленное — «На проверке» в своих объявлениях.
+            Button("Мои объявления") { reset(); nav.open(path: "/profile?status=pending") }.buttonStyle(TButton(kind: .dark))
             if editId == nil { Button("Подать ещё") { reset() }.buttonStyle(TButton(kind: .soft)) }
         }
         .padding(28)

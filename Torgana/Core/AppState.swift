@@ -12,6 +12,8 @@ final class AppState: ObservableObject {
     @Published var config: AppConfig?
     @Published var unread = 0
     @Published var notices = 0
+    /// Новых объявлений у продавцов из подписок — в плитке «Подписки» меню.
+    @Published var freshFollow = 0
     @Published var city: String = UserDefaults.standard.string(forKey: "city") ?? "" {
         didSet { UserDefaults.standard.set(city, forKey: "city") }
     }
@@ -106,6 +108,7 @@ final class AppState: ObservableObject {
         if changed { Task { await PushManager.shared.sync(); await PushManager.shared.askOnce() } }
         unread = r.unread ?? 0
         notices = r.notices ?? 0
+        freshFollow = r.fresh?.follow ?? 0
         Badge.set(unread + notices)
         if let lost { await Accounts.shared.lost(lost) }   // есть другие сохранённые аккаунты — сразу в следующий
     }

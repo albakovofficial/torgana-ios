@@ -13,7 +13,8 @@ const config = JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8')
 const seller = { id: 2, name: 'Анна Смирнова', avatar: null, level: 2, shop: false };
 const me = { id: 1, name: 'Иван Тестов', email: 'ivan@example.com', avatar: null, isAdmin: true, phone: '', emailVerified: true,
   pushMessages: true, pushSearches: true, pushPrices: false, pushModeration: true, pushDeals: true, pushMoney: true, notifyMessages: true, notifyDigest: false, notifyModeration: true, createdAt: now - 20 * 24 * H,
-  rep: { level: 1, levelName: 'Проверенный', deals: 3 }, badges: { official: false, shop: false, first: { no: 7, form: 'm', own: '' } }, deactivatedAt: null };
+  rep: { level: 1, levelName: 'Проверенный', deals: 3 }, badges: { official: false, shop: false, first: { no: 7, form: 'm', own: '' } }, deactivatedAt: null,
+  oauth: ['apple', 'yandex'], phoneVia: 'yandex', shop: { plan: 'pro', official: false, pins: [1], name: 'Иван Тестов' } };
 const items = [
   ['Велосипед Merida Big Nine 2023', 45000, 'Казань', 'hobby', 'hobby'], ['iPhone 15 Pro 256 ГБ, как новый', 89990, 'Москва', 'electronics', 'phones'],
   ['Диван угловой, раскладной', 18500, 'Казань', 'home', ''], ['Куртка зимняя Columbia, размер M', 7200, 'Москва', 'personal', ''],
@@ -24,6 +25,7 @@ const items = [
   summary: '', photo: `/demo/p${i % 6}.jpg`, createdAt: now - i * 5 * H, isFav: i === 1 || i === 4, goodPrice: i === 4, delivery: i % 2 === 0, hasVideo: i === 4,
   status: 'active', boost: i === 1 ? { xl: false, frame: true, tags: [] } : null, seller
 }));
+// Продавец объявлений — Анна (id 2); у магазина (id 4) — электроника.
 const listing = (c) => ({
   listing: { ...c, metro: c.metro ? { name: c.metro, line: '2', color: '#4FB04F' } : null, description: 'Отличное состояние, всё работает. Торг уместен при осмотре. Самовывоз или доставка по городу.',
     condition: 'used', bargain: true, exchange: c.id === 5, views: 128, favCount: 9, updatedAt: c.createdAt, photos: [c.photo, `/demo/p${(c.id) % 6}.jpg`, `/demo/p${(c.id + 1) % 6}.jpg`],
@@ -76,7 +78,7 @@ http.createServer((req, res) => {
     daily: Array.from({ length: n }, (_, i) => ({ day: `d${i}`, impressions: 500, views: 20 + Math.round(30 * Math.abs(Math.sin(i / 3))), favs: 1 })), active: 6,
     listings: items.slice(0, 5).map((x, i) => ({ id: x.id, title: x.title, photo: x.photo, views: 412 - i * 60, favs: 31 - i * 4, impressions: 4000 })) }); }
   if (p === '/api/me') return json(res, { user: me, unread: 2, notices: 2, fresh: { price: 1, follow: 0 } });
-  if (p === '/api/listings') { const q = (u.searchParams.get('q') || '').toLowerCase(); const cat = u.searchParams.get('category'); const list = items.filter((x) => (!u.searchParams.get('user') || x.seller.id === Number(u.searchParams.get('user'))) && (!cat || x.category === cat) && (!q || q === 'а' || x.title.toLowerCase().includes(q))); return json(res, { items: list, total: list.length }); }
+  if (p === '/api/listings') { const q = (u.searchParams.get('q') || '').toLowerCase(); const cat = u.searchParams.get('category'); const list = items.filter((x) => (!u.searchParams.get('user') || x.seller.id === Number(u.searchParams.get('user')) || u.searchParams.get('user') === '4') && (!cat || x.category === cat) && (!q || q === 'а' || x.title.toLowerCase().includes(q))); return json(res, { items: list, total: list.length }); }
   let m = /^\/api\/listings\/(\d+)$/.exec(p);
   if (m) { const c = items.find((x) => x.id === Number(m[1])) || items[0]; return json(res, listing(c)); }
   if (p === '/api/favorites') return json(res, { items: items.filter((x) => x.isFav) });
@@ -92,10 +94,62 @@ http.createServer((req, res) => {
   if (m && m[1] === '3') return json(res, { user: { id: 3, name: 'Торгана', avatar: null, activeCount: 0, emailVerified: true, rep: { level: 0, levelName: 'Новичок', deals: 0, newbie: true, tags: [], marks: [] }, badges: { official: true }, followers: 0, following: false, block: null,
     shop: { official: true, name: 'Торгана', cover: null, about: 'Официальный аккаунт Торганы — площадки объявлений по всей России. Сторгуемся!\n\nРазмещать объявления — бесплатно и без лимитов, для частных лиц и для компаний. Каждое объявление проверяет модератор, а репутация продавца строится на подтверждённых сделках.\n\nЕсть вопрос или что-то пошло не так — напишите в «Поддержку Торганы» в «Сообщениях»: отвечают люди, а не бот.' } }, sections: [], pinned: [] });
   // свой профиль (/u/1) — с именем демо-пользователя, остальные — продавец Анна
-  if (m) return json(res, { user: { ...listing(items[0]).seller, id: Number(m[1]), ...(m[1] === '1' ? { name: me.name, badges: me.badges } : {}), emailVerified: true, block: null }, sections: [], pinned: [] });
-  if (p === '/api/pages/rules') return json(res, { title: 'Правила размещения', html: '<p>Все объявления на Торгане проходят модерацию. Объявление публикуется, если оно соответствует правилам.</p><h2>Запрещено</h2><ul><li>оружие и боеприпасы;</li><li>лекарства по рецепту;</li><li>поддельные товары.</li></ul><p>Подробнее — в <a href="/page/terms">пользовательском соглашении</a>.</p>' });
+  // /u/4 — магазин с витриной: закреплённые, разделы, «О магазине»
+  if (m && m[1] === '4') return json(res, { user: { id: 4, name: 'Электроника у метро', avatar: null, activeCount: 8, emailVerified: true, rep: { level: 2, levelName: 'Опытный', deals: 41, reply: { time: 'hour' } },
+    badges: { shop: true }, followers: 120, following: true, block: null, demo: false,
+    shop: { name: 'Электроника у метро', cover: '/demo/p1.jpg', about: 'Смартфоны, ноутбуки и аксессуары с гарантией 90 дней. Проверяем каждое устройство перед продажей.', hours: '10:00–21:00 без выходных', address: 'Москва, Тверская, 12', delivery: 'По Москве — в день заказа', site: 'https://example.com', official: false, plan: 'pro', pins: [2, 7] } },
+    sections: [{ sub: 'phones', name: 'Телефоны', n: 5 }, { category: 'electronics', name: 'Электроника', n: 3 }], pinned: [items[1], items[6]].map((x) => ({ ...x, seller: null })) });
+  if (m) return json(res, { user: { ...listing(items[0]).seller, id: Number(m[1]), ...(m[1] === '1' ? { name: me.name, badges: me.badges } : {}), emailVerified: true, block: m[1] === '5' ? 'me' : null }, sections: [], pinned: [] });
+  m = /^\/api\/pages\/([a-z]+)$/.exec(p);
+  if (m) return json(res, { title: { rules: 'Правила площадки', terms: 'Пользовательское соглашение', privacy: 'Политика конфиденциальности', consent: 'Согласие на обработку данных', contacts: 'Реквизиты и контакты' }[m[1]] || 'Документ',
+    lead: 'Продаём настоящие вещи, общаемся в чате Торганы, каждое объявление проверяет модератор.',
+    brief: [['check', 'Одно объявление — одна вещь', 'Свои фото, честная цена в рублях и подходящая категория.'], ['ban', 'Без контактов в тексте', 'Телефоны и ссылки нельзя ни в тексте, ни на фото — для связи есть чат.'],
+      ['shield', 'Проверка модератором', 'Обычно несколько часов. Если откажем — напишем почему.'], ['reply', 'Не согласны — апелляция', 'Её рассмотрит человек, а не автомат.']],
+    html: `<p class="muted">Редакция от 27 ноября 2026 года.</p>
+<p>Правила действуют для всех объявлений на Торгане. Подробнее об ответственности сторон — в <a href="/page/terms">Пользовательском соглашении</a>.</p>
+<h2>1. Общие требования</h2>
+<ul><li><strong>Одно объявление — одна вещь</strong> или услуга; фото — свои, без чужих водяных знаков.</li><li>Цена — в рублях, за то, что на фото.</li><li>Контакты — только в чате Торганы: телефоны и ссылки в тексте и на фото запрещены.</li></ul>
+<h2>Запрещено размещать</h2>
+<p>Нельзя размещать товары и услуги, оборот которых запрещён законодательством Российской Федерации. В частности:</p>
+<ol class="rules-list"><li><strong>Оружие и боеприпасы:</strong> огнестрельное, холодное и пневматическое оружие, патроны.<br><span class="muted">Основание: ФЗ «Об оружии».</span></li><li><strong>Лекарства:</strong> рецептурные препараты и БАДы с медицинскими обещаниями.<br><span class="muted">Основание: ФЗ «Об обращении лекарственных средств».</span></li></ol>
+<h2>Как работает проверка</h2>
+<ul><li>Каждое новое объявление и каждая правка публикуются после проверки модератором.</li><li>Не согласны с решением — подайте апелляцию в личном кабинете. Её рассмотрит человек.</li></ul>
+<h2>Реквизиты</h2>
+<div class="req">
+<span>Наименование</span><b>ИП Албаков</b>
+<span>Email для обращений</span><b><a href="mailto:support@torgana.ru">support@torgana.ru</a></b>
+</div>` });
   if (p === '/api/support') return json(res, { messages: [] });
-  if (p === '/api/my/listings') return json(res, { items: items.slice(0, 3).map((x, i) => ({ ...x, status: ['active', 'pending', 'active'][i], views: 40 + i * 13, favCount: i * 2, rejectReason: '' })) });
+  // «Мои объявления»: все статусы — опубликованное (закреплено, с рекламой), запланированное, на проверке, отклонённое, проданное, снятое по сроку.
+  if (p === '/api/my/listings') return json(res, { items: [
+    { ...items[0], status: 'active', views: 1284, favCount: 31, expiresAt: now + 21 * 24 * H, promo: { status: 'active', endsAt: now + 4 * 24 * H } },
+    { ...items[1], status: 'active', views: 412, favCount: 9, expiresAt: now + 27 * 24 * H },
+    { ...items[2], status: 'scheduled', views: 0, favCount: 0, publishAt: now + 20 * H },
+    { ...items[3], status: 'pending', views: 0, favCount: 0, flags: '', review: { median: 2 * H, place: 3, night: false } },
+    { ...items[6], status: 'rejected', views: 0, favCount: 0, rejectReason: 'На фото — контакты продавца. Уберите телефон с фото и сохраните объявление', appealAt: null, appealReply: null },
+    { ...items[5], status: 'sold', views: 96, favCount: 4 },
+    { ...items[7], status: 'archived', views: 57, favCount: 2, expiresAt: now - 2 * 24 * H }
+  ] });
+  m = /^\/api\/my\/listings\/(\d+)\/stats$/.exec(p);
+  if (m) { const n = Number(u.searchParams.get('days') || 30) || 45; const c = items.find((x) => x.id === Number(m[1])) || items[0];
+    const day = (i) => new Date(now - (n - 1 - i) * 24 * H).toISOString().slice(0, 10);
+    const daily = Array.from({ length: n }, (_, i) => ({ day: day(i), impressions: 180 + i * 4, views: 8 + Math.round(14 * Math.abs(Math.sin(i / 2.6))) + (i === n - 1 ? 6 : 0), favs: i % 6 === 2 ? 1 : 0 }));
+    const sum = (k) => daily.reduce((a, d) => a + d[k], 0);
+    return json(res, { listing: { id: c.id, title: c.title, price: c.price, priceUnit: c.priceUnit, status: 'active', createdAt: c.createdAt, photo: c.photo, viewsAll: 1284 },
+      period: Number(u.searchParams.get('days') || 30), totals: { impressions: sum('impressions'), views: sum('views'), favs: sum('favs') },
+      prev: u.searchParams.get('days') === '0' ? null : { impressions: Math.round(sum('impressions') * 0.82), views: Math.round(sum('views') * 1.1), favs: sum('favs') },
+      today: daily[n - 1], daily, sources: { search: 210, home: 140, category: 64, external: 22, other: 9, ad: 0 }, favNow: 31,
+      tip: 'Переходов из поиска больше всего — добавьте в название модель и размер: так объявление найдут точнее.' }); }
+  if (p === '/api/my/following') return json(res, { sellers: [
+    { id: 2, name: 'Анна Смирнова', avatar: null, active: 6, fresh: 2, since: now - 40 * 24 * H, shop: false },
+    { id: 4, name: 'Электроника у метро', avatar: null, active: 48, fresh: 0, since: now - 10 * 24 * H, shop: true }
+  ], items: items.slice(0, 4).map((x) => ({ ...x, fresh: x.id < 3 })) });
+  if (p === '/api/my/reputation') return json(res, { rep: { level: 1, levelName: 'Надёжный', deals: 6, total: 6, newbie: false, complaints: 0, reply: { time: 'hours' }, tags: [{ tag: 'Вежливый', n: 4 }, { tag: 'Всё как на фото', n: 3 }], marks: ['first'] },
+    next: { level: 2, name: 'Опытный', tasks: [{ key: 'deals', text: '30 сделок за год', done: false, have: 6, need: 30 }, { key: 'praise', text: '15 комплиментов', done: false, have: 7, need: 15 },
+      { key: 'reply', text: 'Отвечать за 1–3 часа', done: true }, { key: 'age', text: '2 месяца на Торгане', done: true }] },
+    against: [{ id: 3, title: 'Диван угловой, раскладной', reason: 'Не пришёл на встречу', status: 'open', reply: null, note: '', at: now - 30 * H, canReply: true }],
+    mine: [{ id: 2, title: 'Куртка зимняя Columbia', reason: 'Товар не как на фото', status: 'dismissed', reply: null, note: 'Продавец показал фото товара до отправки', at: now - 9 * 24 * H, canReply: false }] });
+  if (p === '/api/auth/reset') return json(res, { valid: true });
   if (p === '/api/admin/stats') return json(res, { pending: 4, reports: 2, support: 1, appeals: 0, biz: 0, rep: 0 });
   if (p === '/api/blocks') return json(res, { items: [{ id: 9, name: 'Спам-аккаунт', avatar: null, at: now - 3 * 24 * H }] });
   if (p === '/api/notices') return json(res, { items: notices, unread: 2 });

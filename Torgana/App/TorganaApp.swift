@@ -1,7 +1,8 @@
 import SwiftUI
 
 // Торгана для iPhone — родное приложение на SwiftUI. Данные — с сервера torgana.ru (те же /api/…, что у сайта).
-// Разделы, которые ещё не переписаны на Swift, открываются страницами сайта внутри приложения (Web/WebController.swift).
+// Все разделы — родные экраны (адреса сайта → экраны: App/Links.swift). Страница сайта внутри приложения
+// (Web/WebController.swift) — только вход через Яндекс ID / VK ID и модерация.
 @main
 struct TorganaApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -41,13 +42,18 @@ final class Router: Sendable {
     }
 
     func open(_ url: URL) {
+        if let path = Self.path(of: url, base: baseURL) { open(path: path) }
+    }
+
+    /// Адрес → путь сайта со строкой запроса и якорем (#sp — раздел настроек): torgana://l/123 → /l/123,
+    /// https://torgana.ru/profile/settings#sn → /profile/settings#sn. Чужой адрес — nil.
+    static func path(of url: URL, base: URL) -> String? {
+        let tail = (url.query.map { "?" + $0 } ?? "") + (url.fragment.map { "#" + $0 } ?? "")
         if url.scheme == "torgana" {
-            // torgana://l/123 → /l/123
-            let path = "/" + [url.host, url.path].compactMap { $0 }.joined().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            open(path: path + (url.query.map { "?" + $0 } ?? ""))
-        } else if isInternal(url) {
-            open(path: url.path + (url.query.map { "?" + $0 } ?? ""))
+            return "/" + [url.host, url.path].compactMap { $0 }.joined().trimmingCharacters(in: CharacterSet(charactersIn: "/")) + tail
         }
+        guard let host = url.host?.lowercased(), let b = base.host?.lowercased(), host == b || host == "www." + b else { return nil }
+        return (url.path.isEmpty ? "/" : url.path) + tail
     }
 
     func open(path: String) {
@@ -55,7 +61,6 @@ final class Router: Sendable {
     }
 
     func isInternal(_ url: URL) -> Bool {
-        guard let host = url.host?.lowercased(), let base = baseURL.host?.lowercased() else { return false }
-        return host == base || host == "www." + base
+        url.scheme != "torgana" && Self.path(of: url, base: baseURL) != nil
     }
 }

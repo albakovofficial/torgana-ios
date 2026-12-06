@@ -118,6 +118,7 @@ struct FeedView: View {
     @ObservedObject var feed: Feed
     var emptyTitle = "Здесь появятся первые объявления"
     var emptyText = "Разместите своё — это бесплатно и займёт пару минут."
+    var seller = true
 
     var body: some View {
         if feed.items.isEmpty {
@@ -125,7 +126,7 @@ struct FeedView: View {
             else if let e = feed.error { LoadFailed(error: e) { feed.retry() } }
             else { EmptyState(title: emptyTitle, text: emptyText) }
         } else {
-            ListingGrid(items: feed.items) { feed.more() }
+            ListingGrid(items: feed.items, seller: seller) { feed.more() }
             if feed.loading { ProgressView().tint(T.accent).frame(maxWidth: .infinity).padding(.vertical, 20) }
         }
     }

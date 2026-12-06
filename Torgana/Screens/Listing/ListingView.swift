@@ -205,8 +205,7 @@ struct ListingView: View {
             if draft == nil {
             VStack(spacing: 10) {
                 if l.isOwner == true {
-                    Button { nav.push(.edit(l.id)) } label: { Label("Редактировать", systemImage: "pencil") }
-                        .buttonStyle(TButton(kind: .dark, height: 58))
+                    OwnerActions(l: l) { await load() }
                 } else if l.demo == true {
                     demoNote
                 } else if l.status == "active" {

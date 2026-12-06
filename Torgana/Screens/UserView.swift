@@ -1,56 +1,171 @@
 import SwiftUI
 
-// Страница продавца (решение 25.11, вариант A): карточка SellerCard и вкладки «Объявления» / «Репутация».
-// Своя страница не открывается: свой профиль и есть витрина (ProfileView, решение 25.11 «вариант 2»).
+// Страница продавца (решение 25.11, вариант A; viewUser сайта): карточка SellerCard и вкладки «Объявления» / «Репутация».
+// У магазина — «Главное в магазине» (закреплённые), поиск, разделы и порядок витрины, «О магазине». Объявления —
+// лентой с подгрузкой. Своя страница не открывается: свой профиль и есть витрина (ProfileView, решение 25.11 «вариант 2»).
 struct UserView: View {
     let id: Int
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
+    @StateObject private var feed = Feed()
     @State private var user: PublicUser?
-    @State private var items: [ListingCard] = []
+    @State private var sections: [ShopSection] = []
+    @State private var pinned: [ListingCard] = []
     @State private var error: String?
     @State private var confirmBlock = false
-    @State private var pick = false
+    @State private var pick: [ListingCard]?
     @State private var tab = "ads"
+    @State private var q = ""
+    @State private var section = ""
+    @State private var sort = ""
+
+    /// «Написать» — о любом его объявлении; примеру, официальному аккаунту и заблокированному — нельзя (1.67.0).
+    private func canWrite(_ u: PublicUser) -> Bool {
+        (u.activeCount ?? 0) > 0 && u.demo != true && u.block != "me" && u.shop?.official != true
+    }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                PageHeader().padding(.bottom, 14)
-                if let u = user {
-                    SellerCard(user: u, count: items.count) { actions(u) }
-                    Seg(items: [("ads", "Объявления"), ("rep", "Репутация")], value: $tab, counts: ["ads": items.count], level: ("rep", u.rep?.level ?? 0))
-                        .padding(.top, 18)
-                    if tab == "rep" {
-                        ReputationPanel(rep: u.rep).padding(.top, 14)
-                    } else if items.isEmpty {
-                        EmptyState(title: "Нет активных объявлений").padding(.top, 14)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    PageHeader().padding(.bottom, 14)
+                    if let u = user {
+                        SellerCard(user: u, count: u.activeCount ?? 0) { actions(u) }
+                        if u.demo == true {
+                            Label("Пример продавца — так выглядит профиль на Торгане", systemImage: "info.circle")
+                                .font(.on(13.5, .medium)).foregroundStyle(T.text2).padding(.top, 12)
+                        }
+                        if u.block == "me" { blocked(u).padding(.top, 12) }
+                        Seg(items: [("ads", "Объявления"), ("rep", "Репутация")], value: $tab, counts: ["ads": u.activeCount ?? 0], level: ("rep", u.rep?.level ?? 0))
+                            .padding(.top, 18)
+                            .id("tabs")
+                        if tab == "rep" {
+                            ReputationPanel(rep: u.rep).padding(.top, 14)
+                        } else {
+                            ads(u).padding(.top, 14)
+                        }
+                    } else if let error {
+                        LoadFailed(title: "Не открылось", error: error) { await load() }
                     } else {
-                        ListingGrid(items: items).padding(.top, 14)
+                        LoadingView()
                     }
-                } else if let error {
-                    LoadFailed(title: "Не открылось", error: error)
-                } else {
-                    LoadingView()
                 }
+                .padding(.horizontal, 20)
+                TabBarSpace()
             }
-            .padding(.horizontal, 20)
-            TabBarSpace()
+            #if DEBUG
+            .task {   // снимок «/u/4#bottom» — витрина магазина
+                guard UserDefaults.standard.bool(forKey: "bottom") else { return }
+                try? await Task.sleep(nanoseconds: 3_000_000_000)   // медленный симулятор CI: дождаться данных
+                proxy.scrollTo("tabs", anchor: .top)
+            }
+            #endif
         }
+        .scrollDismissesKeyboard(.interactively)
         .sitePage()
         .sheet(isPresented: $confirmBlock) {
             if let u = user { BlockSheet(name: u.name, avatar: u.avatar, blocked: u.block == "me") { await toggleBlock() } }
         }
-        .sheet(isPresented: $pick) { WritePicker(name: user?.name ?? "", items: items) { lid in pick = false; Task { await app.openChat(listingId: lid) } } }
-        .refreshable { await load() }
+        .sheet(item: Binding(get: { pick.map(PickList.init) }, set: { pick = $0?.items })) { p in
+            WritePicker(name: user?.shop?.name ?? user?.name ?? "", shop: user?.shop != nil, items: p.items) { lid in pick = nil; Task { await app.openChat(listingId: lid) } }
+        }
+        .refreshable { await load(); await feed.reload(query) }
         .task { if user == nil { await load() } }
+        .task(id: [q, section, sort]) {
+            // Поиск по витрине — после паузы в наборе (как на сайте, 0,4 с).
+            if !q.isEmpty { try? await Task.sleep(nanoseconds: 400_000_000) }
+            guard !Task.isCancelled else { return }
+            await feed.reload(query)
+        }
+    }
+
+    private var query: SearchQuery {
+        var s = SearchQuery()
+        s.user = String(id)
+        s.q = q.trimmingCharacters(in: .whitespaces)
+        s.sort = sort
+        if section.hasPrefix("sub:") { s.sub = String(section.dropFirst(4)) }
+        if section.hasPrefix("category:") { s.category = String(section.dropFirst(9)) }
+        return s
+    }
+
+    // Объявления: закреплённые, инструменты витрины, лента, «О магазине».
+    @ViewBuilder private func ads(_ u: PublicUser) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if !pinned.isEmpty {
+                Label("Главное в магазине", systemImage: "pin.fill").font(.on(18, .heavy)).foregroundStyle(T.text)
+                ListingGrid(items: pinned, seller: false)
+            }
+            if u.shop != nil && (u.activeCount ?? 0) > 0 { shopTools(u) }
+            FeedView(feed: feed, emptyTitle: q.isEmpty && section.isEmpty ? "Активных объявлений нет" : "Ничего не нашлось",
+                     emptyText: q.isEmpty && section.isEmpty ? "Загляните позже." : "Попробуйте другие слова или раздел.", seller: false)
+            if let shop = u.shop { ShopAbout(shop: shop).padding(.top, 10) }
+        }
+    }
+
+    // Поиск в магазине, порядок, разделы (.shop-tools).
+    private func shopTools(_ u: PublicUser) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.muted)
+                    TextField("Поиск в магазине", text: $q).font(.on(15.5)).submitLabel(.search)
+                    if !q.isEmpty { Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(.plain) }
+                }
+                .padding(.horizontal, 14).frame(height: 44)
+                .background(Capsule().fill(T.surface))
+                Menu {
+                    Picker("Порядок", selection: $sort) {
+                        Text("Сначала новые").tag("")
+                        Text("Сначала дешевле").tag("cheap")
+                        Text("Сначала дороже").tag("expensive")
+                    }
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down").font(.system(size: 15, weight: .semibold)).foregroundStyle(sort.isEmpty ? T.text : T.accent)
+                        .frame(width: 44, height: 44).background(Circle().fill(sort.isEmpty ? T.surface : T.accentSoft))
+                }
+                .accessibilityLabel("Порядок")
+            }
+            if sections.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        Chip(title: "Все \(u.activeCount ?? 0)", on: section.isEmpty) { section = "" }
+                        ForEach(sections, id: \.key) { x in Chip(title: "\(x.name) \(x.n)", on: section == x.key) { section = x.key } }
+                    }
+                    .padding(.horizontal, 20)
+                }
+                .padding(.horizontal, -20)
+            }
+        }
+    }
+
+    // «Вы заблокировали …» — с кнопкой «Разблокировать» (.pub-blocked); кнопка — под текстом.
+    private func blocked(_ u: PublicUser) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "nosign").font(.system(size: 16, weight: .semibold)).foregroundStyle(T.danger)
+                    .frame(width: 36, height: 36).background(Circle().fill(T.card))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Вы заблокировали \(u.name)").font(.on(14.5, .bold)).foregroundStyle(T.text)
+                    Text("Он не может писать вам, его объявлений нет в вашей ленте и поиске.").font(.on(13)).foregroundStyle(T.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            Button("Разблокировать") { confirmBlock = true }
+                .font(.on(14, .semibold)).foregroundStyle(T.text)
+                .padding(.horizontal, 16).frame(height: 36).background(Capsule().fill(T.card))
+                .buttonStyle(.plain)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.dangerSoft))
     }
 
     private func actions(_ u: PublicUser) -> some View {
         HStack(spacing: 8) {
-            if u.shop?.official != true && u.demo != true { // 1.67.0: примеру продавца не написать
-                Button { write() } label: {
-                    Label("Написать", systemImage: "message").font(.on(15, .semibold)).foregroundStyle(.white).lineLimit(1)
+            if canWrite(u) {
+                Button { write(u) } label: {
+                    Label(u.shop != nil ? "Написать магазину" : "Написать", systemImage: "message").font(.on(15, .semibold)).foregroundStyle(.white).lineLimit(1)
                         .frame(maxWidth: .infinity).frame(height: 48).background(Capsule().fill(T.grad))
                 }
                 .buttonStyle(.plain)
@@ -59,40 +174,46 @@ struct UserView: View {
                 Task { if let r = await app.follow(u.id, !(u.following ?? false)) { user?.following = r.following; if let n = r.followers { user?.followers = n } } }
             } label: {
                 Label(u.following == true ? "Вы подписаны" : "Подписаться", systemImage: u.following == true ? "bell.fill" : "bell")
-                    .font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(1).fixedSize()
+                    .font(.on(15, .semibold)).foregroundStyle(canWrite(u) ? T.text : .white).lineLimit(1).fixedSize()
                     .padding(.horizontal, 14).frame(height: 48)
-                    .frame(maxWidth: u.shop?.official == true || u.demo == true ? .infinity : nil)
-                    .background(Capsule().fill(T.surface))
+                    .frame(maxWidth: canWrite(u) ? nil : .infinity)
+                    .background(Capsule().fill(canWrite(u) ? AnyShapeStyle(T.surface) : AnyShapeStyle(T.grad)))
             }
             .buttonStyle(.plain)
-            Menu {
-                Button(u.block == "me" ? "Разблокировать" : "Заблокировать", systemImage: u.block == "me" ? "hand.raised.slash" : "hand.raised") {
-                    if app.me == nil { app.requireLogin(Tab.profile.loginAsk) } else { confirmBlock = true }
+            if app.me != nil {
+                Menu {
+                    Button(u.block == "me" ? "Разблокировать" : "Заблокировать", systemImage: u.block == "me" ? "hand.raised.slash" : "hand.raised") { confirmBlock = true }
+                    Button("Пожаловаться в поддержку", systemImage: "flag") { nav.push(.support) }
+                } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(T.text)
+                        .frame(width: 48, height: 48).background(Circle().fill(T.surface))
                 }
-                Button("Пожаловаться в поддержку", systemImage: "flag") { nav.push(.support) }
-            } label: {
-                Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(T.text)
-                    .frame(width: 48, height: 48).background(Circle().fill(T.surface))
+                .accessibilityLabel("Ещё")
             }
-            .accessibilityLabel("Ещё")
         }
     }
 
     /// Переписка всегда об объявлении: одно — сразу в чат, несколько — выбрать (как writePicker сайта).
-    private func write() {
+    private func write(_ u: PublicUser) {
         guard app.me != nil else { app.requireLogin(.init(title: "Войдите, чтобы написать", text: "Продавец ответит вам в сообщениях")); return }
-        if items.isEmpty { app.show("Сейчас у продавца нет объявлений", bad: true) }
-        else if items.count == 1 { Task { await app.openChat(listingId: items[0].id) } }
-        else { pick = true }
+        Task {
+            do {
+                let page: ListingsPage = try await API.shared.get("/api/listings", query: ["user": String(id), "limit": "60"])
+                if page.items.isEmpty { app.show("Сейчас у продавца нет объявлений", bad: true) }
+                else if page.items.count == 1 { await app.openChat(listingId: page.items[0].id) }
+                else { pick = page.items }
+            } catch { app.fail(error) }
+        }
     }
 
     private func load() async {
         do {
             let r: UserResponse = try await API.shared.get("/api/users/\(id)")
             user = r.user
-            let page: ListingsPage = try await API.shared.get("/api/listings", query: ["user": String(id), "limit": "60"])
-            items = page.items
-        } catch { self.error = error.userMessage() }
+            sections = r.sections ?? []
+            pinned = r.pinned ?? []
+            error = nil
+        } catch is CancellationError {} catch { if user == nil { self.error = error.userMessage() } }
     }
 
     private func toggleBlock() async {
@@ -109,9 +230,15 @@ struct UserView: View {
     }
 }
 
+private struct PickList: Identifiable {
+    let items: [ListingCard]
+    var id: Int { items.first?.id ?? 0 }
+}
+
 /// «Написать продавцу»: о каком объявлении переписка.
 struct WritePicker: View {
     let name: String
+    var shop = false
     let items: [ListingCard]
     let choose: (Int) -> Void
     @State private var q = ""
@@ -140,154 +267,9 @@ struct WritePicker: View {
             }
             .listStyle(.insetGrouped)
             .searchable(text: $q, prompt: "Найти по названию")
-            .navigationTitle("Написать продавцу")
+            .navigationTitle(shop ? "Написать магазину" : "Написать продавцу")
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDragIndicator(.visible)
-    }
-}
-
-// MARK: - Карточка продавца: страница продавца и свой профиль (витрина)
-
-/// Обложка — только у магазина (своя или фирменный градиент; решение 27.11, вариант C): без тарифа шапки нет, аватарка сверху,
-/// а в своём профиле — строка «Обложка и витрина — с тарифом «Магазин»». Дальше имя с галочкой, скорость ответа, уровень,
-/// описание магазина («Читать полностью»), три числа и кнопки (actions). Города и «на Торгане с» нет нигде (решение 27.11).
-/// Своя (own): камера на аватарке и шестерёнка ведут в настройки профиля; иначе — «Поделиться».
-struct SellerCard<Actions: View>: View {
-    @EnvironmentObject private var app: AppState
-    let user: PublicUser
-    var count = 0
-    var own = false
-    @ViewBuilder let actions: () -> Actions
-    @EnvironmentObject private var nav: Nav
-    @State private var aboutOpen = false
-
-    var body: some View {
-        let u = user
-        let shop = u.shop
-        let sub = u.rep?.replyText.map { "Отвечает \($0)" } ?? ""
-        VStack(alignment: .leading, spacing: 0) {
-            if shop != nil {
-                ZStack(alignment: .topTrailing) {
-                    if let cover = API.shared.media(shop?.cover) {
-                        RemoteImage(url: cover)
-                    } else {
-                        AuthGradient().overlay(alignment: .topTrailing) {
-                            Circle().fill(.white.opacity(0.1)).frame(width: 170, height: 170).offset(x: 40, y: -70)
-                        }
-                    }
-                    corner(dark: true).padding(.top, 18).padding(.trailing, 14)
-                }
-                .frame(height: 100).frame(maxWidth: .infinity).clipped()
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                Button { if own { nav.push(.settings(.profile)) } } label: {
-                    Avatar(name: u.name, url: u.avatar, size: 84)
-                        .overlay(Circle().strokeBorder(T.card, lineWidth: 4))
-                        .overlay(alignment: .bottomTrailing) {
-                            if own {
-                                Image(systemName: "camera.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(T.text)
-                                    .frame(width: 28, height: 28).background(Circle().fill(T.card)).overlay(Circle().strokeBorder(T.line, lineWidth: 1.5))
-                            }
-                        }
-                        .shadow(color: Color(hex: 0x161A2B).opacity(0.15), radius: 10, y: 6)
-                }
-                .buttonStyle(.plain)
-                .disabled(!own)
-                .accessibilityLabel(own ? "Сменить фото профиля" : u.name)
-                .padding(.top, shop != nil ? -42 : 18)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .topTrailing) { if shop == nil { corner(dark: false).padding(.top, 16) } }
-                // Своё имя — кнопка: шторка «Аккаунты» (переключить или добавить).
-                Button { app.accountsOpen = true } label: {
-                    HStack(spacing: 6) {
-                        Text(shop?.name ?? u.name).font(.on(22, .heavy)).foregroundStyle(T.text)
-                        if u.badges?.official == true || u.badges?.shop == true { Verified(size: 22) }
-                        if own { Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(T.muted) }
-                    }
-                }
-                .buttonStyle(.plain)
-                .disabled(!own)
-                .accessibilityHint(own ? "Переключить аккаунт" : "")
-                .padding(.top, 10)
-                if !sub.isEmpty { Text(sub).font(.on(13.5)).foregroundStyle(T.muted).padding(.top, 3).fixedSize(horizontal: false, vertical: true) }
-                Group {
-                    if shop?.official == true {
-                        Text("Официальный аккаунт").font(.on(13, .bold)).foregroundStyle(T.accent)
-                            .padding(.horizontal, 11).frame(height: 28).background(Capsule().fill(T.accentSoft))
-                    } else { RepLine(rep: u.rep, medal: u.badges?.first) }
-                }
-                .padding(.top, 10)
-                // Описание магазина: три строки, «Читать полностью» — раскрыть.
-                if let about = shop?.about, !about.isEmpty {
-                    Text(about).font(.on(14.5)).foregroundStyle(T.text2).lineSpacing(2)
-                        .lineLimit(aboutOpen ? nil : 3).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
-                    HStack(spacing: 16) {
-                        if about.count > 120 || about.contains("\n") {
-                            Button(aboutOpen ? "Свернуть" : "Читать полностью") { withAnimation(.easeOut(duration: 0.2)) { aboutOpen.toggle() } }
-                                .font(.on(14, .semibold)).foregroundStyle(T.accent)
-                        }
-                        if own { Button { nav.push(.business(.shop)) } label: { Label("Изменить", systemImage: "pencil") }.font(.on(14, .semibold)).foregroundStyle(T.accent) }
-                    }
-                    .buttonStyle(.plain).padding(.top, 4)
-                } else if own && shop != nil {
-                    // Своя витрина без описания — сразу туда, где его пишут.
-                    Button { nav.push(.business(.shop)) } label: { Label("Добавить описание магазина", systemImage: "plus") }
-                        .font(.on(14, .semibold)).foregroundStyle(T.accent).buttonStyle(.plain).padding(.top, 10)
-                }
-                // Своя страница без тарифа: обложка и витрина закрыты — откроются с тарифом «Магазин».
-                if own && shop == nil {
-                    Button { nav.push(.business(.hub)) } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "lock.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(T.muted)
-                            Text("Обложка и витрина — с тарифом «Магазин»").font(.on(13.5)).foregroundStyle(T.text2)
-                                .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-                            Text("Подробнее").font(.on(13.5, .bold)).foregroundStyle(T.accent)
-                        }
-                        .padding(.horizontal, 14).padding(.vertical, 11)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.surface))
-                    }
-                    .buttonStyle(.plain).padding(.top, 14)
-                }
-                HStack(spacing: 8) {
-                    let ads = u.activeCount ?? count
-                    num(ads, Fmt.plural(ads, "объявление", "объявления", "объявлений"))
-                    num(u.rep?.deals ?? 0, Fmt.plural(u.rep?.deals ?? 0, "сделка", "сделки", "сделок"))
-                    num(u.followers ?? 0, Fmt.plural(u.followers ?? 0, "подписчик", "подписчика", "подписчиков"))
-                }
-                .padding(.top, 14)
-                actions().padding(.top, 14)
-                if u.block == "me" {
-                    Label("Вы заблокировали продавца — он не может вам писать", systemImage: "hand.raised.fill")
-                        .font(.on(13.5, .semibold)).foregroundStyle(T.danger).padding(.top, 12)
-                }
-            }
-            .padding(.horizontal, 16).padding(.bottom, 16)
-        }
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card))
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(T.line, lineWidth: 1))
-    }
-
-    /// Кнопка в углу чужого профиля — «Поделиться». В своём её нет: шестерёнка дублировала «Изменить профиль» (1.66.0).
-    /// На обложке — белая на тёмном, без обложки — на сером.
-    @ViewBuilder private func corner(dark: Bool) -> some View {
-        let icon = { (name: String) in
-            Image(systemName: name).font(.system(size: 16, weight: .semibold)).foregroundStyle(dark ? .white : T.text)
-                .frame(width: 40, height: 40).background(Circle().fill(dark ? Color.black.opacity(0.18) : T.surface))
-        }
-        if !own {
-            ShareLink(item: API.shared.url("/u/\(user.id)"), subject: Text(user.name)) { icon("square.and.arrow.up") }.accessibilityLabel("Поделиться")
-        }
-    }
-
-    private func num(_ n: Int, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("\(n)").font(.on(18, .heavy)).foregroundStyle(T.text)
-            Text(label).font(.on(12)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12).padding(.vertical, 9)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(T.line, lineWidth: 1))
     }
 }

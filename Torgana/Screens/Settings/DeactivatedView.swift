@@ -85,8 +85,3 @@ private struct EraseAlert: ViewModifier {
 extension View {
     func eraseAlert(_ shown: Binding<Bool>) -> some View { modifier(EraseAlert(shown: shown)) }
 }
-
-private extension String {
-    /// «вчера» → «Вчера», «3 ноября» → «3 ноября».
-    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
-}

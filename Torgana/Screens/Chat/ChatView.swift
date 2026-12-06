@@ -30,6 +30,8 @@ struct ChatView: View {
     @State private var attachOpen = false          // плитки «Фото, Видео, Файл, Своя цена» над «+»
     @State private var repOpen = false             // карточка репутации собеседника (нажали на имя)
     @State private var viewer: PhotoViewer.Start?  // фото из переписки на весь экран
+    @State private var atBottom = true             // видно самое новое (низ переписки)
+    @State private var unseen = 0                  // новых пришло, пока читали выше, — число на кнопке «вниз»
 
     init(kind: Kind) {
         self.kind = kind
@@ -47,6 +49,10 @@ struct ChatView: View {
                     // Сообщения подряд от одного человека (в пределах 5 минут) — группа: между ними 2 точки, «хвостик» — у последнего.
                     let all = chat.messages + chat.outbox
                     LazyVStack(spacing: 2) {
+                        // Низ переписки виден? (первая строка перевёрнутой ленты — самый низ экрана)
+                        Color.clear.frame(height: 1).id("bottom")
+                            .onAppear { atBottom = true; unseen = 0 }
+                            .onDisappear { atBottom = false }
                         if let p = chat.pending {
                             PendingBubble(upload: p) { chat.cancelUpload() }.padding(.top, 6).flipped().id("pending")
                         }
@@ -73,8 +79,31 @@ struct ChatView: View {
                 .scrollDismissesKeyboard(.interactively)
                 .simultaneousGesture(TapGesture().onEnded { focused = false }) // касание по переписке — убрать клавиатуру
                 .onChange(of: chat.messages.last?.id) { _, id in
-                    if let id { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .top) } } // .top перевёрнутого — низ экрана
+                    // Читают выше — не дёргать ленту: новое считаем на кнопке «вниз». Своё — всегда вниз.
+                    guard let id else { return }
+                    if atBottom || chat.messages.last?.mine == true {
+                        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .top) } // .top перевёрнутого — низ экрана
+                    } else { unseen += 1 }
                 }
+                .overlay(alignment: .bottomTrailing) {
+                    if !atBottom {
+                        Button {
+                            Haptic.tap()
+                            withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { proxy.scrollTo("bottom", anchor: .top) }
+                        } label: {
+                            Image(systemName: "chevron.down").font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
+                                .frame(width: 42, height: 42)
+                                .background(Circle().fill(T.card).shadow(color: Color(hex: 0x161A2B).opacity(0.18), radius: 10, y: 4))
+                                .overlay(Circle().strokeBorder(T.line, lineWidth: 1))
+                                .overlay(alignment: .top) { CountBadge(n: unseen).offset(y: -8) }
+                        }
+                        .buttonStyle(.plain)
+                        .padding(14)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                        .accessibilityLabel(unseen > 0 ? "К новым сообщениям: \(unseen)" : "К последним сообщениям")
+                    }
+                }
+                .animation(.spring(response: 0.3, dampingFraction: 0.8), value: atBottom)
                 .onChange(of: chat.outbox.last?.id) { _, id in
                     if let id { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .top) } }
                 }

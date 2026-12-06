@@ -165,12 +165,19 @@ struct MainView: View {
         NavigationStack(path: nav.path(tab)) {
             root()
                 .safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }
-                .navigationDestination(for: Route.self) { RouteView(route: $0).safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() } }
+                .accessibilityHidden(nav.tab != tab)
+                .navigationDestination(for: Route.self) {
+                    RouteView(route: $0).safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }.accessibilityHidden(nav.tab != tab)
+                }
         }
         .environment(\.zoomSpace, zoom)
         .tint(T.accent)
         .opacity(nav.tab == tab ? 1 : 0)
         .allowsHitTesting(nav.tab == tab)
+        // Остальные вкладки живут (сохраняют прокрутку и стопку), но VoiceOver их не видит: иначе он читал бы
+        // поверх открытого экрана содержимое невидимых вкладок (нашёл аудит доступности Xcode). Скрывать нужно и
+        // экраны внутри стопки: NavigationStack не передаёт это своим экранам.
+        .accessibilityHidden(nav.tab != tab)
     }
 }
 
@@ -229,6 +236,7 @@ struct TabBar: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Подать объявление")
+            .accessibilityShowsLargeContentViewer { Label("Подать объявление", systemImage: "plus") }
             Spacer(minLength: 2)
             item(.messages, "message", "Сообщения", badge: app.unread)
             Spacer(minLength: 2)
@@ -242,6 +250,9 @@ struct TabBar: View {
         }
         .padding(.horizontal, 8)
         .frame(height: 64)
+        // Как у панели вкладок iOS: подписи не растут с крупным шрифтом (иначе не помещаются), а при долгом нажатии
+        // с включённым крупным шрифтом показывается увеличенная подпись (Large Content Viewer).
+        .dynamicTypeSize(...DynamicTypeSize.large)
         .animation(.spring(response: 0.36, dampingFraction: 0.82), value: nav.tab)   // «таблетка» переезжает к выбранной вкладке
         .background(Capsule().fill(T.card))
         .overlay(Capsule().strokeBorder(T.line, lineWidth: 1))
@@ -273,7 +284,9 @@ struct TabBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .accessibilityValue(badge > 0 ? "\(badge) непрочитанных" : "")
         .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: icon) }
     }
 }
 

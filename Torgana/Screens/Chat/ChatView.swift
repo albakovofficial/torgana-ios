@@ -433,6 +433,7 @@ struct ChatView: View {
                         }
                         Spacer()
                         Button { chat.replyTo = nil } label: { Image(systemName: "xmark").foregroundStyle(T.muted) }.buttonStyle(.plain)
+                            .accessibilityLabel("Не отвечать")
                     }
                     .padding(.horizontal, 16).padding(.top, 10)
                 }

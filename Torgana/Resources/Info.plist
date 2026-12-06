@@ -26,26 +26,20 @@
 	<false/>
 	<key>TorganaBaseURL</key>
 	<string>https://torgana.ru</string>
-	<key>NSCameraUsageDescription</key>
-	<string>Камера нужна, чтобы сфотографировать товар для объявления или отправить фото в чат.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Доступ к фото нужен, чтобы добавить снимки в объявление или отправить их в чат.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Местоположение нужно, чтобы показать объявления рядом с вами на карте. Его можно не давать.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
 		<string>LaunchBackground</string>
+		<key>UIImageName</key>
+		<string>LaunchMark</string>
 	</dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>remote-notification</string>
-	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

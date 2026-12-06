@@ -137,8 +137,8 @@ extension View {
 
 enum Fmt {
     // Форматтеры создаются один раз: создание дорогое, а цены и даты рисуются в каждой карточке и каждом пузыре.
-    // NumberFormatter и DateFormatter потокобезопасны для форматирования (iOS 7+), настройки после создания не меняются.
-    nonisolated(unsafe) private static let numbers: NumberFormatter = {
+    // NumberFormatter и DateFormatter потокобезопасны (Sendable), настройки после создания не меняются.
+    private static let numbers: NumberFormatter = {
         let f = NumberFormatter()
         f.numberStyle = .decimal
         f.groupingSeparator = "\u{00A0}"
@@ -146,7 +146,7 @@ enum Fmt {
         f.locale = Locale(identifier: "ru_RU")
         return f
     }()
-    nonisolated(unsafe) static let ruDates: [String: DateFormatter] = Dictionary(uniqueKeysWithValues: ["d MMMM", "d MMMM yyyy", "d MMM", "HH:mm"].map { p in
+    static let ruDates: [String: DateFormatter] = Dictionary(uniqueKeysWithValues: ["d MMMM", "d MMMM yyyy", "d MMM", "HH:mm"].map { p in
         let f = DateFormatter()
         f.locale = Locale(identifier: "ru_RU")
         f.dateFormat = p

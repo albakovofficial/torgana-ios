@@ -122,8 +122,6 @@ struct MainView: View {
             // Экраны — свои у каждого аккаунта: вошли, вышли или переключились — всё собирается заново, и ни лента, ни чаты,
             // ни профиль не показывают данные прошлого аккаунта (стопки экранов живут в Nav — открытое по ссылке не теряется).
             .id(app.session)
-            // Нет интернета — полоса сверху; встаёт в безопасную зону, поэтому шапки экранов опускаются под неё.
-            .safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }
             // Профиль временно удалён — после входа только экран «Восстановить» (как на сайте).
             .fullScreenCover(isPresented: Binding(get: { app.me?.deactivatedAt != nil }, set: { _ in })) {
                 if let at = app.me?.deactivatedAt { DeactivatedView(at: at).environmentObject(app).environmentObject(nav) }
@@ -162,9 +160,12 @@ struct MainView: View {
     }
 
     private func stack<V: View>(_ tab: Tab, @ViewBuilder _ root: () -> V) -> some View {
+        // Нет интернета — полоса сверху каждого экрана (безопасную зону снаружи NavigationStack экраны не видят):
+        // шапка экрана опускается под неё, ничего не перекрыто.
         NavigationStack(path: nav.path(tab)) {
             root()
-                .navigationDestination(for: Route.self) { RouteView(route: $0) }
+                .safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }
+                .navigationDestination(for: Route.self) { RouteView(route: $0).safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() } }
         }
         .environment(\.zoomSpace, zoom)
         .tint(T.accent)

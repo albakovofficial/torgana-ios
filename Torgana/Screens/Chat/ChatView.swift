@@ -73,7 +73,9 @@ struct ChatView: View {
                             .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
                             .flipped().id(m.id)
                         }
-                        if chat.messages.isEmpty && chat.error == nil {
+                        if chat.messages.isEmpty, chat.outbox.isEmpty, let e = chat.error {
+                            LoadFailed(title: "Переписка не загрузилась", error: e) { await chat.poll() }.padding(.top, 40).flipped()
+                        } else if chat.messages.isEmpty && chat.error == nil {
                             Group { if chat.data == nil && chat.convId != nil { SkeletonChat() } else { hint } }.flipped()
                         }
                     }

@@ -14,13 +14,13 @@ struct MessagesView: View {
     enum Filter: String, CaseIterable { case all, unread, buy, sell }
 
     var body: some View {
-        ScrollView {
+        TabScroll(tab: .messages) {
             LazyVStack(alignment: .leading, spacing: 0) {
                 Text("Сообщения").font(.on(30, .heavy)).foregroundStyle(T.text)
                     .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 12)
                 search
                 filters
-                NavigationLink(value: Route.support) { supportRow }.buttonStyle(.plain)
+                NavigationLink(value: Route.support) { supportRow }.buttonStyle(RowPress())
                 list
             }
             TabBarSpace()
@@ -65,7 +65,7 @@ struct MessagesView: View {
 
     private func chip(_ f: Filter, _ title: String, count: Int = 0) -> some View {
         let on = filter == f
-        return Button { filter = f; Haptics.play("selection") } label: {
+        return Button { filter = f; Haptic.select() } label: {
             HStack(spacing: 6) {
                 Text(title).font(.on(14, .semibold))
                 if count > 0 {
@@ -101,14 +101,20 @@ struct MessagesView: View {
 
     @ViewBuilder private var list: some View {
         if loading && items.isEmpty {
-            LoadingView()
+            SkeletonRows(count: 6, image: 56, round: false).padding(.horizontal, 16).padding(.top, 8)
         } else if let error, items.isEmpty {
             LoadFailed(error: error, retry: load)
         } else if shown.isEmpty {
-            Text(emptyText).font(.on(15)).foregroundStyle(T.muted).padding(.horizontal, 20).padding(.vertical, 24)
+            if items.isEmpty {
+                EmptyState(icon: "bubble.left.and.bubble.right", title: "Пока нет переписок", text: "Напишите продавцу из объявления — переписка появится здесь.",
+                           button: "Смотреть объявления") { nav.open(path: "/") }
+                    .padding(.horizontal, 16).padding(.top, 12)
+            } else {
+                Text(emptyText).font(.on(15)).foregroundStyle(T.muted).padding(.horizontal, 20).padding(.vertical, 24)
+            }
         } else {
             ForEach(Array(shown.enumerated()), id: \.element.id) { i, c in
-                NavigationLink(value: Route.chat(c.id)) { ConvRow(c: c, divider: i > 0) }.buttonStyle(.plain)
+                NavigationLink(value: Route.chat(c.id)) { ConvRow(c: c, divider: i > 0) }.buttonStyle(RowPress())
             }
         }
     }
@@ -138,12 +144,13 @@ struct MessagesView: View {
     }
 
     private func load() async {
-        guard app.me != nil else { loading = false; return }
+        // Профиль ещё не пришёл — продолжаем показывать скелетон (иначе мелькнёт «Пока нет переписок»).
+        guard app.me != nil else { if app.meKnown { loading = false }; return }
         do {
             let r: ConvList = try await API.shared.get("/api/conversations")
-            items = r.items
+            if r.items != items { withAnimation(.easeOut(duration: 0.2)) { items = r.items } }
             error = nil
-        } catch { self.error = error.userMessage() }
+        } catch is CancellationError { return } catch { if items.isEmpty { self.error = error.userMessage() } }
         loading = false
     }
 }
@@ -227,19 +234,13 @@ extension Fmt {
         guard let ms else { return "" }
         let d = Date(timeIntervalSince1970: ms / 1000)
         let cal = Calendar.current
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "ru_RU")
-        if cal.isDateInToday(d) { f.dateFormat = "HH:mm"; return f.string(from: d) }
+        if cal.isDateInToday(d) { return ruDates["HH:mm"]?.string(from: d) ?? "" }
         if cal.isDateInYesterday(d) { return "вчера" }
-        f.dateFormat = "d MMM"
-        return f.string(from: d)
+        return ruDates["d MMM"]?.string(from: d) ?? ""
     }
 
     static func time(_ ms: Double?) -> String {
         guard let ms else { return "" }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "ru_RU")
-        f.dateFormat = "HH:mm"
-        return f.string(from: Date(timeIntervalSince1970: ms / 1000))
+        return ruDates["HH:mm"]?.string(from: Date(timeIntervalSince1970: ms / 1000)) ?? ""
     }
 }

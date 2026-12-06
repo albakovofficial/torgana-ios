@@ -9,7 +9,7 @@ struct HomeView: View {
     @State private var cityPicker = false
 
     var body: some View {
-        ScrollView {
+        TabScroll(tab: .home) {
             VStack(alignment: .leading, spacing: 0) {
                 searchBar.padding(.top, 4)
                 categories.padding(.top, 14)
@@ -51,9 +51,10 @@ struct HomeView: View {
     private var categories: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Chip(title: "Все", icon: "list.bullet", on: category == nil) { category = nil }
+                Chip(title: "Все", icon: "list.bullet", on: category == nil) { Haptic.select(); category = nil }
                 ForEach(app.config?.categories ?? []) { c in
                     Chip(title: c.name, icon: CatIcon.of(c.id), on: category == c.id) {
+                        Haptic.select()
                         category = category == c.id ? nil : c.id
                     }
                 }
@@ -70,18 +71,23 @@ final class Feed: ObservableObject {
     @Published var items: [ListingCard] = []
     @Published var total: Int?
     @Published var loading = false
+    /// Загружается заново (другой запрос, фильтр, город) — старое приглушено, пока не придёт новое.
+    @Published var refreshing = false
     @Published var error: String?
     private var query = SearchQuery()
     private var done = false
     private var gen = 0
+    private var retried = false
 
     func reload(_ q: SearchQuery) async {
         query = q
         gen += 1
         done = false
+        retried = false
         error = nil
-        if items.isEmpty { loading = true }
+        if items.isEmpty { loading = true } else { refreshing = true }
         await load(reset: true, gen: gen)
+        refreshing = false
     }
 
     func retry() { Task { await reload(query) } }
@@ -108,6 +114,13 @@ final class Feed: ObservableObject {
             return
         } catch {
             guard g == gen else { return }
+            // Первая загрузка не удалась (сеть просыпается после фона, лифт) — тихо пробуем ещё раз через 1,5 с.
+            if reset && items.isEmpty && !retried {
+                retried = true
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                if g == gen { await load(reset: true, gen: g) }
+                return
+            }
             if reset { items = [] }
             self.error = error.userMessage()
         }
@@ -116,17 +129,20 @@ final class Feed: ObservableObject {
 
 struct FeedView: View {
     @ObservedObject var feed: Feed
+    var emptyIcon = "square.grid.2x2"
     var emptyTitle = "Здесь появятся первые объявления"
     var emptyText = "Разместите своё — это бесплатно и займёт пару минут."
     var seller = true
 
     var body: some View {
         if feed.items.isEmpty {
-            if feed.loading { LoadingView() }
+            if feed.loading { SkeletonGrid() }
             else if let e = feed.error { LoadFailed(error: e) { feed.retry() } }
-            else { EmptyState(title: emptyTitle, text: emptyText) }
+            else { EmptyState(icon: emptyIcon, title: emptyTitle, text: emptyText) }
         } else {
             ListingGrid(items: feed.items, seller: seller) { feed.more() }
+                .opacity(feed.refreshing ? 0.45 : 1)
+                .animation(.easeOut(duration: 0.2), value: feed.refreshing)
             if feed.loading { ProgressView().tint(T.accent).frame(maxWidth: .infinity).padding(.vertical, 20) }
         }
     }
@@ -166,7 +182,7 @@ struct OptionPicker: View {
     private func row(_ title: String, value: String) -> some View {
         Button {
             self.value = value
-            Haptics.play("selection")
+            Haptic.select()
             dismiss()
         } label: {
             HStack {

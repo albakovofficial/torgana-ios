@@ -367,6 +367,9 @@ struct Message: Codable, Identifiable, Hashable {
     let createdAt: Double?
     let read: Bool?
     var editedAt: Double?       // 1.57.0: изменено
+    /// Только в приложении: своё сообщение ещё летит на сервер или не отправилось (сервер такого поля не шлёт).
+    var sendState: SendState? = nil
+    enum SendState: String, Codable { case sending, failed }
 }
 
 struct ChatFile: Codable, Hashable { let url: String; let name: String; let size: Int }

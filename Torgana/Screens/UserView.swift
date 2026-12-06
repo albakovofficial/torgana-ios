@@ -47,7 +47,7 @@ struct UserView: View {
                     } else if let error {
                         LoadFailed(title: "Не открылось", error: error) { await load() }
                     } else {
-                        LoadingView()
+                        SkeletonProfile()
                     }
                 }
                 .padding(.horizontal, 20)
@@ -225,7 +225,7 @@ struct UserView: View {
                 _ = try await API.shared.post("/api/blocks", ["userId": id], as: JSONValue.self)
                 user?.block = "me"
             }
-            Haptics.play("success")
+            Haptic.success()
         } catch { app.fail(error) }
     }
 }

@@ -130,7 +130,7 @@ struct PasswordSettings: View {
         do {
             let r: JSONValue = try await API.shared.post("/api/me/password", ["current": current, "password": fresh])
             current = ""; fresh = ""; focus = nil
-            Haptics.play("success")
+            Haptic.success()
             if case .number(let n) = r["signedOut"] ?? .null, n > 0 {
                 app.show("Пароль изменён. Вышли на других устройствах: \(Int(n))")
             } else { app.show("Пароль изменён") }
@@ -145,7 +145,7 @@ struct PasswordSettings: View {
                 let body = try await AppleSignIn.shared.link()
                 _ = try await API.shared.post("/api/auth/apple", body, as: JSONValue.self)
                 await app.refreshMe()
-                Haptics.play("success")
+                Haptic.success()
                 app.show("Готово — Apple ID привязан")
             } catch {
                 if (error as? ASAuthorizationError)?.code != .canceled { app.fail(error, "Apple не подтвердил вход — попробуйте ещё раз") }
@@ -180,7 +180,7 @@ struct PasswordSettings: View {
         guard !r.isEmpty else { return }
         let q = URLComponents(string: r)?.queryItems ?? []
         if let e = q.first(where: { $0.name == "oauth_error" })?.value { app.show(e, bad: true) }
-        else if q.first(where: { $0.name == "oauth" })?.value == "linked" { Haptics.play("success"); app.show("Готово — сервис привязан") }
+        else if q.first(where: { $0.name == "oauth" })?.value == "linked" { Haptic.success(); app.show("Готово — сервис привязан") }
         else { app.show("Этот аккаунт сервиса уже привязан к другому пользователю", bad: true) }
     }
 }

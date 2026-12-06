@@ -24,6 +24,8 @@ final class Nav: ObservableObject {
     @Published var barHidden = 0
     /// Подача объявления во вкладке «+»: внизу своя панель «Назад / Далее».
     @Published var editorDock = false
+    /// Нажали на открытую вкладку, уже стоя в её начале, — прокрутить её экран наверх (как в iPhone).
+    @Published var toTop: [Tab: Int] = [:]
     /// Что открыть в профиле по ссылке: статус своих объявлений («/profile?status=sold») или «rep» — репутацию.
     @Published var profileList: String?
     var barVisible: Bool { barHidden <= 0 && !(tab == .post && editorDock) }
@@ -64,9 +66,9 @@ final class Nav: ObservableObject {
             return
         }
         if tab == t {
-            paths[t] = []
+            if (paths[t] ?? []).isEmpty { toTop[t, default: 0] += 1 } else { paths[t] = [] }
         } else { tab = t }
-        Haptics.play("selection")
+        Haptic.select()
     }
 }
 
@@ -75,6 +77,7 @@ struct MainView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @ObservedObject private var push = PushManager.shared
+    @Namespace private var zoom
 
     /// Вкладка гостю недоступна — на главную и шторка входа; после входа — открыть её.
     private func guestGuard() {
@@ -131,6 +134,7 @@ struct MainView: View {
             root()
                 .navigationDestination(for: Route.self) { RouteView(route: $0) }
         }
+        .environment(\.zoomSpace, zoom)
         .tint(T.accent)
         .opacity(nav.tab == tab ? 1 : 0)
         .allowsHitTesting(nav.tab == tab)
@@ -143,7 +147,7 @@ struct RouteView: View {
     let route: Route
     var body: some View {
         switch route {
-        case .listing(let id): ListingView(id: id)
+        case .listing(let id): ListingView(id: id).zoomDestination(id)
         case .search(let q): SearchView(query: q)
         case .chat(let id): ChatView(kind: .conv(id))
         case .support: ChatView(kind: .support)
@@ -173,6 +177,7 @@ struct TabBarSpace: View {
 struct TabBar: View {
     @EnvironmentObject private var nav: Nav
     @EnvironmentObject private var app: AppState
+    @Namespace private var pill
 
     var body: some View {
         // Кнопки — своей ширины (открытая — с подписью), между ними поровну свободного места, как justify-content сайта.
@@ -198,12 +203,13 @@ struct TabBar: View {
                 // Долгое нажатие — шторка «Аккаунты» (та же, что по имени в профиле; решение 27.11, вариант A).
                 .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
                     guard app.me != nil else { return }
-                    Haptics.play("medium")
+                    Haptic.impact(.medium)
                     app.accountsOpen = true
                 })
         }
         .padding(.horizontal, 8)
         .frame(height: 64)
+        .animation(.spring(response: 0.36, dampingFraction: 0.82), value: nav.tab)   // «таблетка» переезжает к выбранной вкладке
         .background(Capsule().fill(T.card))
         .overlay(Capsule().strokeBorder(T.line, lineWidth: 1))
         .shadow(color: Color(hex: 0x101010).opacity(0.12), radius: 18, y: 12)
@@ -226,13 +232,15 @@ struct TabBar: View {
             .foregroundStyle(on ? Color.dyn(0x2F53B5, 0x8EA9F7) : T.text)
             .padding(.leading, on ? 12 : 0).padding(.trailing, on ? 16 : 0)
             .frame(minWidth: 46, minHeight: 46)
-            .background(Capsule().fill(on ? T.accentFill.opacity(0.12) : .clear))
+            .background {
+                if on { Capsule().fill(T.accentFill.opacity(0.12)).matchedGeometryEffect(id: "pill", in: pill) }
+            }
             .fixedSize()
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
-        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: on)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -248,4 +256,33 @@ struct HidesTabBar: ViewModifier {
 
 extension View {
     func hidesTabBar() -> some View { modifier(HidesTabBar()) }
+}
+
+// Объявление «вырастает» из своей карточки и уходит в неё обратно (iOS 18: переход «зум», как в Фото и App Store).
+// На iOS 17 и без карточки на экране (ссылка, push) — обычный переход.
+extension EnvironmentValues {
+    @Entry var zoomSpace: Namespace.ID? = nil
+}
+
+private struct ZoomSource: ViewModifier {
+    let id: Int
+    @Environment(\.zoomSpace) private var space
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *), let space { content.matchedTransitionSource(id: id, in: space) { $0.clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)) } }
+        else { content }
+    }
+}
+
+private struct ZoomDestination: ViewModifier {
+    let id: Int
+    @Environment(\.zoomSpace) private var space
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *), let space { content.navigationTransition(.zoom(sourceID: id, in: space)) }
+        else { content }
+    }
+}
+
+extension View {
+    func zoomSource(_ id: Int) -> some View { modifier(ZoomSource(id: id)) }
+    func zoomDestination(_ id: Int) -> some View { modifier(ZoomDestination(id: id)) }
 }

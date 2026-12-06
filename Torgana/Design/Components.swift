@@ -1,42 +1,85 @@
 import SwiftUI
 import UIKit
+import ImageIO
 
-// MARK: - Картинки с сервера: кэш в памяти + системный кэш URLSession.
-// Картинка грузится и раскодируется не на главном потоке. NSCache и URLSession сами безопасны для разных потоков,
-// других хранимых свойств нет — поэтому Sendable объявлен вручную (@unchecked).
+// MARK: - Картинки с сервера.
+// Картинка раскодируется сразу в нужном размере (ImageIO, не на главном потоке): превью 170 pt — около 600 точек,
+// а не весь снимок с телефона продавца — меньше памяти и плавнее прокрутка. В памяти — NSCache по настоящему весу
+// (ширина × высота × 4), файлы — в дисковом кэше URLSession; одна загрузка на адрес, сколько бы экранов её ни ждали.
+// При нехватке памяти кэш в памяти очищается. Поля — потокобезопасные (NSCache, URLSession) или под замком (inflight).
 final class ImageCache: @unchecked Sendable {
     static let shared = ImageCache()
-    private let memory = NSCache<NSURL, UIImage>()
+    private let memory = NSCache<NSString, UIImage>()
+    private let lock = NSLock()
+    private var inflight: [String: Task<UIImage?, Never>] = [:]
     private let session: URLSession = {
         let cfg = URLSessionConfiguration.default
-        cfg.urlCache = URLCache(memoryCapacity: 30 << 20, diskCapacity: 300 << 20)
+        cfg.urlCache = URLCache(memoryCapacity: 16 << 20, diskCapacity: 400 << 20)
         cfg.requestCachePolicy = .returnCacheDataElseLoad
+        cfg.httpMaximumConnectionsPerHost = 6
         return URLSession(configuration: cfg)
     }()
 
-    private init() { memory.totalCostLimit = 80 << 20 }
+    private init() {
+        memory.totalCostLimit = 120 << 20
+        NotificationCenter.default.addObserver(forName: NSNotification.Name("UIApplicationDidReceiveMemoryWarningNotification"), object: nil, queue: nil) { [weak self] _ in
+            self?.memory.removeAllObjects()
+        }
+    }
 
-    func cached(_ url: URL) -> UIImage? { memory.object(forKey: url as NSURL) }
+    private static func key(_ url: URL, _ px: Int) -> NSString { "\(px)|\(url.absoluteString)" as NSString }
 
-    func load(_ url: URL) async -> UIImage? {
-        if let img = cached(url) { return img }
-        guard let (data, _) = try? await session.data(from: url), let img = UIImage(data: data) else { return nil }
-        let decoded = img.preparingForDisplay() ?? img
-        memory.setObject(decoded, forKey: url as NSURL, cost: data.count)
-        return decoded
+    func cached(_ url: URL, px: Int) -> UIImage? { memory.object(forKey: Self.key(url, px)) }
+
+    func load(_ url: URL, px: Int) async -> UIImage? {
+        let key = Self.key(url, px)
+        if let img = memory.object(forKey: key) { return img }
+        let task: Task<UIImage?, Never> = lock.withLock {
+            if let t = inflight[key as String] { return t }
+            let t = Task.detached(priority: .userInitiated) { [session] () -> UIImage? in
+                guard let (data, _) = try? await session.data(from: url) else { return nil }
+                return Self.downsample(data, maxPixel: px)
+            }
+            inflight[key as String] = t
+            return t
+        }
+        let img = await task.value
+        lock.withLock { inflight[key as String] = nil }
+        if let img, let cg = img.cgImage { memory.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height) }
+        return img
+    }
+
+    /// Раскодировать сразу в нужном размере (не больше maxPixel по длинной стороне, без увеличения).
+    static func downsample(_ data: Data, maxPixel: Int) -> UIImage? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                                     kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: maxPixel]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return UIImage(data: data) }
+        return UIImage(cgImage: cg)
     }
 }
 
+/// Картинка с сервера: размер раскодирования — по месту на экране (ступенями по 256 точек, чтобы соседние размеры
+/// делили кэш); maxPixel — свой (галерея: под приближение). Пока грузится — фон --surface, потом плавно проявляется.
 struct RemoteImage: View {
     let url: URL?
     var contentMode: ContentMode = .fill
+    var maxPixel: Int? = nil
 
+    @Environment(\.displayScale) private var scale
     @State private var image: UIImage?
+    @State private var loaded: URL?     // чья это картинка: адрес сменился — старую не показываем
+    @State private var px = 0
+
+    private struct Want: Hashable { let url: URL?; let px: Int }
 
     var body: some View {
+        let s = scale
+        let want = maxPixel ?? px
+        let shown = (loaded == url ? image : nil) ?? url.flatMap { want > 0 ? ImageCache.shared.cached($0, px: want) : nil }
         ZStack {
-            if let image {
-                Image(uiImage: image).resizable().aspectRatio(contentMode: contentMode)
+            if let shown {
+                Image(uiImage: shown).resizable().aspectRatio(contentMode: contentMode)
             } else {
                 T.surface
                 if url == nil {
@@ -44,12 +87,20 @@ struct RemoteImage: View {
                 }
             }
         }
-        .task(id: url) {
-            guard let url else { image = nil; return }
-            if let c = ImageCache.shared.cached(url) { image = c; return }
-            let img = await ImageCache.shared.load(url)
-            withAnimation(.easeOut(duration: 0.18)) { image = img }
+        .onGeometryChange(for: Int.self) { g in Self.bucket(max(g.size.width, g.size.height) * s) } action: { px = $0 }
+        .task(id: Want(url: url, px: want)) {
+            guard let url else { image = nil; loaded = nil; return }
+            guard want > 0 else { return }
+            if let c = ImageCache.shared.cached(url, px: want) { image = c; loaded = url; return }
+            let img = await ImageCache.shared.load(url, px: want)
+            guard !Task.isCancelled, let img else { return }
+            withAnimation(.easeOut(duration: 0.2)) { image = img; loaded = url }
         }
+    }
+
+    nonisolated static func bucket(_ px: CGFloat) -> Int {
+        guard px > 1 else { return 0 }
+        return min(2400, Int((px / 256).rounded(.up)) * 256)
     }
 }
 
@@ -75,25 +126,34 @@ struct Avatar: View {
     }
 }
 
-// MARK: - Сердечко «в избранное».
+// MARK: - Сердечко «в избранное» (.fav-btn сайта): белый круг, сердце с переходом #FF6B6B → #E0115F — контуром или залитое.
+// В ленте — 38 с сердцем 22 и без тени (как на телефоне); нажатие — «пульс» сердца и лёгкий отклик.
 struct FavButton: View {
     let id: Int
     let initial: Bool?
     var size: CGFloat = 38
+    var shadow = false
+    var fill: Color = T.card
     @EnvironmentObject private var app: AppState
+    @State private var pulse = 0
+
+    static let heart = LinearGradient(colors: [Color(hex: 0xFF6B6B), Color(hex: 0xE0115F)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
     var body: some View {
         let on = app.isFav(id, initial)
         Button {
+            pulse += 1
             Task { _ = await app.toggleFav(id, current: on) }
         } label: {
             Image(systemName: on ? "heart.fill" : "heart")
-                .font(.system(size: size * 0.5, weight: .regular))
-                .foregroundStyle(on ? Color(hex: 0xE5484D) : T.text)
-                .frame(width: size, height: size)
-                .background(Circle().fill(Color.dyn(0xFFFFFF, 0x171B27)))
-                .shadow(color: .black.opacity(0.06), radius: 5, y: 2)
+                .font(.system(size: size * 0.55, weight: .medium))
+                .foregroundStyle(Self.heart)
                 .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: pulse)
+                .frame(width: size, height: size)
+                .background(Circle().fill(fill))
+                .shadow(color: .black.opacity(shadow ? 0.06 : 0), radius: 5, y: 2)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(on ? "Убрать из избранного" : "В избранное")
@@ -127,6 +187,7 @@ struct ListingCardView: View {
                     .aspectRatio(1, contentMode: .fit)
                     .overlay(RemoteImage(url: API.shared.media(item.photo)))
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .zoomSource(item.id)     // из фото карточки «вырастает» объявление
                     .overlay(alignment: .topLeading) { if item.demo == true { DemoBadge() } }
                     .overlay(alignment: .bottomLeading) {
                         if item.hasVideo == true {
@@ -147,15 +208,15 @@ struct ListingCardView: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(Fmt.price(item.price, unit: item.priceUnit)).font(.on(17, .bold)).foregroundStyle(T.text)
+                    Text(Fmt.price(item.price, unit: item.priceUnit)).font(.on(17, .bold)).foregroundStyle(T.text).kerning(-0.17)
                     if let was = item.priceWas, let p = item.price, was > p {
                         Text(Fmt.price(was)).font(.on(12)).strikethrough().foregroundStyle(T.faint)
                     }
                 }
                 .lineLimit(1)
-                .padding(.bottom, 4)
+                .padding(.bottom, 3)
                 Text(item.title)
-                    .font(.on(14.5, .medium)).foregroundStyle(T.text)
+                    .font(.on(14.5, .medium)).foregroundStyle(T.text).lineSpacing(1.5)
                     .lineLimit(2).multilineTextAlignment(.leading)
                     .padding(.bottom, 3)
                 if let sum = item.summary, !sum.isEmpty {
@@ -170,19 +231,41 @@ struct ListingCardView: View {
                     Label("Доставка", systemImage: "truck.box").font(.on(12.5, .semibold)).foregroundStyle(T.accent)
                         .labelStyle(TightLabel()).padding(.top, 3)
                 }
+                // Продавец прижат к низу карточки: в ряду строки продавцов на одной линии (.card-seller, margin-top: auto).
+                Spacer(minLength: 0)
                 if seller, let s = item.seller {
                     HStack(spacing: 6) {
                         Avatar(name: s.name, url: s.avatar, size: 20)
                         Text(s.name).font(.on(12.5)).foregroundStyle(T.text2).lineLimit(1)
                         if s.shop == true { Verified(size: 14) }
                     }
-                    .padding(.top, 10)
+                    .padding(.top, 8)
                 }
             }
             .padding(.horizontal, 2)
-            .padding(.top, 9)
+            .padding(.top, 10)
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .contentShape(Rectangle())
+    }
+}
+
+/// Нажатие на строку списка (переписка, настройки): подсветка фона, как у ячеек iPhone.
+struct RowPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(T.surface.opacity(configuration.isPressed ? 1 : 0))
+            .animation(.easeOut(duration: configuration.isPressed ? 0.05 : 0.25), value: configuration.isPressed)
+    }
+}
+
+/// Нажатие на карточку: лёгкое «утапливание» (как :active сайта, scale .98) с пружиной — карточка отзывается на палец.
+struct CardPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.92 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }
 
@@ -196,24 +279,30 @@ struct TightLabel: LabelStyle {
     }
 }
 
-// Сетка карточек в две колонки.
+// Лента в две колонки (.feed .grid сайта на телефоне: 2 колонки, 26 × 12): по рядам, ряд — по самой высокой карточке,
+// чтобы строки продавцов стояли на одной линии. Ряды ленивые — в памяти только видимые; у последнего ряда — подгрузка.
 struct ListingGrid: View {
     let items: [ListingCard]
     var seller = true
     var onAppearLast: (() -> Void)? = nil
 
-    private let cols = [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), spacing: 12, alignment: .top)]
-
     var body: some View {
-        LazyVGrid(columns: cols, spacing: 22) {
-            ForEach(items) { item in
-                NavigationLink(value: Route.listing(item.id)) {
-                    ListingCardView(item: item, seller: seller)
+        LazyVStack(spacing: 26) {
+            ForEach(Array(stride(from: 0, to: items.count, by: 2)), id: \.self) { i in
+                HStack(alignment: .top, spacing: 12) {
+                    cell(items[i])
+                    if i + 1 < items.count { cell(items[i + 1]) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
                 }
-                .buttonStyle(.plain)
-                .onAppear { if item.id == items.last?.id { onAppearLast?() } }
+                .fixedSize(horizontal: false, vertical: true)
+                .onAppear { if i + 2 >= items.count { onAppearLast?() } }
             }
         }
+    }
+
+    private func cell(_ item: ListingCard) -> some View {
+        NavigationLink(value: Route.listing(item.id)) { ListingCardView(item: item, seller: seller) }
+            .buttonStyle(CardPress())
+            .frame(maxWidth: .infinity)
     }
 }
 
@@ -241,53 +330,56 @@ struct Chip: View {
 }
 
 // MARK: - Пустой экран (.empty сайта): панель --surface со скруглением 28, заголовок 22/700, текст 16, тёмная кнопка.
+// Сверху — значок на белой плитке с мягкой тенью; появляется плавно (не «выпрыгивает» после загрузки).
 struct EmptyState: View {
-    var icon: String? = nil
+    var icon: String = "sparkles"
     let title: String
     var text: String = ""
     var button: String? = nil
     var action: (() -> Void)? = nil
+    @State private var shown = false
 
     var body: some View {
         VStack(spacing: 10) {
-            if let icon {
-                Image(systemName: icon)
-                    .font(.system(size: 30, weight: .medium)).foregroundStyle(T.accent)
-                    .frame(width: 84, height: 84)
-                    .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card).shadow(color: T.accentFill.opacity(0.12), radius: 15, y: 10))
-                    .padding(.bottom, 6)
-            }
+            Glyph(name: icon, size: 30, weight: .medium).foregroundStyle(T.accent)
+                .frame(width: 84, height: 84)
+                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card).shadow(color: T.accentFill.opacity(0.12), radius: 15, y: 10))
+                .scaleEffect(shown ? 1 : 0.86)
+                .padding(.bottom, 6)
             Text(title).font(.on(22, .bold)).foregroundStyle(T.text).multilineTextAlignment(.center)
-            if !text.isEmpty { Text(text).font(.on(16)).foregroundStyle(T.muted).multilineTextAlignment(.center) }
+            if !text.isEmpty { Text(text).font(.on(16)).foregroundStyle(T.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
             if let button, let action {
                 Button(button, action: action).buttonStyle(TButton(kind: .dark, height: 48, full: false)).padding(.top, 12)
             }
         }
-        .padding(.horizontal, 24).padding(.vertical, 56)
+        .padding(.horizontal, 24).padding(.vertical, 48)
         .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(T.surface))
+        .opacity(shown ? 1 : 0)
+        .onAppear { withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { shown = true } }
     }
 }
 
-/// Не загрузилось или не открылось: причина и «Повторить» — одинаково на всех экранах.
+/// Не загрузилось или не открылось: причина и «Повторить» — одинаково на всех экранах; нет связи — свой значок.
 struct LoadFailed: View {
     var title = "Не загрузилось"
     let error: String
     var retry: (() async -> Void)? = nil
 
+    private var icon: String { error == APIError.offline.message ? "wifi.slash" : "exclamationmark.triangle" }
+
     var body: some View {
         if let retry {
-            EmptyState(title: title, text: error, button: "Повторить") { Task { await retry() } }
+            EmptyState(icon: icon, title: title, text: error, button: "Повторить") { Haptic.tap(); Task { await retry() } }
         } else {
-            EmptyState(title: title, text: error)
+            EmptyState(icon: icon, title: title, text: error)
         }
     }
 }
 
+/// Загрузка раздела — скелетон из блоков-карточек (Skeleton.swift); у ленты, объявления, чата и профиля — свои формы.
 struct LoadingView: View {
-    var body: some View {
-        ProgressView().tint(T.accent).frame(maxWidth: .infinity, minHeight: 200)
-    }
+    var body: some View { SkeletonPage() }
 }
 
 // Всплывающее сообщение снизу (как toast на сайте).

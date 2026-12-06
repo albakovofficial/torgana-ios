@@ -74,7 +74,7 @@ final class Accounts: ObservableObject {
         await use(a)
         if app.me?.id == a.id {
             Nav.shared.paths = [:]
-            Haptics.play("success")
+            Haptic.success()
             app.show("Вы в аккаунте «\(a.name)»")
         } else {
             app.show("Аккаунта «\(a.name)» больше нет — он убран из списка", bad: true)

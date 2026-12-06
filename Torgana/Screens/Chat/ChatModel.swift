@@ -8,6 +8,8 @@ final class ChatModel: ObservableObject {
     let kind: ChatView.Kind
     @Published private(set) var data: ChatData?
     @Published private(set) var messages: [Message] = []
+    /// Свои сообщения, которые ещё летят или не отправились, — в ленте сразу, в конце (как в Telegram).
+    @Published private(set) var outbox: [Message] = []
     @Published private(set) var offers: [Offer] = []
     @Published private(set) var deal: DealState?
     @Published private(set) var readUpTo = 0
@@ -22,6 +24,7 @@ final class ChatModel: ObservableObject {
     private var uploadID = UUID()
     private var editsSince: Double = 0                 // время сервера прошлого опроса — правки после него
     private var lastTypingPing = Date.distantPast
+    private var localID = 0
 
     init(kind: ChatView.Kind) { self.kind = kind }
 
@@ -35,14 +38,16 @@ final class ChatModel: ObservableObject {
             switch kind {
             case .conv(let id):
                 let r: ChatData = try await API.shared.get("/api/conversations/\(id)", query: ["after": String(after), "seen": "1", "edits": String(Int(editsSince))])
-                data = r
+                // Опрос раз в 2,5 с: менять только то, что изменилось, — иначе экран перерисовывался бы целиком каждый раз.
+                if data == nil || r.listing != data?.listing || r.other != data?.other || r.block != data?.block
+                    || r.conversation?.role != data?.conversation?.role { data = r }
                 merge(r.messages)
                 for e in r.edited ?? [] { apply(e.id, body: e.body, editedAt: e.editedAt) }
                 if let n = r.now { editsSince = n }
-                offers = r.offers ?? offers
-                deal = r.deal ?? deal
-                readUpTo = r.readUpTo ?? readUpTo
-                typing = r.typing ?? false
+                if let o = r.offers, o != offers { offers = o }
+                if let d = r.deal, d != deal { deal = d }
+                if let u = r.readUpTo, u != readUpTo { readUpTo = u }
+                if (r.typing ?? false) != typing { typing = r.typing ?? false }
             case .support:
                 let r: SupportData = try await API.shared.get("/api/support", query: ["after": String(after)])
                 merge(r.messages)
@@ -67,39 +72,79 @@ final class ChatModel: ObservableObject {
     }
 
     private func apply(_ id: Int, body: String, editedAt: Double?) {
-        guard let i = messages.firstIndex(where: { $0.id == id }) else { return }
+        guard let i = messages.firstIndex(where: { $0.id == id }), messages[i].body != body || messages[i].editedAt == nil else { return }
         messages[i].body = body
         messages[i].editedAt = editedAt ?? Date().timeIntervalSince1970 * 1000
     }
 
     private func merge(_ new: [Message]) {
-        guard !new.isEmpty else { return }
-        var all = messages
-        for m in new where !all.contains(where: { $0.id == m.id }) { all.append(m) }
-        messages = all.sorted { $0.id < $1.id }
+        let known = Set(messages.map(\.id))
+        let fresh = new.filter { !known.contains($0.id) }
+        guard !fresh.isEmpty else { return }
+        messages = (messages + fresh).sorted { $0.id < $1.id }
     }
 
     // MARK: текст
 
-    /// Отправить текст или сохранить правку. true — получилось, поле ввода можно очистить.
-    func sendText(_ text: String) async -> Bool {
+    /// Отправить текст сразу (как в Telegram): пузырь появляется мгновенно с часиками, поле очищается, ответ сервера
+    /// заменяет его настоящим сообщением. Не ушло — пузырь «Не отправлено», нажатие — повторить.
+    func enqueue(_ text: String) -> Bool {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return false }
+        localID -= 1
+        let reply = replyTo.map { Quote(id: $0.id, mine: $0.mine, body: $0.body, photo: $0.photo.map(JSONValue.string), video: $0.video != nil, file: $0.file != nil, kind: $0.kind) }
+        let m = Message(id: localID, mine: true, body: body, photo: nil, video: nil, file: nil, kind: nil, offerId: nil, reply: reply,
+                        createdAt: Date().timeIntervalSince1970 * 1000, read: false, editedAt: nil, sendState: .sending)
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { outbox.append(m) }
+        Haptic.tap()
+        let replyID = replyTo?.id
+        replyTo = nil
+        Task { await deliver(m, replyID: replyID) }
+        return true
+    }
+
+    /// Повторить неотправленное.
+    func retry(_ m: Message) {
+        guard let i = outbox.firstIndex(where: { $0.id == m.id }) else { return }
+        outbox[i].sendState = .sending
+        Haptic.tap()
+        Task { await deliver(outbox[i], replyID: m.reply?.id) }
+    }
+
+    /// Убрать неотправленное.
+    func discard(_ m: Message) {
+        withAnimation(.easeOut(duration: 0.2)) { outbox.removeAll { $0.id == m.id } }
+    }
+
+    private func deliver(_ m: Message, replyID: Int?) async {
+        var payload: [String: JSONValue] = ["body": .string(m.body ?? "")]
+        if let replyID { payload["replyTo"] = .number(Double(replyID)) }
+        do {
+            let r: SentMessage = try await API.shared.post(path, payload)
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+                outbox.removeAll { $0.id == m.id }
+                merge([r.message])
+            }
+        } catch {
+            if let i = outbox.firstIndex(where: { $0.id == m.id }) { outbox[i].sendState = .failed }
+            Haptic.error()
+        }
+    }
+
+    /// Сохранить правку своего сообщения. true — получилось, поле ввода можно очистить.
+    func saveEdit(_ text: String) async -> Bool {
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty, let e = editing, let id = convId else { return false }
         sending = true
         defer { sending = false }
         do {
-            if let e = editing, let id = convId {
-                let r: SentMessage = try await API.shared.send("PATCH", "/api/conversations/\(id)/messages/\(e.id)", body: ["body": body])
-                apply(e.id, body: r.message.body ?? body, editedAt: r.message.editedAt)
-                editing = nil
-            } else {
-                try await send(["body": .string(body)])
-                replyTo = nil
-            }
-            Haptics.play("light")
+            let r: SentMessage = try await API.shared.send("PATCH", "/api/conversations/\(id)/messages/\(e.id)", body: ["body": body])
+            apply(e.id, body: r.message.body ?? body, editedAt: r.message.editedAt)
+            editing = nil
+            Haptic.tap()
             return true
         } catch {
-            AppState.shared.fail(error, "Не отправилось")
+            AppState.shared.fail(error, "Не сохранилось")
             return false
         }
     }
@@ -110,17 +155,20 @@ final class ChatModel: ObservableObject {
         return Date().timeIntervalSince1970 * 1000 - t < 48 * 3600 * 1000
     }
 
-    /// Отправка: текст и/или вложение (photo, video, file — имя загруженного файла).
+    /// Куда отправлять: переписка или поддержка.
+    private var path: String {
+        switch kind {
+        case .conv(let id): return "/api/conversations/\(id)/messages"
+        case .support: return "/api/support/messages"
+        }
+    }
+
+    /// Отправка вложения (photo, video, file — имя загруженного файла).
     private func send(_ fields: [String: JSONValue]) async throws {
         var payload = fields
         if let r = replyTo { payload["replyTo"] = .number(Double(r.id)) }
-        let path: String
-        switch kind {
-        case .conv(let id): path = "/api/conversations/\(id)/messages"
-        case .support: path = "/api/support/messages"
-        }
         let r: SentMessage = try await API.shared.post(path, payload)
-        merge([r.message])
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { merge([r.message]) }
     }
 
     func pingTyping(_ t: String) {
@@ -160,7 +208,7 @@ final class ChatModel: ObservableObject {
                     AppState.shared.fail(error, "Фото не отправилось"); return
                 }
             }
-            Haptics.play("light")
+            Haptic.tap()
         }
     }
 
@@ -186,7 +234,7 @@ final class ChatModel: ObservableObject {
                 pending?.note = "Отправляем…"
                 try await send(["body": .string(""), "video": .string(file)])
                 replyTo = nil
-                Haptics.play("light")
+                Haptic.tap()
             } catch {
                 AppState.shared.fail(error, "Видео не отправилось")
             }
@@ -204,7 +252,7 @@ final class ChatModel: ObservableObject {
                 try Task.checkCancellation()
                 try await send(["body": .string(""), "file": .string(f.file)])
                 replyTo = nil
-                Haptics.play("light")
+                Haptic.tap()
             } catch {
                 AppState.shared.fail(error, "Файл не отправился")
             }
@@ -223,7 +271,7 @@ final class ChatModel: ObservableObject {
             let r: OfferResult = try await API.shared.post("/api/conversations/\(id)/offer", ["price": price])
             offers = r.offers ?? offers
             await poll()
-            Haptics.play("success")
+            Haptic.success()
             return nil
         } catch { return error.userMessage() }
     }
@@ -235,7 +283,7 @@ final class ChatModel: ObservableObject {
             let r: OfferResult = try await API.shared.post("/api/offers/\(o.id)/\(action)", body)
             offers = r.offers ?? offers
             await poll()
-            Haptics.play(action == "accept" ? "success" : "light")
+            if action == "accept" { Haptic.success() } else { Haptic.tap() }
             return nil
         } catch {
             let msg = error.userMessage()

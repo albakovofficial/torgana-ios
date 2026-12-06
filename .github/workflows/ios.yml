@@ -114,7 +114,8 @@ jobs:
                 route="$r"; extra=""
                 case "$r" in
                   *"#attach") route="${r%#attach}"; extra="-attach YES" ;;
-                  *"#bottom") route="${r%#bottom}"; extra="-bottom YES" ;;   # объявление — у блока продавца, профиль — у своих объявлений
+                  *"#bottom") route="${r%#bottom}"; extra="-bottom YES" ;;
+                  *"#slow") route="${r%#slow}"; extra="-slow YES" ;;   # скелетоны: данные экрана задерживаются   # объявление — у блока продавца, профиль — у своих объявлений
                   "/new#step"*) route="/new"; extra="-step ${r##*#step}" ;;
                 esac
                 # ждём, пока экран сходит за данными и запросы к демо-серверу затихнут: иначе на медленном симуляторе снимаются крутилка и «Пока пусто»

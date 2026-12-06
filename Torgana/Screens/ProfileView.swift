@@ -14,12 +14,13 @@ struct ProfileView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
+                Color.clear.frame(height: 0).id("tab-top")
                 VStack(alignment: .leading, spacing: 0) {
                     if let me = app.me {
                         if let u = pub {
                             SellerCard(user: u, count: active, own: true) { ownActions(u) }.padding(.top, 12)
                         } else {
-                            LoadingView()
+                            SkeletonProfile().padding(.top, 12)
                         }
                         // 1.66.0: только «Объявления» и «Репутация»; всё из бывшего «Ещё» — в меню ≡ (SiteMenu, вариант A «Плитки»).
                         Seg(items: [("ads", "Объявления"), ("rep", "Репутация")], value: $tab,
@@ -35,6 +36,7 @@ struct ProfileView: View {
                 .padding(.horizontal, 20)
                 TabBarSpace()
             }
+            .onChange(of: nav.toTop[.profile]) { _, _ in withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { proxy.scrollTo("tab-top", anchor: .top) } }
             #if DEBUG
             .task {   // снимок «/profile?status=…#bottom» — сразу к своим объявлениям
                 guard UserDefaults.standard.bool(forKey: "bottom") else { return }
@@ -94,11 +96,11 @@ struct NoticesView: View {
                 PageCover(title: "Уведомления", sub: "Модерация, цены в избранном, новое в подписках", icon: "bell.fill", tone: .red)
                 PushCard().padding(.top, 18)
                 if loading && items.isEmpty {
-                    LoadingView()
+                    SkeletonRows(count: 5, image: 40).padding(.top, 16)
                 } else if let error, items.isEmpty {
                     LoadFailed(error: error, retry: load).padding(.top, 16)
                 } else if items.isEmpty {
-                    EmptyState(title: "Уведомлений нет", text: "Здесь появятся решения модерации, снижение цен в избранном и новое у продавцов из подписок.").padding(.top, 16)
+                    EmptyState(icon: "bell", title: "Уведомлений нет", text: "Здесь появятся решения модерации, снижение цен в избранном и новое у продавцов из подписок.").padding(.top, 16)
                 } else {
                     VStack(spacing: 0) {
                         ForEach(items) { n in

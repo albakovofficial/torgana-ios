@@ -126,7 +126,7 @@ final class MyListingsStore: ObservableObject {
     static func setStatus(_ id: Int, _ status: MyStatus, _ done: String) async -> Bool {
         do {
             _ = try await API.shared.send("PATCH", "/api/listings/\(id)", body: ["status": status.rawValue]) as JSONValue
-            Haptics.play("success")
+            Haptic.success()
             AppState.shared.show(done)
             return true
         } catch { AppState.shared.fail(error); return false }
@@ -136,7 +136,7 @@ final class MyListingsStore: ObservableObject {
     static func delete(_ id: Int) async -> Bool {
         do {
             _ = try await API.shared.send("DELETE", "/api/listings/\(id)", body: Optional<[String: String]>.none) as JSONValue
-            Haptics.play("success")
+            Haptic.success()
             AppState.shared.show("Объявление удалено")
             return true
         } catch { AppState.shared.fail(error); return false }
@@ -163,7 +163,7 @@ final class MyListingsStore: ObservableObject {
         do {
             _ = try await API.shared.send("PUT", "/api/my/shop/pins", body: Body(id: l.id, pin: on)) as JSONValue
             await AppState.shared.refreshMe()
-            Haptics.play("success")
+            Haptic.success()
             AppState.shared.show(on ? "Закреплено — покупатели увидят его первым на витрине" : "Откреплено")
         } catch { AppState.shared.fail(error) }
     }

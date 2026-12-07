@@ -47,6 +47,12 @@ struct ProfileView: View {
             }
             #endif
         }
+        // Шапки нет (решение 7.12): колокольчик и меню ≡ — кругами в правом верхнем углу профиля, на месте при прокрутке.
+        .overlay(alignment: .topTrailing) {
+            if app.me != nil {
+                HStack(spacing: 8) { BellButton(size: 44); MenuButton(size: 44) }.padding(.top, 10).padding(.trailing, 16)
+            }
+        }
         .sitePage()
         .refreshable { await app.refreshMe(); await reload() }
         .task(id: app.me?.id) { await reload() }

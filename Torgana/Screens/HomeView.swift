@@ -51,12 +51,25 @@ struct HomeView: View {
 
     private var title: String { app.config?.category(category)?.name ?? "Все объявления" }
 
+    // Поиск — первым на экране (шапки нет, решение 7.12); справа — колокольчик, у гостя — вход.
     private var searchBar: some View {
-        SearchCapsule(city: app.city, onField: {
-            var q = query
-            q.focus = true
-            nav.push(.search(q))
-        }, onCity: { cityPicker = true }, onGo: { nav.push(.search(query)) })
+        HStack(spacing: 10) {
+            SearchCapsule(city: app.city, onField: {
+                var q = query
+                q.focus = true
+                nav.push(.search(q))
+            }, onCity: { cityPicker = true }, onGo: { nav.push(.search(query)) })
+            if app.me != nil {
+                BellButton()
+            } else {
+                Button { app.menuOpen = true } label: {
+                    Image(systemName: "person").font(.system(size: 18, weight: .semibold)).foregroundStyle(T.accent)
+                        .frame(width: 50, height: 50).background(Circle().fill(T.accentSoft))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Войти и меню")
+            }
+        }
     }
 
     private var categories: some View {

@@ -74,9 +74,10 @@ extension Font {
     }
 }
 
-// Кнопки как на сайте: тёмная (btn-dark), фирменная (btn-accent, градиент), мягкая (btn-soft), контурная (btn-line).
+// Кнопки как на сайте: тёмная (btn-dark), фирменная (btn-accent, градиент), мягкая (btn-soft), контурная (btn-line),
+// мягкая фирменная (tint: голубой фон, синий текст — «Своя цена» рядом с «Написать»).
 struct TButton: ButtonStyle {
-    enum Kind { case dark, accent, soft, line, danger, red }
+    enum Kind { case dark, accent, soft, tint, line, danger, red }
     var kind: Kind = .dark
     var height: CGFloat = 52
     var full = true
@@ -102,6 +103,7 @@ struct TButton: ButtonStyle {
         case .dark: return T.onInk
         case .accent: return .white
         case .soft: return T.text
+        case .tint: return T.accent
         case .line: return T.text
         case .danger: return T.danger
         case .red: return .white
@@ -113,6 +115,7 @@ struct TButton: ButtonStyle {
         case .dark: T.ink
         case .accent: T.grad
         case .soft: T.surface
+        case .tint: T.accentSoft
         case .line: Color.clear
         case .danger: T.dangerSoft
         case .red: LinearGradient(colors: [Color(hex: 0xEF5A50), Color(hex: 0xC8322A)], startPoint: .top, endPoint: .bottom)

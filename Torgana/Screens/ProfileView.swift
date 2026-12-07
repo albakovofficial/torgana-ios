@@ -99,8 +99,8 @@ struct NoticesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                // Push на этом iPhone (включить, проверить, выключить) — в Настройках → Уведомления (PushCard), не здесь (решение 7.12).
                 PageCover(title: "Уведомления", sub: "Модерация, цены в избранном, новое в подписках", icon: "bell.fill", tone: .red)
-                PushCard().padding(.top, 18)
                 if loading && items.isEmpty {
                     SkeletonRows(count: 5, image: 40).padding(.top, 16)
                 } else if let error, items.isEmpty {
@@ -168,7 +168,7 @@ struct NoticesView: View {
     }
 }
 
-// Push на этом iPhone: включить, проверить, выключить. То же, что на странице настроек сайта (через PushManager).
+// Push на этом iPhone: включить, проверить, выключить — в Настройках → Уведомления. То же, что на странице настроек сайта (через PushManager).
 struct PushCard: View {
     @EnvironmentObject private var app: AppState
     @ObservedObject private var push = PushManager.shared

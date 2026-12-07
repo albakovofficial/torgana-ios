@@ -88,7 +88,7 @@ struct CountBadge: View {
                 .font(.on(11, .bold)).foregroundStyle(.white)
                 .padding(.horizontal, 5)
                 .frame(minWidth: 18, minHeight: 18)
-                .background(Capsule().fill(T.accentFill))
+                .background(Capsule().fill(T.brandSmile))
                 .overlay(Capsule().strokeBorder(T.card, lineWidth: 2))
         }
     }

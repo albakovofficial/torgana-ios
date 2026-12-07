@@ -13,7 +13,7 @@ struct OAuthLink: Identifiable {
 /// Фирменный переход цвета шапки входа.
 struct AuthGradient: View {
     var body: some View {
-        LinearGradient(colors: [Color(hex: 0x2E6FCC), Color(hex: 0x5B5FD6), Color(hex: 0x8A5CF0)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: [Color(hex: 0x4A85FF), Color(hex: 0x2F6BFF), Color(hex: 0x2450E6)], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }
 

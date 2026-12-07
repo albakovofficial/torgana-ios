@@ -139,7 +139,7 @@ struct FavButton: View {
     @EnvironmentObject private var app: AppState
     @State private var pulse = 0
 
-    static let heart = LinearGradient(colors: [Color(hex: 0xFF6B6B), Color(hex: 0xE0115F)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let heart = LinearGradient(colors: [Color(hex: 0xFF7A6E), Color(hex: 0xFF5A4E)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
     var body: some View {
         let on = app.isFav(id, initial)
@@ -210,7 +210,7 @@ struct ListingCardView: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(Fmt.price(item.price, unit: item.priceUnit)).font(.on(17, .bold)).foregroundStyle(T.text).kerning(-0.17)
+                    Text(VariantText.price(item.price, unit: item.priceUnit, from: item.variants?.priceFrom == true)).font(.on(17, .bold)).foregroundStyle(T.text).kerning(-0.17)
                     if let was = item.priceWas, let p = item.price, was > p {
                         Text(Fmt.price(was)).font(.on(12)).strikethrough().foregroundStyle(T.faint)
                     }
@@ -221,6 +221,7 @@ struct ListingCardView: View {
                     .font(.on(14.5, .medium)).foregroundStyle(T.text).lineSpacing(1.5)
                     .lineLimit(2).multilineTextAlignment(.leading)
                     .padding(.bottom, 3)
+                if let v = item.variants { CardVariantsRow(v: v).padding(.bottom, 3) }
                 if let sum = item.summary, !sum.isEmpty {
                     Text(sum).font(.on(12.5)).foregroundStyle(T.text2).lineLimit(1).padding(.bottom, 3)
                 }

@@ -105,7 +105,7 @@ struct SiteMenu: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hex: 0x3D67D0), Color(hex: 0x5B5CE0)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                .fill(LinearGradient(colors: [Color(hex: 0x4A85FF), Color(hex: 0x2457EB)], startPoint: .topLeading, endPoint: .bottomTrailing)))
         }
         .buttonStyle(.plain)
     }

@@ -6,6 +6,7 @@ import Foundation
 
 struct BizHub: Decodable {
     let plan: BizPlan?
+    let prices: BizPrices?
     let biz: BizCheck?
     let shop: ShopInfo
     let pinned: [PinnedItem]?

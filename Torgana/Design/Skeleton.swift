@@ -151,15 +151,16 @@ struct SkeletonChat: View {
 struct SkeletonProfile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 12) {
-                Circle().fill(T.surface).frame(width: 84, height: 84)
-                Bone(width: 180, height: 22, radius: 8)
-                Bone(width: 140, height: 26, radius: 13)
-                HStack(spacing: 8) { ForEach(0..<3, id: \.self) { _ in Bone(height: 52, radius: 16) } }
-                Bone(height: 46, radius: 23)
+            // Шапка профиля (SellerCard, «лист поверх обложки»): аватарка по центру, имя, числа, кнопки.
+            VStack(spacing: 12) {
+                Circle().fill(T.surface).frame(width: 100, height: 100)
+                Bone(width: 180, height: 24, radius: 8)
+                Bone(width: 150, height: 26, radius: 13)
+                HStack(spacing: 18) { ForEach(0..<3, id: \.self) { _ in Bone(height: 40, radius: 12) } }.padding(.top, 6)
+                Bone(height: 48, radius: 24)
             }
-            .padding(16)
-            .background(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+            .padding(.top, 16)
+            .frame(maxWidth: .infinity)
             Bone(height: 48, radius: 24)
             ForEach(0..<2, id: \.self) { _ in
                 HStack(alignment: .top, spacing: 12) {

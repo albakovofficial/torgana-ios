@@ -30,11 +30,11 @@ enum T {
     static let text2 = Color.dyn(0x3D4256, 0xC6CAD8)
     static let muted = Color.dyn(0x545A70, 0x9AA1B6)
     static let faint = Color.dyn(0x9AA0B4, 0x6C738A)
-    static let accent = Color.dyn(0x3963CC, 0x8AA6F6)
-    static let accentFill = Color(hex: 0x3D67D0)          // заливки с белым текстом — одинаковые в обеих темах
-    static let accentSoft = Color.dyn(0xECEEFC, 0x1E2746)
-    static let accentSoft2 = Color.dyn(0xDCE2FA, 0x2A3664)
-    static let hot = Color.dyn(0x5B5FD6, 0x8E90F2)
+    static let accent = Color.dyn(0x1F5AF0, 0x7FA6FF)
+    static let accentFill = Color(hex: 0x2F6BFF)          // заливки с белым текстом — одинаковые в обеих темах
+    static let accentSoft = Color.dyn(0xEAF0FF, 0x172647)
+    static let accentSoft2 = Color.dyn(0xD7E3FF, 0x213668)
+    static let hot = Color.dyn(0xFF5A4E, 0xFF7B70)
     static let ink = Color.dyn(0x161A2B, 0xECEEF6)       // «тёмные» кнопки; в тёмной теме — светлые
     static let onInk = Color.dyn(0xFFFFFF, 0x11141D)
     static let danger = Color.dyn(0xB42318, 0xFF8D7E)
@@ -43,10 +43,10 @@ enum T {
     static let warn = Color.dyn(0xB25E09, 0xF2B25C)       // «подождите»: нет сети, проверка
     static let good = Color.dyn(0x1F8A4C, 0x4CC07E)
     static let goodSoft = Color.dyn(0xE6F5EC, 0x142A1E)
-    static let msgOut = Color.dyn(0xE4EAFC, 0x24315A)
+    static let msgOut = Color.dyn(0xE2EBFF, 0x1E3266)
 
-    static let grad = LinearGradient(colors: [Color(hex: 0x2E6FCC), Color(hex: 0x5B5FD6)], startPoint: .topLeading, endPoint: .bottomTrailing)
-    static let gradSoft = LinearGradient(colors: [Color.dyn(0xDCE9FF, 0x1A2646), Color.dyn(0xE9E4FF, 0x251F48)], startPoint: .leading, endPoint: .trailing)
+    static let grad = LinearGradient(colors: [Color(hex: 0x4A85FF), Color(hex: 0x2457EB)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let gradSoft = LinearGradient(colors: [Color.dyn(0xE3ECFF, 0x17264A), Color.dyn(0xFFEAE7, 0x351E26)], startPoint: .leading, endPoint: .trailing)
 
     // Радиусы: --r-card, --r-md, --r-sm
     static let rCard: CGFloat = 28
@@ -74,9 +74,10 @@ extension Font {
     }
 }
 
-// Кнопки как на сайте: тёмная (btn-dark), фирменная (btn-accent, градиент), мягкая (btn-soft), контурная (btn-line).
+// Кнопки как на сайте: тёмная (btn-dark), фирменная (btn-accent, градиент), мягкая (btn-soft), контурная (btn-line),
+// мягкая фирменная (tint: голубой фон, синий текст — «Своя цена» рядом с «Написать»).
 struct TButton: ButtonStyle {
-    enum Kind { case dark, accent, soft, line, danger, red }
+    enum Kind { case dark, accent, soft, tint, line, danger, red }
     var kind: Kind = .dark
     var height: CGFloat = 52
     var full = true
@@ -102,6 +103,7 @@ struct TButton: ButtonStyle {
         case .dark: return T.onInk
         case .accent: return .white
         case .soft: return T.text
+        case .tint: return T.accent
         case .line: return T.text
         case .danger: return T.danger
         case .red: return .white
@@ -113,6 +115,7 @@ struct TButton: ButtonStyle {
         case .dark: T.ink
         case .accent: T.grad
         case .soft: T.surface
+        case .tint: T.accentSoft
         case .line: Color.clear
         case .danger: T.dangerSoft
         case .red: LinearGradient(colors: [Color(hex: 0xEF5A50), Color(hex: 0xC8322A)], startPoint: .top, endPoint: .bottom)

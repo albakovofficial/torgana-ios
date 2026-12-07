@@ -59,6 +59,20 @@ const notices = [
   { id: 1, kind: 'moderation', title: 'Медаль «Один из первых» — ваша!', body: 'Ваш номер — 7. Вы в первой тысяче продавцов Торганы', url: '/u/1', icon: 'medal', tone: 'ok', at: now - 50 * H, read: true, photo: '' }
 ];
 
+// 1.70.0: пальто с цветами и размерами — /l/9 (покупатель), /l/10 (то же, автор: «Нет в наличии»). В ленте — третьим.
+const sz = (v, price = 12900, out = false) => ({ v, label: v, price, out });
+const coatVariants = { axis: { key: 'size', label: 'Размер', unit: '' }, base: 12900, priceFrom: true, items: [
+  { color: 'Чёрный', photos: ['/demo/v0.jpg', '/demo/v1.jpg'], sizes: [sz('XS'), sz('S'), sz('M', 12900, true), sz('L'), sz('XL', 13900)] },
+  { color: 'Бежевый', photos: ['/demo/v2.jpg'], sizes: [sz('S'), sz('M'), sz('L', 12900, true)] },
+  { color: 'Красный', photos: ['/demo/v3.jpg'], sizes: [sz('M', 11900)] }] };
+const coat = { id: 9, title: 'Пальто из шерсти, прямой крой', price: 11900, priceUnit: '', priceWas: null, city: 'Москва', metro: '', category: 'personal', subcategory: 'women',
+  summary: 'Демисезон', photo: '/demo/v0.jpg', createdAt: now - 2 * H, isFav: false, goodPrice: false, delivery: true, hasVideo: false, status: 'active', boost: null, seller,
+  variants: { colors: ['Чёрный', 'Бежевый', 'Красный'], sizes: 'XS–XL', priceFrom: true } };
+const coatListing = (owner) => { const d = listing(coat); Object.assign(d.listing, { id: owner ? 10 : 9, isOwner: owner, condition: 'new', photos: ['/demo/v0.jpg', '/demo/v1.jpg', '/demo/v2.jpg', '/demo/v3.jpg'],
+  description: 'Новая коллекция. Шерсть 70%, подкладка — вискоза. Отправим в день заказа.', variants: coatVariants,
+  specs: [{ label: 'Бренд', value: 'Другой' }, { label: 'Сезон', value: 'Демисезон' }] }); return d; };
+items.splice(2, 0, coat);
+
 const json = (res, data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); };
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -68,7 +82,9 @@ http.createServer((req, res) => {
   if (p === '/api/config') return json(res, config);
   if (p === '/api/listings/title') return json(res, { title: 'iPhone 15 Pro\u00a0· 256 ГБ' });
   // «Для бизнеса»: тариф «Магазин», витрина заполнена на 4 из 6, ИП ещё не проверен.
-  if (p === '/api/my/business') return json(res, { plan: { id: 'shop', name: 'Магазин', until: now + 47 * 24 * H, trial: false }, biz: null,
+  // Снимки «без тарифа» (#noplan): CI кладёт /tmp/demo-noplan на время запуска.
+  if (p === '/api/my/business') return json(res, { plan: fs.existsSync('/tmp/demo-noplan') ? null : { id: 'shop', name: 'Магазин', until: now + 47 * 24 * H, trial: false }, biz: null,
+    prices: { shop: { 1: 490, 3: 1290, 12: 4490 }, pro: { 1: 1490, 3: 3990, 12: 13990 }, proDiscount: 30 },
     shop: { official: false, cover: '/demo/p1.jpg', about: 'Оригинальная техника Apple с гарантией. Доставка по России, самовывоз у метро.', hours: '10:00–21:00', address: 'Москва, Тверская, 12', site: '', delivery: '' },
     pinned: [], promotions: [{ id: 1, listingId: 2, title: 'iPhone 15 Pro 256 ГБ, как новый', status: 'active', endsAt: now + 6 * 24 * H, shows: 3120, clicks: 94, note: '' }],
     payments: [{ id: 2, title: 'Продвижение объявления на 7 дн. на Торгане', amount: 199, status: 'succeeded', method: 'Банковская карта', refunded: 0, createdAt: now - 24 * H },
@@ -80,6 +96,13 @@ http.createServer((req, res) => {
   if (p === '/api/me') return json(res, { user: me, unread: 2, notices: 2, fresh: { price: 1, follow: 0 } });
   if (p === '/api/listings') { const q = (u.searchParams.get('q') || '').toLowerCase(); const cat = u.searchParams.get('category'); const list = items.filter((x) => (!u.searchParams.get('user') || x.seller.id === Number(u.searchParams.get('user')) || u.searchParams.get('user') === '4') && (!cat || x.category === cat) && (!q || q === 'а' || x.title.toLowerCase().includes(q))); return json(res, { items: list, total: list.length }); }
   let m = /^\/api\/listings\/(\d+)$/.exec(p);
+  if (m && (m[1] === '9' || m[1] === '10')) return json(res, coatListing(m[1] === '10'));
+  m = /^\/api\/listings\/(\d+)\/stock$/.exec(p);
+  if (m && req.method === 'POST') {
+    let b = ''; req.on('data', (d) => { b += d; });
+    return req.on('end', () => { const q = JSON.parse(b || '{}'); const it = coatVariants.items.find((x) => x.color === q.color); const s = it && it.sizes.find((x) => x.v === q.size); if (s) s.out = !!q.out; json(res, { ok: true, price: 11900, variants: coatVariants }); });
+  }
+  m = /^\/api\/listings\/(\d+)$/.exec(p);
   if (m) { const c = items.find((x) => x.id === Number(m[1])) || items[0]; return json(res, listing(c)); }
   if (p === '/api/favorites') return json(res, { items: items.filter((x) => x.isFav) });
   if (p === '/api/conversations') return json(res, { items: convs });

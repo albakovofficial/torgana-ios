@@ -20,6 +20,8 @@ final class EditorModel: ObservableObject {
     @Published var delivery = false
     @Published var bargain = true
     @Published var exchange = false
+    /// Цвета и размеры в одном объявлении (сайт 1.70.0) — EditorVariants.swift.
+    @Published var variants = VariantDraft()
     @Published private(set) var busy = false
     @Published private(set) var loaded = false
     /// Объявление для изменения не загрузилось — экран с «Повторить» вместо пустой формы.
@@ -79,7 +81,9 @@ final class EditorModel: ObservableObject {
         if category.isEmpty { return "Выберите категорию" }
         if !subs.isEmpty && sub.isEmpty { return "Выберите раздел" }
         if !autoTitle && title.trimmingCharacters(in: .whitespaces).isEmpty { return "Напишите название" }
-        if let f = fields.first(where: { $0.req == true && (attrs[$0.key] ?? "").isEmpty }) { return "Укажите «\(f.label)» — это главная характеристика раздела" }
+        if let f = fields.first(where: { $0.req == true && !variantKeys.contains($0.key) && (attrs[$0.key] ?? "").isEmpty }) { return "Укажите «\(f.label)» — это главная характеристика раздела" }
+        if let e = variantsProblem { return e }
+        if photos.count > photoLimit { return "Без вариантов — до \(photoLimit) фото: уберите лишние" }
         if city.isEmpty { return "Укажите город" }
         return nil
     }
@@ -96,12 +100,12 @@ final class EditorModel: ObservableObject {
     // MARK: категория и характеристики
 
     func pick(category id: String) {
-        if category != id { category = id; sub = ""; attrs = [:] }
+        if category != id { category = id; sub = ""; attrs = [:]; resetVariants() }
         if subs.isEmpty { pickingCat = false }
     }
 
     func pick(sub id: String) {
-        if sub != id { sub = id; attrs = [:] }
+        if sub != id { sub = id; attrs = [:]; resetVariants() }
         pickingCat = false
     }
 
@@ -126,7 +130,7 @@ final class EditorModel: ObservableObject {
     /// Характеристики для сервера: числа — числами.
     private var attrsJSON: [String: JSONValue] {
         var a: [String: JSONValue] = [:]
-        for f in fields {
+        for f in fields where !variantKeys.contains(f.key) {
             guard let v = attrs[f.key], !v.isEmpty else { continue }
             if f.type == "number", let n = Double(v.replacingOccurrences(of: ",", with: ".").filter({ !$0.isWhitespace })) { a[f.key] = .number(n) } else { a[f.key] = .string(v) }
         }
@@ -153,7 +157,8 @@ final class EditorModel: ObservableObject {
                         price: Int(price.filter(\.isNumber)), priceUnit: priceUnit, priceWas: nil, city: city, metro: nil, district: nil, condition: condition,
                         delivery: delivery, bargain: bargain, exchange: exchange, status: nil, views: nil, favCount: nil,
                         createdAt: Date().timeIntervalSince1970 * 1000, updatedAt: nil, photos: photos.map { $0.url?.absoluteString ?? "" },
-                        isFav: nil, isOwner: true, specs: specs, rejectReason: nil, attrs: nil, demo: nil, publishAt: nil, expiresAt: nil)
+                        isFav: nil, isOwner: true, specs: specs, rejectReason: nil, attrs: nil, demo: nil, publishAt: nil, expiresAt: nil,
+                        variants: previewVariants)
         let seller = app.me.map { Seller(id: $0.id, name: $0.name, avatar: $0.avatar, activeCount: nil,
                                          rep: $0.rep, badges: $0.badges, followers: nil, following: nil) }
         return ListingResponse(listing: l, seller: seller, similar: nil)
@@ -251,7 +256,8 @@ final class EditorModel: ObservableObject {
             sub = l.subcategory ?? ""
             title = l.title
             text = l.description ?? ""
-            price = l.price.map(String.init) ?? ""
+            price = (l.variants.map { $0.base } ?? l.price).map(String.init) ?? ""   // с вариантами в поле — общая цена
+            variants = Self.variantDraft(l.variants)
             priceUnit = l.priceUnit ?? ""
             condition = l.condition ?? ""
             city = l.city ?? city
@@ -272,13 +278,16 @@ final class EditorModel: ObservableObject {
         busy = true
         defer { busy = false }
         if !waitingNet { sentAt = Date().timeIntervalSince1970 * 1000 }
-        let body: [String: JSONValue] = [
+        var body: [String: JSONValue] = [
             "title": .string(title), "description": .string(text), "category": .string(category), "subcategory": .string(sub),
             "attrs": .object(attrsJSON), "price": price.filter(\.isNumber).isEmpty ? .null : .string(price.filter(\.isNumber)),
             "priceUnit": .string(priceUnit), "condition": .string(condition), "city": .string(city),
             "delivery": .bool(delivery), "bargain": .bool(bargain), "exchange": .bool(exchange),
             "photos": .array(photos.compactMap { $0.file }.map { JSONValue.string($0) })
         ]
+        // Варианты — только когда раздел их знает: настройки сервера могли устареть (приложение открыто давно),
+        // и тогда пустые варианты стёрли бы настоящие. Без поля сервер оставляет варианты как были.
+        if variantAxis != nil { body["variants"] = variantsJSON }
         do {
             if let id = editId {
                 _ = try await API.shared.send("PATCH", "/api/listings/\(id)", body: body) as JSONValue
@@ -332,7 +341,7 @@ final class EditorModel: ObservableObject {
     func reset() {
         if editId == nil { EditorDrafts.clear() }
         waitingNet = false
-        photos = []; category = ""; sub = ""; attrs = [:]; title = ""; text = ""; price = ""; priceUnit = ""; condition = ""
+        photos = []; category = ""; sub = ""; attrs = [:]; variants = VariantDraft(); title = ""; text = ""; price = ""; priceUnit = ""; condition = ""
         delivery = false; bargain = true; exchange = false; done = nil; aiTried = false; stepError = nil; step = 0
     }
 
@@ -343,8 +352,21 @@ final class EditorModel: ObservableObject {
         guard n > 0, step == 0, app.config != nil else { return }
         category = "electronics"; sub = "phones"; attrs = ["brand": "Apple", "model": "iPhone 15 Pro", "memory": "256 ГБ"]
         price = "89990"; condition = "used"; city = city.isEmpty ? "Москва" : city
+        if UserDefaults.standard.bool(forKey: "variants") { demoVariants(); if n == 1 { jump = "variants" } }
         text = "Телефон в идеальном состоянии, носил в чехле и со стеклом с первого дня. Аккумулятор 98%. Полный комплект: коробка, кабель, чек."
         go(min(n, Self.stepCount - 1))
+    }
+
+    /// «/new#variants#stepN» — пальто с тремя цветами и размерами (фото — с демо-сервера).
+    private func demoVariants() {
+        photos = (0...3).map { EditorPhoto(image: nil, url: API.shared.media("/demo/v\($0).jpg"), file: "v\($0).jpg") }
+        category = "personal"; sub = "women"; attrs = ["brand": "Другой", "season": "Демисезон"]
+        title = "Пальто из шерсти, прямой крой"; price = "12900"; condition = "new"
+        text = "Новая коллекция. Шерсть 70%, подкладка — вискоза. Отправим в день заказа."
+        variants = VariantDraft(on: true, items: [
+            .init(color: "Чёрный", photos: ["v0.jpg", "v1.jpg"], sizes: [.init(v: "S"), .init(v: "M", out: true), .init(v: "L"), .init(v: "XL", price: "13900")]),
+            .init(color: "Бежевый", photos: ["v2.jpg"], sizes: [.init(v: "S"), .init(v: "M")])
+        ])
     }
     #endif
 }

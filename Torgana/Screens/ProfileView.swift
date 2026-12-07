@@ -19,7 +19,8 @@ struct ProfileView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if let me = app.me {
                         if let u = pub {
-                            SellerCard(user: u, count: active, own: true) { ownActions(u) }.padding(.top, 12)
+                            SellerCard(user: u, count: active, own: true) { ownActions(u) }
+                                .padding(.horizontal, -20)   // шапка во всю ширину экрана (решение 7.12)
                         } else {
                             SkeletonProfile().padding(.top, 12)
                         }
@@ -68,105 +69,26 @@ struct ProfileView: View {
 
     private var active: Int { store.count(.active) }
 
+    // «Изменить профиль» — тёмная, «Поделиться» — круглая рядом (решение 7.12); крупный шрифт — друг под другом, с подписью.
     private func ownActions(_ u: PublicUser) -> some View {
-        // Крупный шрифт — кнопки друг под другом, подписи целиком.
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        let big = typeSize.isAccessibilitySize
+        let layout = big ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         return layout {
-            Button { nav.push(.settings(.profile)) } label: {
-                Label("Изменить профиль", systemImage: "person").font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(1)
-                    .frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(T.surface))
-            }
-            .buttonStyle(.plain)
+            Button { nav.push(.settings(.profile)) } label: { Text("Изменить профиль") }
+                .buttonStyle(TButton(kind: .dark, height: 48))
             ShareLink(item: API.shared.url("/u/\(u.id)"), subject: Text(u.name)) {
-                Label("Поделиться", systemImage: "square.and.arrow.up").font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(1).fixedSize()
-                    .padding(.horizontal, 16).frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil).frame(height: 46)
-                    .background(Capsule().fill(T.surface))
-            }
-        }
-    }
-}
-
-// Уведомления: решения модерации, снижение цен, новое у продавцов из подписок…
-struct NoticesView: View {
-    @EnvironmentObject private var app: AppState
-    @EnvironmentObject private var nav: Nav
-    @State private var items: [Notice] = []
-    @State private var loading = true
-    @State private var error: String?
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                PageCover(title: "Уведомления", sub: "Модерация, цены в избранном, новое в подписках", icon: "bell.fill", tone: .red)
-                PushCard().padding(.top, 18)
-                if loading && items.isEmpty {
-                    SkeletonRows(count: 5, image: 40).padding(.top, 16)
-                } else if let error, items.isEmpty {
-                    LoadFailed(error: error, retry: load).padding(.top, 16)
-                } else if items.isEmpty {
-                    EmptyState(icon: "bell", title: "Уведомлений нет", text: "Здесь появятся решения модерации, снижение цен в избранном и новое у продавцов из подписок.").padding(.top, 16)
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(items) { n in
-                            Button { if let u = n.url, !u.isEmpty { nav.open(path: u) } } label: {
-                                HStack(alignment: .top, spacing: 12) {
-                                    Glyph(name: icon(n), size: 16)
-                                        .foregroundStyle(n.tone == "bad" ? T.danger : n.tone == "ok" ? T.good : T.accent)
-                                        .frame(width: 40, height: 40)
-                                        .background(Circle().fill(n.tone == "bad" ? T.dangerSoft : n.tone == "ok" ? T.goodSoft : T.accentSoft))
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(n.title).font(.on(15, n.read == true ? .medium : .bold)).foregroundStyle(T.text)
-                                        if let b = n.body, !b.isEmpty { Text(b).font(.on(14)).foregroundStyle(T.text2) }
-                                        Text(Fmt.dayTime(n.at)).font(.on(12)).foregroundStyle(T.muted)
-                                    }
-                                    Spacer(minLength: 0)
-                                }
-                                .padding(12)
-                                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(n.read == true ? Color.clear : T.accentSoft.opacity(0.6)))
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(6)
-                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(T.line, lineWidth: 1))
-                    .padding(.top, 16)
+                Group {
+                    if big { Label("Поделиться", systemImage: "square.and.arrow.up").font(.on(15, .semibold)).frame(maxWidth: .infinity) }
+                    else { Image(systemName: "square.and.arrow.up").font(.system(size: 17, weight: .semibold)).frame(width: 48) }
                 }
+                .foregroundStyle(T.text).frame(height: 48).background(Capsule().fill(T.surface))
             }
-            .padding(.horizontal, 20)
-            TabBarSpace()
+            .accessibilityLabel("Поделиться")
         }
-        .sitePage()
-        .refreshable { await load() }
-        .task {
-            await load()
-            // Открыли список — всё прочитано.
-            _ = try? await API.shared.post("/api/notices/read", [String: Int](), as: JSONValue.self)
-            await app.refreshMe()
-        }
-    }
-
-    private func icon(_ n: Notice) -> String {
-        switch n.icon {
-        case "check": return "checkmark"
-        case "warn": return "exclamationmark.triangle"
-        case "medal": return "rosette"
-        case "price", "tag": return "tag"
-        case "clock": return "clock"
-        case "handshake", "star": return "asset:Handshake"
-        case "user", "follow": return "person"
-        default: return "bell"
-        }
-    }
-
-    private func load() async {
-        do { items = (try await API.shared.get("/api/notices") as NoticeList).items; error = nil }
-        catch is CancellationError {} catch { self.error = error.userMessage() }
-        loading = false
     }
 }
 
-// Push на этом iPhone: включить, проверить, выключить. То же, что на странице настроек сайта (через PushManager).
+// Push на этом iPhone: включить, проверить, выключить — в Настройках → Уведомления. То же, что на странице настроек сайта (через PushManager).
 struct PushCard: View {
     @EnvironmentObject private var app: AppState
     @ObservedObject private var push = PushManager.shared

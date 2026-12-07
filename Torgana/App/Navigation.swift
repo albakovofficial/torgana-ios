@@ -232,7 +232,7 @@ struct TabBar: View {
                     .foregroundStyle(.white)
                     .frame(width: 46, height: 46)
                     .background(Circle().fill(T.grad))
-                    .shadow(color: Color(hex: 0x5B5FD6).opacity(0.35), radius: 10, y: 8)
+                    .shadow(color: Color(hex: 0x2F6BFF).opacity(0.35), radius: 10, y: 8)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Подать объявление")

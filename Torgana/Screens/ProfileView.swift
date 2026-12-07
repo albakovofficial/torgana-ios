@@ -19,7 +19,8 @@ struct ProfileView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if let me = app.me {
                         if let u = pub {
-                            SellerCard(user: u, count: active, own: true) { ownActions(u) }.padding(.top, 12)
+                            SellerCard(user: u, count: active, own: true) { ownActions(u) }
+                                .padding(.horizontal, -20)   // шапка во всю ширину экрана (решение 7.12)
                         } else {
                             SkeletonProfile().padding(.top, 12)
                         }
@@ -68,20 +69,21 @@ struct ProfileView: View {
 
     private var active: Int { store.count(.active) }
 
+    // «Изменить профиль» — тёмная, «Поделиться» — круглая рядом (решение 7.12); крупный шрифт — друг под другом, с подписью.
     private func ownActions(_ u: PublicUser) -> some View {
-        // Крупный шрифт — кнопки друг под другом, подписи целиком.
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        let big = typeSize.isAccessibilitySize
+        let layout = big ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         return layout {
-            Button { nav.push(.settings(.profile)) } label: {
-                Label("Изменить профиль", systemImage: "person").font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(1)
-                    .frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(T.surface))
-            }
-            .buttonStyle(.plain)
+            Button { nav.push(.settings(.profile)) } label: { Text("Изменить профиль") }
+                .buttonStyle(TButton(kind: .dark, height: 48))
             ShareLink(item: API.shared.url("/u/\(u.id)"), subject: Text(u.name)) {
-                Label("Поделиться", systemImage: "square.and.arrow.up").font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(1).fixedSize()
-                    .padding(.horizontal, 16).frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil).frame(height: 46)
-                    .background(Capsule().fill(T.surface))
+                Group {
+                    if big { Label("Поделиться", systemImage: "square.and.arrow.up").font(.on(15, .semibold)).frame(maxWidth: .infinity) }
+                    else { Image(systemName: "square.and.arrow.up").font(.system(size: 17, weight: .semibold)).frame(width: 48) }
+                }
+                .foregroundStyle(T.text).frame(height: 48).background(Capsule().fill(T.surface))
             }
+            .accessibilityLabel("Поделиться")
         }
     }
 }

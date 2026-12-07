@@ -31,6 +31,7 @@ struct UserView: View {
                     PageHeader().padding(.bottom, 14)
                     if let u = user {
                         SellerCard(user: u, count: u.activeCount ?? 0) { actions(u) }
+                            .padding(.horizontal, -20)   // шапка во всю ширину экрана (решение 7.12)
                         if u.demo == true {
                             Label("Пример продавца — так выглядит профиль на Торгане", systemImage: "info.circle")
                                 .font(.on(13.5, .medium)).foregroundStyle(T.text2).padding(.top, 12)

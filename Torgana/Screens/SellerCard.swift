@@ -1,11 +1,13 @@
 import SwiftUI
 
-// MARK: - Карточка продавца: страница продавца и свой профиль (витрина)
+// MARK: - Шапка продавца: страница продавца и свой профиль (витрина)
 
-/// Обложка — только у магазина (своя или фирменный градиент; решение 27.11, вариант C): без тарифа шапки нет, аватарка сверху,
-/// а в своём профиле — строка «Обложка и витрина — с тарифом «Магазин»». Дальше имя с галочкой, скорость ответа, уровень,
-/// описание магазина («Читать полностью»), три числа и кнопки (actions). Города и «на Торгане с» нет нигде (решение 27.11).
-/// Своя (own): камера на аватарке и шестерёнка ведут в настройки профиля; иначе — «Поделиться».
+/// Решение 7.12 — «Лист поверх обложки», во всю ширину экрана (вызывающие снимают с неё отступ страницы):
+/// у магазина обложка 180 (своя или фирменный градиент), на неё наезжает лист цвета страницы со скруглёнными углами,
+/// на границе — аватарка 100 по центру. Ниже по центру имя с галочкой, скорость ответа, уровень или «Официальный аккаунт»,
+/// описание магазина («ещё» — раскрыть), три числа колонками с разделителями и кнопки (actions).
+/// Без тарифа обложки нет (решение 27.11): аватарка сверху, а в своём профиле — строка «Обложка и витрина — с тарифом».
+/// Своя (own): камера на аватарке ведёт в настройки профиля, имя — в шторку «Аккаунты»; у чужого — «Поделиться» в углу.
 struct SellerCard<Actions: View>: View {
     @EnvironmentObject private var app: AppState
     let user: PublicUser
@@ -15,126 +17,149 @@ struct SellerCard<Actions: View>: View {
     @EnvironmentObject private var nav: Nav
     @State private var aboutOpen = false
 
+    private static var coverHeight: CGFloat { 180 }
+    private static var overlap: CGFloat { 32 }
+
     var body: some View {
-        let u = user
-        let shop = u.shop
-        let sub = u.rep?.replyText.map { "Отвечает \($0)" } ?? ""
-        VStack(alignment: .leading, spacing: 0) {
-            if shop != nil {
-                ZStack(alignment: .topTrailing) {
-                    if let cover = API.shared.media(shop?.cover) {
-                        RemoteImage(url: cover)
-                    } else {
-                        AuthGradient().overlay(alignment: .topTrailing) {
-                            Circle().fill(.white.opacity(0.1)).frame(width: 170, height: 170).offset(x: 40, y: -70)
-                        }
-                    }
-                    corner(dark: true).padding(.top, 18).padding(.trailing, 14)
-                }
-                .frame(height: 100).frame(maxWidth: .infinity).clipped()
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                // Свои фото и имя — кнопки (фото — в настройки профиля, имя — шторка «Аккаунты»); у чужого профиля — просто
-                // фото и имя (выключенная кнопка была бы бледной).
-                OwnTap(own: own, action: { nav.push(.settings(.profile)) }) {
-                    Avatar(name: u.name, url: u.avatar, size: 84)
-                        .overlay(Circle().strokeBorder(T.card, lineWidth: 4))
-                        .overlay(alignment: .bottomTrailing) {
-                            if own {
-                                Image(systemName: "camera.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(T.text)
-                                    .frame(width: 28, height: 28).background(Circle().fill(T.card)).overlay(Circle().strokeBorder(T.line, lineWidth: 1.5))
-                            }
-                        }
-                        .shadow(color: Color(hex: 0x161A2B).opacity(0.15), radius: 10, y: 6)
-                }
-                .accessibilityLabel(own ? "Сменить фото профиля" : u.name)
-                .padding(.top, shop != nil ? -42 : 18)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .topTrailing) { if shop == nil { corner(dark: false).padding(.top, 16) } }
-                OwnTap(own: own, action: { app.accountsOpen = true }) {
-                    HStack(spacing: 6) {
-                        Text(shop?.name ?? u.name).font(.on(22, .heavy)).foregroundStyle(T.text)
-                        if u.badges?.official == true || u.badges?.shop == true { Verified(size: 22) }
-                        if own { Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(T.muted) }
-                    }
-                }
-                .accessibilityHint(own ? "Переключить аккаунт" : "")
-                .padding(.top, 10)
-                if !sub.isEmpty { Text(sub).font(.on(13.5)).foregroundStyle(T.muted).padding(.top, 3).fixedSize(horizontal: false, vertical: true) }
-                Group {
-                    if shop?.official == true {
-                        Text("Официальный аккаунт").font(.on(13, .bold)).foregroundStyle(T.accent)
-                            .padding(.horizontal, 11).frame(height: 28).background(Capsule().fill(T.accentSoft))
-                    } else { RepLine(rep: u.rep, medal: u.badges?.first) }
-                }
-                .padding(.top, 10)
-                // Описание магазина: три строки, «Читать полностью» — раскрыть.
-                if let about = shop?.about, !about.isEmpty {
-                    Text(about).font(.on(14.5)).foregroundStyle(T.text2).lineSpacing(2)
-                        .lineLimit(aboutOpen ? nil : 3).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
-                    HStack(spacing: 16) {
-                        if about.count > 120 || about.contains("\n") {
-                            Button(aboutOpen ? "Свернуть" : "Читать полностью") { withAnimation(.easeOut(duration: 0.2)) { aboutOpen.toggle() } }
-                                .font(.on(14, .semibold)).foregroundStyle(T.accent)
-                        }
-                        if own { Button { nav.push(.business(.shop)) } label: { Label("Изменить", systemImage: "pencil") }.font(.on(14, .semibold)).foregroundStyle(T.accent) }
-                    }
-                    .buttonStyle(.plain).padding(.top, 4)
-                } else if own && shop != nil {
-                    // Своя витрина без описания — сразу туда, где его пишут.
-                    Button { nav.push(.business(.shop)) } label: { Label("Добавить описание магазина", systemImage: "plus") }
-                        .font(.on(14, .semibold)).foregroundStyle(T.accent).buttonStyle(.plain).padding(.top, 10)
-                }
-                // Своя страница без тарифа: обложка и витрина закрыты — откроются с тарифом «Магазин».
-                if own && shop == nil {
-                    Button { nav.push(.business(.hub)) } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "lock.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(T.muted)
-                            Text("Обложка и витрина — с тарифом «Магазин»").font(.on(13.5)).foregroundStyle(T.text2)
-                                .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-                            Text("Подробнее").font(.on(13.5, .bold)).foregroundStyle(T.accent).fixedSize()
-                        }
-                        .padding(.horizontal, 14).padding(.vertical, 11)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.surface))
-                    }
-                    .buttonStyle(.plain).padding(.top, 14)
-                }
-                HStack(spacing: 8) {
-                    let ads = u.activeCount ?? count
-                    num(ads, Fmt.plural(ads, "объявление", "объявления", "объявлений"))
-                    num(u.rep?.deals ?? 0, Fmt.plural(u.rep?.deals ?? 0, "сделка", "сделки", "сделок"))
-                    num(u.followers ?? 0, Fmt.plural(u.followers ?? 0, "подписчик", "подписчика", "подписчиков"))
-                }
-                .padding(.top, 14)
-                actions().padding(.top, 14)
-            }
-            .padding(.horizontal, 16).padding(.bottom, 16)
+        let shop = user.shop
+        VStack(spacing: 0) {
+            if shop != nil { cover(shop) }
+            sheet(shop)
+                .frame(maxWidth: .infinity)
+                .background(UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous).fill(T.bg))
+                .padding(.top, shop != nil ? -Self.overlap : 0)
+                .overlay(alignment: .topTrailing) { if shop == nil { corner(dark: false).padding(.top, 12).padding(.trailing, 20) } }
         }
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card))
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(T.line, lineWidth: 1))
     }
 
-    /// Кнопка в углу чужого профиля — «Поделиться». В своём её нет: шестерёнка дублировала «Изменить профиль» (1.66.0).
-    /// На обложке — белая на тёмном, без обложки — на сером.
-    @ViewBuilder private func corner(dark: Bool) -> some View {
-        let icon = { (name: String) in
-            Image(systemName: name).font(.system(size: 16, weight: .semibold)).foregroundStyle(dark ? .white : T.text)
-                .frame(width: 40, height: 40).background(Circle().fill(dark ? Color.black.opacity(0.18) : T.surface))
+    // Обложка: своя картинка или фирменный градиент; у чужого профиля — «Поделиться» в углу.
+    private func cover(_ shop: PublicShop?) -> some View {
+        ZStack(alignment: .topTrailing) {
+            if let url = API.shared.media(shop?.cover) {
+                RemoteImage(url: url)
+            } else {
+                AuthGradient().overlay(alignment: .topTrailing) {
+                    Circle().fill(.white.opacity(0.1)).frame(width: 220, height: 220).offset(x: 60, y: -90)
+                }
+            }
+            corner(dark: true).padding(.top, 14).padding(.trailing, 20)
         }
-        if !own {
-            ShareLink(item: API.shared.url("/u/\(user.id)"), subject: Text(user.name)) { icon("square.and.arrow.up") }.accessibilityLabel("Поделиться")
+        .frame(height: Self.coverHeight).frame(maxWidth: .infinity).clipped()
+    }
+
+    private func sheet(_ shop: PublicShop?) -> some View {
+        let u = user
+        let sub = u.rep?.replyText.map { "Отвечает \($0)" } ?? ""
+        return VStack(spacing: 0) {
+            avatar.padding(.top, shop != nil ? -50 : 16)
+            // Своё имя — кнопка (шторка «Аккаунты»); у чужого профиля — просто имя.
+            OwnTap(own: own, action: { app.accountsOpen = true }) {
+                HStack(spacing: 6) {
+                    Text(shop?.name ?? u.name).font(.on(25, .heavy)).foregroundStyle(T.text).multilineTextAlignment(.center)
+                    if u.badges?.official == true || u.badges?.shop == true { Verified(size: 22) }
+                    if own { Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(T.muted) }
+                }
+            }
+            .accessibilityHint(own ? "Переключить аккаунт" : "")
+            .padding(.top, 12)
+            if !sub.isEmpty { Text(sub).font(.on(13.5)).foregroundStyle(T.muted).padding(.top, 3) }
+            Group {
+                if shop?.official == true {
+                    Text("Официальный аккаунт").font(.on(13, .bold)).foregroundStyle(T.accent)
+                        .padding(.horizontal, 12).frame(height: 28).background(Capsule().fill(T.accentSoft))
+                } else { RepLine(rep: u.rep, medal: u.badges?.first) }
+            }
+            .padding(.top, 8)
+            about(shop)
+            if own && shop == nil { planRow.padding(.top, 14) }
+            numbers.padding(.top, 18)
+            actions().padding(.top, 18)
+        }
+        .padding(.horizontal, 20).padding(.bottom, 4)
+    }
+
+    // Аватарка 100 с кольцом цвета листа; в своём профиле — тёмная камера (в настройки профиля).
+    private var avatar: some View {
+        OwnTap(own: own, action: { nav.push(.settings(.profile)) }) {
+            Avatar(name: user.name, url: user.avatar, size: 100)
+                .overlay(Circle().strokeBorder(T.bg, lineWidth: 5))
+                .overlay(alignment: .bottomTrailing) {
+                    if own {
+                        Image(systemName: "camera.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(T.onInk)
+                            .frame(width: 30, height: 30).background(Circle().fill(T.ink))
+                            .overlay(Circle().strokeBorder(T.bg, lineWidth: 3)).offset(x: 2)
+                    }
+                }
+                .shadow(color: Color(hex: 0x161A2B).opacity(0.16), radius: 10, y: 8)
+        }
+        .accessibilityLabel(own ? "Сменить фото профиля" : user.name)
+    }
+
+    // Описание магазина: три строки по центру, «ещё» — раскрыть; своё — «Изменить» (витрина).
+    @ViewBuilder private func about(_ shop: PublicShop?) -> some View {
+        if let text = shop?.about, !text.isEmpty {
+            Text(text).font(.on(14.5)).foregroundStyle(T.text2).lineSpacing(2).multilineTextAlignment(.center)
+                .lineLimit(aboutOpen ? nil : 3).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
+            HStack(spacing: 16) {
+                if text.count > 120 || text.contains("\n") {
+                    Button(aboutOpen ? "Свернуть" : "Читать полностью") { withAnimation(.easeOut(duration: 0.2)) { aboutOpen.toggle() } }
+                }
+                if own { Button { nav.push(.business(.shop)) } label: { Label("Изменить", systemImage: "pencil") } }
+            }
+            .font(.on(14, .semibold)).foregroundStyle(T.accent).buttonStyle(.plain).padding(.top, 6)
+        } else if own && shop != nil {
+            // Своя витрина без описания — сразу туда, где его пишут.
+            Button { nav.push(.business(.shop)) } label: { Label("Добавить описание магазина", systemImage: "plus") }
+                .font(.on(14, .semibold)).foregroundStyle(T.accent).buttonStyle(.plain).padding(.top, 12)
+        }
+    }
+
+    // Своя страница без тарифа: обложка и витрина закрыты — откроются с тарифом «Магазин».
+    private var planRow: some View {
+        Button { nav.push(.business(.hub)) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "lock.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(T.muted)
+                Text("Обложка и витрина — с тарифом «Магазин»").font(.on(13.5)).foregroundStyle(T.text2)
+                    .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                Text("Подробнее").font(.on(13.5, .bold)).foregroundStyle(T.accent).fixedSize()
+            }
+            .padding(.horizontal, 14).padding(.vertical, 11)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.surface))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // Три числа колонками, между ними — тонкие разделители.
+    private var numbers: some View {
+        let ads = user.activeCount ?? count, deals = user.rep?.deals ?? 0, fans = user.followers ?? 0
+        return HStack(spacing: 0) {
+            num(ads, Fmt.plural(ads, "объявление", "объявления", "объявлений"))
+            T.line.frame(width: 1, height: 34)
+            num(deals, Fmt.plural(deals, "сделка", "сделки", "сделок"))
+            T.line.frame(width: 1, height: 34)
+            num(fans, Fmt.plural(fans, "подписчик", "подписчика", "подписчиков"))
         }
     }
 
     private func num(_ n: Int, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("\(n)").font(.on(18, .heavy)).foregroundStyle(T.text)
-            Text(label).font(.on(12)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.6)
+        VStack(spacing: 1) {
+            Text(Fmt.number(n)).font(.on(21, .heavy)).foregroundStyle(T.text)
+            Text(label).font(.on(12.5)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12).padding(.vertical, 9)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Кнопка в углу чужого профиля — «Поделиться». В своём её нет: «Поделиться» — среди кнопок (1.66.0).
+    /// На обложке — белая на тёмном, без обложки — на сером.
+    @ViewBuilder private func corner(dark: Bool) -> some View {
+        if !own {
+            ShareLink(item: API.shared.url("/u/\(user.id)"), subject: Text(user.name)) {
+                Image(systemName: "square.and.arrow.up").font(.system(size: 16, weight: .semibold)).foregroundStyle(dark ? .white : T.text)
+                    .frame(width: 40, height: 40).background(Circle().fill(dark ? Color.black.opacity(0.18) : T.surface))
+            }
+            .accessibilityLabel("Поделиться")
+        }
     }
 }
 

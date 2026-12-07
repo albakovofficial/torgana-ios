@@ -84,7 +84,9 @@ extension EditorModel {
         }
         if on {
             if variants.items.isEmpty {
-                let first = attrs[a.key].flatMap { $0.isEmpty ? nil : VariantDraft.Size(v: $0) }
+                // Размер обуви в поле набирали как «38,5» — в варианте он хранится как у сервера («38.5»).
+                let typed = attrs[a.key].flatMap { a.type == "number" ? typedAxisValue($0) : ($0.isEmpty ? nil : $0) }
+                let first = typed.map { VariantDraft.Size(v: $0) }
                 variants.items = [VariantDraft.Item(color: attrs["color"] ?? "", sizes: first.map { [$0] } ?? [])]
             }
             attrs[a.key] = nil; attrs["color"] = nil
@@ -111,6 +113,26 @@ extension EditorModel {
             variants.items[i].photos.removeAll { $0 == file }
             if variants.items[i].id == id && !mine { variants.items[i].photos.append(file) }
         }
+    }
+
+    // Правки одного цвета — по его id, а не по номеру в списке: цвет могли только что убрать.
+    private func update(_ id: UUID, _ change: (inout VariantDraft.Item) -> Void) {
+        guard let i = variants.items.firstIndex(where: { $0.id == id }) else { return }
+        change(&variants.items[i])
+    }
+
+    func setColor(_ c: String, in id: UUID) { update(id) { $0.color = $0.color == c ? "" : c } }
+
+    func price(of v: String, in id: UUID) -> String { variants.items.first { $0.id == id }?.sizes.first { $0.v == v }?.price ?? "" }
+
+    /// Своя цена — только цифры, не длиннее 10.
+    func setPrice(_ raw: String, of v: String, in id: UUID) {
+        let d = String(raw.filter(\.isNumber).prefix(10))
+        update(id) { it in if let k = it.sizes.firstIndex(where: { $0.v == v }) { it.sizes[k].price = d } }
+    }
+
+    func setOut(_ out: Bool, of v: String, in id: UUID) {
+        update(id) { it in if let k = it.sizes.firstIndex(where: { $0.v == v }) { it.sizes[k].out = out } }
     }
 
     func addColor() {

@@ -130,7 +130,7 @@ struct MyCard: View {
                 Text(l.title).font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(2).multilineTextAlignment(.leading)
                     .padding(.trailing, sideWidth)
                 if l.myStatus == .active && pinned { pill("pin.fill", "Закреплено на витрине", soft: true) }
-                Text(Fmt.price(l.price, unit: l.priceUnit)).font(.on(16, .heavy)).foregroundStyle(T.text)
+                Text(l.priceText).font(.on(16, .heavy)).foregroundStyle(T.text)
                 if let p = l.promo { pill("megaphone.fill", promoText(p)) }
                 meta
             }
@@ -192,7 +192,7 @@ struct MyCard: View {
             Button { appeal = true } label: { Label("Подать апелляцию", systemImage: "bubble.left") }
         }
         if s == .active {
-            ShareLink(item: API.shared.url("/l/\(l.id)"), subject: Text(l.title), message: Text("\(l.title) — \(Fmt.price(l.price, unit: l.priceUnit))")) {
+            ShareLink(item: API.shared.url("/l/\(l.id)"), subject: Text(l.title), message: Text("\(l.title) — \(l.priceText)")) {
                 Label("Поделиться", systemImage: "square.and.arrow.up")
             }
             if app.me?.shop?.canPin == true {

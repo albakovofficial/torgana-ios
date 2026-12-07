@@ -45,7 +45,7 @@ struct VariantPicker: View {
         VStack(alignment: .leading, spacing: 18) {
             if variants.named, let item {
                 VStack(alignment: .leading, spacing: 10) {
-                    caption("Цвет", item.color)
+                    caption("Цвет", item.color + (item.inStock ? "" : " · нет в наличии"))
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
                             ForEach(Array(variants.items.enumerated()), id: \.offset) { i, it in colorButton(it, i) }

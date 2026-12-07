@@ -445,6 +445,9 @@ struct MyListing: Codable, Identifiable, Hashable {
     let flags: String?
     let review: ReviewEta?
     let promo: MyPromo?
+    /// Цвета и размеры (сайт 1.70.0): «от …», если в наличии разные цены.
+    let variants: CardVariants?
+    var priceText: String { VariantText.price(price, unit: priceUnit, from: variants?.priceFrom == true) }
 
     /// Снято само: прошло 30 дней публикации.
     var expired: Bool { status == "archived" && (expiresAt ?? .infinity) <= Date().timeIntervalSince1970 * 1000 }

@@ -278,14 +278,16 @@ final class EditorModel: ObservableObject {
         busy = true
         defer { busy = false }
         if !waitingNet { sentAt = Date().timeIntervalSince1970 * 1000 }
-        let body: [String: JSONValue] = [
+        var body: [String: JSONValue] = [
             "title": .string(title), "description": .string(text), "category": .string(category), "subcategory": .string(sub),
             "attrs": .object(attrsJSON), "price": price.filter(\.isNumber).isEmpty ? .null : .string(price.filter(\.isNumber)),
             "priceUnit": .string(priceUnit), "condition": .string(condition), "city": .string(city),
             "delivery": .bool(delivery), "bargain": .bool(bargain), "exchange": .bool(exchange),
-            "photos": .array(photos.compactMap { $0.file }.map { JSONValue.string($0) }),
-            "variants": variantsJSON
+            "photos": .array(photos.compactMap { $0.file }.map { JSONValue.string($0) })
         ]
+        // Варианты — только когда раздел их знает: настройки сервера могли устареть (приложение открыто давно),
+        // и тогда пустые варианты стёрли бы настоящие. Без поля сервер оставляет варианты как были.
+        if variantAxis != nil { body["variants"] = variantsJSON }
         do {
             if let id = editId {
                 _ = try await API.shared.send("PATCH", "/api/listings/\(id)", body: body) as JSONValue

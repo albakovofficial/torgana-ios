@@ -50,6 +50,21 @@ final class VariantTests: XCTestCase {
         XCTAssertFalse(EditorModel.variantDraft(nil).on)
     }
 
+    func testEditsByColorIdSurviveRemoval() {
+        let m = EditorModel(editId: nil)
+        let a = VariantDraft.Item(color: "Чёрный", sizes: [.init(v: "M")]), b = VariantDraft.Item(color: "Белый", sizes: [.init(v: "S")])
+        m.variants = VariantDraft(on: true, items: [a, b])
+        m.setPrice("12 9a00", of: "M", in: a.id)
+        XCTAssertEqual(m.price(of: "M", in: a.id), "12900", "только цифры")
+        m.removeColor(a.id)
+        m.setPrice("1", of: "M", in: a.id)          // цвет уже убран — ничего не происходит, без падения
+        m.setOut(true, of: "S", in: b.id)
+        XCTAssertEqual(m.variants.items.count, 1)
+        XCTAssertTrue(m.variants.items[0].sizes[0].out)
+        m.setColor("Белый", in: b.id)
+        XCTAssertEqual(m.variants.items[0].color, "", "повторное нажатие снимает цвет")
+    }
+
     func testOldDraftWithoutVariantsStillDecodes() throws {
         let old = #"{"photos":[],"category":"home","sub":"","title":"Стол","text":"","price":"","priceUnit":"","condition":"","city":"","attrs":{},"delivery":false,"bargain":true,"exchange":false,"step":1}"#
         let d = try JSONDecoder().decode(EditorDraft.self, from: Data(old.utf8))

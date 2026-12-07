@@ -196,7 +196,7 @@ struct ListingView: View {
                 if l.isOwner != true {
                     FavButton(id: l.id, initial: l.isFav, size: 44, fill: T.surface)
                 }
-                ShareLink(item: API.shared.url("/l/\(l.id)"), subject: Text(l.title), message: Text("\(l.title) — \(Fmt.price(l.price, unit: l.priceUnit))")) {
+                ShareLink(item: API.shared.url("/l/\(l.id)"), subject: Text(l.title), message: Text("\(l.title) — \(VariantText.price(l.price, unit: l.priceUnit, from: l.variants?.priceFrom == true))")) {
                     RoundIcon(icon: "square.and.arrow.up")
                 }
                 .accessibilityLabel("Поделиться")

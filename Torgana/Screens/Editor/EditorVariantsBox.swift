@@ -13,8 +13,8 @@ struct EditorVariantsBox: View {
         VStack(alignment: .leading, spacing: 10) {
             switchRow
             if m.variantsOn {
-                ForEach($m.variants.items) { $item in
-                    ItemCard(m: m, item: $item, many: m.variants.items.count > 1) { ownFor = item.id; ownText = "" }
+                ForEach(m.variants.items) { item in
+                    ItemCard(m: m, item: item, many: m.variants.items.count > 1) { ownFor = item.id; ownText = "" }
                 }
                 if m.variants.items.count < VariantDraft.maxColors {
                     Button { withAnimation(.snappy) { m.addColor() } } label: { Label("Ещё цвет", systemImage: "plus") }
@@ -58,10 +58,10 @@ struct EditorVariantsBox: View {
     }
 }
 
-/// Карточка одного цвета.
+/// Карточка одного цвета. Правки — через модель по id цвета (без привязок к элементам массива: цвет могут убрать).
 private struct ItemCard: View {
     @ObservedObject var m: EditorModel
-    @Binding var item: VariantDraft.Item
+    let item: VariantDraft.Item
     let many: Bool
     let addOwn: () -> Void
 
@@ -111,7 +111,7 @@ private struct ItemCard: View {
             HStack(spacing: 10) {
                 ForEach(ProductColor.all.filter { !taken.contains($0) }, id: \.self) { c in
                     let on = item.color == c
-                    Button { Haptic.select(); item.color = on ? "" : c } label: {
+                    Button { Haptic.select(); m.setColor(c, in: item.id) } label: {
                         Swatch(color: c, size: 30)
                             .overlay(Circle().strokeBorder(on ? T.accent : .clear, lineWidth: 2.5).padding(-4))
                             .padding(4)
@@ -169,20 +169,20 @@ private struct ItemCard: View {
     // Строка на каждое выбранное значение: подпись, своя цена, «Есть / Нет».
     private var rows: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach($item.sizes) { $s in
+            ForEach(item.sizes) { s in
                 HStack(spacing: 10) {
                     Text(m.axisCaption(s.v)).font(.on(15, .bold)).foregroundStyle(s.out ? T.muted : T.text).strikethrough(s.out)
                         .frame(minWidth: 52, alignment: .leading)
                     HStack(spacing: 4) {
-                        TextField("Общая", text: $s.price).keyboardType(.numberPad).font(.on(15, .semibold))
-                            .onChange(of: s.price) { _, v in let d = String(v.filter(\.isNumber).prefix(10)); if d != v { $s.wrappedValue.price = d } }
+                        TextField("Общая", text: Binding(get: { m.price(of: s.v, in: item.id) }, set: { m.setPrice($0, of: s.v, in: item.id) }))
+                            .keyboardType(.numberPad).font(.on(15, .semibold))
                         Text("₽").font(.on(14)).foregroundStyle(T.muted)
                     }
                     .padding(.horizontal, 12).frame(height: 40)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.card))
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("Цена \(m.axisCaption(s.v))")
-                    Toggle(isOn: Binding(get: { !$s.wrappedValue.out }, set: { $s.wrappedValue.out = !$0 })) {
+                    Toggle(isOn: Binding(get: { !s.out }, set: { m.setOut(!$0, of: s.v, in: item.id) })) {
                         Text(s.out ? "Нет" : "Есть").font(.on(13.5, .semibold)).foregroundStyle(T.text2)
                     }
                     .toggleStyle(.switch).tint(T.accentFill).fixedSize()

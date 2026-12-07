@@ -33,18 +33,22 @@ struct SellerCard<Actions: View>: View {
     }
 
     // Обложка: своя картинка или фирменный градиент; у чужого профиля — «Поделиться» в углу.
+    // Размер задаёт пустая рамка во всю ширину, картинка — только наложением: широкая обложка, заполняя высоту 180,
+    // иначе стала бы шире экрана и растянула всю страницу (ошибка 7.12 на обложке «Сторгуемся!»).
     private func cover(_ shop: PublicShop?) -> some View {
-        ZStack(alignment: .topTrailing) {
-            if let url = API.shared.media(shop?.cover) {
-                RemoteImage(url: url)
-            } else {
-                AuthGradient().overlay(alignment: .topTrailing) {
-                    Circle().fill(.white.opacity(0.1)).frame(width: 220, height: 220).offset(x: 60, y: -90)
+        Color.clear
+            .frame(maxWidth: .infinity).frame(height: Self.coverHeight)
+            .overlay {
+                if let url = API.shared.media(shop?.cover) {
+                    RemoteImage(url: url)
+                } else {
+                    AuthGradient().overlay(alignment: .topTrailing) {
+                        Circle().fill(.white.opacity(0.1)).frame(width: 220, height: 220).offset(x: 60, y: -90)
+                    }
                 }
             }
-            corner(dark: true).padding(.top, 14).padding(.trailing, 20)
-        }
-        .frame(height: Self.coverHeight).frame(maxWidth: .infinity).clipped()
+            .clipped()
+            .overlay(alignment: .topTrailing) { corner(dark: true).padding(.top, 14).padding(.trailing, 20) }
     }
 
     private func sheet(_ shop: PublicShop?) -> some View {

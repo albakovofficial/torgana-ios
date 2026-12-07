@@ -23,6 +23,8 @@ struct FieldDef: Codable, Hashable {
     /// Модели по маркам (у машин и телефонов); fixed — только из списка марки (машины), иначе — подсказки.
     let suggest: [String: [String]]?
     let fixed: Bool?
+    /// Поле, из которого собирается название объявления (сайт 1.71.0: своего названия нет ни в одном разделе).
+    let title: Bool?
 }
 
 extension FieldDef: Identifiable { var id: String { key } }
@@ -31,7 +33,7 @@ struct Subcategory: Codable, Identifiable, Hashable {
     let id: String
     let name: String
     let fields: [FieldDef]?
-    /// Название собирается из характеристик (машины, телефоны, недвижимость) — поле «Название» не показываем.
+    /// Название собирается из характеристик (сайт 1.71.0 — во всех разделах) — поля «Название» в подаче нет.
     let auto: Bool?
     /// Ключ характеристики-«оси» вариантов (сайт 1.70.0): «size», «shoeSize», «kidsAge», «memory»; nil — вариантов нет.
     let variants: String?

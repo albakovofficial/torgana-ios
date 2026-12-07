@@ -69,6 +69,6 @@ final class VariantTests: XCTestCase {
         let old = #"{"photos":[],"category":"home","sub":"","title":"Стол","text":"","price":"","priceUnit":"","condition":"","city":"","attrs":{},"delivery":false,"bargain":true,"exchange":false,"step":1}"#
         let d = try JSONDecoder().decode(EditorDraft.self, from: Data(old.utf8))
         XCTAssertNil(d.variants)
-        XCTAssertEqual(d.title, "Стол")
+        XCTAssertEqual(d.category, "home", "черновик прежней версии (со своим названием) читается — название больше не храним")
     }
 }

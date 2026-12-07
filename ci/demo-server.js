@@ -80,7 +80,18 @@ http.createServer((req, res) => {
   if (!p.startsWith('/demo/')) console.log(new Date().toISOString().slice(11, 23), req.method, req.url);
   if (p.startsWith('/demo/')) { const f = path.join(DIR, path.basename(p)); if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'image/jpeg' }); return fs.createReadStream(f).pipe(res); } }
   if (p === '/api/config') return json(res, config);
-  if (p === '/api/listings/title') return json(res, { title: 'iPhone 15 Pro\u00a0· 256 ГБ' });
+  // Название из характеристик (сайт 1.71.0): у одежды — «Что именно · бренд · размер», «СРОЧНО» — вычищено; остальное — пример телефона.
+  if (p === '/api/listings/title') {
+    let b = ''; req.on('data', (d) => { b += d; });
+    return req.on('end', () => {
+      const a = (JSON.parse(b || '{}').attrs) || {};
+      if (!a.what) return json(res, { title: 'iPhone 15 Pro\u00a0· 256 ГБ', removed: [] });
+      const cut = /СРОЧНО/i.test(a.what) ? ['СРОЧНО'] : [];
+      const what = a.what.replace(/СРОЧНО!*/i, '').trim();
+      const parts = [what[0].toUpperCase() + what.slice(1), a.brand && a.brand !== 'Другой' ? a.brand : '', a.size || ''].filter(Boolean);
+      json(res, { title: parts.join('\u00a0· '), removed: cut });
+    });
+  }
   // «Для бизнеса»: тариф «Магазин», витрина заполнена на 4 из 6, ИП ещё не проверен.
   // Снимки «без тарифа» (#noplan): CI кладёт /tmp/demo-noplan на время запуска.
   if (p === '/api/my/business') return json(res, { plan: fs.existsSync('/tmp/demo-noplan') ? null : { id: 'shop', name: 'Магазин', until: now + 47 * 24 * H, trial: false }, biz: null,

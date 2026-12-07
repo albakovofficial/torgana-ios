@@ -4,6 +4,8 @@ import Foundation
 
 // MARK: - Для бизнеса (GET /api/my/business, /api/me/trademark, /api/my/shop/stats)
 
+/// Раздел «Для бизнеса» (GET /api/my/business). Разбор терпимый: необязательные блоки и списки, которые не удалось
+/// прочитать, пропускаются — экран показывает остальное, а не «Не загрузилось» (ошибка 7.12: id платежа — строка).
 struct BizHub: Decodable {
     let plan: BizPlan?
     let prices: BizPrices?
@@ -12,18 +14,31 @@ struct BizHub: Decodable {
     let pinned: [PinnedItem]?
     let promotions: [Promotion]?
     let payments: [Payment]?
+
+    private enum K: String, CodingKey { case plan, prices, biz, shop, pinned, promotions, payments }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: K.self)
+        plan = c.lenient(BizPlan.self, forKey: .plan)
+        prices = c.lenient(BizPrices.self, forKey: .prices)
+        biz = c.lenient(BizCheck.self, forKey: .biz)
+        shop = c.lenient(ShopInfo.self, forKey: .shop) ?? ShopInfo()
+        pinned = c.lossy(PinnedItem.self, forKey: .pinned)
+        promotions = c.lossy(Promotion.self, forKey: .promotions)
+        payments = c.lossy(Payment.self, forKey: .payments)
+    }
 }
 struct BizPlan: Decodable { let id: String; let name: String; let until: Double; let trial: Bool? }
 /// Заявка на проверку ИП или компании: status — pending, verified, rejected.
 struct BizCheck: Decodable { let status: String; let kind: String?; let name: String?; let inn: String?; let ogrn: String?; let note: String?; let at: Double? }
 struct ShopInfo: Decodable {
-    let official: Bool?
-    let cover: String?
-    let about: String?
-    let hours: String?
-    let address: String?
-    let site: String?
-    let delivery: String?
+    var official: Bool?
+    var cover: String?
+    var about: String?
+    var hours: String?
+    var address: String?
+    var site: String?
+    var delivery: String?
 }
 struct PinnedItem: Decodable, Identifiable { let id: Int; let title: String }
 struct Promotion: Decodable, Identifiable {
@@ -37,7 +52,8 @@ struct Promotion: Decodable, Identifiable {
     let note: String?
 }
 struct Payment: Decodable, Identifiable {
-    let id: Int
+    /// Номер платежа — строка (UUID, как у ЮKassa), не число.
+    let id: String
     let title: String
     let amount: Int
     let status: String

@@ -3,6 +3,7 @@ import PhotosUI
 
 // Данные формы объявления и всё, что с ними делается: загрузка для правки, фото, заполнение по фото (ИИ),
 // проверка шагов, название из характеристик, отправка. Экран (EditorView и шаги) только показывает и вызывает.
+// Своего названия нет ни в одном разделе (сайт 1.71.0): его собирает сервер из характеристик, форма показывает вживую.
 @MainActor
 final class EditorModel: ObservableObject {
     let editId: Int?
@@ -11,7 +12,6 @@ final class EditorModel: ObservableObject {
     @Published var category = ""
     @Published var sub = ""
     @Published var attrs: [String: String] = [:]
-    @Published var title = ""
     @Published var text = ""
     @Published var price = ""
     @Published var priceUnit = ""
@@ -34,7 +34,13 @@ final class EditorModel: ObservableObject {
     @Published var jump: String?
     /// Категория выбрана, но список категорий снова открыт («Изменить»).
     @Published var pickingCat = false
+    /// Название из характеристик (с сервера), что из коротких полей вычистили и почему не собралось — EditorTitle.swift.
     @Published private(set) var autoName = ""
+    @Published private(set) var autoCut: [String] = []
+    @Published private(set) var autoError: String?
+    @Published private(set) var autoBusy = false
+    var titleTask: Task<Void, Never>?
+    private var titleSeq = 0
     private var aiTried = false
 
     static let stepCount = 3
@@ -52,7 +58,6 @@ final class EditorModel: ObservableObject {
     private var app: AppState { AppState.shared }
     var subs: [Subcategory] { app.config?.subs(category) ?? [] }
     var fields: [FieldDef] { subs.first { $0.id == sub }?.fields ?? [] }
-    var autoTitle: Bool { subs.first { $0.id == sub }?.auto == true }
     var stepTitle: String { [editId == nil ? "Новое объявление" : "Редактирование", "Что продаёте", "Всё верно?"][step] }
     /// Фото ещё грузятся — отправлять нельзя.
     var uploading: Bool { photos.contains { $0.file == nil && !$0.failed } }
@@ -62,9 +67,18 @@ final class EditorModel: ObservableObject {
     /// Переход между шагами: вперёд — только если на текущем всё обязательное заполнено (как «Далее» на сайте).
     func go(_ to: Int) {
         if to > step, let e = problem(upTo: to) { stepError = e; Haptic.error(); return }
+        // К превью — только с собранным названием: спросить сервер свежее и не пускать, если не собралось.
+        guard to > step, to >= 2 else { move(to); return }
+        Task {
+            await loadAutoName()
+            if let e = titleProblem { stepError = e; Haptic.error(); return }
+            move(to)
+        }
+    }
+
+    private func move(_ to: Int) {
         stepError = nil
         withAnimation(.easeOut(duration: 0.2)) { step = max(0, min(Self.stepCount - 1, to)) }
-        if step == Self.stepCount - 1 { Task { await loadAutoName() } }
     }
 
     /// Черновик вернули в форму: тот же шаг, ИИ по фото уже не звать.
@@ -80,7 +94,6 @@ final class EditorModel: ObservableObject {
         guard to >= 2 else { return nil }
         if category.isEmpty { return "Выберите категорию" }
         if !subs.isEmpty && sub.isEmpty { return "Выберите раздел" }
-        if !autoTitle && title.trimmingCharacters(in: .whitespaces).isEmpty { return "Напишите название" }
         if let f = fields.first(where: { $0.req == true && !variantKeys.contains($0.key) && (attrs[$0.key] ?? "").isEmpty }) { return "Укажите «\(f.label)» — это главная характеристика раздела" }
         if let e = variantsProblem { return e }
         if photos.count > photoLimit { return "Без вариантов — до \(photoLimit) фото: уберите лишние" }
@@ -137,12 +150,18 @@ final class EditorModel: ObservableObject {
         return a
     }
 
-    /// Название из характеристик для превью — его же сервер поставит при сохранении.
-    private func loadAutoName() async {
-        guard autoTitle else { autoName = ""; return }
-        struct R: Decodable { let title: String }
+    /// Название из характеристик — его же сервер поставит при сохранении (POST /api/listings/title).
+    /// Ответы на устаревшие запросы (печатали дальше) не применяем.
+    func loadAutoName() async {
+        titleSeq += 1
+        let seq = titleSeq
+        guard !sub.isEmpty else { autoName = ""; autoCut = []; autoError = nil; return }
+        struct R: Decodable { let title: String; let removed: [String]?; let error: String? }
+        autoBusy = true
+        defer { if seq == titleSeq { autoBusy = false } }
         let r: R? = try? await API.shared.post("/api/listings/title", ["subcategory": JSONValue.string(sub), "attrs": .object(attrsJSON)])
-        autoName = r?.title ?? ""
+        guard seq == titleSeq, let r else { return }
+        autoName = r.title; autoCut = r.removed ?? []; autoError = r.error
     }
 
     /// Черновик в виде ответа сервера — его рисует ListingView; продавец — вы сами.
@@ -152,8 +171,7 @@ final class EditorModel: ObservableObject {
             guard let v = attrs[f.key], !v.isEmpty else { return nil }
             return Spec(label: f.label, value: [v, f.type == "number" ? f.unit : nil].compactMap { $0 }.joined(separator: " "))
         }
-        let name = autoTitle ? autoName : title
-        let l = Listing(id: editId ?? 0, title: name.isEmpty ? (subName ?? "Ваше объявление") : name, description: text, category: category, subcategory: sub,
+        let l = Listing(id: editId ?? 0, title: autoName.isEmpty ? (subName ?? "Ваше объявление") : autoName, description: text, category: category, subcategory: sub,
                         price: Int(price.filter(\.isNumber)), priceUnit: priceUnit, priceWas: nil, city: city, metro: nil, district: nil, condition: condition,
                         delivery: delivery, bargain: bargain, exchange: exchange, status: nil, views: nil, favCount: nil,
                         createdAt: Date().timeIntervalSince1970 * 1000, updatedAt: nil, photos: photos.map { $0.url?.absoluteString ?? "" },
@@ -221,11 +239,11 @@ final class EditorModel: ObservableObject {
         guard let s: Suggestion = try? await API.shared.post("/api/ai/suggest", ["file": file]) else { return }
         if category.isEmpty, let c = s.category { category = c }
         if sub.isEmpty, let sc = s.subcategory { sub = sc }
-        if title.isEmpty, let t = s.title { title = t }
         if text.isEmpty, let d = s.description { text = d }
         for (k, v) in s.attrs ?? [:] where (attrs[k] ?? "").isEmpty {
             if let x = Self.attrText(v) { attrs[k] = x }
         }
+        if let t = s.title { fillTitleField(t) }
         if price.isEmpty, let h = s.priceHint { price = String(h) }
         app.show("Заполнили по фото — проверьте")
     }
@@ -254,7 +272,6 @@ final class EditorModel: ObservableObject {
             }
             category = l.category ?? ""
             sub = l.subcategory ?? ""
-            title = l.title
             text = l.description ?? ""
             price = (l.variants.map { $0.base } ?? l.price).map(String.init) ?? ""   // с вариантами в поле — общая цена
             variants = Self.variantDraft(l.variants)
@@ -277,9 +294,12 @@ final class EditorModel: ObservableObject {
         if let e = problem(upTo: 2) { stepError = e; step = e == "Подождите, фото ещё загружаются" ? 0 : 1; return }
         busy = true
         defer { busy = false }
+        await loadAutoName()
+        if let e = titleProblem { stepError = e; step = 1; Haptic.error(); return }
         if !waitingNet { sentAt = Date().timeIntervalSince1970 * 1000 }
         var body: [String: JSONValue] = [
-            "title": .string(title), "description": .string(text), "category": .string(category), "subcategory": .string(sub),
+            // Своё название не шлём: сервер соберёт его из характеристик (непустое — признак старой версии приложения).
+            "title": .string(""), "description": .string(text), "category": .string(category), "subcategory": .string(sub),
             "attrs": .object(attrsJSON), "price": price.filter(\.isNumber).isEmpty ? .null : .string(price.filter(\.isNumber)),
             "priceUnit": .string(priceUnit), "condition": .string(condition), "city": .string(city),
             "delivery": .bool(delivery), "bargain": .bool(bargain), "exchange": .bool(exchange),
@@ -326,7 +346,7 @@ final class EditorModel: ObservableObject {
     /// Своё объявление, созданное только что с тем же названием и обложкой: значит, прошлая отправка дошла.
     private func alreadyCreated() async -> Int? {
         guard let mine: MyListings = try? await API.shared.get("/api/my/listings") else { return nil }
-        return Self.match(mine.items, title: autoTitle ? nil : title, cover: photos.first?.file, since: sentAt)
+        return Self.match(mine.items, title: autoName.isEmpty ? nil : autoName, cover: photos.first?.file, since: sentAt)
     }
 
     nonisolated static func match(_ items: [MyListing], title: String?, cover: String?, since: Double) -> Int? {
@@ -341,7 +361,8 @@ final class EditorModel: ObservableObject {
     func reset() {
         if editId == nil { EditorDrafts.clear() }
         waitingNet = false
-        photos = []; category = ""; sub = ""; attrs = [:]; variants = VariantDraft(); title = ""; text = ""; price = ""; priceUnit = ""; condition = ""
+        photos = []; category = ""; sub = ""; attrs = [:]; variants = VariantDraft(); text = ""; price = ""; priceUnit = ""; condition = ""
+        autoName = ""; autoCut = []; autoError = nil
         delivery = false; bargain = true; exchange = false; done = nil; aiTried = false; stepError = nil; step = 0
     }
 
@@ -360,8 +381,8 @@ final class EditorModel: ObservableObject {
     /// «/new#variants#stepN» — пальто с тремя цветами и размерами (фото — с демо-сервера).
     private func demoVariants() {
         photos = (0...3).map { EditorPhoto(image: nil, url: API.shared.media("/demo/v\($0).jpg"), file: "v\($0).jpg") }
-        category = "personal"; sub = "women"; attrs = ["brand": "Другой", "season": "Демисезон"]
-        title = "Пальто из шерсти, прямой крой"; price = "12900"; condition = "new"
+        category = "personal"; sub = "women"; attrs = ["what": "Пальто из шерсти", "brand": "Другой", "season": "Демисезон"]
+        price = "12900"; condition = "new"
         text = "Новая коллекция. Шерсть 70%, подкладка — вискоза. Отправим в день заказа."
         variants = VariantDraft(on: true, items: [
             .init(color: "Чёрный", photos: ["v0.jpg", "v1.jpg"], sizes: [.init(v: "S"), .init(v: "M", out: true), .init(v: "L"), .init(v: "XL", price: "13900")]),

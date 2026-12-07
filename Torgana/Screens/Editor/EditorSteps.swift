@@ -115,7 +115,7 @@ struct EditorPhotosStep: View {
     }
 }
 
-// MARK: - Шаг 2: категория (выбрали — сворачивается в строку), название, характеристики, цена, описание, состояние и город
+// MARK: - Шаг 2: категория (выбрали — сворачивается в строку), характеристики и название из них, цена, описание, состояние и город
 struct EditorWhatStep: View {
     @ObservedObject var m: EditorModel
     @Binding var listField: FieldDef?
@@ -125,11 +125,10 @@ struct EditorWhatStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if m.pickingCat || m.category.isEmpty || (!m.subs.isEmpty && m.sub.isEmpty) { categoryPicker.padding(.bottom, 6) } else { categoryField }
-            if !m.autoTitle {
-                EditorBox("Название") { TextField("Например: iPhone 15 Pro, 256 ГБ", text: $m.title).font(.on(16, .semibold)) }
-            }
             ForEach(m.fields.filter { !m.variantKeys.contains($0.key) }, id: \.key) { f in fieldRow(f) }
             if m.variantAxis != nil { EditorVariantsBox(m: m).id("variants") }
+            // Своего названия нет (сайт 1.71.0) — оно собирается из характеристик выше.
+            if !m.category.isEmpty { EditorTitleCard(m: m).id("title") }
             EditorBox("Цена") {
                 HStack {
                     TextField("0", text: $m.price).keyboardType(.numberPad).font(.on(24, .heavy))
@@ -152,6 +151,10 @@ struct EditorWhatStep: View {
             }
             .padding(.top, 4)
         }
+        // Название — с сервера: при каждом изменении характеристик или раздела (с задержкой — EditorTitle.swift).
+        .onAppear { m.titleChanged() }
+        .onChange(of: m.attrs) { m.titleChanged() }
+        .onChange(of: m.sub) { m.titleChanged() }
     }
 
     private var categoryPicker: some View {
@@ -225,7 +228,18 @@ struct EditorWhatStep: View {
                     }
                 }
             default:
-                EditorBox(f.label) { TextField(f.placeholder ?? "", text: binding).font(.on(16, .semibold)) }
+                EditorBox(f.label) {
+                    TextField(f.placeholder ?? "", text: binding).font(.on(16, .semibold))
+                    let hints = m.hints(f)
+                    if !hints.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(hints, id: \.self) { h in Chip(title: h, on: binding.wrappedValue == h) { Haptic.select(); binding.wrappedValue = h } }
+                            }
+                        }
+                        .padding(.top, 6)
+                    }
+                }
             }
         }
     }

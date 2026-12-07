@@ -25,6 +25,8 @@ struct ListingView: View {
     @State private var report = false
     @State private var offer = false
     @State private var writing = false
+    /// Выбранные цвет и размер (варианты, сайт 1.70.0).
+    @State private var pick = VariantPick()
 
     var body: some View {
         if let draft { blocks(draft.data) } else { screen }
@@ -54,7 +56,9 @@ struct ListingView: View {
 
     private func load() async {
         do {
-            data = try await API.shared.get("/api/listings/\(id)")
+            let d: ListingResponse = try await API.shared.get("/api/listings/\(id)")
+            if let v = d.listing.variants, data?.listing.variants == nil { pick = .initial(v, owner: d.listing.isOwner == true) }
+            data = d
             error = nil
             _ = try? await API.shared.post("/api/stats/view", ["id": id], as: JSONValue.self)
         } catch {
@@ -73,10 +77,11 @@ struct ListingView: View {
                 TabBarSpace()
             }
             #if DEBUG
-            .task {   // снимок «/l/5#bottom» — блок продавца
-                guard UserDefaults.standard.bool(forKey: "bottom") else { return }
+            .task {   // снимок «/l/5#bottom» — блок продавца, «/l/9#variants» — выбор цвета и размера
+                let d = UserDefaults.standard
+                guard d.bool(forKey: "bottom") || d.bool(forKey: "variants") else { return }
                 try? await Task.sleep(nanoseconds: 800_000_000)
-                proxy.scrollTo("seller", anchor: .center)
+                proxy.scrollTo(d.bool(forKey: "bottom") ? "seller" : "variants", anchor: .center)
             }
             #endif
         }
@@ -198,7 +203,7 @@ struct ListingView: View {
                 }
             }
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(Fmt.price(l.price, unit: l.priceUnit)).font(.on(36, .heavy)).foregroundStyle(T.text).minimumScaleFactor(0.6).lineLimit(1)
+                Text(priceText(l)).font(.on(36, .heavy)).foregroundStyle(T.text).minimumScaleFactor(0.6).lineLimit(1)
                 if let was = l.priceWas, let p = l.price, was > p {
                     Text(Fmt.price(was)).font(.on(17)).strikethrough().foregroundStyle(T.faint)
                 }
@@ -206,6 +211,7 @@ struct ListingView: View {
                 editLink(.price)
             }
             .padding(.top, 22)
+            if let v = l.variants { variantPicker(l, v).padding(.top, 22).id("variants") }
             if draft == nil {
             VStack(spacing: 10) {
                 if l.isOwner == true {
@@ -213,7 +219,7 @@ struct ListingView: View {
                 } else if l.demo == true {
                     demoNote
                 } else if l.status == "active" {
-                    Button { Task { writing = true; await app.openChat(listingId: l.id); writing = false } } label: {
+                    Button { Task { writing = true; await app.openChat(listingId: l.id, draft: wish(l)); writing = false } } label: {
                         HStack(spacing: 10) {
                             if writing { ProgressView().tint(.white) } else { Image(systemName: "message") }
                             Text("Написать продавцу")
@@ -246,6 +252,29 @@ struct ListingView: View {
         .padding(.horizontal, 20).padding(.vertical, 22)
         .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(T.card).shadow(color: Color(hex: 0x101010).opacity(0.08), radius: 20, y: 12))
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+    }
+
+    // MARK: варианты — цвета и размеры (сайт 1.70.0)
+
+    /// Цена в панели: выбран размер — его цена, иначе самая низкая в наличии у цвета, «от …», если цены разные.
+    private func priceText(_ l: Listing) -> String {
+        guard let v = l.variants else { return Fmt.price(l.price, unit: l.priceUnit) }
+        let p = v.price(item: pick.item, size: pick.size)
+        return VariantText.price(p.value, unit: l.priceUnit, from: p.from)
+    }
+
+    private func variantPicker(_ l: Listing, _ v: ListingVariants) -> some View {
+        let vars = Binding(get: { data?.listing.variants ?? v }, set: { data?.listing.variants = $0 })   // в превью подачи data нет
+        return VariantPicker(listingId: l.id, owner: draft == nil && l.isOwner == true, variants: vars, pick: $pick) { src in
+            if let i = l.photos?.firstIndex(of: src) { withAnimation(.snappy) { page = i } }
+        }
+    }
+
+    /// Первое сообщение продавцу: «Здравствуйте! Интересует: Бежевый, S. Есть в наличии?» — человек может поправить.
+    private func wish(_ l: Listing) -> String? {
+        guard let v = l.variants else { return nil }
+        let t = pick.text(v)
+        return t.isEmpty ? nil : "Здравствуйте! Интересует: \(t). Есть в наличии?"
     }
 
     /// Пример объявления (сайт 1.67.0): продавца нет — вместо «Написать» подсказка и «Разместить своё».

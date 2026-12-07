@@ -10,6 +10,8 @@ struct EditorDraft: Codable, Equatable {
     var attrs: [String: String] = [:]
     var delivery = false, bargain = true, exchange = false
     var step = 0
+    /// Цвета и размеры (1.70.0). Необязательное: черновики прежних версий без этого поля тоже читаются.
+    var variants: VariantDraft?
 
     var isEmpty: Bool { photos.isEmpty && category.isEmpty && title.isEmpty && text.isEmpty && price.isEmpty }
 }
@@ -37,7 +39,8 @@ extension EditorModel {
     var draft: EditorDraft {
         EditorDraft(photos: photos.compactMap { p in p.file.map { EditorDraft.Photo(file: $0, url: p.url?.absoluteString) } },
                     category: category, sub: sub, title: title, text: text, price: price, priceUnit: priceUnit,
-                    condition: condition, city: city, attrs: attrs, delivery: delivery, bargain: bargain, exchange: exchange, step: step)
+                    condition: condition, city: city, attrs: attrs, delivery: delivery, bargain: bargain, exchange: exchange, step: step,
+                    variants: variants.on ? variants : nil)
     }
 
     /// Вернуть черновик в форму (новое объявление, форма пустая).
@@ -46,6 +49,7 @@ extension EditorModel {
         category = d.category; sub = d.sub; title = d.title; text = d.text; price = d.price; priceUnit = d.priceUnit
         condition = d.condition; city = d.city.isEmpty ? city : d.city; attrs = d.attrs
         delivery = d.delivery; bargain = d.bargain; exchange = d.exchange
+        variants = d.variants ?? VariantDraft()
         jumpTo(step: d.step)
     }
 }

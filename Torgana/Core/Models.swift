@@ -33,6 +33,11 @@ struct Subcategory: Codable, Identifiable, Hashable {
     let fields: [FieldDef]?
     /// Название собирается из характеристик (машины, телефоны, недвижимость) — поле «Название» не показываем.
     let auto: Bool?
+    /// Ключ характеристики-«оси» вариантов (сайт 1.70.0): «size», «shoeSize», «kidsAge», «memory»; nil — вариантов нет.
+    let variants: String?
+
+    /// Поле-ось вариантов раздела.
+    var variantAxis: FieldDef? { variants.flatMap { k in fields?.first { $0.key == k } } }
 }
 
 struct AppConfig: Codable {
@@ -220,6 +225,8 @@ struct ListingCard: Codable, Identifiable, Hashable {
     let seller: CardSeller?
     /// Пример объявления (сайт 1.67.0, lib/demo.js): пометка «Пример», написать нельзя.
     let demo: Bool?
+    /// Цвета и размеры (сайт 1.70.0): кружки, «S–XL», «от …».
+    let variants: CardVariants?
 }
 
 struct ListingsPage: Codable {
@@ -279,6 +286,8 @@ struct Listing: Codable, Identifiable, Hashable {
     /// Только автору: когда опубликуется (запланированное) и до какого времени висит.
     let publishAt: Double?
     let expiresAt: Double?
+    /// Цвета со своими фото и размеры (сайт 1.70.0); автор меняет наличие — поэтому var.
+    var variants: ListingVariants?
 
     /// Снято само: прошло 30 дней публикации.
     var expired: Bool { status == "archived" && (expiresAt ?? .infinity) <= Date().timeIntervalSince1970 * 1000 }
@@ -296,7 +305,7 @@ struct Seller: Codable, Hashable {
 }
 
 struct ListingResponse: Codable {
-    let listing: Listing
+    var listing: Listing
     var seller: Seller?
     let similar: [ListingCard]?
 }

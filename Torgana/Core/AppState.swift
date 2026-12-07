@@ -200,10 +200,11 @@ final class AppState: ObservableObject {
 
     /// Переписка о объявлении (создаётся или находится) и, если задано, предложение цены; затем — открыть чат.
     /// Гостю — вход. Ошибка — всплывающим сообщением.
-    func openChat(listingId: Int, offer: Int? = nil) async {
+    /// draft — первое сообщение в поле ввода (не отправляется само): «Интересует: чёрный, M» со страницы с вариантами.
+    func openChat(listingId: Int, offer: Int? = nil, draft: String? = nil) async {
         guard me != nil else {
             requireLogin(LoginAsk(title: "Войдите, чтобы написать", text: "Продавец ответит вам в сообщениях")) { [weak self] in
-                await self?.openChat(listingId: listingId, offer: offer)
+                await self?.openChat(listingId: listingId, offer: offer, draft: draft)
             }
             return
         }
@@ -213,6 +214,7 @@ final class AppState: ObservableObject {
                 _ = try await API.shared.post("/api/conversations/\(r.id)/offer", ["price": offer], as: JSONValue.self)
                 show("Предложение отправлено — ответ придёт в чат")
             }
+            if let draft { ChatDrafts.update(.conv(r.id)) { d in if d.text.isEmpty { d.text = draft } } }  // свой набранный текст не трогаем
             Nav.shared.push(.chat(r.id))
         } catch {
             fail(error)

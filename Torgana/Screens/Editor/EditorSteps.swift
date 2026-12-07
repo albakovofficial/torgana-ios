@@ -16,7 +16,7 @@ struct EditorPhotosStep: View {
     var body: some View {
         let cell = max(0, (gridW - 16) / 3)
         var rest: [Slot] = m.photos.dropFirst().map { .photo($0) }
-        if !m.photos.isEmpty && m.photos.count < 10 { rest.append(.add) }
+        if !m.photos.isEmpty && m.photos.count < m.photoLimit { rest.append(.add) }
         while rest.count < 5 { rest.append(.empty) }
         return VStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
@@ -30,7 +30,7 @@ struct EditorPhotosStep: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridW = $0 }
-            Text(m.photos.isEmpty ? "до 10 фото · первое — обложка" : "\(m.photos.count) из 10 · обложку можно сменить долгим нажатием")
+            Text(m.photos.isEmpty ? "до \(m.photoLimit) фото · первое — обложка" : "\(m.photos.count) из \(m.photoLimit) · обложку можно сменить долгим нажатием")
                 .font(.on(13)).foregroundStyle(T.muted).multilineTextAlignment(.center)
             if m.aiBusy { Label("Заполняем по фото…", systemImage: "sparkles").font(.on(14, .semibold)).foregroundStyle(T.accent) }
         }
@@ -38,7 +38,7 @@ struct EditorPhotosStep: View {
 
     // Подпись кнопки галереи PhotosPicker собирается вне главного потока (@Sendable) — только из готовых значений.
     private func picker<L: View>(@ViewBuilder _ label: @escaping @Sendable () -> L) -> some View {
-        PhotosPicker(selection: $picked, maxSelectionCount: max(1, 10 - m.photos.count), matching: .images, label: label)
+        PhotosPicker(selection: $picked, maxSelectionCount: max(1, m.photoLimit - m.photos.count), matching: .images, label: label)
     }
 
     private nonisolated static func bigAdd(_ size: CGFloat) -> some View {
@@ -61,7 +61,7 @@ struct EditorPhotosStep: View {
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.accentFill))
             }
         case .empty:
-            if m.photos.count < 10 {
+            if m.photos.count < m.photoLimit {
                 picker {
                     Image(systemName: "plus").font(.system(size: 18, weight: .medium)).foregroundStyle(T.faint)
                         .frame(width: size, height: size)
@@ -128,7 +128,8 @@ struct EditorWhatStep: View {
             if !m.autoTitle {
                 EditorBox("Название") { TextField("Например: iPhone 15 Pro, 256 ГБ", text: $m.title).font(.on(16, .semibold)) }
             }
-            ForEach(m.fields, id: \.key) { f in fieldRow(f) }
+            ForEach(m.fields.filter { !m.variantKeys.contains($0.key) }, id: \.key) { f in fieldRow(f) }
+            if m.variantAxis != nil { EditorVariantsBox(m: m).id("variants") }
             EditorBox("Цена") {
                 HStack {
                     TextField("0", text: $m.price).keyboardType(.numberPad).font(.on(24, .heavy))

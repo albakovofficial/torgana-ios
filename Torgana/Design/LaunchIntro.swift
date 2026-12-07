@@ -92,11 +92,12 @@ private struct IntroScene: View {
     var body: some View {
         let size = Self.size
         let markWidth = Self.startMark + (BrandWordmark.markWidth(size) - Self.startMark) * frame.word
+        let xHeight = BrandWordmark.xHeight(size)          // перекладина — на высоте строчных «органа»
         ZStack {
             Color("LaunchBackground")
             HStack(alignment: .firstTextBaseline, spacing: BrandWordmark.gap(size) * frame.word) {
                 BrandMarkBuild(width: markWidth, bar: frame.bar, stem: frame.stem, smile: frame.smile)
-                    .alignmentGuide(.firstTextBaseline) { _ in BrandWordmark.xHeight(size) }
+                    .alignmentGuide(.firstTextBaseline) { _ in xHeight }
                 Text("органа")
                     .font(.custom("Onest-ExtraBold", fixedSize: size))
                     .kerning(-size * 0.012)

@@ -180,6 +180,7 @@ jobs:
                   *"#slow") route="${rr%#slow}"; extra="-slow YES" ;;        # скелетоны: данные экрана задерживаются
                   *"#kb") route="${rr%#kb}"; extra="-kb YES" ;;              # с клавиатурой: курсор в поле экрана
                   *"#offline") route="${rr%#offline}"; extra="-offline YES" ;;  # без сети: полоса «Нет интернета», экраны «Нет связи»
+                  *"#intro"*) route="${rr%%#intro*}"; extra="-introAt ${rr##*#intro}" ;;  # заставка при запуске, остановленная на N-й секунде
                   *"#xl") route="${rr%#xl}"; extra="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXL" ;;  # самый крупный шрифт
                   "/new#step"*) route="/new"; extra="-step ${rr##*#step}" ;;
                 esac
@@ -194,7 +195,8 @@ jobs:
                 sleep 2
                 for k in 1 2 3; do
                   xcrun simctl io "$UDID" screenshot "$f" > /dev/null
-                  [ "$(stat -f%z "$f")" -gt "$MIN_SHOT" ] && break 2
+                  # кадры заставки почти пустые — маленький файл для них не признак пустого экрана
+                  { [ "$(stat -f%z "$f")" -gt "$MIN_SHOT" ] || [[ "$extra" == -introAt* ]]; } && break 2
                   sleep 6
                 done
                 echo "пустой экран: $mode $r (попытка $try)"

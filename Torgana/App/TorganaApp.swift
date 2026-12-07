@@ -8,22 +8,30 @@ struct TorganaApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var app = AppState.shared
     @StateObject private var nav = Nav.shared
+    /// Заставка «Сборка и слово» — один раз за запуск с нуля (Design/LaunchIntro.swift).
+    @State private var intro = LaunchIntro.plan
 
     var body: some Scene {
         WindowGroup {
-            MainView()
-                .environmentObject(app)
-                .environmentObject(nav)
-                .font(.on(16))
-                .tint(T.accent)
-                // Крупный шрифт — до второго «крупного» размера Универсального доступа: дальше карточки ленты в две колонки
-                // и строки форм перестают помещаться (шапка и нижнее меню ограничены сильнее — как панели iOS).
-                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                .onAppear { app.start(); LookSettings.apply(); Haptic.warmUp() }
-                .onOpenURL { Router.shared.open($0) }
-                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-                    if let url = activity.webpageURL { Router.shared.open(url) }
+            ZStack {
+                MainView()
+                if intro.play {
+                    LaunchIntro(frozenAt: intro.frozenAt) { intro.play = false }
+                        .zIndex(1)
                 }
+            }
+            .environmentObject(app)
+            .environmentObject(nav)
+            .font(.on(16))
+            .tint(T.accent)
+            // Крупный шрифт — до второго «крупного» размера Универсального доступа: дальше карточки ленты в две колонки
+            // и строки форм перестают помещаться (шапка и нижнее меню ограничены сильнее — как панели iOS).
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            .onAppear { app.start(); LookSettings.apply(); Haptic.warmUp() }
+            .onOpenURL { Router.shared.open($0) }
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                if let url = activity.webpageURL { Router.shared.open(url) }
+            }
         }
     }
 }

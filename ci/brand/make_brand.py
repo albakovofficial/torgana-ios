@@ -49,13 +49,7 @@ def save(img, path):
 save(render(1024, (255, 255, 255, 255), 0.456).convert("RGB"), f"{ASSETS}/AppIcon.appiconset/AppIcon.png")
 save(render(1024, (19, 26, 46, 255), 0.456).convert("RGB"), f"{ASSETS}/AppIcon.appiconset/AppIcon-Dark.png")
 
-# Экран запуска: знак 64 pt по центру на цвете LaunchBackground.
-for k in (1, 2, 3):
-    w = 64 * k
-    h = round(w * H / W)
-    big = Image.new("RGBA", (w * 4, h * 4), (0, 0, 0, 0))
-    draw_mark(big, w * 2, h * 2, w * 4)
-    save(big.resize((w, h), Image.LANCZOS), f"{ASSETS}/LaunchMark.imageset/LaunchMark{'' if k == 1 else f'@{k}x'}.png")
+# Экран запуска — пустой фон LaunchBackground: знак собирается уже в приложении (Torgana/Design/LaunchIntro.swift).
 
 # Аватар поддержки и официального магазина: белый круг со знаком.
 for k in (1, 2, 3):

@@ -1,8 +1,9 @@
 import SwiftUI
 import UIKit
 
-// Каркас страниц как у мобильного сайта: шапка (знак «торгана», колокольчик, меню с аватаркой), фон страницы —
-// сверху слегка голубой (body в app.css: --c-edf2ff → --bg за 340 px), заголовки и ссылка «назад» над заголовком.
+// Каркас страниц: фон страницы — сверху слегка голубой (body в app.css: --c-edf2ff → --bg за 340 px), заголовки
+// и круглая «назад» в самой странице. Шапки сайта (знак, колокольчик, меню) в приложении нет (решение 7.12):
+// колокольчик — у поиска на главной и в своём профиле, меню ≡ — в своём профиле, вкладки — в нижнем меню.
 // Размеры — из сайта на ширине iPhone (393 px): 1 px сайта = 1 точка экрана.
 
 extension T {
@@ -24,58 +25,41 @@ struct SiteBackground: View {
     }
 }
 
-/// Шапка сайта: 64 точки, знак 36, «торгана» 20/700, колокольчик 44, меню-«таблетка» 70×40 с аватаркой 30.
-struct SiteHeader: View {
+/// Колокольчик уведомлений: круг 50 цвета карточки, синий счётчик непрочитанного (шапки сайта в приложении нет — решение 7.12).
+/// Стоит справа от поиска на главной и в углу своего профиля.
+struct BellButton: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
+    var size: CGFloat = 50
 
     var body: some View {
-        HStack(spacing: 0) {
-            Button { nav.open(path: "/") } label: {
-                // Логотип одним словом — знак на месте первой «т» (Design/Brand.swift).
-                BrandWordmark(size: 25)
-                    .frame(height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Торгана, на главную")
-            Spacer()
-            if app.me != nil {
-                Button { nav.push(.notices) } label: {
-                    Image(systemName: "bell")
-                        .font(.system(size: 19, weight: .regular))
-                        .foregroundStyle(T.text)
-                        .frame(width: 44, height: 44)
-                        .overlay(alignment: .topTrailing) { CountBadge(n: app.notices).offset(x: -2, y: 4) }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Уведомления")
-                .accessibilityValue(app.notices > 0 ? "\(app.notices) новых" : "")
-                .padding(.trailing, 8)
-            }
-            Button { app.menuOpen = true } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "line.3.horizontal").font(.system(size: 16, weight: .semibold)).foregroundStyle(T.text)
-                    if let me = app.me {
-                        Avatar(name: me.name, url: me.avatar, size: 30)
-                    } else {
-                        Image(systemName: "person").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.accent)
-                            .frame(width: 30, height: 30).background(Circle().fill(T.accentSoft))
-                    }
-                }
-                .padding(.leading, 10).padding(.trailing, 4)
-                .frame(height: 40)
-                .background(Capsule().fill(T.card))
-                .overlay(Capsule().strokeBorder(T.line, lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(app.me == nil ? "Меню" : "Меню профиля")
+        Button { nav.push(.notices) } label: {
+            Image(systemName: "bell").font(.system(size: 19, weight: .medium)).foregroundStyle(T.text)
+                .frame(width: size, height: size)
+                .background(Circle().fill(T.card))
+                .overlay(Circle().strokeBorder(T.line, lineWidth: 1))
+                .overlay(alignment: .topTrailing) { CountBadge(n: app.notices).offset(x: 2, y: -2) }
         }
-        .padding(.horizontal, 20)
-        .frame(height: 64)
-        // Шапка — панель фиксированной высоты, как панели iOS: крупный шрифт в ней ограничен (экраны под ней — нет).
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .background(T.glass.opacity(0.92).background(.ultraThinMaterial).ignoresSafeArea(edges: .top))
+        .buttonStyle(.plain)
+        .accessibilityLabel("Уведомления")
+        .accessibilityValue(app.notices > 0 ? "\(app.notices) новых" : "")
+    }
+}
+
+/// Меню ≡ (SiteMenu: подписки, бизнес, настройки, помощь, выход) — круг в углу своего профиля.
+struct MenuButton: View {
+    @EnvironmentObject private var app: AppState
+    var size: CGFloat = 50
+
+    var body: some View {
+        Button { app.menuOpen = true } label: {
+            Image(systemName: "line.3.horizontal").font(.system(size: 18, weight: .semibold)).foregroundStyle(T.text)
+                .frame(width: size, height: size)
+                .background(Circle().fill(T.card))
+                .overlay(Circle().strokeBorder(T.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Меню")
     }
 }
 
@@ -210,20 +194,23 @@ struct InputBox: ViewModifier {
     }
 }
 
-/// Страница как на сайте: своя шапка вместо системной панели, фон с голубым верхом, место под нижнее меню.
-/// Назад — свайпом от края (SwipeBack ниже) и круглой стрелкой (BackButton) в самой странице.
+/// Страница: без системной панели и без шапки, фон с голубым верхом. Под строкой состояния — матовая полоса,
+/// чтобы прокрученное не смешивалось с часами и батареей. Назад — свайпом от края (SwipeBack ниже)
+/// и круглой стрелкой (BackButton) в самой странице.
 struct SitePage: ViewModifier {
-    var header = true
     func body(content: Content) -> some View {
         content
             .background(SiteBackground())
-            .safeAreaInset(edge: .top, spacing: 0) { if header { SiteHeader() } }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Color.clear.frame(height: 6)
+                    .background(T.glass.opacity(0.92).background(.ultraThinMaterial).ignoresSafeArea(edges: .top))
+            }
             .toolbar(.hidden, for: .navigationBar)
     }
 }
 
 extension View {
-    func sitePage(header: Bool = true) -> some View { modifier(SitePage(header: header)) }
+    func sitePage() -> some View { modifier(SitePage()) }
 }
 
 /// Прокрутка корневого экрана вкладки: повторное нажатие на открытую вкладку — плавно наверх.

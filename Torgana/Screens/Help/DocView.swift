@@ -42,7 +42,7 @@ struct DocView: View {
                 TabBarSpace()
             }
         }
-        .sitePage(header: close == nil)
+        .sitePage()
         .task(id: slug) { await load() }
         .modifier(SheetLinks(on: close != nil, at: at))
         .onChange(of: at.slug) { _, _ in page = nil; doc = nil; error = nil; tocOpen = false }

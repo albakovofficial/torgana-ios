@@ -2,11 +2,13 @@
 """Кадры для App Store (8 декабря): снимок экрана iPhone 6,9″ в рамке телефона + заголовок, 1320×2868 (размер 6,9″ App Store Connect).
 
 Запуск: python3 ci/store/make.py <папка со снимками> <папка для кадров>. Снимки — с CI: device «iPhone 16 Pro Max»,
-shots «/#store /l/2#store /c/electronics#store /new#furniture#store#step1 /l/9#store /messages/1#store /notices#store
-/u/4#store /profile/business/stats#store» («#store» — размытие под нижней панелью, только на снимках).
+shots «/ /l/2 /c/electronics /new#furniture#step1 /l/9 /messages/1 /notices /u/4 /profile/business/stats».
+Под нижней панелью снимок размывается здесь, на кадре (в самом приложении размытия нет — решение владельца 8 декабря).
 Рендер — Chrome через playwright (NODE_PATH; CHROME — путь к Chrome), шрифт Onest — ONEST_FONTS.
 """
 import json, os, pathlib, subprocess, sys
+
+from PIL import Image, ImageDraw, ImageFilter
 
 FONTS = pathlib.Path(os.environ.get('ONEST_FONTS', '../torgana/public/assets/fonts')).resolve()  # Onest из репозитория сайта
 W, H = 1320, 2868
@@ -32,6 +34,32 @@ BG = {
     'light': ('linear-gradient(180deg, #F3F6FF 0%, #E6EDFF 100%)', '#161A2B', '#3D4256'),
     'night': ('linear-gradient(160deg, #1B2340 0%, #0F121B 70%)', '#FFFFFF', 'rgba(255,255,255,.78)'),
 }
+
+# Нижняя панель на снимке iPhone 16 Pro Max (пиксели 1320×2868): верх и радиус углов. Меню — «таблетка» 64 pt,
+# «Далее» в подаче — плашка со скруглением 28 pt; обе с отступом 12 pt по бокам и 4 pt над домашней полоской.
+DOCKS = {'tab': (2562, 96), 'form': (2556, 84)}
+DOCK_X, DOCK_BOTTOM = (37, 1283), 2752   # по внешнему краю обводки, на пиксель внутрь: под панелью ничего не просвечивает
+DOCK_OF = {'messages-1': None, 'new-furniture-step1': 'form'}   # остальные кадры — с меню
+TINT = {'light': (247, 248, 252), 'dark': (15, 18, 27)}          # дымка как у материала iOS
+
+def soften(shot, key, theme, tmp):
+    """Размыть всё под нижней панелью — от её верха до края экрана; сама панель остаётся чёткой."""
+    kind = DOCK_OF.get(key, 'tab')
+    if not kind:
+        return shot
+    top, radius = DOCKS[kind]
+    im = Image.open(shot).convert('RGB')
+    w, h = im.size
+    frost = Image.blend(im.filter(ImageFilter.GaussianBlur(36)), Image.new('RGB', im.size, TINT[theme]), 0.35)
+    mask = Image.new('L', im.size, 0)
+    fade = int((h - top) * 0.3)                      # сверху — мягкий край, без линии
+    for y in range(top, h):
+        mask.paste(min(255, int(255 * (y - top) / fade)), (0, y, w, y + 1))
+    ImageDraw.Draw(mask).rounded_rectangle((DOCK_X[0], top + 1, DOCK_X[1], DOCK_BOTTOM), radius - 1, fill=0)
+    im.paste(frost, (0, 0), mask)
+    out = tmp / f'soft-{theme}-{key or "home"}.png'
+    im.save(out)
+    return out
 
 def find(shots, key, theme):
     for f in sorted(shots.glob(f'{theme}-*.png')):
@@ -62,13 +90,15 @@ def main():
     jobs = []
     for i, (key, theme, bg, title, sub) in enumerate(SLIDES, 1):
         html = out / f'{i:02d}.html'
-        html.write_text(page(find(shots, key, theme), bg, title, sub), encoding='utf-8')
+        html.write_text(page(soften(find(shots, key, theme), key, theme, out), bg, title, sub), encoding='utf-8')
         jobs.append([str(html), str(out / f'Torgana-{i:02d}.png')])
     js = pathlib.Path(__file__).with_name('render.js')
     subprocess.run(['node', str(js), json.dumps(jobs), str(W), str(H)], check=True,
                    env={**os.environ})
     for h, _ in jobs:
         pathlib.Path(h).unlink()
+    for f in out.glob('soft-*.png'):
+        f.unlink()
 
 if __name__ == '__main__':
     main()

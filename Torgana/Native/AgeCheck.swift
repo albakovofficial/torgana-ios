@@ -1,7 +1,8 @@
 import SwiftUI
 import UIKit
 #if canImport(DeclaredAgeRange)
-import DeclaredAgeRange
+// Типы DeclaredAgeRange ещё не помечены Sendable (SDK iOS 26.2): без @preconcurrency Swift 6 не даёт звать их с главного потока.
+@preconcurrency import DeclaredAgeRange
 #endif
 
 // Подтверждение возраста (США: Техас, Юта, Луизиана — законы App Store Accountability). Решение владельца 8 декабря:

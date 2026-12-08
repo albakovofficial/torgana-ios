@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Кадры для App Store (8 декабря): снимок экрана iPhone в рамке телефона + заголовок — 1320×2868 (6,9″) и 1206×2622 (6,3″).
+"""Кадры для App Store (8 декабря): снимок экрана iPhone в рамке телефона + заголовок — 1320×2868 (6,9″), 1206×2622 (6,3″)
+и 2007×2853 (iPhone Duo).
 
 Запуск: python3 ci/store/make.py <папка со снимками> <папка для кадров>. Снимки — с CI: device «iPhone 16 Pro Max»,
 shots «/ /l/2 /c/electronics /new#furniture#step1 /l/9 /messages/1 /notices /u/4 /profile/business/stats».
@@ -12,6 +13,11 @@ from PIL import Image, ImageDraw, ImageFilter
 
 FONTS = pathlib.Path(os.environ.get('ONEST_FONTS', '../torgana/public/assets/fonts')).resolve()  # Onest из репозитория сайта
 W, H = 1320, 2868
+# Раскладка кадра: iPhone 6,9″ (1320×2868) и развёрнутый iPhone Duo (2007×2853, шире — телефон по центру, крупнее текст).
+LAYOUTS = {
+    '': dict(w=W, h=H, top=120, h1=112, p=50, gap=36, ptop=560, pw=1000),
+    'Duo-': dict(w=2007, h=2853, top=150, h1=150, p=66, gap=44, ptop=760, pw=930),
+}
 VARIANTS = 'l-9'  # объявление с цветами и размерами (без прокрутки — видна галерея)
 
 # Кадр: файл снимка (без light-/dark- и номера), тема снимка, фон кадра, заголовок, подзаголовок.
@@ -68,17 +74,17 @@ def find(shots, key, theme):
             return f
     raise SystemExit(f'нет снимка {theme} «{key}»')
 
-def page(shot, bg, title, sub):
+def page(shot, bg, title, sub, L=LAYOUTS['']):
     grad, fg, fg2 = BG[bg]
     face = ''.join(f"@font-face{{font-family:Onest;font-weight:400 800;src:url('file://{FONTS}/{n}.woff2') format('woff2')}}"
                    for n in ('onest-cyrillic', 'onest-latin', 'onest-latin-ext'))
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>{face}
-html,body{{margin:0;width:{W}px;height:{H}px;overflow:hidden}}
+html,body{{margin:0;width:{L['w']}px;height:{L['h']}px;overflow:hidden}}
 body{{background:{grad};font-family:Onest,sans-serif;position:relative}}
-.t{{position:absolute;left:80px;right:80px;top:120px;text-align:center}}
-h1{{margin:0;font-size:112px;line-height:1.04;font-weight:800;letter-spacing:-3px;color:{fg}}}
-p{{margin:36px 0 0;font-size:50px;line-height:1.22;font-weight:500;color:{fg2}}}
-.phone{{position:absolute;left:50%;top:560px;width:1000px;transform:translateX(-50%);border-radius:140px;padding:22px;
+.t{{position:absolute;left:80px;right:80px;top:{L['top']}px;text-align:center}}
+h1{{margin:0;font-size:{L['h1']}px;line-height:1.04;font-weight:800;letter-spacing:-3px;color:{fg}}}
+p{{margin:{L['gap']}px 0 0;font-size:{L['p']}px;line-height:1.22;font-weight:500;color:{fg2}}}
+.phone{{position:absolute;left:50%;top:{L['ptop']}px;width:{L['pw']}px;transform:translateX(-50%);border-radius:140px;padding:22px;
  background:#0B0D14;box-shadow:0 60px 140px rgba(10,20,60,.35), inset 0 0 0 4px #2A2F3D}}
 .phone img{{display:block;width:100%;border-radius:118px}}
 </style></head><body><div class="t"><h1>{title.replace('|', '<br>')}</h1><p>{sub}</p></div>
@@ -87,16 +93,17 @@ p{{margin:36px 0 0;font-size:50px;line-height:1.22;font-weight:500;color:{fg2}}}
 def main():
     shots, out = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2]).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    jobs = []
-    for i, (key, theme, bg, title, sub) in enumerate(SLIDES, 1):
-        html = out / f'{i:02d}.html'
-        html.write_text(page(soften(find(shots, key, theme), key, theme, out), bg, title, sub), encoding='utf-8')
-        jobs.append([str(html), str(out / f'Torgana-{i:02d}.png')])
     js = pathlib.Path(__file__).with_name('render.js')
-    subprocess.run(['node', str(js), json.dumps(jobs), str(W), str(H)], check=True,
-                   env={**os.environ})
-    for h, _ in jobs:
-        pathlib.Path(h).unlink()
+    soft = [soften(find(shots, key, theme), key, theme, out) for key, theme, *_ in SLIDES]
+    for prefix, L in LAYOUTS.items():
+        jobs = []
+        for i, ((key, theme, bg, title, sub), shot) in enumerate(zip(SLIDES, soft), 1):
+            html = out / f'{prefix}{i:02d}.html'
+            html.write_text(page(shot, bg, title, sub, L), encoding='utf-8')
+            jobs.append([str(html), str(out / f'Torgana-{prefix}{i:02d}.png')])
+        subprocess.run(['node', str(js), json.dumps(jobs), str(L['w']), str(L['h'])], check=True, env={**os.environ})
+        for h, _ in jobs:
+            pathlib.Path(h).unlink()
     for f in out.glob('soft-*.png'):
         f.unlink()
     # Вкладка «iPhone с Dynamic Island (средний дисплей)» — 6,1″/6,3″, 1206×2622: те же кадры, уменьшенные (пропорции совпадают).

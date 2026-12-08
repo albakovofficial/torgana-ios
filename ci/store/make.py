@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Кадры для App Store (8 декабря): снимок экрана iPhone 6,9″ в рамке телефона + заголовок, 1320×2868 (размер 6,9″ App Store Connect).
+"""Кадры для App Store (8 декабря): снимок экрана iPhone в рамке телефона + заголовок — 1320×2868 (6,9″) и 1206×2622 (6,3″).
 
 Запуск: python3 ci/store/make.py <папка со снимками> <папка для кадров>. Снимки — с CI: device «iPhone 16 Pro Max»,
 shots «/ /l/2 /c/electronics /new#furniture#step1 /l/9 /messages/1 /notices /u/4 /profile/business/stats».
@@ -99,6 +99,9 @@ def main():
         pathlib.Path(h).unlink()
     for f in out.glob('soft-*.png'):
         f.unlink()
+    # Вкладка «iPhone с Dynamic Island (средний дисплей)» — 6,1″/6,3″, 1206×2622: те же кадры, уменьшенные (пропорции совпадают).
+    for i in range(1, len(SLIDES) + 1):
+        Image.open(out / f'Torgana-{i:02d}.png').resize((1206, 2622), Image.LANCZOS).save(out / f'Torgana-6.3-{i:02d}.png')
 
 if __name__ == '__main__':
     main()

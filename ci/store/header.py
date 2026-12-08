@@ -3,6 +3,7 @@
 страницы (обрезает до 21:9), и для карточки в поиске (до 3:2). Поэтому всё главное — в средней зоне 4425×2247.
 
 Запуск: python3 ci/store/header.py <папка со снимками> <файл.png>. Снимки и окружение — как у make.py.
+Слоган — TITLE («|» — перенос строки), под ним — SUB.
 """
 import json, os, pathlib, subprocess, sys
 
@@ -14,6 +15,8 @@ MARK = ('<svg viewBox="-7.5 -0.75 88 88" width="150" height="150"><rect x="2.5" 
         '<rect x="27" width="19" height="54" rx="9.5" fill="#2F6BFF"/>'
         '<path d="M6.5 66Q36.5 94 66.5 66" fill="none" stroke="#FF5A4E" stroke-width="13" stroke-linecap="round"/></svg>')
 CX = 3680   # центр веера телефонов
+TITLE = 'Вещам — вторая жизнь,|вам — свободное место'
+SUB = 'Покупайте и продавайте рядом — на Торгане'
 # Телефоны веером: снимок, тема, сдвиг от центра правой половины, поворот, масштаб, слой.
 PHONES = [
     ('l-2', 'light', -620, -7, 0.86, 1),
@@ -45,7 +48,7 @@ p{{margin:72px 0 0;font-size:80px;line-height:1.25;font-weight:500;color:rgba(25
 .phone img{{display:block;width:100%;border-radius:106px}}
 </style></head><body><div class="glow"></div>
 <div class="t"><div class="brand"><i>{MARK}</i><b>Торгана</b></div>
-<h1>Покупайте<br>и продавайте рядом</h1><p>Объявления вашего города — в одной ленте</p></div>
+<h1>{TITLE.replace('|', '<br>')}</h1><p>{SUB}</p></div>
 {phones}</body></html>"""
 
 

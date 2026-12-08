@@ -259,6 +259,7 @@ struct TabBar: View {
         .shadow(color: Color(hex: 0x101010).opacity(0.12), radius: 18, y: 12)
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
+        .dockBackdrop()
     }
 
     private func item(_ tab: Tab, _ icon: String, _ label: String, badge: Int = 0) -> some View {

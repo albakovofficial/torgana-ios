@@ -1,9 +1,15 @@
 import SwiftUI
 
-// Под плавающей нижней панелью (меню, «Далее» в подаче) — размытие от её верха до края экрана: лента и поля
-// не просвечивают резко между панелью и краем экрана (просьба владельца 8 декабря). Сверху — мягкий край, без линии.
+// Под плавающей нижней панелью (меню, «Далее» в подаче) — размытие от её верха до края экрана. Только для снимков
+// App Store (флаг запуска -store YES, CI: «#store»): в самом приложении панели остаются как были (решение владельца 8 декабря).
 struct DockBackdrop: ViewModifier {
-    func body(content: Content) -> some View {
+    private static let on = UserDefaults.standard.bool(forKey: "store")
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if Self.on { blurred(content) } else { content }
+    }
+
+    private func blurred(_ content: Content) -> some View {
         content.background(alignment: .top) {
             Rectangle()
                 .fill(.ultraThinMaterial)
@@ -16,6 +22,6 @@ struct DockBackdrop: ViewModifier {
 }
 
 extension View {
-    /// Размыть всё под плавающей нижней панелью — до её верха (вешать после внешних отступов панели).
+    /// Для снимков App Store — размыть всё под плавающей нижней панелью до её верха (вешать после внешних отступов панели).
     func dockBackdrop() -> some View { modifier(DockBackdrop()) }
 }

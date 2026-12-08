@@ -8,6 +8,8 @@ struct TorganaApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var app = AppState.shared
     @StateObject private var nav = Nav.shared
+    /// Подтверждение возраста там, где его требует закон (Native/AgeCheck.swift).
+    @StateObject private var age = AgeCheck.shared
     /// Заставка «Сборка и слово» — один раз за запуск с нуля (Design/LaunchIntro.swift).
     @State private var intro = LaunchIntro.plan
 
@@ -15,6 +17,9 @@ struct TorganaApp: App {
         WindowGroup {
             ZStack {
                 MainView()
+                if age.stage != .hidden {
+                    AgeGateView(check: age).transition(.opacity)
+                }
                 if intro.play {
                     LaunchIntro(frozenAt: intro.frozenAt) { intro.play = false }
                         .zIndex(1)
@@ -28,6 +33,7 @@ struct TorganaApp: App {
             // и строки форм перестают помещаться (шапка и нижнее меню ограничены сильнее — как панели iOS).
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .onAppear { app.start(); LookSettings.apply(); Haptic.warmUp() }
+            .task { await age.start() }
             .onOpenURL { Router.shared.open($0) }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let url = activity.webpageURL { Router.shared.open(url) }

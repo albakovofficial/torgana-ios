@@ -183,6 +183,7 @@ jobs:
                   *"#kb") route="${rr%#kb}"; extra="-kb YES" ;;              # с клавиатурой: курсор в поле экрана
                   *"#offline") route="${rr%#offline}"; extra="-offline YES" ;;  # без сети: полоса «Нет интернета», экраны «Нет связи»
                   *"#intro"*) route="${rr%%#intro*}"; extra="-introAt ${rr##*#intro}" ;;  # заставка при запуске, остановленная на N-й секунде
+                  *"#age-"*) route="${rr%%#age-*}"; extra="-ageGate ${rr##*#age-}" ;;  # подтверждение возраста: ask|ok|declined|minor
                   *"#xl") route="${rr%#xl}"; extra="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXL" ;;  # самый крупный шрифт
                   "/new#step"*) route="/new"; extra="-step ${rr##*#step}" ;;
                 esac

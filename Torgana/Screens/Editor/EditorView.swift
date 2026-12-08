@@ -140,7 +140,6 @@ struct EditorView: View {
         .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(T.card.opacity(0.96)).shadow(color: Color(hex: 0x101010).opacity(0.14), radius: 18, y: 12))
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(T.line, lineWidth: 1))
         .padding(.horizontal, 12).padding(.bottom, 4)
-        .dockBackdrop()
     }
 
     private func success(_ id: Int) -> some View {

@@ -175,8 +175,6 @@ jobs:
                 vx=""; if [[ "$rr" == *"#variants"* ]]; then vx="-variants YES"; rr="${rr/\#variants/}"; fi
                 # «#furniture» — подача с примером дивана: короткая форма, название из характеристик видно целиком
                 if [[ "$rr" == *"#furniture"* ]]; then vx="$vx -furniture YES"; rr="${rr/\#furniture/}"; fi
-                # «#store» — снимок для App Store: размытие под нижней панелью (в обычном приложении его нет)
-                if [[ "$rr" == *"#store"* ]]; then vx="$vx -store YES"; rr="${rr/\#store/}"; fi
                 route="$rr"; extra=""
                 case "$rr" in
                   *"#attach") route="${rr%#attach}"; extra="-attach YES" ;;

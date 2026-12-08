@@ -17,5 +17,8 @@
 	<array>
 		<string>Default</string>
 	</array>
+	<!-- Подтверждение возраста через Apple (Declared Age Range) — законы штатов США, Native/AgeCheck.swift. -->
+	<key>com.apple.developer.declared-age-range</key>
+	<true/>
 </dict>
 </plist>

@@ -60,6 +60,7 @@ enum SiteLink: Equatable {
         switch parts.first ?? "" {
         case "": return .tab(.home, [])
         case "favorites": return .tab(.favorites, [])
+        case "notices": return .tab(.profile, [.notices])  // уведомления: адрес приложения (у сайта своей страницы нет)
         case "new": return .tab(.post, [])
         case "edit": if let id { return .push(.edit(id)) }
         case "l": if let id { return .push(.listing(id)) }

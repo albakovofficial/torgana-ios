@@ -375,7 +375,16 @@ final class EditorModel: ObservableObject {
         price = "89990"; condition = "used"; city = city.isEmpty ? "Москва" : city
         if UserDefaults.standard.bool(forKey: "variants") { demoVariants(); if n == 1 { jump = "variants" } }
         text = "Телефон в идеальном состоянии, носил в чехле и со стеклом с первого дня. Аккумулятор 98%. Полный комплект: коробка, кабель, чек."
+        if UserDefaults.standard.bool(forKey: "furniture") { demoFurniture() }
         go(min(n, Self.stepCount - 1))
+    }
+
+    /// «/new#furniture#stepN» — диван: короткая форма, где название из характеристик видно целиком (снимки для App Store).
+    private func demoFurniture() {
+        photos = (1...3).map { EditorPhoto(image: nil, url: API.shared.media("/demo/x3-\($0).jpg"), file: "x3-\($0).jpg") }
+        category = "home"; sub = "furniture"; attrs = ["furnType": "Диван", "what": "Икеа Экторп, трёхместный", "material": "Велюр", "color": "Серый"]
+        price = "48000"; condition = "used"
+        text = "Диван в отличном состоянии, без пятен и затяжек. Раскладывается, есть ящик для белья. Самовывоз, помогу погрузить."
     }
 
     /// «/new#variants#stepN» — пальто с тремя цветами и размерами (фото — с демо-сервера).

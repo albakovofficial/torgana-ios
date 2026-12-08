@@ -151,7 +151,7 @@ jobs:
           node ci/demo-server.js >> demo.log 2>&1 &
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 || true
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState discharging --batteryLevel 100 --cellularBars 4 || true
           xcrun simctl install "$UDID" "$APP"
           mkdir -p shots
           n=0
@@ -173,6 +173,8 @@ jobs:
                 if [[ "$rr" == *"#noplan"* ]]; then touch /tmp/demo-noplan; rr="${rr/\#noplan/}"; fi
                 # «#variants» (где угодно в суффиксе) — объявление прокручено к выбору цвета и размера, подача — с примером пальто
                 vx=""; if [[ "$rr" == *"#variants"* ]]; then vx="-variants YES"; rr="${rr/\#variants/}"; fi
+                # «#furniture» — подача с примером дивана: короткая форма, название из характеристик видно целиком
+                if [[ "$rr" == *"#furniture"* ]]; then vx="$vx -furniture YES"; rr="${rr/\#furniture/}"; fi
                 route="$rr"; extra=""
                 case "$rr" in
                   *"#attach") route="${rr%#attach}"; extra="-attach YES" ;;

@@ -24,7 +24,7 @@ struct OfferCard: View {
             }
             .font(.on(14, .bold)).foregroundStyle(statusColor)
             .padding(.top, 4)
-            if offer.status == "pending" {
+            if offer.status == "pending" && role != "staff" {   // сотрудник магазина на предложения цены не отвечает — это делает владелец
                 if mine {
                     Button("Отозвать") { onAction("withdraw") }.font(.on(14, .semibold)).foregroundStyle(T.muted).buttonStyle(.plain).padding(.top, 8)
                 } else {

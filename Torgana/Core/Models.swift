@@ -341,7 +341,12 @@ struct ConvItem: Codable, Identifiable, Hashable {
     let role: String?
     let blocked: Bool?
     let lastMine: Int?
+    /// 1.72.0: чат магазина, где я сотрудник.
+    let shop: ShopRef?
 }
+
+/// Магазин, в чатах которого человек — сотрудник (1.72.0).
+struct ShopRef: Codable, Hashable { let id: Int; let name: String }
 
 struct ConvList: Codable { let items: [ConvItem] }
 
@@ -380,6 +385,9 @@ struct Message: Codable, Identifiable, Hashable {
     var editedAt: Double?       // 1.57.0: изменено
     /// Только в приложении: своё сообщение ещё летит на сервер или не отправилось (сервер такого поля не шлёт).
     var sendState: SendState? = nil
+    /// 1.72.0: кто из сотрудников ответил (видно только магазину) и автоответ магазина.
+    var by: String? = nil
+    var auto: Bool? = nil
     /// sending — летит; waiting — нет сети, уйдёт само, когда появится; failed — сервер не принял (нажать — повторить).
     enum SendState: String, Codable { case sending, waiting, failed }
 }
@@ -401,7 +409,7 @@ struct ChatListing: Codable, Hashable {
 }
 
 struct ChatData: Codable {
-    struct Conv: Codable { let id: Int; let role: String? }
+    struct Conv: Codable { let id: Int; let role: String?; let staff: Bool?; let shop: ShopRef? }
     let conversation: Conv?
     let listing: ChatListing?
     let other: Person?

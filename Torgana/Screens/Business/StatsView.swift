@@ -22,6 +22,10 @@ struct StatsView: View {
                 .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine(); AxisValueLabel() } }
                 .frame(height: 150)
                 .panel(radius: 20, padding: 14)
+                if let f = s.funnel { funnel(f) } else {
+                    Label("Путь покупателя до чата и сделки — в тарифе «Магазин Про»", systemImage: "lock.fill")
+                        .font(.on(13.5)).foregroundStyle(T.muted).frame(maxWidth: .infinity, alignment: .leading).panel(radius: 20, padding: 14)
+                }
                 if !s.listings.isEmpty {
                     SettingsGroup(title: "Лучшие объявления") {
                         ForEach(Array(s.listings.prefix(5).enumerated()), id: \.element.id) { i, l in
@@ -48,6 +52,37 @@ struct StatsView: View {
             } else { LoadingView() }
         }
         .task(id: days) { await load() }
+    }
+
+    // 1.1 («Магазин Про»): показы → переходы → чаты → сделки; процент — сколько дошло от предыдущего шага.
+    private func funnel(_ f: ShopStats.Funnel) -> some View {
+        let steps = [("Увидели в ленте и поиске", f.impressions), ("Открыли объявление", f.views), ("Написали в чат", f.chats), ("Сделки", f.deals)]
+        let colors = [Color(hex: 0x9A8CF2), Color(hex: 0x7F6EEA), Color(hex: 0x6A55DE), Color(hex: 0x5640C4)]
+        let top = Double(max(1, f.impressions))
+        return VStack(alignment: .leading, spacing: 14) {
+            Text("Путь покупателя").font(.on(16, .bold)).foregroundStyle(T.text)
+            ForEach(Array(steps.enumerated()), id: \.offset) { i, st in
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(st.0).font(.on(13.5)).foregroundStyle(T.text2)
+                        Spacer(minLength: 6)
+                        if i > 0, steps[i - 1].1 > 0 {
+                            Text("\(Int((Double(st.1) / Double(steps[i - 1].1) * 100).rounded()))%").font(.on(12, .bold)).foregroundStyle(T.good)
+                        }
+                        Text(Fmt.number(st.1)).font(.on(16, .bold)).foregroundStyle(T.text)
+                    }
+                    GeometryReader { g in
+                        Capsule().fill(T.surface).overlay(alignment: .leading) {
+                            Capsule().fill(colors[i]).frame(width: max(6, g.size.width * (Double(st.1) / top).squareRoot()))
+                        }
+                    }
+                    .frame(height: 12)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panel(radius: 20, padding: 16)
     }
 
     // Плитка: число, стрелка вверх (зелёная) или вниз (красная) с процентом и «было N за прошлую неделю» — как на сайте.

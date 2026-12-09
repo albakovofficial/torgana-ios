@@ -14,8 +14,13 @@ struct BizHub: Decodable {
     let pinned: [PinnedItem]?
     let promotions: [Promotion]?
     let payments: [Payment]?
+    // 1.72.0: автопродление, бюджет «Магазина Про», сотрудники и автоответ, приглашения в чужие магазины.
+    let auto: BizAuto?
+    let budget: BizBudget?
+    let tools: BizTools?
+    let invites: [StaffInvite]
 
-    private enum K: String, CodingKey { case plan, prices, biz, shop, pinned, promotions, payments }
+    private enum K: String, CodingKey { case plan, prices, biz, shop, pinned, promotions, payments, auto, budget, tools, invites }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
@@ -26,8 +31,45 @@ struct BizHub: Decodable {
         pinned = c.lossy(PinnedItem.self, forKey: .pinned)
         promotions = c.lossy(Promotion.self, forKey: .promotions)
         payments = c.lossy(Payment.self, forKey: .payments)
+        auto = c.lenient(BizAuto.self, forKey: .auto)
+        budget = c.lenient(BizBudget.self, forKey: .budget)
+        tools = c.lenient(BizTools.self, forKey: .tools)
+        invites = c.lossy(StaffInvite.self, forKey: .invites)
     }
 }
+/// Автопродление: сумма со скидкой, способ («Карта *4417»), когда спишем (конец срока).
+struct BizAuto: Decodable { let on: Bool; let plan: String?; let months: Int?; let amount: Int?; let method: String?; let next: Double? }
+/// Бюджет на продвижение: сколько осталось из total, когда обновится, на что потрачено.
+struct BizBudget: Decodable {
+    struct Item: Decodable, Identifiable { let id: String; let title: String; let amount: Int; let at: Double? }
+    let total: Int
+    let spent: Int
+    let left: Int
+    let renews: Double?
+    let items: [Item]
+}
+struct BizTools: Decodable { let staff: Int; let invited: Int; let staffMax: Int; let autoReply: Bool }
+/// Приглашение в чужой магазин (status invited) или магазин, где я уже сотрудник (active).
+struct StaffInvite: Decodable, Identifiable { let id: Int; let status: String; let shop: StaffShop }
+struct StaffShop: Decodable { let id: Int; let name: String; let avatar: String? }
+/// Сотрудники магазина (GET /api/my/staff).
+struct StaffList: Decodable {
+    struct Item: Decodable, Identifiable { let id: Int; let status: String; let lastAt: Double?; let user: Person }
+    struct Person: Decodable { let id: Int; let name: String; let email: String?; let avatar: String? }
+    let items: [Item]
+    let max: Int
+}
+/// Автоответ (GET/PUT /api/my/autoreply): часы — 7 дней с понедельника, [с, до] в минутах или null.
+struct AutoReply: Codable {
+    var on: Bool
+    var text: String
+    var hours: [[Int]?]
+    var tz: String
+    var zones: [String: String]?
+    var allowed: Bool?
+}
+/// Шаблоны ответов (GET/PUT /api/my/replies).
+struct ReplyList: Decodable { let items: [String]; let max: Int?; let readOnly: Bool? }
 struct BizPlan: Decodable { let id: String; let name: String; let until: Double; let trial: Bool? }
 /// Заявка на проверку ИП или компании: status — pending, verified, rejected.
 struct BizCheck: Decodable { let status: String; let kind: String?; let name: String?; let inn: String?; let ogrn: String?; let note: String?; let at: Double? }
@@ -81,4 +123,7 @@ struct ShopStats: Decodable {
     let daily: [Day]
     let listings: [Item]
     let active: Int?
+    /// 1.72.0 («Магазин Про»): путь покупателя — показы → переходы → чаты → сделки.
+    let funnel: Funnel?
+    struct Funnel: Decodable { let impressions: Int; let views: Int; let chats: Int; let deals: Int }
 }

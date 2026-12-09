@@ -129,15 +129,9 @@ struct ListingView: View {
                             Group {
                                 // Фото целиком (как на сайте): по краям — оно же, размытое, а не обрезка.
                                 if let img = draft?.images[safe: i] ?? nil {
-                                    ZStack {
-                                        Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill()).blur(radius: 22).saturation(1.15).opacity(0.55)
-                                        Image(uiImage: img).resizable().scaledToFit()
-                                    }
+                                    FullLocalPhoto(image: img)
                                 } else {
-                                    ZStack {
-                                        RemoteImage(url: API.shared.media(p)).blur(radius: 22).saturation(1.15).opacity(0.55)
-                                        RemoteImage(url: API.shared.media(p), contentMode: .fit)
-                                    }
+                                    FullPhoto(url: API.shared.media(p))
                                 }
                             }
                             .clipped()

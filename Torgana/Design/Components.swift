@@ -106,6 +106,35 @@ struct RemoteImage: View {
     }
 }
 
+// MARK: - Фото товара целиком (как на сайте, .card-img.ph): само фото без обрезки, по краям — оно же, размытое.
+struct FullPhoto: View {
+    let url: URL?
+    var maxPixel: Int? = nil
+
+    var body: some View {
+        ZStack {
+            RemoteImage(url: url, maxPixel: maxPixel).blur(radius: 22).saturation(1.15).opacity(0.55)
+            RemoteImage(url: url, contentMode: .fit, maxPixel: maxPixel)
+        }
+        .background(T.surface)
+        .clipped()
+    }
+}
+
+/// То же для фото, выбранного с телефона (черновик объявления).
+struct FullLocalPhoto: View {
+    let image: UIImage
+
+    var body: some View {
+        ZStack {
+            Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).blur(radius: 22).saturation(1.15).opacity(0.55)
+            Image(uiImage: image).resizable().scaledToFit()
+        }
+        .background(T.surface)
+        .clipped()
+    }
+}
+
 // MARK: - Аватар: фото или первая буква на фирменном градиенте.
 struct Avatar: View {
     let name: String
@@ -187,7 +216,7 @@ struct ListingCardView: View {
             ZStack(alignment: .topTrailing) {
                 Color.clear
                     .aspectRatio(1, contentMode: .fit)
-                    .overlay(RemoteImage(url: API.shared.media(item.photo)))
+                    .overlay(FullPhoto(url: API.shared.media(item.photo)))   // фото целиком, без обрезки
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .zoomSource(item.id)     // из фото карточки «вырастает» объявление
                     .overlay(alignment: .topLeading) { if item.demo == true { DemoBadge() } }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Доверие: как видят покупатели, проверка ИП или компании, переход к галочке
+// Доверие: проверка ИП или компании, переход к галочке
 struct TrustView: View {
     let h: BizHub
     @EnvironmentObject private var app: AppState
@@ -21,7 +21,6 @@ struct TrustView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            preview
             switch h.biz?.status {
             case "verified": verified
             case "pending": pending
@@ -41,30 +40,6 @@ struct TrustView: View {
     private var sent: Bool { ["pending", "verified"].contains(h.biz?.status ?? "") }
 
     // Как значки выглядят у имени.
-    private var preview: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Так видят покупатели").font(.on(13)).foregroundStyle(T.muted)
-            HStack(spacing: 12) {
-                Avatar(name: app.me?.name ?? "", url: app.me?.avatar, size: 46)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(app.me?.name ?? "").font(.on(16, .heavy)).foregroundStyle(T.text)
-                        if app.me?.badges?.tm != nil || app.me?.badges?.official == true { Verified(size: 17) }
-                    }
-                    if h.biz?.status == "verified" {
-                        Label(h.biz?.kind == "org" ? "Компания проверена" : "ИП проверен", systemImage: "checkmark.shield.fill")
-                            .font(.on(13, .semibold)).foregroundStyle(T.good)
-                    } else {
-                        Text("значков пока нет").font(.on(13)).foregroundStyle(T.faint)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface))
-    }
-
     private var verified: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "checkmark.shield.fill").font(.system(size: 22)).foregroundStyle(T.good)

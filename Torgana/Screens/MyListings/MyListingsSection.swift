@@ -121,9 +121,8 @@ struct MyCard: View {
 
     private var main: some View {
         HStack(alignment: .top, spacing: 12) {
-            RemoteImage(url: API.shared.media(l.photo))
+            FullPhoto(url: API.shared.media(l.photo))
                 .frame(width: 84, height: 84)
-                .background(T.surface)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
                 StatusTag(tag: l.tag).padding(.trailing, sideWidth)

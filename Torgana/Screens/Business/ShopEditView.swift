@@ -5,7 +5,6 @@ import PhotosUI
 struct ShopEditView: View {
     let h: BizHub
     @EnvironmentObject private var app: AppState
-    @EnvironmentObject private var nav: Nav
     @State private var about = ""
     @State private var address = ""
     @State private var hours = ""
@@ -49,8 +48,6 @@ struct ShopEditView: View {
             }
             Button { Task { await save() } } label: { if saving { ProgressView().tint(.white) } else { Text("Сохранить") } }
                 .buttonStyle(TButton(kind: .accent, height: 52)).disabled(saving || uploading)
-            Button { if let id = app.me?.id { nav.push(.user(id)) } } label: { Label("Как видят покупатели", systemImage: "eye") }
-                .buttonStyle(TButton(kind: .soft, height: 48))
         }
         .onAppear {
             guard !filled else { return }

@@ -121,15 +121,15 @@ struct TariffCard: View {
                 price
             }
             Spacer(minLength: 6)
-            status
+            if active { status }   // «Не подключён» в карточке не пишем — тесно у цены (свайп-карточки уже́)
         }
     }
 
     @ViewBuilder private var price: some View {
         if let m = hub.prices?.month(plan) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text("\(Fmt.number(m)) ₽").font(.on(16, .bold)).foregroundStyle(T.text)
-                Text("в месяц").font(.on(13)).foregroundStyle(T.muted)
+                Text("\(Fmt.number(m)) ₽").font(.on(16, .bold)).foregroundStyle(T.text).fixedSize()
+                Text("в месяц").font(.on(13)).foregroundStyle(T.muted).fixedSize()
             }
             if let y = hub.prices?.yearMonthly(plan), y < m {
                 Text("\(Fmt.number(y)) ₽ в месяц при оплате за год").font(.on(12.5)).foregroundStyle(T.muted)

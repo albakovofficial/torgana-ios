@@ -224,6 +224,7 @@ struct RepliesView: View {
             m.wrappedValue = v == 1439 ? 1440 : v
         }), displayedComponents: .hourAndMinute)
         .labelsHidden()
+        .environment(\.locale, Locale(identifier: "ru_RU"))   // 24 часа, как на сайте
     }
 
     // Шаблоны: по одному, появляются над полем ввода в чатах магазина — у владельца и сотрудников.

@@ -10,6 +10,8 @@ struct MessagesView: View {
     @State private var error: String?
     @State private var query = ""
     @State private var filter = Filter.all
+    @State private var swiped: Int?          // строка, у которой открыта «Удалить»
+    @State private var deleting: ConvItem?
 
     enum Filter: String, CaseIterable { case all, unread, buy, sell }
 
@@ -26,6 +28,9 @@ struct MessagesView: View {
             TabBarSpace()
         }
         .scrollDismissesKeyboard(.immediately)
+        .confirmationDialog("Удалить чат?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil; withAnimation(.spring(response: 0.3)) { swiped = nil } } }), titleVisibility: .visible) {
+            Button("Удалить", role: .destructive) { if let c = deleting { Task { await delete(c) } } }
+        } message: { Text("Переписка пропадёт только у вас. Если собеседник напишет снова — она вернётся.") }
         .sitePage()
         .refreshable { await load() }
         .task(id: app.me?.id) {
@@ -116,6 +121,10 @@ struct MessagesView: View {
         } else {
             ForEach(Array(shown.enumerated()), id: \.element.id) { i, c in
                 NavigationLink(value: Route.chat(c.id)) { ConvRow(c: c, divider: i > 0) }.buttonStyle(RowPress())
+                    .modifier(SwipeToDelete(id: c.id, open: $swiped) { deleting = c })
+                    .contextMenu {
+                        Button(role: .destructive) { deleting = c } label: { Label("Удалить чат", systemImage: "trash") }
+                    }
             }
         }
     }
@@ -144,12 +153,25 @@ struct MessagesView: View {
         }
     }
 
+    /// Свайп вправо → «Удалить»: чат пропадает только у меня (сервер вернёт его с новым сообщением).
+    private func delete(_ c: ConvItem) async {
+        do {
+            let _: JSONValue = try await API.shared.send("DELETE", "/api/conversations/\(c.id)", body: Optional<[String: String]>.none)
+            Haptic.success()
+            withAnimation(.easeOut(duration: 0.25)) { items.removeAll { $0.id == c.id }; swiped = nil }
+            await app.refreshMe()
+        } catch { app.fail(error) }
+    }
+
     private func load() async {
         // Профиль ещё не пришёл — продолжаем показывать скелетон (иначе мелькнёт «Пока нет переписок»).
         guard app.me != nil else { if app.meKnown { loading = false }; return }
         do {
             let r: ConvList = try await API.shared.get("/api/conversations")
             if r.items != items { withAnimation(.easeOut(duration: 0.2)) { items = r.items } }
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "swipe"), swiped == nil { swiped = r.items.first?.id }   // снимок: открытая «Удалить»
+            #endif
             error = nil
         } catch is CancellationError { return } catch { if items.isEmpty { self.error = error.userMessage() } }
         loading = false
@@ -221,6 +243,71 @@ struct ConvRow: View {
         .contentShape(Rectangle())
         .opacity(c.blocked == true ? 0.55 : 1)
     }
+}
+
+// Свайп строки вправо — слева красная «Удалить» (как в Почте iOS). Короткий свайп открывает кнопку,
+// длинный — сразу спрашивает. Открыта одна строка; нажатие по открытой строке — закрыть.
+struct SwipeToDelete: ViewModifier {
+    let id: Int
+    @Binding var open: Int?
+    let action: () -> Void
+    @State private var drag: CGFloat = 0
+    @State private var far = false
+
+    private static let width: CGFloat = 88
+    private static let full: CGFloat = 210
+
+    func body(content: Content) -> some View {
+        let x = max(0, (open == id ? Self.width : 0) + drag)
+        content
+            .background(T.bg)
+            .overlay {
+                if open == id {
+                    Color.clear.contentShape(Rectangle()).onTapGesture { close() }
+                }
+            }
+            .offset(x: x)
+            .background(alignment: .leading) {
+                if x > 0 {
+                    Button { action() } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: "trash.fill").font(.system(size: 18, weight: .semibold))
+                            Text("Удалить").font(.on(12, .semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(width: max(Self.width, x), alignment: far ? .trailing : .center)
+                        .padding(.trailing, far ? 24 : 0)
+                        .frame(maxHeight: .infinity)
+                        .background(Color(.systemRed))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Удалить чат")
+                }
+            }
+            .clipped()
+            .simultaneousGesture(gesture)
+    }
+
+    private var gesture: some Gesture {
+        DragGesture(minimumDistance: 20)
+            .onChanged { v in
+                guard abs(v.translation.width) > abs(v.translation.height) * 1.5 else { return }
+                if open != id, v.translation.width > 0, open != nil { withAnimation(.spring(response: 0.3)) { open = nil } }
+                drag = open == id ? v.translation.width : max(0, v.translation.width)
+                let now = (open == id ? Self.width : 0) + drag > Self.full
+                if now != far { withAnimation(.spring(response: 0.25)) { far = now }; if now { Haptic.soft() } }
+            }
+            .onEnded { _ in
+                let x = (open == id ? Self.width : 0) + drag
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                    drag = 0
+                    if far { open = id; action() } else { open = x > Self.width / 2 ? id : (open == id ? nil : open) }
+                    far = false
+                }
+            }
+    }
+
+    private func close() { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { open = nil } }
 }
 
 /// Галочки у своих сообщений: одна серая — доставлено, две синие — прочитано (как на сайте).

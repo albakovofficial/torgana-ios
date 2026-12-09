@@ -127,10 +127,17 @@ struct ListingView: View {
                     TabView(selection: $page) {
                         ForEach(Array(list.enumerated()), id: \.offset) { i, p in
                             Group {
+                                // Фото целиком (как на сайте): по краям — оно же, размытое, а не обрезка.
                                 if let img = draft?.images[safe: i] ?? nil {
-                                    Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill())
+                                    ZStack {
+                                        Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill()).blur(radius: 22).saturation(1.15).opacity(0.55)
+                                        Image(uiImage: img).resizable().scaledToFit()
+                                    }
                                 } else {
-                                    RemoteImage(url: API.shared.media(p))
+                                    ZStack {
+                                        RemoteImage(url: API.shared.media(p)).blur(radius: 22).saturation(1.15).opacity(0.55)
+                                        RemoteImage(url: API.shared.media(p), contentMode: .fit)
+                                    }
                                 }
                             }
                             .clipped()

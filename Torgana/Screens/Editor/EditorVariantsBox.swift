@@ -71,7 +71,7 @@ private struct ItemCard: View {
             colors
             section("Фото этого цвета") { photos }
             if let a = m.variantAxis {
-                section(a.label + " *") {
+                section(a.label + " * · можно несколько") {
                     FlowLayout(spacing: 8) {
                         ForEach(m.axisChoices(item), id: \.self) { v in
                             Chip(title: m.axisCaption(v), on: item.sizes.contains { $0.v == v }) { Haptic.select(); m.toggleSize(v, in: item.id) }
@@ -80,6 +80,7 @@ private struct ItemCard: View {
                         if a.type == "number" { Chip(title: "Другой", icon: "plus") { addOwn() } }
                     }
                     if !item.sizes.isEmpty { rows }
+                    addMore(a)
                 }
             }
         }
@@ -164,6 +165,25 @@ private struct ItemCard: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Фото \(i + 1)" + (other ? ", отмечено у другого цвета" : ""))
         .accessibilityAddTraits(mine ? .isSelected : [])
+    }
+
+    // «+ Добавить размер» прямо в карточке цвета: красный — S, M, L, у каждого своя цена и наличие.
+    @ViewBuilder private func addMore(_ a: FieldDef) -> some View {
+        let left = m.axisChoices(item).filter { v in !item.sizes.contains { $0.v == v } }
+        if !left.isEmpty || a.type == "number" {
+            Menu {
+                ForEach(left, id: \.self) { v in
+                    Button(m.axisCaption(v)) { Haptic.select(); withAnimation(.snappy) { m.toggleSize(v, in: item.id) } }
+                }
+                if a.type == "number" { Button("Другой…", systemImage: "plus") { addOwn() } }
+            } label: {
+                Label(item.sizes.isEmpty ? "Добавить \(a.label.lowercased())" : "Ещё \(a.label.lowercased()) для этого цвета", systemImage: "plus.circle.fill")
+                    .font(.on(14.5, .semibold)).foregroundStyle(T.accent)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(T.accent.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+            }
+            .accessibilityHint("Каждый \(a.label.lowercased()) — со своей ценой и наличием")
+        }
     }
 
     // Строка на каждое выбранное значение: подпись, своя цена, «Есть / Нет».

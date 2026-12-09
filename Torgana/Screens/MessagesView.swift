@@ -11,6 +11,7 @@ struct MessagesView: View {
     @State private var query = ""
     @State private var filter = Filter.all
     @State private var swiped: Int?          // строка, у которой открыта «Удалить»
+    @State private var swipeLock = Date.distantPast   // до этого времени нажатие на строку — конец свайпа, а не переход
     @State private var deleting: ConvItem?
 
     enum Filter: String, CaseIterable { case all, unread, buy, sell }
@@ -22,7 +23,8 @@ struct MessagesView: View {
                     .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 12)
                 search
                 filters
-                NavigationLink(value: Route.support) { supportRow }.buttonStyle(RowPress())
+                NavigationLink(value: Route.support) { supportRow }.buttonStyle(.plain)
+                    .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 14)   // отдельная карточка, дальше — переписки людей
                 list
             }
             TabBarSpace()
@@ -86,7 +88,7 @@ struct MessagesView: View {
         .buttonStyle(.plain)
     }
 
-    // Поддержка: закреплена первой, мягкая полоса фирменного цвета, знак Торганы 56, галочка у названия.
+    // Поддержка: закреплена первой — отдельная карточка с мягким фирменным фоном, знак Торганы 56, галочка у названия.
     private var supportRow: some View {
         HStack(spacing: 12) {
             Image("SupportAvatar").resizable().frame(width: 56, height: 56)
@@ -100,9 +102,10 @@ struct MessagesView: View {
                 Text("Отвечают люди, а не боты").font(.on(15)).foregroundStyle(T.muted).lineLimit(1)
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 10)
-        .background(LinearGradient(colors: [T.accentSoft, T.accentSoft.opacity(0)], startPoint: .leading, endPoint: .trailing))
-        .contentShape(Rectangle())
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LinearGradient(colors: [T.accentSoft, T.accentSoft.opacity(0.35)], startPoint: .leading, endPoint: .trailing)))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.accent.opacity(0.12), lineWidth: 1))
+        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     @ViewBuilder private var list: some View {
@@ -120,8 +123,13 @@ struct MessagesView: View {
             }
         } else {
             ForEach(Array(shown.enumerated()), id: \.element.id) { i, c in
-                NavigationLink(value: Route.chat(c.id)) { ConvRow(c: c, divider: i > 0) }.buttonStyle(RowPress())
-                    .modifier(SwipeToDelete(id: c.id, open: $swiped) { deleting = c })
+                // Не NavigationLink: после свайпа отпускание пальца не должно открывать переписку.
+                Button {
+                    guard swiped == nil, Date() > swipeLock else { withAnimation(.spring(response: 0.3)) { swiped = nil }; return }
+                    nav.push(.chat(c.id))
+                } label: { ConvRow(c: c, divider: i > 0) }
+                .buttonStyle(RowPress())
+                .modifier(SwipeToDelete(id: c.id, open: $swiped, lock: $swipeLock) { deleting = c })
                     .contextMenu {
                         Button(role: .destructive) { deleting = c } label: { Label("Удалить чат", systemImage: "trash") }
                     }
@@ -250,6 +258,8 @@ struct ConvRow: View {
 struct SwipeToDelete: ViewModifier {
     let id: Int
     @Binding var open: Int?
+    /// Пока палец тянет строку (и чуть после) — нажатие не открывает переписку.
+    @Binding var lock: Date
     let action: () -> Void
     @State private var drag: CGFloat = 0
     @State private var far = false
@@ -295,12 +305,14 @@ struct SwipeToDelete: ViewModifier {
         DragGesture(minimumDistance: 20)
             .onChanged { v in
                 guard abs(v.translation.width) > abs(v.translation.height) * 1.5 else { return }
+                lock = Date().addingTimeInterval(0.4)
                 if open != id, v.translation.width < 0, open != nil { withAnimation(.spring(response: 0.3)) { open = nil } }
                 drag = open == id ? v.translation.width : min(0, v.translation.width)
                 let now = shift > Self.full
                 if now != far { withAnimation(.spring(response: 0.25)) { far = now }; if now { Haptic.soft() } }
             }
             .onEnded { _ in
+                if drag != 0 { lock = Date().addingTimeInterval(0.4) }
                 let x = shift
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
                     drag = 0

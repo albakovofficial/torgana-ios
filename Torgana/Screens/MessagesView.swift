@@ -182,6 +182,10 @@ struct ConvRow: View {
                 }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if let shop = c.shop {   // 1.1: чат магазина, где я сотрудник
+                        Label(shop.name, systemImage: "storefront.fill").font(.on(11, .bold)).foregroundStyle(T.accent).lineLimit(1)
+                            .padding(.horizontal, 7).frame(height: 20).background(Capsule().fill(T.accentSoft)).fixedSize()
+                    }
                     Text(c.other?.name ?? "Собеседник").font(.on(16, .bold)).foregroundStyle(T.text).lineLimit(1)
                     Spacer(minLength: 0)
                     Text(Fmt.chatTime(c.updatedAt)).font(.on(13, unread ? .semibold : .regular)).foregroundStyle(unread ? T.accent : T.faint)

@@ -24,9 +24,12 @@ struct BizHubView: View {
             } else {
                 // Тарифы — для информации (TariffCards.swift). Подключённый — первым, над чек-листом запуска: это главное
                 // в разделе. Ничего у тарифа не ведёт к оплате: только строка под карточками, без ссылки, тарифа и цены.
-                if let mine = h.plan?.id { TariffCard(plan: mine, hub: h) } else { intro }
+                if h.plan == nil { intro }
+                if !h.invites.isEmpty { invites }
+                TariffCarousel(hub: h)
                 if open && !launched { checklist }
-                ForEach(["shop", "pro"].filter { $0 != h.plan?.id }, id: \.self) { TariffCard(plan: $0, hub: h) }
+                if let b = h.budget { budgetCard(b) }
+                if open { toolTiles }
                 Text("Подключить тариф можно на сайте torgana.ru")
                     .font(.on(12.5)).foregroundStyle(T.muted)
                     .frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, -2)
@@ -42,6 +45,81 @@ struct BizHubView: View {
                 }
             }
         }
+    }
+
+    // 1.1: бюджет «Магазина Про» — сколько осталось, когда обновится. Потратить — на сайте (здесь ничего не продаётся).
+    private func budgetCard(_ b: BizBudget) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Image(systemName: "wallet.bifold.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 40, height: 40).background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Tone.yellow.gradient))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Бюджет на продвижение").font(.on(15.5, .bold)).foregroundStyle(T.text)
+                    Text(b.renews.map { "обновится \(Fmt.day($0)) · не копится" } ?? "не копится").font(.on(12.5)).foregroundStyle(T.muted)
+                }
+                Spacer(minLength: 6)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text("\(Fmt.number(b.left)) ₽").font(.on(19, .heavy)).foregroundStyle(T.text)
+                    Text("из \(Fmt.number(b.total)) ₽").font(.on(12)).foregroundStyle(T.muted)
+                }
+            }
+            GeometryReader { g in
+                Capsule().fill(T.surface).overlay(alignment: .leading) {
+                    Capsule().fill(Tone.yellow.gradient).frame(width: g.size.width * CGFloat(b.left) / CGFloat(max(1, b.total)))
+                }
+            }
+            .frame(height: 8)
+            ForEach(b.items.prefix(3)) { x in
+                HStack {
+                    Text(x.title).font(.on(13.5)).foregroundStyle(T.text2).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text("−\(Fmt.number(x.amount)) ₽").font(.on(13.5, .semibold)).foregroundStyle(T.text)
+                }
+            }
+            Text("Потратить бюджет можно на сайте torgana.ru, когда продвигаете объявление").font(.on(12)).foregroundStyle(T.muted)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+    }
+
+    // 1.1: сотрудники и быстрые ответы — плитками.
+    private var toolTiles: some View {
+        HStack(spacing: 10) {
+            tile(.staff, h.tools.map { "\($0.staff) из \($0.staffMax)" + ($0.invited > 0 ? " · ждём \($0.invited)" : "") } ?? "до 3 в чатах")
+            tile(.replies, h.tools?.autoReply == true ? "автоответ включён" : "шаблоны и автоответ")
+        }
+    }
+
+    // 1.1: приглашения стать сотрудником чужого магазина и магазины, где я уже сотрудник.
+    private var invites: some View {
+        SettingsGroup(title: "Вы в команде магазина") {
+            ForEach(Array(h.invites.enumerated()), id: \.element.id) { i, v in
+                HStack(spacing: 12) {
+                    Avatar(name: v.shop.name, url: v.shop.avatar, size: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("«\(v.shop.name)»").font(.on(15.5, .semibold)).foregroundStyle(T.text).lineLimit(1)
+                        Text(v.status == "active" ? "Чаты магазина — в «Сообщениях»" : "Зовёт отвечать покупателям").font(.on(12.5)).foregroundStyle(T.muted)
+                    }
+                    Spacer(minLength: 6)
+                    if v.status == "active" {
+                        Button("Уйти") { Task { await staffAct(v.id, "leave") } }.buttonStyle(TButton(kind: .soft, height: 34, full: false))
+                    } else {
+                        Button("Принять") { Task { await staffAct(v.id, "accept") } }.buttonStyle(TButton(kind: .accent, height: 34, full: false))
+                    }
+                }
+                .padding(.horizontal, 14).frame(minHeight: 64)
+                .overlay(alignment: .top) { if i > 0 { T.line.opacity(0.7).frame(height: 1).padding(.leading, 66) } }
+            }
+        }
+    }
+
+    private func staffAct(_ id: Int, _ act: String) async {
+        do {
+            try await API.shared.post("/api/my/staff-invites/\(id)/\(act)")
+            if act == "accept" { Haptic.success(); app.show("Готово — чаты магазина появились в «Сообщениях»") }
+            await BizStore.shared.load()
+        } catch { app.fail(error) }
     }
 
     // Тариф: что подключено и сколько осталось.

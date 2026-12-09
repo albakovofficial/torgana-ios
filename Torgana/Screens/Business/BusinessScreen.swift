@@ -5,7 +5,7 @@ import SwiftUI
 // Купить тариф или продвижение в приложении нельзя (правила App Store) — только посмотреть, что подключено;
 // тарифы — для информации (TariffCards.swift).
 enum BizSection: String, Hashable {
-    case hub, shop, trust, brand, stats, promo, payments
+    case hub, shop, trust, brand, stats, promo, payments, staff, replies
 
     var title: String {
         switch self {
@@ -16,6 +16,8 @@ enum BizSection: String, Hashable {
         case .stats: return "Статистика"
         case .promo: return "Продвижение"
         case .payments: return "Платежи и чеки"
+        case .staff: return "Сотрудники"
+        case .replies: return "Быстрые ответы"
         }
     }
 
@@ -29,6 +31,8 @@ enum BizSection: String, Hashable {
         case .stats: return "chart.bar.fill"
         case .promo: return "megaphone.fill"
         case .payments: return "doc.text.fill"
+        case .staff: return "person.2.fill"
+        case .replies: return "bolt.fill"
         }
     }
 
@@ -40,6 +44,8 @@ enum BizSection: String, Hashable {
         case .brand: return .teal
         case .stats: return .purple
         case .payments: return .gray
+        case .staff: return .green
+        case .replies: return .teal
         }
     }
 }
@@ -82,6 +88,8 @@ struct BusinessScreen: View {
                     case .stats: StatsView()
                     case .promo: PromoList(items: h.promotions ?? [])
                     case .payments: PaymentList(items: h.payments ?? [])
+                    case .staff: StaffView()
+                    case .replies: RepliesView(pro: h.shop.official == true || h.plan?.id == "pro")
                     }
                 } else if let error = store.error {
                     LoadFailed(error: error, retry: store.load)

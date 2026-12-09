@@ -46,7 +46,7 @@ enum SiteLink: Equatable {
     case push(Route)
     case login(register: Bool)
 
-    private static let business: [String: BizSection] = ["": .hub, "shop": .shop, "stats": .stats]
+    private static let business: [String: BizSection] = ["": .hub, "shop": .shop, "stats": .stats, "staff": .staff, "replies": .replies]
 
     static func resolve(_ raw: String) -> SiteLink {
         let clean = raw.hasPrefix("/") ? raw : "/" + raw

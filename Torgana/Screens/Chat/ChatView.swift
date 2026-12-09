@@ -23,6 +23,7 @@ struct ChatView: View {
     @State private var confirmBlock = false
     @FocusState private var focused: Bool
     @State private var asksUsed = false
+    @State private var templates: [String] = []
     @State private var photoPicker = false
     @State private var videoPicker = false
     @State private var videoItem: PhotosPickerItem?
@@ -133,6 +134,7 @@ struct ChatView: View {
             }
             if let d = chat.deal, chat.convId != nil { DealBar(deal: d) { what, body in await chat.dealAction(what, body) } }
             composer
+                .task(id: chat.data?.conversation?.role ?? "") { await loadTemplates() }
         }
         .background(T.bg.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -228,7 +230,8 @@ struct ChatView: View {
                                         .font(.on(13.5, .semibold)).foregroundStyle(T.text2).lineLimit(1)
                                 }
                             } else {
-                                Text(chat.data?.conversation?.role == "seller" ? "Покупатель" : "Продавец").font(.on(13.5)).foregroundStyle(T.text2)
+                                Text(chat.data?.conversation?.shop.map { "Чат магазина «\($0.name)» · покупатель" } ?? (chat.data?.conversation?.role == "seller" ? "Покупатель" : "Продавец"))
+                                    .font(.on(13.5)).foregroundStyle(T.text2).lineLimit(1)
                             }
                         }
                         .animation(.easeOut(duration: 0.15), value: chat.typing)
@@ -292,7 +295,7 @@ struct ChatView: View {
     // MARK: пузырь: свои — фирменный градиент, белый текст, угол 6 внизу справа; чужие — серые, угол 6 внизу слева; 16/400
     @ViewBuilder private func bubble(_ m: Message, first: Bool = true, last: Bool = true) -> some View {
         if m.kind == "offer", let oid = m.offerId, let o = chat.offers.first(where: { $0.id == oid }) {
-            OfferCard(offer: o, mine: m.mine, role: chat.data?.conversation?.role ?? "") { action in
+            OfferCard(offer: o, mine: m.mine, role: chat.data?.conversation?.staff == true ? "staff" : chat.data?.conversation?.role ?? "") { action in
                 if action == "counter" { counterFor = o } else { Task { await chat.act(o, action) } }
             }
             .frame(maxWidth: .infinity, alignment: m.mine ? .trailing : .leading)
@@ -350,6 +353,9 @@ struct ChatView: View {
             }
             if let v = m.video, let u = API.shared.media(v) { VideoBubble(url: u) }
             if let f = m.file { FileBubble(file: f, mine: m.mine) }
+            if m.auto == true {   // 1.1: автоответ магазина
+                Label("Автоответ", systemImage: "bolt.fill").font(.on(11.5, .semibold)).foregroundStyle(m.mine ? Color.white.opacity(0.85) : T.muted)
+            }
             if let b = m.body, !b.isEmpty {
                 Text(b).font(.on(16)).foregroundStyle(m.mine ? .white : T.text).lineSpacing(2).textSelection(.enabled)
             }
@@ -364,6 +370,9 @@ struct ChatView: View {
                 } else if m.mine && kind != .support {
                     Ticks(read: m.id <= chat.readUpTo, tint: Color.white.opacity(m.id <= chat.readUpTo ? 0.95 : 0.7))
                 }
+            }
+            if let by = m.by {   // 1.1: кто из сотрудников ответил — видно только магазину
+                Label("Ответ: \(by) · видно только магазину", systemImage: "person.2.fill").font(.on(11)).foregroundStyle(Color.white.opacity(0.8))
             }
         }
         .padding(.horizontal, 13).padding(.top, 9).padding(.bottom, 7)
@@ -380,11 +389,20 @@ struct ChatView: View {
 
     /// Быстрые вопросы покупателя — под это объявление (как buyerAsks сайта): торг — если разрешён, доставка — если отправляет.
     private var asks: [String] {
+        // 1.1: продавцу (и сотруднику магазина) — его шаблоны ответов, пока поле пустое
+        if chat.data?.conversation?.role == "seller" { return text.isEmpty ? templates : [] }
         guard let l = chat.data?.listing, chat.data?.conversation?.role == "buyer", l.status == "active", !asksUsed, text.isEmpty else { return [] }
         return ["Здравствуйте! Ещё актуально?", "Где и когда можно посмотреть?"]
             + (l.price != nil && l.bargain == true ? ["Торг возможен?"] : [])
             + (l.delivery == true ? ["Отправите по России?"] : [])
             + ["Пришлёте ещё фото?"]
+    }
+
+    /// Шаблоны ответов: свои или, у сотрудника, шаблоны магазина (только вставить).
+    private func loadTemplates() async {
+        guard chat.data?.conversation?.role == "seller", templates.isEmpty else { return }
+        let shop = chat.data?.conversation?.shop.map { ["shop": String($0.id)] } ?? [:]
+        if let r: ReplyList = try? await API.shared.get("/api/my/replies", query: shop) { templates = r.items }
     }
 
     // MARK: поле ввода (.chat-form): ₽ 44 (предложить цену), фото 48, поле со скруглением 24, отправка 48

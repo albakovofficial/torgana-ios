@@ -101,14 +101,24 @@ http.createServer((req, res) => {
   }
   // «Для бизнеса»: тариф «Магазин», витрина заполнена на 4 из 6, ИП ещё не проверен.
   // Снимки «без тарифа» (#noplan): CI кладёт /tmp/demo-noplan на время запуска.
-  if (p === '/api/my/business') return json(res, { plan: fs.existsSync('/tmp/demo-noplan') ? null : { id: 'shop', name: 'Магазин', until: now + 47 * 24 * H, trial: false }, biz: null,
-    prices: { shop: { 1: 490, 3: 1290, 12: 4490 }, pro: { 1: 1490, 3: 3990, 12: 13990 }, proDiscount: 30 },
+  // 1.1 (тарифы 2.0): «Магазин Про» с автопродлением, бюджет на продвижение, сотрудники, приглашение в чужой магазин.
+  if (p === '/api/my/business') return json(res, { plan: fs.existsSync('/tmp/demo-noplan') ? null : { id: 'pro', name: 'Магазин Про', until: now + 31 * 24 * H, trial: false }, biz: null,
+    prices: { shop: { 1: 490, 3: 1290, 12: 4490 }, pro: { 1: 1490, 3: 3990, 12: 13990 }, proDiscount: 30, proBudget: 500, autoDiscount: 10 },
+    auto: fs.existsSync('/tmp/demo-noplan') ? { on: false } : { on: true, plan: 'pro', months: 1, amount: 1341, method: 'Карта *4417', next: now + 31 * 24 * H },
+    budget: fs.existsSync('/tmp/demo-noplan') ? null : { total: 500, spent: 198, left: 302, renews: now + 31 * 24 * H, items: [{ id: 'b1', title: 'Продвижение «Всё в одном» на 7 дней', amount: 129, at: now - 2 * 24 * H }, { id: 'b2', title: 'Продвижение объявления на 3 дн. на Торгане', amount: 69, at: now - 24 * H }] },
+    tools: { staff: 1, invited: 1, staffMax: 3, autoReply: true },
+    invites: fs.existsSync('/tmp/demo-noplan') ? [{ id: 7, status: 'invited', shop: { id: 4, name: 'Электроника у метро', avatar: null } }] : [],
     shop: { official: false, cover: '/demo/x-shop.jpg', about: 'Оригинальная техника Apple с гарантией. Доставка по России, самовывоз у метро.', hours: '10:00–21:00', address: 'Москва, Тверская, 12', site: '', delivery: '' },
     pinned: [], promotions: [{ id: 1, listingId: 2, title: 'iPhone 15 Pro · 256 ГБ', status: 'active', endsAt: now + 6 * 24 * H, shows: 3120, clicks: 94, note: '' }],
     payments: [{ id: '2c0f6a3e-000f-5000-9000-1b6d2f3a4c5e', title: 'Продвижение объявления на 7 дн. на Торгане', amount: 199, status: 'succeeded', method: 'Банковская карта', refunded: 0, createdAt: now - 24 * H },
       { id: '2c0f5b1d-000f-5000-8000-19e7c4a2b310', title: 'Тариф «Магазин» на Торгане, 1 мес. (30 дней)', amount: 490, status: 'succeeded', method: 'СБП', refunded: 0, createdAt: now - 13 * 24 * H }] });
   if (p === '/api/me/trademark') return json(res, { trademark: null, code: 'TG-4F2A9C', letter: 'Подтверждаю, что аккаунт ivan@example.com на сайте torgana.ru принадлежит ______ …\nКод заявки: TG-4F2A9C', docs: [], kinds: { cert: 'Свидетельство или выписка из реестра', letter: 'Письмо-подтверждение с кодом', power: 'Доверенность' } });
+  if (p === '/api/my/staff') return json(res, { max: 3, items: [{ id: 1, status: 'active', lastAt: now - 0.1 * H, user: { id: 7, name: 'Анна Кравец', email: 'anna.kravets@mail.ru', avatar: null } }, { id: 2, status: 'invited', lastAt: null, user: { id: 8, name: 'Игорь Лебедев', email: 'igor.lebedev@yandex.ru', avatar: null } }] });
+  if (p === '/api/my/autoreply') return json(res, { on: true, text: 'Здравствуйте! Мы ответим утром, с 9:00. Пока можно посмотреть все товары на витрине.', hours: [[540, 1200], [540, 1200], [540, 1200], [540, 1200], [540, 1200], [600, 1080], null], tz: 'Europe/Moscow',
+    zones: { 'Europe/Kaliningrad': 'Калининград (МСК−1)', 'Europe/Moscow': 'Москва (МСК)', 'Europe/Samara': 'Самара (МСК+1)', 'Asia/Yekaterinburg': 'Екатеринбург (МСК+2)' }, allowed: true });
+  if (p === '/api/my/replies') return json(res, { items: ['Да, товар в наличии. Можно забрать сегодня до 20:00.', 'Отправляем СДЭК и Почтой по всей России.', 'Мы на Тверской, 12. Работаем пн–пт с 9 до 20.', 'При самовывозе — скидка 5%.'], max: 30, custom: true });
   if (p === '/api/my/shop/stats') { const n = Number(u.searchParams.get('days') || 30); return json(res, { period: n, totals: { impressions: 18400, views: 1240, favs: 41 }, prev: { impressions: 15100, views: 1410, favs: 38 },
+    funnel: { impressions: 48210, views: 6930, chats: 412, deals: 57 },
     daily: Array.from({ length: n }, (_, i) => ({ day: `d${i}`, impressions: 500, views: 20 + Math.round(30 * Math.abs(Math.sin(i / 3))), favs: 1 })), active: 6,
     listings: items.slice(0, 5).map((x, i) => ({ id: x.id, title: x.title, photo: x.photo, views: 412 - i * 60, favs: 31 - i * 4, impressions: 4000 })) }); }
   if (p === '/api/me') return json(res, { user: me, unread: 2, notices: 2, fresh: { price: 1, follow: 0 } });
@@ -125,6 +135,15 @@ http.createServer((req, res) => {
   if (p === '/api/favorites') return json(res, { items: items.filter((x) => x.isFav) });
   if (p === '/api/conversations') return json(res, { items: convs });
   m = /^\/api\/conversations\/(\d+)$/.exec(p);
+  if (m && m[1] === '2') { // 1.1: чат магазина — шаблоны над полем, автоответ и подпись сотрудника (видно только магазину)
+    const after = Number(u.searchParams.get('after') || 0);
+    const shopMsgs = [{ id: 1, mine: false, body: 'Здравствуйте! Есть в наличии?', createdAt: now - 3 * H, read: true },
+      { id: 2, mine: true, auto: true, body: 'Здравствуйте! Мы ответим утром, с 9:00. Пока можно посмотреть все товары на витрине.', createdAt: now - 3 * H + 1000, read: true },
+      { id: 3, mine: true, by: 'Анна Кравец', body: 'Да, товар в наличии. Можно забрать сегодня до 20:00 или заказать доставку.', createdAt: now - 1 * H, read: true },
+      { id: 4, mine: false, body: 'А доставка в Казань сколько будет стоить?', createdAt: now - 0.5 * H, read: true }];
+    return json(res, { conversation: { id: 2, role: 'seller' }, deal: null, listing: { id: 2, title: items[1].title, price: items[1].price, priceUnit: '', status: 'active', bargain: true, photo: items[1].photo, city: 'Москва' },
+      other: { id: 6, name: 'Михаил', avatar: null }, block: null, offers: [], readUpTo: 3, typing: false, messages: shopMsgs.filter((x) => x.id > after) });
+  }
   if (m) {
     const after = Number(u.searchParams.get('after') || 0);
     return json(res, { conversation: { id: 1, role: 'buyer' }, deal: { role: 'buyer', mine: '', other: true, confirmed: false, ready: true, praised: false, tags: ['Всё как на фото', 'Быстро отвечает', 'Честный торг'], reasons: ['Товар не как на фото', 'Другое'], issue: null, canIssue: true }, listing: { id: 2, title: items[1].title, price: items[1].price, priceUnit: '', status: 'active', bargain: true, photo: items[1].photo, city: 'Москва' },

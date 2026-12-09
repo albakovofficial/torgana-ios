@@ -10,6 +10,8 @@ struct VariantDraft: Codable, Equatable, Sendable {
         /// Своя цена цифрами; пусто — общая из поля «Цена».
         var price = ""
         var out = false
+        /// Сколько на складе цифрами; nil или пусто — не считаем (опционально — старые черновики без поля читаются).
+        var qty: String? = nil
         var id: String { v }
     }
     struct Item: Codable, Equatable, Identifiable, Sendable {
@@ -132,7 +134,18 @@ extension EditorModel {
     }
 
     func setOut(_ out: Bool, of v: String, in id: UUID) {
-        update(id) { it in if let k = it.sizes.firstIndex(where: { $0.v == v }) { it.sizes[k].out = out } }
+        update(id) { it in if let k = it.sizes.firstIndex(where: { $0.v == v }) { it.sizes[k].out = out; if out { it.sizes[k].qty = nil } } }
+    }
+
+    func qty(of v: String, in id: UUID) -> String { variants.items.first { $0.id == id }?.sizes.first { $0.v == v }?.qty ?? "" }
+
+    /// Остаток — цифры, до 99 999; «0» — нет в наличии.
+    func setQty(_ raw: String, of v: String, in id: UUID) {
+        let d = String(raw.filter(\.isNumber).prefix(5))
+        update(id) { it in
+            guard let k = it.sizes.firstIndex(where: { $0.v == v }) else { return }
+            if Int(d) == 0 && !d.isEmpty { it.sizes[k].out = true; it.sizes[k].qty = nil } else { it.sizes[k].qty = d.isEmpty ? nil : d }
+        }
     }
 
     func addColor() {
@@ -168,7 +181,7 @@ extension EditorModel {
                 "sizes": .array(it.sizes.map { s -> JSONValue in
                     var o: [String: JSONValue] = ["v": .string(s.v)]
                     if let p = Int(s.price) { o["price"] = .number(Double(p)) }
-                    if s.out { o["out"] = .bool(true) }
+                    if s.out { o["out"] = .bool(true) } else if let q = s.qty.flatMap({ Int($0) }) { o["qty"] = .number(Double(q)) }
                     return .object(o)
                 })
             ])
@@ -180,7 +193,7 @@ extension EditorModel {
         guard let v, !v.items.isEmpty else { return VariantDraft() }
         return VariantDraft(on: true, items: v.items.map { it in
             VariantDraft.Item(color: it.color, photos: (it.photos ?? []).map { ($0 as NSString).lastPathComponent },
-                              sizes: it.sizes.map { s in .init(v: s.v, price: s.price.flatMap { $0 == v.base ? nil : String($0) } ?? "", out: !s.inStock) })
+                              sizes: it.sizes.map { s in .init(v: s.v, price: s.price.flatMap { $0 == v.base ? nil : String($0) } ?? "", out: !s.inStock, qty: s.qty.map { String($0) }) })
         })
     }
 
@@ -191,7 +204,7 @@ extension EditorModel {
         let urls = Dictionary(photos.compactMap { p in p.file.map { ($0, p.url?.absoluteString ?? "") } }, uniquingKeysWith: { x, _ in x })
         let items = variants.items.map { it in
             VariantItem(color: it.color, photos: it.photos.compactMap { urls[$0] },
-                        sizes: it.sizes.map { VariantSize(v: $0.v, label: axisLabel($0.v), price: Int($0.price) ?? base, out: $0.out) })
+                        sizes: it.sizes.map { VariantSize(v: $0.v, label: axisLabel($0.v), price: Int($0.price) ?? base, out: $0.out, qty: $0.qty.flatMap { Int($0) }) })
         }
         let live = items.flatMap { $0.sizes.filter(\.inStock).map { $0.price ?? -1 } }
         return ListingVariants(axis: VariantAxis(key: a.key, label: a.label, unit: a.unit), base: base, priceFrom: Set(live).count > 1, items: items)

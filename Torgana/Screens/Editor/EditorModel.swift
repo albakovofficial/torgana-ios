@@ -394,7 +394,7 @@ final class EditorModel: ObservableObject {
         price = "12900"; condition = "new"
         text = "Новая коллекция. Шерсть 70%, подкладка — вискоза. Отправим в день заказа."
         variants = VariantDraft(on: true, items: [
-            .init(color: "Чёрный", photos: ["v0.jpg", "v1.jpg"], sizes: [.init(v: "S"), .init(v: "M", out: true), .init(v: "L"), .init(v: "XL", price: "13900")]),
+            .init(color: "Чёрный", photos: ["v0.jpg", "v1.jpg"], sizes: [.init(v: "S", qty: "3"), .init(v: "M", out: true), .init(v: "L", qty: "12"), .init(v: "XL", price: "13900")]),
             .init(color: "Бежевый", photos: ["v2.jpg"], sizes: [.init(v: "S"), .init(v: "M")])
         ])
     }

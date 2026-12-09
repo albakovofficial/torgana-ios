@@ -192,7 +192,7 @@ private struct ItemCard: View {
             ForEach(item.sizes) { s in
                 HStack(spacing: 10) {
                     Text(m.axisCaption(s.v)).font(.on(15, .bold)).foregroundStyle(s.out ? T.muted : T.text).strikethrough(s.out)
-                        .frame(minWidth: 52, alignment: .leading)
+                        .frame(minWidth: 30, alignment: .leading)
                     HStack(spacing: 4) {
                         TextField("Общая", text: Binding(get: { m.price(of: s.v, in: item.id) }, set: { m.setPrice($0, of: s.v, in: item.id) }))
                             .keyboardType(.numberPad).font(.on(15, .semibold))
@@ -202,16 +202,28 @@ private struct ItemCard: View {
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.card))
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("Цена \(m.axisCaption(s.v))")
-                    Toggle(isOn: Binding(get: { !s.out }, set: { m.setOut(!$0, of: s.v, in: item.id) })) {
-                        Text(s.out ? "Нет" : "Есть").font(.on(13.5, .semibold)).foregroundStyle(T.text2)
+                    // Остаток на складе: по желанию; 0 — нет в наличии.
+                    HStack(spacing: 4) {
+                        TextField("—", text: Binding(get: { m.qty(of: s.v, in: item.id) }, set: { m.setQty($0, of: s.v, in: item.id) }))
+                            .keyboardType(.numberPad).font(.on(15, .semibold))
+                        Text("шт.").font(.on(14)).foregroundStyle(T.muted)
                     }
+                    .padding(.horizontal, 10).frame(width: 76, height: 40)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.card))
+                    .disabled(s.out).opacity(s.out ? 0.5 : 1)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Сколько на складе: \(m.axisCaption(s.v))")
+                    Toggle(isOn: Binding(get: { !s.out }, set: { m.setOut(!$0, of: s.v, in: item.id) })) {
+                        Text(s.out ? "Нет" : "Есть")
+                    }
+                    .labelsHidden()
                     .toggleStyle(.switch).tint(T.accentFill).fixedSize()
                     .accessibilityLabel("\(m.axisCaption(s.v)) в наличии")
                 }
                 .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 6)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
             }
-            Text("Пустая цена — общая из поля «Цена». «Нет» — покупатели увидят размер зачёркнутым.")
+            Text("Пустая цена — общая из поля «Цена». «шт.» — сколько на складе, по желанию: 0 — нет в наличии, когда останется мало, покупатели увидят «осталось 2 шт.». Выключено — размер зачёркнут.")
                 .font(.on(12)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.top, 4)

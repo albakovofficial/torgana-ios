@@ -66,11 +66,11 @@ const notices = [
 ];
 
 // 1.70.0: пальто с цветами и размерами — /l/9 (покупатель), /l/10 (то же, автор: «Нет в наличии»). В ленте — третьим.
-const sz = (v, price = 12900, out = false) => ({ v, label: v, price, out });
+const sz = (v, price = 12900, out = false, qty) => ({ v, label: v, price, out, ...(qty ? { qty } : {}) });
 const coatVariants = { axis: { key: 'size', label: 'Размер', unit: '' }, base: 12900, priceFrom: true, items: [
   { color: 'Чёрный', photos: ['/demo/v0.jpg', '/demo/v1.jpg'], sizes: [sz('XS'), sz('S'), sz('M', 12900, true), sz('L'), sz('XL', 13900)] },
   { color: 'Бежевый', photos: ['/demo/v2.jpg'], sizes: [sz('S'), sz('M'), sz('L', 12900, true)] },
-  { color: 'Красный', photos: ['/demo/v3.jpg'], sizes: [sz('M', 11900)] }] };
+  { color: 'Красный', photos: ['/demo/v3.jpg'], sizes: [sz('M', 11900, false, 2)] }] };
 const coat = { id: 9, title: 'Пальто из шерсти, прямой крой', price: 11900, priceUnit: '', priceWas: null, city: 'Москва', metro: '', category: 'personal', subcategory: 'women',
   summary: 'Демисезон', photo: '/demo/v0.jpg', createdAt: now - 2 * H, isFav: false, goodPrice: false, delivery: true, hasVideo: false, status: 'active', boost: null, seller,
   variants: { colors: ['Чёрный', 'Бежевый', 'Красный'], sizes: 'XS–XL', priceFrom: true } };

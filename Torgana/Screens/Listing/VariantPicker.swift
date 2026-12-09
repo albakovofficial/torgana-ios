@@ -57,7 +57,14 @@ struct VariantPicker: View {
             }
             if let item {
                 VStack(alignment: .leading, spacing: 10) {
-                    caption(variants.axis.label, size.map(variants.caption))
+                    HStack(spacing: 0) {
+                        caption(variants.axis.label, size.map(variants.caption))
+                        if let size, size.inStock, let q = size.qty {
+                            // 9.12: остаток — автор видит всегда, покупатель — когда осталось мало (до 5 шт.)
+                            if owner { Text(" · на складе \(q) шт.").font(.on(15)).foregroundStyle(T.muted) }
+                            else if q <= 5 { Text(" · осталось \(q) шт.").font(.on(15, .bold)).foregroundStyle(T.hot) }
+                        }
+                    }
                     FlowLayout(spacing: 8) {
                         ForEach(item.sizes) { s in sizeButton(s) }
                     }

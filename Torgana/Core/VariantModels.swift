@@ -17,6 +17,8 @@ struct VariantSize: Codable, Hashable, Identifiable, Sendable {
     let label: String?
     let price: Int?
     let out: Bool?
+    /// Остаток на складе, шт. (по желанию автора).
+    var qty: Int? = nil
     var id: String { v }
     var title: String { label ?? v }
     var inStock: Bool { out != true }

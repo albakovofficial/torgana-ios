@@ -153,7 +153,7 @@ struct MessagesView: View {
         }
     }
 
-    /// Свайп вправо → «Удалить»: чат пропадает только у меня (сервер вернёт его с новым сообщением).
+    /// Свайп влево → «Удалить»: чат пропадает только у меня (сервер вернёт его с новым сообщением).
     private func delete(_ c: ConvItem) async {
         do {
             let _: JSONValue = try await API.shared.send("DELETE", "/api/conversations/\(c.id)", body: Optional<[String: String]>.none)
@@ -245,7 +245,7 @@ struct ConvRow: View {
     }
 }
 
-// Свайп строки вправо — слева красная «Удалить» (как в Почте iOS). Короткий свайп открывает кнопку,
+// Свайп строки влево — справа красная «Удалить» (как в Почте и Сообщениях iOS). Короткий свайп открывает кнопку,
 // длинный — сразу спрашивает. Открыта одна строка; нажатие по открытой строке — закрыть.
 struct SwipeToDelete: ViewModifier {
     let id: Int
@@ -257,8 +257,11 @@ struct SwipeToDelete: ViewModifier {
     private static let width: CGFloat = 88
     private static let full: CGFloat = 210
 
+    /// Насколько строка уехала влево (≥ 0).
+    private var shift: CGFloat { max(0, (open == id ? Self.width : 0) - drag) }
+
     func body(content: Content) -> some View {
-        let x = max(0, (open == id ? Self.width : 0) + drag)
+        let x = shift
         content
             .background(T.bg)
             .overlay {
@@ -266,8 +269,8 @@ struct SwipeToDelete: ViewModifier {
                     Color.clear.contentShape(Rectangle()).onTapGesture { close() }
                 }
             }
-            .offset(x: x)
-            .background(alignment: .leading) {
+            .offset(x: -x)
+            .background(alignment: .trailing) {
                 if x > 0 {
                     Button { action() } label: {
                         VStack(spacing: 4) {
@@ -275,8 +278,8 @@ struct SwipeToDelete: ViewModifier {
                             Text("Удалить").font(.on(12, .semibold))
                         }
                         .foregroundStyle(.white)
-                        .frame(width: max(Self.width, x), alignment: far ? .trailing : .center)
-                        .padding(.trailing, far ? 24 : 0)
+                        .frame(width: max(Self.width, x), alignment: far ? .leading : .center)
+                        .padding(.leading, far ? 24 : 0)
                         .frame(maxHeight: .infinity)
                         .background(Color(.systemRed))
                     }
@@ -292,13 +295,13 @@ struct SwipeToDelete: ViewModifier {
         DragGesture(minimumDistance: 20)
             .onChanged { v in
                 guard abs(v.translation.width) > abs(v.translation.height) * 1.5 else { return }
-                if open != id, v.translation.width > 0, open != nil { withAnimation(.spring(response: 0.3)) { open = nil } }
-                drag = open == id ? v.translation.width : max(0, v.translation.width)
-                let now = (open == id ? Self.width : 0) + drag > Self.full
+                if open != id, v.translation.width < 0, open != nil { withAnimation(.spring(response: 0.3)) { open = nil } }
+                drag = open == id ? v.translation.width : min(0, v.translation.width)
+                let now = shift > Self.full
                 if now != far { withAnimation(.spring(response: 0.25)) { far = now }; if now { Haptic.soft() } }
             }
             .onEnded { _ in
-                let x = (open == id ? Self.width : 0) + drag
+                let x = shift
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
                     drag = 0
                     if far { open = id; action() } else { open = x > Self.width / 2 ? id : (open == id ? nil : open) }

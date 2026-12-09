@@ -94,6 +94,10 @@ struct TariffCard: View {
         .padding(18)
         .padding(.top, pro ? 6 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.card))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(active ? T.accentFill : T.line, lineWidth: active ? 2 : 1))
+        .shadow(color: Color(hex: 0x101828).opacity(active ? 0.08 : 0.04), radius: 14, y: 6)
+        // лента — поверх рамки карточки, а не под ней
         .overlay(alignment: .topLeading) {
             if pro && !active {
                 Label("Выбирают магазины", systemImage: "star.fill")
@@ -103,9 +107,6 @@ struct TariffCard: View {
                     .offset(x: 18, y: -12)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(active ? T.accentFill : T.line, lineWidth: active ? 2 : 1))
-        .shadow(color: Color(hex: 0x101828).opacity(active ? 0.08 : 0.04), radius: 14, y: 6)
         .accessibilityElement(children: .contain)
     }
 
@@ -199,15 +200,17 @@ struct TariffCarousel: View {
     var body: some View {
         VStack(spacing: 10) {
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 12) {
+                // HStack, а не LazyHStack: высота — по самой высокой карточке, «Про» не обрезается снизу; обе карточки одной высоты
+                HStack(alignment: .top, spacing: 12) {
                     ForEach(["shop", "pro"], id: \.self) { key in
                         TariffCard(plan: key, hub: hub)
                             .containerRelativeFrame(.horizontal) { w, _ in w * 0.86 }
                             .id(key)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 .scrollTargetLayout()
-                .padding(.top, 14).padding(.bottom, 6)
+                .padding(.top, 14).padding(.bottom, 16)
             }
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $page)

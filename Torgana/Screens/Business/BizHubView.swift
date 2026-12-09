@@ -30,15 +30,9 @@ struct BizHubView: View {
                 if open && !launched { checklist }
                 if let b = h.budget { budgetCard(b) }
                 if open { toolTiles }
-                Text("Подключить тариф можно на сайте torgana.ru")
-                    .font(.on(12.5)).foregroundStyle(T.muted)
-                    .frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, -2)
+                siteNote
             }
-            SettingsGroup(title: "Доверие покупателей") {
-                row(.trust, title: bizTitle, sub: "значок у имени", status: bizStatus) { nav.push(.business(.trust)) }
-                row(.brand, sub: "для владельцев товарного знака",
-                            status: brandStatus, locked: !bizSent, last: true) { nav.push(.business(bizSent ? .brand : .trust)) }
-            }
+            trust
             if open || !(h.payments ?? []).isEmpty {
                 SettingsGroup {
                     row(.payments, sub: paySub, last: true) { nav.push(.business(.payments)) }
@@ -120,6 +114,79 @@ struct BizHubView: View {
             if act == "accept" { Haptic.success(); app.show("Готово — чаты магазина появились в «Сообщениях»") }
             await BizStore.shared.load()
         } catch { app.fail(error) }
+    }
+
+    // 9 декабря, вариант B: где подключают тариф — яркой плашкой, но только текстом: без ссылки и кнопки (App Store 3.1.1).
+    private var siteNote: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Оплата — только на сайте", systemImage: "lock.fill").font(.on(13, .semibold)).opacity(0.9)
+            Text("torgana.ru → «Для бизнеса»").font(.on(20, .heavy)).minimumScaleFactor(0.8).lineLimit(1)
+            Text("Войдите тем же аккаунтом. После оплаты тариф включится и в приложении.").font(.on(13.5)).opacity(0.9)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(.white)
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.grad))
+        .accessibilityElement(children: .combine)
+    }
+
+    // 9 декабря, вариант B: «Доверие покупателей» — две большие плитки с описанием и кнопкой.
+    private var trust: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("ДОВЕРИЕ ПОКУПАТЕЛЕЙ").font(.on(12, .semibold)).kerning(0.5).foregroundStyle(T.muted).padding(.horizontal, 4)
+            HStack(alignment: .top, spacing: 10) {
+                trustTile(icon: "checkmark.shield.fill", tone: .green, title: bizTitle,
+                          text: "Значок «ИП проверен» у имени и в объявлениях. Бесплатно, обычно за день.",
+                          status: h.biz?.status == "verified" ? nil : h.biz?.status == "pending" || h.biz?.status == "rejected" ? bizStatus : nil,
+                          button: h.biz?.status == "verified" ? nil : h.biz?.status == "pending" ? "Открыть" : h.biz?.status == "rejected" ? "Исправить" : "Подтвердить",
+                          done: h.biz?.status == "verified", locked: false) { nav.push(.business(.trust)) }
+                trustTile(icon: "checkmark.seal.fill", tone: .teal, title: "Галочка бренда",
+                          text: "Для владельцев товарного знака. Объёмная галочка рядом с именем.",
+                          status: nil, button: app.me?.badges?.tm != nil ? nil : bizSent ? "Подать заявку" : "После ИП",
+                          done: app.me?.badges?.tm != nil, locked: !bizSent) { nav.push(.business(bizSent ? .brand : .trust)) }
+            }
+            .fixedSize(horizontal: false, vertical: true)   // плитки одной высоты
+        }
+    }
+
+    private func trustTile(icon: String, tone: Tone, title: String, text: String, status: RowStatus?, button: String?, done: Bool, locked: Bool,
+                           action: @escaping () -> Void) -> some View {
+        Button { Haptic.tap(); action() } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top) {
+                    Image(systemName: icon).font(.system(size: 22, weight: .semibold)).foregroundStyle(.white)
+                        .frame(width: 48, height: 48).background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(tone.gradient))
+                    Spacer(minLength: 4)
+                    if let status {
+                        Text(status.text).font(.on(11.5, .bold)).foregroundStyle(status.tone.ink)
+                            .padding(.horizontal, 8).frame(height: 22).background(Capsule().fill(status.tone.fill)).fixedSize()
+                    }
+                }
+                Text(title).font(.on(15.5, .bold)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+                Text(text).font(.on(12.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Group {
+                    if done {
+                        Label("Готово", systemImage: "checkmark").font(.on(14, .bold)).foregroundStyle(T.good)
+                            .frame(maxWidth: .infinity).frame(height: 38).background(Capsule().fill(T.goodSoft))
+                    } else if let button {
+                        HStack(spacing: 6) {
+                            if locked { Image(systemName: "lock.fill").font(.system(size: 12, weight: .bold)) }
+                            Text(button).font(.on(14, .bold))
+                        }
+                        .foregroundStyle(locked ? T.muted : .white)
+                        .frame(maxWidth: .infinity).frame(height: 38)
+                        .background(Capsule().fill(locked ? AnyShapeStyle(T.surface) : AnyShapeStyle(T.accentFill)))
+                    }
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.card))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(CardPress())
     }
 
     // Тариф: что подключено и сколько осталось.
@@ -250,8 +317,4 @@ struct BizHubView: View {
     private var bizSent: Bool { ["pending", "verified"].contains(h.biz?.status ?? "") }
     private var bizTitle: String { h.biz?.kind == "org" && h.biz?.status == "verified" ? "Компания проверена" : "ИП или компания" }
     private var bizStatus: RowStatus { TrustView.status(of: h.biz) }
-    private var brandStatus: RowStatus? {
-        if app.me?.badges?.tm != nil { return RowStatus(text: "Готово", tone: .ok) }
-        return bizSent ? nil : RowStatus(text: "После ИП", tone: .off)
-    }
 }

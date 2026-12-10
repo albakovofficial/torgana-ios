@@ -45,6 +45,7 @@ struct UpdateView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
+        .statusBarHidden(true)   // тёмные часы на синем фоне — некрасиво; экран и так на весь дисплей
     }
 
     /// Значок приложения с глянцем.

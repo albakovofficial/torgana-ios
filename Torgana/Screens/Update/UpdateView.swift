@@ -1,10 +1,10 @@
 import SwiftUI
 
 // «Пора обновиться» — вариант E «Стекло» (выбор владельца 10 декабря): насыщенный фирменный фон, по центру матовая
-// стеклянная карточка, значок выходит за её верхний край, «Пора обновиться», «Обновите, чтобы продолжить.»
-// и одна кнопка «Обновить» → App Store. Закрыть нельзя.
+// стеклянная карточка, значок выходит за её верхний край, «ВЕРСИЯ 1.3», «Пора обновиться», «Новая версия уже в App Store.
+// Обновите, чтобы продолжить.» и одна кнопка «Обновить» → App Store. Закрыть нельзя.
 struct UpdateView: View {
-    let storeURL: URL
+    let release: UpdateCheck.Release
     @Environment(\.colorScheme) private var scheme
     @Environment(\.openURL) private var openURL
 
@@ -14,19 +14,23 @@ struct UpdateView: View {
             background(dark: dark)
             VStack(spacing: 18) {
                 tile.padding(.top, -86)
+                Text("ВЕРСИЯ \(release.version)")
+                    .font(.on(12.5, .bold)).kerning(1.75)
+                    .foregroundStyle(.white.opacity(0.8))
+                    .padding(.top, 4)
                 Text("Пора обновиться")
                     .font(.on(30, .heavy)).kerning(-0.9)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.white)
-                    .padding(.top, 6)
-                Text("Обновите, чтобы продолжить.")
+                    .padding(.top, -6)
+                Text("Новая версия уже в App Store.\nОбновите, чтобы продолжить.")
                     .font(.on(16)).lineSpacing(3)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.white.opacity(0.86))
                     .padding(.top, -6)
                 Button {
                     Haptic.select()
-                    openURL(storeURL)
+                    openURL(release.url)
                 } label: {
                     Text("Обновить")
                         .font(.on(17, .bold))

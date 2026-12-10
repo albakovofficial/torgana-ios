@@ -23,8 +23,8 @@ struct TorganaApp: App {
                 if age.stage != .hidden {
                     AgeGateView(check: age).transition(.opacity)
                 }
-                if let url = update.storeURL {
-                    UpdateView(storeURL: url).transition(.opacity).zIndex(0.5)
+                if let r = update.release {
+                    UpdateView(release: r).transition(.opacity).zIndex(0.5)
                 }
                 if intro.play {
                     LaunchIntro(frozenAt: intro.frozenAt) { intro.play = false }
@@ -42,7 +42,7 @@ struct TorganaApp: App {
             .task { await age.start() }
             .task { await update.check() }
             .onChange(of: phase) { _, p in if p == .active { Task { await update.check() } } }
-            .animation(.easeOut(duration: 0.25), value: update.storeURL)
+            .animation(.easeOut(duration: 0.25), value: update.release)
             .onOpenURL { Router.shared.open($0) }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let url = activity.webpageURL { Router.shared.open(url) }

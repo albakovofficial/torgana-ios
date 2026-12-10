@@ -9,15 +9,16 @@ import UIKit
 final class UpdateCheck: ObservableObject {
     static let shared = UpdateCheck()
 
-    /// Страница Торганы в App Store; есть — показываем экран.
-    @Published private(set) var storeURL: URL?
+    /// Новая версия в App Store: номер и страница Торганы; есть — показываем экран.
+    struct Release: Equatable { let version: String; let url: URL }
+    @Published private(set) var release: Release?
 
     private init() {}
 
     func check() async {
         #if DEBUG
         // Снимки экранов: -update YES
-        if UserDefaults.standard.bool(forKey: "update") { storeURL = URL(string: "https://apps.apple.com/ru/app/torgana"); return }
+        if UserDefaults.standard.bool(forKey: "update"), let u = URL(string: "https://apps.apple.com/ru/app/torgana") { release = Release(version: "1.3", url: u); return }
         #endif
         guard let id = Bundle.main.bundleIdentifier,
               let installed = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
@@ -31,7 +32,7 @@ final class UpdateCheck: ObservableObject {
         guard let (data, _) = try? await URLSession.shared.data(for: req),
               let app = (try? JSONDecoder().decode(Lookup.self, from: data))?.results.first else { return }   // нет сети — не мешаем
         let fits = app.minimumOsVersion.map { UIDevice.current.systemVersion.compare($0, options: .numeric) != .orderedAscending } ?? true
-        storeURL = Self.isNewer(app.version, than: installed) && fits ? URL(string: app.trackViewUrl) : nil
+        release = Self.isNewer(app.version, than: installed) && fits ? URL(string: app.trackViewUrl).map { Release(version: app.version, url: $0) } : nil
     }
 
     /// «1.10» новее «1.9»: сравнение по числам.

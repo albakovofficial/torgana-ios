@@ -111,13 +111,14 @@ struct FullPhoto: View {
     let url: URL?
     var maxPixel: Int? = nil
 
+    // Оба слоя — поверх Color.clear: размер задаёт только место под фото. В ZStack размытый слой (заполнение)
+    // раздувал рамку под размер картинки, и чёткий слой вписывался уже в неё — вертикальное фото снова обрезалось.
     var body: some View {
-        ZStack {
-            RemoteImage(url: url, maxPixel: maxPixel).blur(radius: 22).saturation(1.15).opacity(0.55)
-            RemoteImage(url: url, contentMode: .fit, maxPixel: maxPixel)
-        }
-        .background(T.surface)
-        .clipped()
+        Color.clear
+            .overlay(RemoteImage(url: url, maxPixel: maxPixel).blur(radius: 22).saturation(1.15).opacity(0.55))
+            .overlay(RemoteImage(url: url, contentMode: .fit, maxPixel: maxPixel))
+            .background(T.surface)
+            .clipped()
     }
 }
 
@@ -126,12 +127,11 @@ struct FullLocalPhoto: View {
     let image: UIImage
 
     var body: some View {
-        ZStack {
-            Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).blur(radius: 22).saturation(1.15).opacity(0.55)
-            Image(uiImage: image).resizable().scaledToFit()
-        }
-        .background(T.surface)
-        .clipped()
+        Color.clear
+            .overlay(Image(uiImage: image).resizable().scaledToFill().blur(radius: 22).saturation(1.15).opacity(0.55))
+            .overlay(Image(uiImage: image).resizable().scaledToFit())
+            .background(T.surface)
+            .clipped()
     }
 }
 

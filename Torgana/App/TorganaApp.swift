@@ -10,6 +10,9 @@ struct TorganaApp: App {
     @StateObject private var nav = Nav.shared
     /// Подтверждение возраста там, где его требует закон (Native/AgeCheck.swift).
     @StateObject private var age = AgeCheck.shared
+    /// Вышла новая версия в App Store — экран «Пора обновиться» поверх всего (Native/UpdateCheck.swift).
+    @StateObject private var update = UpdateCheck.shared
+    @Environment(\.scenePhase) private var phase
     /// Заставка «Сборка и слово» — один раз за запуск с нуля (Design/LaunchIntro.swift).
     @State private var intro = LaunchIntro.plan
 
@@ -19,6 +22,9 @@ struct TorganaApp: App {
                 MainView()
                 if age.stage != .hidden {
                     AgeGateView(check: age).transition(.opacity)
+                }
+                if let url = update.storeURL {
+                    UpdateView(storeURL: url).transition(.opacity).zIndex(0.5)
                 }
                 if intro.play {
                     LaunchIntro(frozenAt: intro.frozenAt) { intro.play = false }
@@ -34,6 +40,9 @@ struct TorganaApp: App {
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .onAppear { app.start(); LookSettings.apply(); Haptic.warmUp() }
             .task { await age.start() }
+            .task { await update.check() }
+            .onChange(of: phase) { _, p in if p == .active { Task { await update.check() } } }
+            .animation(.easeOut(duration: 0.25), value: update.storeURL)
             .onOpenURL { Router.shared.open($0) }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let url = activity.webpageURL { Router.shared.open(url) }

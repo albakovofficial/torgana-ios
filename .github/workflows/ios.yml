@@ -182,6 +182,7 @@ jobs:
                   *"#slow") route="${rr%#slow}"; extra="-slow YES" ;;        # скелетоны: данные экрана задерживаются
                   *"#kb") route="${rr%#kb}"; extra="-kb YES" ;;              # с клавиатурой: курсор в поле экрана
                   *"#swipe") route="${rr%#swipe}"; extra="-swipe YES" ;;     # сообщения: у первой переписки открыта «Удалить»
+                  *"#update") route="${rr%#update}"; extra="-update YES" ;;   # экран «Пора обновиться»
                   *"#offline") route="${rr%#offline}"; extra="-offline YES" ;;  # без сети: полоса «Нет интернета», экраны «Нет связи»
                   *"#intro"*) route="${rr%%#intro*}"; extra="-introAt ${rr##*#intro}" ;;  # заставка при запуске, остановленная на N-й секунде
                   *"#age-"*) route="${rr%%#age-*}"; extra="-ageGate ${rr##*#age-}" ;;  # подтверждение возраста: ask|ok|declined|minor

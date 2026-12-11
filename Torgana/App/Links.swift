@@ -20,6 +20,8 @@ enum Route: Hashable {
     case listingStats(Int)
     /// Подписки: продавцы и их свежие объявления.
     case following
+    /// Свои сделки: засчитаны, на проверке, не засчитаны — и почему (1.77.0).
+    case myDeals
     /// Помощь, её темы и документы (/page/help, /page/safety, /page/rules…).
     case page(String)
     case forgot
@@ -98,6 +100,7 @@ enum SiteLink: Equatable {
         case "", "listings": return .tab(.profile, [], list: status)
         case "reputation", "reviews": return .tab(.profile, [], list: "rep")
         case "following": return .tab(.profile, [.following])
+        case "deals": return .tab(.profile, [.myDeals]) // экран приложения; на сайте этот список — внизу /profile/reputation
         case "stats":
             if p.count > 1, let id = Int(p[1]) { return .tab(.profile, [.listingStats(id)]) }
             return .tab(.profile, [])

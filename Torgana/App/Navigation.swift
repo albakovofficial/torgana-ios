@@ -198,6 +198,7 @@ struct RouteView: View {
         case .business(let s): BusinessScreen(section: s)
         case .listingStats(let id): ListingStatsView(id: id)
         case .following: FollowingView()
+        case .myDeals: MyDealsView()
         case .page(let slug): PageView(slug: slug)
         case .forgot: ForgotView()
         case .reset(let token): ResetView(token: token)

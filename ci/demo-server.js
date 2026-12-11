@@ -178,7 +178,9 @@ http.createServer((req, res) => {
     shop: { official: true, name: 'Торгана', cover: '/demo/cover-wide.jpg', about: 'Официальный аккаунт Торганы — площадки объявлений по всей России. Найдётся всё — и все.\n\nРазмещать объявления — бесплатно и без лимитов, для частных лиц и для компаний. Каждое объявление проверяет модератор, а репутация продавца строится на подтверждённых сделках.\n\nЕсть вопрос или что-то пошло не так — напишите в «Поддержку Торганы» в «Сообщениях»: отвечают люди, а не бот.' } }, sections: [], pinned: [] });
   // свой профиль (/u/1) — с именем демо-пользователя, остальные — продавец Анна
   // /u/4 — магазин с витриной: закреплённые, разделы, «О магазине»
-  if (m && m[1] === '4') return json(res, { user: { id: 4, name: 'Электроника у метро', avatar: null, activeCount: 8, emailVerified: true, rep: { level: 2, levelName: 'Опытный', deals: 41, reply: { time: 'hour' } },
+  if (m && m[1] === '4') return json(res, { user: { id: 4, name: 'Электроника у метро', avatar: null, activeCount: 8, emailVerified: true,
+    rep: { level: 2, levelName: 'Опытный', deals: 41, newbie: false, complaints: 0, regulars: 12, praise: 37, reply: { time: 'hour' }, tags: [{ tag: 'Всё как на фото', n: 18 }, { tag: 'Хорошо упаковал', n: 11 }], marks: ['first', '10'],
+      why: [{ key: 'deals', text: 'Проведите 30 сделок', done: true, have: 30, need: 30 }, { key: 'praise', text: 'Получите 15 комплиментов', done: true, have: 15, need: 15 }, { key: 'reply', text: 'Отвечайте за 1–3 часа', done: true }, { key: 'age', text: 'Будьте на Торгане 2 месяца', done: true }] },
     badges: { shop: true }, followers: 120, following: true, block: null, demo: false,
     shop: { name: 'Электроника у метро', cover: '/demo/x-shop.jpg', about: 'Смартфоны, ноутбуки и аксессуары с гарантией 90 дней. Проверяем каждое устройство перед продажей.', hours: '10:00–21:00 без выходных', address: 'Москва, Тверская, 12', delivery: 'По Москве — в день заказа', site: 'https://example.com', official: false, plan: 'pro', pins: [2, 7] } },
     sections: [{ sub: 'phones', name: 'Телефоны', n: 5 }, { category: 'electronics', name: 'Электроника', n: 3 }], pinned: [items[1], items[6]].map((x) => ({ ...x, seller: null })) });
@@ -227,7 +229,18 @@ http.createServer((req, res) => {
     { id: 2, name: 'Анна Смирнова', avatar: null, active: 6, fresh: 2, since: now - 40 * 24 * H, shop: false },
     { id: 4, name: 'Электроника у метро', avatar: null, active: 48, fresh: 0, since: now - 10 * 24 * H, shop: true }
   ], items: items.slice(0, 4).map((x) => ({ ...x, fresh: x.id < 3 })) });
-  if (p === '/api/my/reputation') return json(res, { rep: { level: 1, levelName: 'Надёжный', deals: 6, total: 6, newbie: false, complaints: 0, reply: { time: 'hours' }, tags: [{ tag: 'Вежливый', n: 4 }, { tag: 'Всё как на фото', n: 3 }], marks: ['first'] },
+  // 1.77.0: «Мои сделки» — засчитана, повторная, новый покупатель, не засчитана, снята, на проверке
+  if (p === '/api/my/deals') {
+    const deal = (id, title, buyer, d, status, reason = '', extra = {}) => ({ id, conversationId: id, title, at: now - d * 24 * H, buyer: { id: 10 + id, name: buyer }, status, reason, repeat: false, newBuyer: false, ...extra });
+    return json(res, { counts: { all: 7, counted: 3, off: 3, review: 1 }, items: [
+      deal(1, 'Юбка плиссе', 'Мария К.', 0, 'counted'), deal(2, 'Брюки палаццо', 'Мария К.', 2, 'counted', '', { repeat: true }),
+      deal(3, 'Свитер вязаный', 'Алина', 3, 'counted', '', { newBuyer: true }), deal(4, 'Рубашка льняная', 'Ольга', 6, 'off', 'Объявление висело меньше 48 часов до первого сообщения'),
+      deal(5, 'Худи оверсайз', 'Денис', 8, 'review', 'Покупатель заходил из той же сети, что и вы — модератор проверит, обычно за день'),
+      deal(6, 'Платье миди', 'Ирина', 10, 'removed', 'Аккаунт покупателя удалён — сделка снята из уровня'), deal(7, 'Плед', 'Пётр', 12, 'off', 'По этому объявлению уже засчитана сделка')] });
+  }
+  if (p === '/api/my/reputation') return json(res, { rep: { level: 1, levelName: 'Надёжный', deals: 6, total: 6, newbie: false, complaints: 0, regulars: 1, praise: 7, reply: { time: 'hours' }, tags: [{ tag: 'Вежливый', n: 4 }, { tag: 'Всё как на фото', n: 3 }], marks: ['first'],
+      why: [{ key: 'phone', text: 'Подтвердите телефон', done: true }, { key: 'photo', text: 'Добавьте фото профиля', done: true }, { key: 'deals', text: 'Проведите 5 сделок', done: true, have: 5, need: 5 }, { key: 'praise', text: 'Получите 3 комплимента', done: true, have: 3, need: 3 }, { key: 'reply', text: 'Отвечайте в течение дня', done: true }] },
+    reset: null,
     next: { level: 2, name: 'Опытный', tasks: [{ key: 'deals', text: '30 сделок за год', done: false, have: 6, need: 30 }, { key: 'praise', text: '15 комплиментов', done: false, have: 7, need: 15 },
       { key: 'reply', text: 'Отвечать за 1–3 часа', done: true }, { key: 'age', text: '2 месяца на Торгане', done: true }] },
     against: [{ id: 3, title: 'Диван угловой, раскладной', reason: 'Не пришёл на встречу', status: 'open', reply: null, note: '', at: now - 30 * H, canReply: true }],

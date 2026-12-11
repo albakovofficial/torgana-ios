@@ -16,7 +16,10 @@ struct DealState: Codable, Hashable {
     let reasons: [String]?
     let issue: Issue?
     let canIssue: Bool?
+    /// 1.77.0: продавцу — варианты с остатком: отметить проданный (после сделки — минус штука).
+    let stock: [StockChoice]?
 }
+struct StockChoice: Codable, Hashable { let color: String; let size: String; let label: String; let qty: Int }
 struct DealResult: Codable { let deal: DealState? }
 
 struct DealBar: View {
@@ -24,6 +27,7 @@ struct DealBar: View {
     let send: (String, [String: JSONValue]) async -> Bool   // действие и тело запроса; true — получилось
     @State private var picked: [String] = []
     @State private var issueOpen = false
+    @State private var stockOpen = false       // 1.77.0: «Что продали?» — продавцу, у которого есть остатки
     @State private var busy = false
 
     private var otherName: String { deal.role == "buyer" ? "продавец" : "покупатель" }
@@ -63,7 +67,17 @@ struct DealBar: View {
             (Text("Сделка состоялась?").font(.on(15, .bold)).foregroundColor(T.text)
              + Text(deal.other == true ? "  \(otherName.capitalized) уже подтвердил" : "").font(.on(13)).foregroundColor(T.muted))
             HStack(spacing: 8) {
-                Button("Да") { act("deal", ["answer": .string("yes")], ok: "Отметили — ждём вторую сторону") }.buttonStyle(TButton(kind: .dark, height: 38, full: false)).disabled(busy)
+                Button("Да") {
+                    if let stock = deal.stock, !stock.isEmpty { stockOpen = true } else { confirm(nil) }
+                }
+                .buttonStyle(TButton(kind: .dark, height: 38, full: false)).disabled(busy)
+                .confirmationDialog("Что продали?", isPresented: $stockOpen, titleVisibility: .visible) {
+                    ForEach(deal.stock ?? [], id: \.self) { x in Button("\(x.label) · \(x.qty) шт.") { confirm(x) } }
+                    Button("Не отмечать") { confirm(nil) }
+                    Button("Отмена", role: .cancel) {}
+                } message: {
+                    Text("После сделки этого варианта станет на одну штуку меньше")
+                }
                 Button("Нет") { act("deal", ["answer": .string("no")], ok: "Хорошо, не засчитываем") }.buttonStyle(TButton(kind: .soft, height: 38, full: false)).disabled(busy)
                 footer
             }
@@ -81,6 +95,13 @@ struct DealBar: View {
                     }
                 }
         }
+    }
+
+    /// «Сделка состоялась»: продавец с остатками — с проданным вариантом.
+    private func confirm(_ sold: StockChoice?) {
+        var body: [String: JSONValue] = ["answer": .string("yes")]
+        if let sold { body["variant"] = .object(["color": .string(sold.color), "size": .string(sold.size)]) }
+        act("deal", body, ok: "Отметили — ждём вторую сторону")
     }
 
     private func act(_ what: String, _ body: [String: JSONValue], ok: String) {

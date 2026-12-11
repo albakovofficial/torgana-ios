@@ -78,8 +78,14 @@ struct Rep: Codable, Hashable {
     let reply: RepReply?
     let tags: [RepTag]?
     let marks: [String]?
+    // 1.77.0: постоянные покупатели, комплименты за год и «Из чего уровень» — задания текущего уровня с цифрами.
+    let regulars: Int?
+    let praise: Int?
+    let why: [RepStep]?
 }
 
+/// Задание уровня: phone, photo, deals, praise, reply, age, clean; have/need — у сделок и комплиментов.
+struct RepStep: Codable, Hashable { let key: String; let text: String; let done: Bool; let have: Int?; let need: Int? }
 struct RepReply: Codable, Hashable { let time: String? }
 
 extension Rep {

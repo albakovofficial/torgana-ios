@@ -1,7 +1,8 @@
 import SwiftUI
 
 // Своя репутация (вкладка «Репутация» профиля, /profile/reputation — renderMyRep сайта): как её видят другие,
-// задания до следующего уровня, «Как считается», жалобы по сделкам — на меня (можно один раз объясниться) и мои.
+// задания до следующего уровня, «Из чего уровень», «Как считается репутация», «Мои сделки» (1.77.0: засчитаны или
+// нет и почему), сброс за накрутку (видит только сам продавец), жалобы по сделкам — на меня и мои.
 struct MyReputationPanel: View {
     @EnvironmentObject private var nav: Nav
     @State private var d: MyRep?
@@ -11,9 +12,26 @@ struct MyReputationPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let d {
+                if let reset = d.reset { ResetBanner(reset: reset) }
                 RepCard(rep: d.rep)
-                tasks(d.next)
-                RepHow(level: d.rep?.level ?? 0)
+                if d.reset == nil { tasks(d.next) }
+                RepWhy(rep: d.rep)
+                RepHowLink()
+                Button { nav.push(.myDeals) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "list.bullet.rectangle").font(.system(size: 16, weight: .semibold)).foregroundStyle(T.accent).frame(width: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Мои сделки").font(.on(15.5, .bold)).foregroundStyle(T.text)
+                            Text("Какие засчитаны, а какие нет — и почему").font(.on(13)).foregroundStyle(T.muted)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.faint)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
                 if !d.against.isEmpty || !d.mine.isEmpty { issues(d) }
             } else if let error {
                 LoadFailed(error: error) { await load() }
@@ -134,8 +152,11 @@ struct MyReputationPanel: View {
 struct MyRep: Decodable {
     struct Step: Decodable { let key: String; let text: String; let done: Bool; let have: Int?; let need: Int? }
     struct Next: Decodable { let level: Int; let name: String; let tasks: [Step] }
+    /// Сброс за накрутку: до когда, пояснение модератора, сколько сделок он не засчитал.
+    struct Reset: Decodable { let until: Double; let note: String; let dropped: Int }
     let rep: Rep?
     let next: Next?
+    let reset: Reset?
     let against: [RepIssue]
     let mine: [RepIssue]
 }
@@ -149,4 +170,32 @@ struct RepIssue: Decodable, Identifiable {
     let note: String?
     let at: Double?
     let canReply: Bool?
+}
+
+/// Уровень сброшен за накрутку — видит только сам продавец (покупатели видят просто «Новичок»).
+private struct ResetBanner: View {
+    let reset: MyRep.Reset
+    @EnvironmentObject private var nav: Nav
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 19, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 44, height: 44).background(Circle().fill(T.danger))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Уровень сброшен до «Новичка»").font(.on(17, .heavy)).foregroundStyle(T.text)
+                    Text("до \(Fmt.ruDates["d MMMM yyyy"]?.string(from: Date(timeIntervalSince1970: reset.until / 1000)) ?? "")").font(.on(13.5)).foregroundStyle(T.text2)
+                }
+            }
+            Text(reset.note + (reset.dropped > 0 ? " Модератор не засчитал \(reset.dropped) \(Fmt.plural(reset.dropped, "сделку", "сделки", "сделок")), а уровень полгода не растёт." : " Уровень полгода не растёт."))
+                .font(.on(14.5)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+            Label("Видите только вы — покупатели видят просто «Новичок»", systemImage: "eye").font(.on(13.5)).foregroundStyle(T.text2)
+            HStack(spacing: 10) {
+                Button("Какие сделки") { nav.push(.myDeals) }.buttonStyle(TButton(kind: .soft, height: 44))
+                Button("Не согласен") { nav.push(.support) }.buttonStyle(TButton(kind: .soft, height: 44))
+            }
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.dangerSoft))
+    }
 }

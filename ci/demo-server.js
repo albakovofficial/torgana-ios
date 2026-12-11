@@ -81,12 +81,11 @@ items.splice(2, 0, coat);
 
 const json = (res, data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); };
 function safetyConv(id, after) {
-  const reasons = { helpReasons: ['Похоже на обман', 'Не можем договориться', 'Грубит', 'Другое'],
-    reportReasons: ['Просит оплату по ссылке или предоплату', 'Выдаёт себя за поддержку или банк', 'Зовёт в мессенджер', 'Спам или реклама', 'Оскорбления', 'Другое'] };
+  const reasons = { helpReasons: ['Похоже на обман', 'Не можем договориться', 'Грубит', 'Другое'] };
   const t = now - 2 * H;
   const base = [{ id: 1, mine: true, body: 'Здравствуйте! Ещё продаёте?', createdAt: t, read: true },
-    { id: 2, mine: false, body: 'Да, продаю. Оплатите доставку здесь, курьер привезёт завтра:', held: true, createdAt: t + 3 * 60000,
-      risk: { k: 'held', text: 'Аккаунту меньше недели, и телефон не подтверждён — ссылки от таких аккаунтов сначала проверяет модератор. Не вносите предоплату: платите при встрече, когда увидите товар.' } }];
+    { id: 2, mine: false, body: 'Да, продаю. Оплатите доставку здесь, курьер привезёт завтра: sdek-oplata.ru/89990', links: ['sdek-oplata.ru/89990'], createdAt: t + 3 * 60000,
+      risk: { k: 'link', text: 'Ссылка ведёт на другой сайт. Не вводите там данные карты и коды из СМС — так крадут деньги. Оплата «по ссылке» от продавца — частая уловка.' } }];
   const more = {
     3: [{ id: 3, mine: false, body: 'Нужна предоплата 50%, иначе не отправлю', createdAt: t + 4 * 60000, risk: { k: 'prepay', text: 'Просят деньги заранее? Безопаснее платить при встрече, когда увидите и проверите товар.' } }],
     4: [{ id: 3, mine: true, kind: 'sys', body: 'Вы позвали поддержку', note: 'Причина: похоже на обман', createdAt: t + 5 * 60000 },
@@ -166,7 +165,7 @@ http.createServer((req, res) => {
     return json(res, { conversation: { id: 2, role: 'seller' }, deal: null, listing: { id: 2, title: items[1].title, price: items[1].price, priceUnit: '', status: 'active', bargain: true, photo: items[1].photo, city: 'Москва' },
       other: { id: 6, name: 'Михаил', avatar: null }, block: null, offers: [], readUpTo: 3, typing: false, messages: shopMsgs.filter((x) => x.id > after) });
   }
-  // 1.75.0: защита переписки — /messages/3 ссылка скрыта и предупреждения, /messages/4 поддержка в чате, /messages/5 чат закрыт
+  // 1.75.0: защита переписки — /messages/3 ссылка с предупреждением, /messages/4 поддержка в чате, /messages/5 чат закрыт
   if (m && ['3', '4', '5'].includes(m[1])) return json(res, safetyConv(Number(m[1]), Number(u.searchParams.get('after') || 0)));
   if (m) {
     const after = Number(u.searchParams.get('after') || 0);

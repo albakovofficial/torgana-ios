@@ -101,3 +101,9 @@ struct BubbleStack: Layout {
         }
     }
 }
+
+/// Ссылка, по которой хотят перейти из переписки, — для окна-предупреждения (.sheet(item:)).
+struct LeaveLink: Identifiable {
+    let url: URL
+    var id: String { url.absoluteString }
+}

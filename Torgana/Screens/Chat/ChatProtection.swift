@@ -1,14 +1,14 @@
 import SwiftUI
 
 // 1.75.0: защита переписки — как на сайте (chat-safety.js). Предупреждение под сообщением собеседника считает сервер;
-// строки и сообщения «Поддержки Торганы»; «Позвать поддержку» и «Пожаловаться на сообщение»; «Чат закрыт».
+// строки и сообщения «Поддержки Торганы»; «Позвать поддержку», если не могут решить спор; «Чат закрыт».
+// 1.76.0: ссылки в тексте кликаются (Message.links нашёл сервер), перед переходом — ещё одно предупреждение.
 
-/// Предупреждение под сообщением собеседника. onHelp и onReport — кнопки под ним (только у последнего предупреждения;
-/// «Позвать поддержку» — пока её не позвали).
+/// Предупреждение под сообщением собеседника. onHelp — кнопка «Позвать поддержку» под ним (только у последнего
+/// предупреждения и пока поддержку не позвали).
 struct RiskCard: View {
     let risk: MessageRisk
     var onHelp: (() -> Void)?
-    var onReport: (() -> Void)?
 
     private var danger: Bool { ["link", "card", "code"].contains(risk.k) }
     private var icon: String {
@@ -16,7 +16,6 @@ struct RiskCard: View {
         case "link": "link"
         case "card": "creditcard"
         case "messenger": "bubble.left.and.bubble.right"
-        case "held": "lock"
         default: "exclamationmark.shield"
         }
     }
@@ -30,31 +29,24 @@ struct RiskCard: View {
             .foregroundStyle(danger ? T.danger : T.warn)
             .padding(.horizontal, 12).padding(.vertical, 10)
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(danger ? T.dangerSoft : T.warnSoft))
-            if onHelp != nil || onReport != nil {
-                HStack(spacing: 8) {
-                    if let onHelp { chip("Позвать поддержку", icon: "checkmark.shield", tint: T.accent, weight: .bold, action: onHelp) }
-                    if let onReport { chip("Пожаловаться", icon: "flag", tint: T.text2, weight: .semibold, action: onReport) }
+            if let onHelp {
+                Button { Haptic.tap(); onHelp() } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark.shield").font(.system(size: 13, weight: .semibold))
+                        Text("Позвать поддержку").font(.on(13.5, .bold))
+                    }
+                    .foregroundStyle(T.accent)
+                    .padding(.horizontal, 13).frame(height: 36)
+                    .background(Capsule().fill(T.card))
+                    .overlay(Capsule().strokeBorder(T.line))
                 }
-                .fixedSize()   // кнопки — по ширине подписи, в одну строку
+                .buttonStyle(.plain)
+                .fixedSize()
             }
         }
         .frame(maxWidth: 330, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
-    }
-
-    private func chip(_ title: String, icon: String, tint: Color, weight: Font.Weight, action: @escaping () -> Void) -> some View {
-        Button { Haptic.tap(); action() } label: {
-            HStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 13, weight: .semibold))
-                Text(title).font(.on(13.5, weight))
-            }
-            .foregroundStyle(tint)
-            .padding(.horizontal, 13).frame(height: 36)
-            .background(Capsule().fill(T.card))
-            .overlay(Capsule().strokeBorder(T.line))
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -80,9 +72,83 @@ struct SysLine: View {
     }
 }
 
+/// Текст сообщения: ссылки из links кликаются, но не открываются сразу — onLink показывает предупреждение.
+struct MessageText: View {
+    let text: String
+    let links: [String]?
+    let mine: Bool
+    let onLink: @MainActor (URL) -> Void
+
+    var body: some View {
+        Text(attributed)
+            .font(.on(16)).foregroundStyle(mine ? .white : T.text).tint(mine ? .white : T.accent)
+            .lineSpacing(2).textSelection(.enabled)
+            .environment(\.openURL, OpenURLAction { [onLink] url in
+                MainActor.assumeIsolated { onLink(url) }   // ссылку нажали — это главный поток
+                return .handled
+            })
+    }
+
+    private var attributed: AttributedString {
+        var s = AttributedString(text)
+        var from = s.startIndex
+        for link in links ?? [] {
+            let href = link.lowercased().hasPrefix("http") ? link : "https://" + link
+            guard let r = s[from...].range(of: link), let url = URL(string: href) else { continue }
+            s[r].link = url
+            s[r].underlineStyle = .single
+            from = r.upperBound
+        }
+        return s
+    }
+}
+
+/// Перед переходом по ссылке из переписки: чей сайт и чего там не делать.
+struct LeaveSiteSheet: View {
+    let url: URL
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                Image(systemName: "link").font(.system(size: 18, weight: .semibold)).foregroundStyle(T.warn)
+                    .frame(width: 44, height: 44).background(Circle().fill(T.warnSoft))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Переход на другой сайт").font(.on(21, .heavy)).foregroundStyle(T.text)
+                    Text(url.host() ?? url.absoluteString).font(.on(13.5, .bold)).foregroundStyle(T.muted).lineLimit(1)
+                }
+            }
+            Text("Этот сайт не относится к Торгане, и мы его не проверяли.").font(.on(14.5)).foregroundStyle(T.text)
+            VStack(alignment: .leading, spacing: 12) {
+                tip("Не вводите данные карты и коды из СМС")
+                tip("Не платите заранее — платите при встрече, когда увидите товар")
+                tip("Оплата «по ссылке» от продавца — частая уловка мошенников")
+            }
+            Spacer(minLength: 0)
+            Button("Остаться") { dismiss() }.buttonStyle(TButton(kind: .accent))
+            Button("Перейти") { dismiss(); openURL(url) }.buttonStyle(TButton(kind: .soft))
+        }
+        .padding(20).padding(.top, 8)
+        .background(T.bg.ignoresSafeArea())
+        .presentationDetents([.height(520)])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(28)
+    }
+
+    private func tip(_ text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "exclamationmark.triangle").font(.system(size: 12, weight: .semibold)).foregroundStyle(T.warn)
+                .frame(width: 28, height: 28).background(Circle().fill(T.warnSoft))
+            Text(text).font(.on(14.5)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+        }
+    }
+}
+
 /// Сообщение поддержки в переписке по объявлению: подпись с галочкой, «Видят оба участника».
 struct SupportBubble: View {
     let message: Message
+    let onLink: @MainActor (URL) -> Void
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
@@ -92,7 +158,7 @@ struct SupportBubble: View {
                     Text("Поддержка Торганы").font(.on(13, .bold)).foregroundStyle(T.accent)
                     Verified(size: 14)
                 }
-                Text(message.body ?? "").font(.on(16)).foregroundStyle(T.text).lineSpacing(2).textSelection(.enabled)
+                MessageText(text: message.body ?? "", links: message.links, mine: false, onLink: onLink)
                 HStack(spacing: 4) {
                     Image(systemName: "eye").font(.system(size: 10, weight: .semibold))
                     Text("Видят оба участника")
@@ -242,42 +308,5 @@ struct HelpSheet: View {
                 .frame(width: 28, height: 28).background(Circle().fill(T.accentSoft))
             Text(text).font(.on(14.5)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
         }
-    }
-}
-
-/// «Пожаловаться на сообщение»: цитата, причина, кнопка.
-struct MessageReportSheet: View {
-    let message: Message
-    let reasons: [String]
-    let onSend: (String) async -> Bool
-    @State private var reason: String
-
-    init(message: Message, reasons: [String], onSend: @escaping (String) async -> Bool) {
-        self.message = message
-        self.reasons = reasons
-        self.onSend = onSend
-        _reason = State(initialValue: reasons.first ?? "")
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Пожаловаться на сообщение").font(.on(22, .heavy)).foregroundStyle(T.text)
-            Text(message.body.flatMap { $0.isEmpty ? nil : $0 } ?? "Сообщение без текста")
-                .font(.on(14.5)).foregroundStyle(T.text2).lineLimit(4)
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
-            Text("Что не так?").font(.on(14, .bold)).foregroundStyle(T.text)
-            ReasonChips(reasons: reasons, picked: $reason)
-            Text("Модератор посмотрит переписку и примет меры. Если нужна помощь прямо сейчас — позовите поддержку в чат.")
-                .font(.on(12.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            SheetAction(title: "Пожаловаться", kind: .red) { await onSend(reason) }
-        }
-        .padding(20).padding(.top, 8)
-        .background(T.bg.ignoresSafeArea())
-        .presentationDetents([.height(560)])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(28)
     }
 }

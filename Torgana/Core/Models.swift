@@ -389,10 +389,10 @@ struct Message: Codable, Identifiable, Hashable {
     var by: String? = nil
     var auto: Bool? = nil
     /// 1.75.0: защита переписки (считает сервер, lib/safety.js сайта). risk — предупреждение под сообщением собеседника;
-    /// held — ссылка нового аккаунта скрыта до проверки; support — сообщение «Поддержки Торганы» (видят оба);
+    /// links — ссылки в тексте (перед переходом — предупреждение, 1.76.0); support — сообщение «Поддержки Торганы» (видят оба);
     /// kind "sys" — строка посередине («Вы позвали поддержку», note — причина).
     var risk: MessageRisk? = nil
-    var held: Bool? = nil
+    var links: [String]? = nil
     var support: Bool? = nil
     var note: String? = nil
     var isSys: Bool { kind == "sys" }
@@ -401,14 +401,13 @@ struct Message: Codable, Identifiable, Hashable {
 }
 
 struct ChatFile: Codable, Hashable { let url: String; let name: String; let size: Int }
-/// Предупреждение под сообщением: k — link, card, prepay, messenger, code, held; text — что сказать человеку.
+/// Предупреждение под сообщением: k — link, card, prepay, messenger, code; text — что сказать человеку.
 struct MessageRisk: Codable, Hashable { let k: String; let text: String }
 /// Состояние чата: help — "wait" (поддержку позвали) или "in" (поддержка в чате); closed — чат закрыт модератором.
 struct ChatSafety: Codable, Equatable {
     let help: String?
     let closed: String?
     let helpReasons: [String]?
-    let reportReasons: [String]?
 }
 /// Правка сообщения, пришедшая при опросе (GET …?edits=).
 struct MessageEdit: Codable, Hashable { let id: Int; let body: String; let editedAt: Double? }

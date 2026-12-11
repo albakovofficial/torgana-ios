@@ -34,7 +34,7 @@ struct ChatView: View {
     @State private var atBottom = true             // видно самое новое (низ переписки)
     @State private var unseen = 0                  // новых пришло, пока читали выше, — число на кнопке «вниз»
     @State private var helpOpen = false            // 1.75.0: «Позвать поддержку»
-    @State private var reportFor: Message?         // 1.75.0: «Пожаловаться на сообщение»
+    @State private var leaving: LeaveLink?         // 1.76.0: переход по ссылке из переписки — сначала предупреждение
 
     init(kind: Kind) {
         self.kind = kind
@@ -71,7 +71,7 @@ struct ChatView: View {
                                     Text(Fmt.day(m.createdAt).capitalizedFirst).font(.on(12, .semibold)).foregroundStyle(T.muted).padding(.vertical, 8)
                                 }
                                 if m.isSys { SysLine(message: m) }
-                                else if m.support == true { SupportBubble(message: m) }
+                                else if m.support == true { SupportBubble(message: m) { leaving = LeaveLink(url: $0) } }
                                 else { bubble(m, first: first, last: last) }
                                 if let r = m.risk, !m.mine { riskCard(r, m) }
                             }
@@ -181,9 +181,7 @@ struct ChatView: View {
         .sheet(isPresented: $helpOpen) {
             HelpSheet(name: chat.data?.other?.name ?? "Собеседник", reasons: chat.safety?.helpReasons ?? []) { await chat.callHelp($0) }
         }
-        .sheet(item: $reportFor) { m in
-            MessageReportSheet(message: m, reasons: chat.safety?.reportReasons ?? []) { await chat.report(m, $0) }
-        }
+        .sheet(item: $leaving) { LeaveSiteSheet(url: $0.url) }
         .sheet(isPresented: $confirmBlock) {
             if let o = chat.data?.other { BlockSheet(name: o.name, avatar: o.avatar, blocked: chat.data?.block == "me") { await chat.toggleBlock() } }
         }
@@ -204,10 +202,10 @@ struct ChatView: View {
             && Calendar.current.isDate(Date(timeIntervalSince1970: (a.createdAt ?? 0) / 1000), inSameDayAs: Date(timeIntervalSince1970: (b.createdAt ?? 0) / 1000))
     }
 
-    /// Предупреждение под сообщением собеседника; кнопки — только под последним, «Позвать поддержку» — пока не позвали.
+    /// Предупреждение под сообщением собеседника; «Позвать поддержку» — только под последним и пока не позвали.
     private func riskCard(_ r: MessageRisk, _ m: Message) -> some View {
-        let acts = m.id == chat.lastRiskId && chat.safety?.closed == nil
-        return RiskCard(risk: r, onHelp: acts && chat.safety?.help == nil ? { openHelp() } : nil, onReport: acts ? { reportFor = m } : nil)
+        let help = m.id == chat.lastRiskId && chat.safety?.closed == nil && chat.safety?.help == nil
+        return RiskCard(risk: r, onHelp: help ? { openHelp() } : nil)
     }
 
     /// «Позвать поддержку»: уже позвали — просто сказать об этом.
@@ -349,7 +347,6 @@ struct ChatView: View {
                         } else if m.sendState == nil {
                             if kind != .support { Button { chat.editing = nil; chat.replyTo = m; focused = true } label: { Label("Ответить", systemImage: "arrowshape.turn.up.left") } }
                             if chat.canEdit(m) { Button { startEdit(m) } label: { Label("Изменить", systemImage: "pencil") } }
-                            if !m.mine, chat.convId != nil { Button(role: .destructive) { reportFor = m } label: { Label("Пожаловаться", systemImage: "flag") } }
                         }
                         if let b = m.body, !b.isEmpty { Button { UIPasteboard.general.string = b; Haptic.tap() } label: { Label("Копировать", systemImage: "doc.on.doc") } }
                     } preview: {
@@ -391,11 +388,7 @@ struct ChatView: View {
                 Label("Автоответ", systemImage: "bolt.fill").font(.on(11.5, .semibold)).foregroundStyle(m.mine ? Color.white.opacity(0.85) : T.muted)
             }
             if let b = m.body, !b.isEmpty {
-                Text(b).font(.on(16)).foregroundStyle(m.mine ? .white : T.text).lineSpacing(2).textSelection(.enabled)
-            }
-            if m.held == true {   // 1.75.0: ссылка нового аккаунта — до проверки модератором
-                Label(m.mine ? "Ссылку увидят после проверки модератором" : "Ссылка скрыта до проверки", systemImage: m.mine ? "clock" : "lock")
-                    .font(.on(12, .semibold)).foregroundStyle(m.mine ? Color.white.opacity(0.85) : T.muted).labelStyle(TightLabel())
+                MessageText(text: b, links: m.links, mine: m.mine) { leaving = LeaveLink(url: $0) }
             }
             HStack(spacing: 4) {
                 Text((m.editedAt != nil ? "изменено · " : "") + Fmt.time(m.createdAt)).font(.on(11)).foregroundStyle(m.mine ? Color.white.opacity(0.75) : T.faint)

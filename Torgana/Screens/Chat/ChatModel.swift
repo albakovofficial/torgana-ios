@@ -357,7 +357,7 @@ final class ChatModel: ObservableObject {
 
     // MARK: защита переписки (1.75.0)
 
-    /// Последнее сообщение собеседника с предупреждением — под ним кнопки «Позвать поддержку» и «Пожаловаться».
+    /// Последнее сообщение собеседника с предупреждением — под ним кнопка «Позвать поддержку».
     var lastRiskId: Int? { messages.last { $0.risk != nil }?.id }
 
     /// Позвать поддержку в чат. true — позвали.
@@ -368,17 +368,6 @@ final class ChatModel: ObservableObject {
             await poll()
             Haptic.success()
             AppState.shared.show("Поддержка позвана — скоро подключится к чату")
-            return true
-        } catch { AppState.shared.fail(error); return false }
-    }
-
-    /// Пожаловаться на сообщение собеседника. true — жалоба принята.
-    func report(_ m: Message, _ reason: String) async -> Bool {
-        guard let id = convId else { return false }
-        do {
-            _ = try await API.shared.post("/api/conversations/\(id)/messages/\(m.id)/report", ["reason": reason], as: JSONValue.self)
-            Haptic.success()
-            AppState.shared.show("Жалоба отправлена — модератор проверит")
             return true
         } catch { AppState.shared.fail(error); return false }
     }

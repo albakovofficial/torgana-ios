@@ -204,10 +204,10 @@ struct ChatView: View {
             && Calendar.current.isDate(Date(timeIntervalSince1970: (a.createdAt ?? 0) / 1000), inSameDayAs: Date(timeIntervalSince1970: (b.createdAt ?? 0) / 1000))
     }
 
-    /// Предупреждение под сообщением собеседника; кнопки «Позвать поддержку» и «Пожаловаться» — только под последним.
+    /// Предупреждение под сообщением собеседника; кнопки — только под последним, «Позвать поддержку» — пока не позвали.
     private func riskCard(_ r: MessageRisk, _ m: Message) -> some View {
         let acts = m.id == chat.lastRiskId && chat.safety?.closed == nil
-        return RiskCard(risk: r, onHelp: acts ? { openHelp() } : nil, onReport: acts ? { reportFor = m } : nil)
+        return RiskCard(risk: r, onHelp: acts && chat.safety?.help == nil ? { openHelp() } : nil, onReport: acts ? { reportFor = m } : nil)
     }
 
     /// «Позвать поддержку»: уже позвали — просто сказать об этом.

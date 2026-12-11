@@ -3,7 +3,8 @@ import SwiftUI
 // 1.75.0: защита переписки — как на сайте (chat-safety.js). Предупреждение под сообщением собеседника считает сервер;
 // строки и сообщения «Поддержки Торганы»; «Позвать поддержку» и «Пожаловаться на сообщение»; «Чат закрыт».
 
-/// Предупреждение под сообщением собеседника. С onHelp и onReport — кнопки под ним (только у последнего предупреждения).
+/// Предупреждение под сообщением собеседника. onHelp и onReport — кнопки под ним (только у последнего предупреждения;
+/// «Позвать поддержку» — пока её не позвали).
 struct RiskCard: View {
     let risk: MessageRisk
     var onHelp: (() -> Void)?
@@ -29,14 +30,15 @@ struct RiskCard: View {
             .foregroundStyle(danger ? T.danger : T.warn)
             .padding(.horizontal, 12).padding(.vertical, 10)
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(danger ? T.dangerSoft : T.warnSoft))
-            if let onHelp, let onReport {
+            if onHelp != nil || onReport != nil {
                 HStack(spacing: 8) {
-                    chip("Позвать поддержку", icon: "checkmark.shield", tint: T.accent, weight: .bold, action: onHelp)
-                    chip("Пожаловаться", icon: "flag", tint: T.text2, weight: .semibold, action: onReport)
+                    if let onHelp { chip("Позвать поддержку", icon: "checkmark.shield", tint: T.accent, weight: .bold, action: onHelp) }
+                    if let onReport { chip("Пожаловаться", icon: "flag", tint: T.text2, weight: .semibold, action: onReport) }
                 }
+                .fixedSize()   // кнопки — по ширине подписи, в одну строку
             }
         }
-        .frame(maxWidth: 310, alignment: .leading)
+        .frame(maxWidth: 330, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
     }
@@ -63,10 +65,11 @@ struct SysLine: View {
     var body: some View {
         let support = message.support == true
         VStack(spacing: 2) {
-            HStack(spacing: 5) {
-                if support { Verified(size: 13) }
-                Text(message.body ?? "").font(.on(12.5, .semibold)).foregroundStyle(support ? T.accent : T.text2)
-                Text("· " + Fmt.time(message.createdAt)).font(.on(12.5)).foregroundStyle(T.muted)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                if support { Verified(size: 13).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 } }
+                // Одним текстом: длинная строка переносится вместе со временем
+                Text("\(Text(message.body ?? "").font(.on(12.5, .semibold)).foregroundStyle(support ? T.accent : T.text2)) · \(Fmt.time(message.createdAt))")
+                    .font(.on(12.5)).foregroundStyle(T.muted)
             }
             if let n = message.note { Text(n).font(.on(12.5)).foregroundStyle(T.muted) }
         }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Мелкие части переписки: перевёрнутая лента, свайп «ответить», точки «печатает…».
+// Мелкие части переписки: перевёрнутая лента, свайп «ответить», точки «печатает…», раскладка пузыря.
 extension View {
     /// Перевернуть по вертикали — для «перевёрнутой» переписки (низ — начало прокрутки).
     func flipped() -> some View { scaleEffect(x: 1, y: -1, anchor: .center) }
@@ -72,5 +72,32 @@ struct TypingLabel: View {
         .foregroundStyle(T.accent)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Печатает")
+    }
+}
+
+extension String {
+    /// «вчера» → «Вчера» (разделитель дней в переписке).
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+}
+
+/// Пузырь по ширине содержимого (а не на всю ширину): строки — слева, последняя строка (время) — справа.
+struct BubbleStack: Layout {
+    var spacing: CGFloat = 5
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
+        let width = sizes.map(\.width).max() ?? 0
+        let height = sizes.map(\.height).reduce(0, +) + spacing * CGFloat(max(0, sizes.count - 1))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for (i, view) in subviews.enumerated() {
+            let size = view.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+            let x = i == subviews.count - 1 ? bounds.maxX - size.width : bounds.minX
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: size.width, height: size.height))
+            y += size.height + spacing
+        }
     }
 }

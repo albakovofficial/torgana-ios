@@ -388,11 +388,28 @@ struct Message: Codable, Identifiable, Hashable {
     /// 1.72.0: кто из сотрудников ответил (видно только магазину) и автоответ магазина.
     var by: String? = nil
     var auto: Bool? = nil
+    /// 1.75.0: защита переписки (считает сервер, lib/safety.js сайта). risk — предупреждение под сообщением собеседника;
+    /// held — ссылка нового аккаунта скрыта до проверки; support — сообщение «Поддержки Торганы» (видят оба);
+    /// kind "sys" — строка посередине («Вы позвали поддержку», note — причина).
+    var risk: MessageRisk? = nil
+    var held: Bool? = nil
+    var support: Bool? = nil
+    var note: String? = nil
+    var isSys: Bool { kind == "sys" }
     /// sending — летит; waiting — нет сети, уйдёт само, когда появится; failed — сервер не принял (нажать — повторить).
     enum SendState: String, Codable { case sending, waiting, failed }
 }
 
 struct ChatFile: Codable, Hashable { let url: String; let name: String; let size: Int }
+/// Предупреждение под сообщением: k — link, card, prepay, messenger, code, held; text — что сказать человеку.
+struct MessageRisk: Codable, Hashable { let k: String; let text: String }
+/// Состояние чата: help — "wait" (поддержку позвали) или "in" (поддержка в чате); closed — чат закрыт модератором.
+struct ChatSafety: Codable, Equatable {
+    let help: String?
+    let closed: String?
+    let helpReasons: [String]?
+    let reportReasons: [String]?
+}
 /// Правка сообщения, пришедшая при опросе (GET …?edits=).
 struct MessageEdit: Codable, Hashable { let id: Int; let body: String; let editedAt: Double? }
 
@@ -416,6 +433,7 @@ struct ChatData: Codable {
     let block: String?          // "me" — я заблокировал, "them" — меня
     let offers: [Offer]?
     let deal: DealState?        // «Сделка состоялась?» и отметки — ChatDeal.swift
+    let safety: ChatSafety?     // 1.75.0: поддержка в чате, закрыт ли чат
     let readUpTo: Int?
     let typing: Bool?
     let messages: [Message]

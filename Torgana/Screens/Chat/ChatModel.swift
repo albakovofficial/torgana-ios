@@ -14,6 +14,7 @@ final class ChatModel: ObservableObject {
     }
     @Published private(set) var offers: [Offer] = []
     @Published private(set) var deal: DealState?
+    @Published private(set) var safety: ChatSafety?   // 1.75.0: поддержка в чате, закрыт ли чат
     @Published private(set) var readUpTo = 0
     @Published private(set) var typing = false
     @Published private(set) var error: String?
@@ -72,6 +73,7 @@ final class ChatModel: ObservableObject {
                 if let n = r.now { editsSince = n }
                 if let o = r.offers, o != offers { offers = o }
                 if let d = r.deal, d != deal { deal = d }
+                if r.safety != safety { safety = r.safety }
                 if let u = r.readUpTo, u != readUpTo { readUpTo = u }
                 if (r.typing ?? false) != typing { typing = r.typing ?? false }
             case .support:
@@ -351,6 +353,34 @@ final class ChatModel: ObservableObject {
             AppState.shared.show(msg, bad: true)
             return msg
         }
+    }
+
+    // MARK: защита переписки (1.75.0)
+
+    /// Последнее сообщение собеседника с предупреждением — под ним кнопки «Позвать поддержку» и «Пожаловаться».
+    var lastRiskId: Int? { messages.last { $0.risk != nil }?.id }
+
+    /// Позвать поддержку в чат. true — позвали.
+    func callHelp(_ reason: String) async -> Bool {
+        guard let id = convId else { return false }
+        do {
+            _ = try await API.shared.post("/api/conversations/\(id)/help", ["reason": reason], as: JSONValue.self)
+            await poll()
+            Haptic.success()
+            AppState.shared.show("Поддержка позвана — скоро подключится к чату")
+            return true
+        } catch { AppState.shared.fail(error); return false }
+    }
+
+    /// Пожаловаться на сообщение собеседника. true — жалоба принята.
+    func report(_ m: Message, _ reason: String) async -> Bool {
+        guard let id = convId else { return false }
+        do {
+            _ = try await API.shared.post("/api/conversations/\(id)/messages/\(m.id)/report", ["reason": reason], as: JSONValue.self)
+            Haptic.success()
+            AppState.shared.show("Жалоба отправлена — модератор проверит")
+            return true
+        } catch { AppState.shared.fail(error); return false }
     }
 
     func toggleBlock() async {

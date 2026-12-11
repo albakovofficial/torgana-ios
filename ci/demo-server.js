@@ -80,6 +80,28 @@ const coatListing = (owner) => { const d = listing(coat); Object.assign(d.listin
 items.splice(2, 0, coat);
 
 const json = (res, data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); };
+function safetyConv(id, after) {
+  const reasons = { helpReasons: ['Похоже на обман', 'Не можем договориться', 'Грубит', 'Другое'],
+    reportReasons: ['Просит оплату по ссылке или предоплату', 'Выдаёт себя за поддержку или банк', 'Зовёт в мессенджер', 'Спам или реклама', 'Оскорбления', 'Другое'] };
+  const t = now - 2 * H;
+  const base = [{ id: 1, mine: true, body: 'Здравствуйте! Ещё продаёте?', createdAt: t, read: true },
+    { id: 2, mine: false, body: 'Да, продаю. Оплатите доставку здесь, курьер привезёт завтра:', held: true, createdAt: t + 3 * 60000,
+      risk: { k: 'held', text: 'Аккаунту меньше недели, и телефон не подтверждён — ссылки от таких аккаунтов сначала проверяет модератор. Не вносите предоплату: платите при встрече, когда увидите товар.' } }];
+  const more = {
+    3: [{ id: 3, mine: false, body: 'Нужна предоплата 50%, иначе не отправлю', createdAt: t + 4 * 60000, risk: { k: 'prepay', text: 'Просят деньги заранее? Безопаснее платить при встрече, когда увидите и проверите товар.' } }],
+    4: [{ id: 3, mine: true, kind: 'sys', body: 'Вы позвали поддержку', note: 'Причина: похоже на обман', createdAt: t + 5 * 60000 },
+      { id: 4, mine: true, body: 'Подождите, я позвал поддержку Торганы, пусть посмотрят', createdAt: t + 5 * 60000 + 9000, read: true },
+      { id: 5, mine: false, kind: 'sys', support: true, body: 'Поддержка Торганы подключилась', createdAt: t + 10 * 60000 },
+      { id: 6, mine: false, support: true, body: 'Здравствуйте! Это поддержка Торганы. Ссылка ведёт на поддельную страницу оплаты — не переходите по ней. Мы никогда не просим оплату по ссылке в чате.', createdAt: t + 11 * 60000 }],
+    5: [{ id: 3, mine: false, support: true, body: 'Аккаунт продавца заблокирован. Если уже ввели данные карты — сразу позвоните в банк.', createdAt: t + 12 * 60000 },
+      { id: 4, mine: false, kind: 'sys', support: true, body: 'Сергей заблокирован модератором. Писать в этот чат больше нельзя.', createdAt: t + 12 * 60000 + 5000 }]
+  }[id];
+  return { conversation: { id, role: 'buyer' }, deal: null, listing: { id: 2, title: items[1].title, price: items[1].price, priceUnit: '', status: 'active', bargain: true, photo: items[1].photo, city: 'Москва' },
+    other: { id: 9, name: 'Сергей', avatar: null }, block: null, offers: [], readUpTo: 4, typing: false,
+    safety: { help: id === 4 ? 'in' : null, closed: id === 5 ? 'Сергей заблокирован модератором. Писать в этот чат больше нельзя.' : null, ...reasons },
+    messages: [...base, ...more].filter((x) => x.id > after) };
+}
+
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   const p = u.pathname;
@@ -144,6 +166,8 @@ http.createServer((req, res) => {
     return json(res, { conversation: { id: 2, role: 'seller' }, deal: null, listing: { id: 2, title: items[1].title, price: items[1].price, priceUnit: '', status: 'active', bargain: true, photo: items[1].photo, city: 'Москва' },
       other: { id: 6, name: 'Михаил', avatar: null }, block: null, offers: [], readUpTo: 3, typing: false, messages: shopMsgs.filter((x) => x.id > after) });
   }
+  // 1.75.0: защита переписки — /messages/3 ссылка скрыта и предупреждения, /messages/4 поддержка в чате, /messages/5 чат закрыт
+  if (m && ['3', '4', '5'].includes(m[1])) return json(res, safetyConv(Number(m[1]), Number(u.searchParams.get('after') || 0)));
   if (m) {
     const after = Number(u.searchParams.get('after') || 0);
     return json(res, { conversation: { id: 1, role: 'buyer' }, deal: { role: 'buyer', mine: '', other: true, confirmed: false, ready: true, praised: false, tags: ['Всё как на фото', 'Быстро отвечает', 'Честный торг'], reasons: ['Товар не как на фото', 'Другое'], issue: null, canIssue: true }, listing: { id: 2, title: items[1].title, price: items[1].price, priceUnit: '', status: 'active', bargain: true, photo: items[1].photo, city: 'Москва' },

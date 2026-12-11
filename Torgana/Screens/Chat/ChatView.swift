@@ -33,6 +33,8 @@ struct ChatView: View {
     @State private var viewer: PhotoViewer.Start?  // фото из переписки на весь экран
     @State private var atBottom = true             // видно самое новое (низ переписки)
     @State private var unseen = 0                  // новых пришло, пока читали выше, — число на кнопке «вниз»
+    @State private var helpOpen = false            // 1.75.0: «Позвать поддержку»
+    @State private var reportFor: Message?         // 1.75.0: «Пожаловаться на сообщение»
 
     init(kind: Kind) {
         self.kind = kind
@@ -68,7 +70,10 @@ struct ChatView: View {
                                 if i == 0 || !Calendar.current.isDate(date(m), inSameDayAs: date(all[i - 1])) {
                                     Text(Fmt.day(m.createdAt).capitalizedFirst).font(.on(12, .semibold)).foregroundStyle(T.muted).padding(.vertical, 8)
                                 }
-                                bubble(m, first: first, last: last)
+                                if m.isSys { SysLine(message: m) }
+                                else if m.support == true { SupportBubble(message: m) }
+                                else { bubble(m, first: first, last: last) }
+                                if let r = m.risk, !m.mine { riskCard(r, m) }
                             }
                             .padding(.top, first ? 6 : 0)
                             .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
@@ -132,6 +137,7 @@ struct ChatView: View {
                     }
                 }
             }
+            if chat.safety?.help == "wait", chat.safety?.closed == nil { HelpWaitBanner() }
             if let d = chat.deal, chat.convId != nil { DealBar(deal: d) { what, body in await chat.dealAction(what, body) } }
             composer
                 .task(id: chat.data?.conversation?.role ?? "") { await loadTemplates() }
@@ -172,6 +178,12 @@ struct ChatView: View {
             }
         }
         .fullScreenCover(item: $viewer) { PhotoViewer(start: $0) }
+        .sheet(isPresented: $helpOpen) {
+            HelpSheet(name: chat.data?.other?.name ?? "Собеседник", reasons: chat.safety?.helpReasons ?? []) { await chat.callHelp($0) }
+        }
+        .sheet(item: $reportFor) { m in
+            MessageReportSheet(message: m, reasons: chat.safety?.reportReasons ?? []) { await chat.report(m, $0) }
+        }
         .sheet(isPresented: $confirmBlock) {
             if let o = chat.data?.other { BlockSheet(name: o.name, avatar: o.avatar, blocked: chat.data?.block == "me") { await chat.toggleBlock() } }
         }
@@ -184,11 +196,27 @@ struct ChatView: View {
 
     private func date(_ m: Message) -> Date { Date(timeIntervalSince1970: (m.createdAt ?? 0) / 1000) }
 
-    /// Два сообщения подряд — одна группа: один автор, один день, не больше 5 минут, не предложения цены.
+    /// Два сообщения подряд — одна группа: один автор, один день, не больше 5 минут, не предложения цены,
+    /// не строки системы и не сообщения поддержки.
     private static func joined(_ a: Message, _ b: Message) -> Bool {
-        a.mine == b.mine && a.kind != "offer" && b.kind != "offer"
+        a.mine == b.mine && a.kind != "offer" && b.kind != "offer" && !a.isSys && !b.isSys && a.support != true && b.support != true
             && abs((b.createdAt ?? 0) - (a.createdAt ?? 0)) < 5 * 60_000
             && Calendar.current.isDate(Date(timeIntervalSince1970: (a.createdAt ?? 0) / 1000), inSameDayAs: Date(timeIntervalSince1970: (b.createdAt ?? 0) / 1000))
+    }
+
+    /// Предупреждение под сообщением собеседника; кнопки «Позвать поддержку» и «Пожаловаться» — только под последним.
+    private func riskCard(_ r: MessageRisk, _ m: Message) -> some View {
+        let acts = m.id == chat.lastRiskId && chat.safety?.closed == nil
+        return RiskCard(risk: r, onHelp: acts ? { openHelp() } : nil, onReport: acts ? { reportFor = m } : nil)
+    }
+
+    /// «Позвать поддержку»: уже позвали — просто сказать об этом.
+    private func openHelp() {
+        switch chat.safety?.help {
+        case "in": AppState.shared.show("Поддержка уже в чате")
+        case "wait": AppState.shared.show("Поддержка уже позвана — скоро подключится")
+        default: helpOpen = true
+        }
     }
 
     /// Все фото переписки — листать на весь экран.
@@ -223,6 +251,8 @@ struct ChatView: View {
                             }
                             if chat.typing {
                                 TypingLabel()
+                            } else if let h = chat.safety?.help {
+                                HelpPill(state: h)
                             } else if let r = o?.rep, let name = r.levelName {
                                 HStack(spacing: 6) {
                                     LevelCoin(level: r.level ?? 0, size: 18)
@@ -244,6 +274,9 @@ struct ChatView: View {
                         Menu {
                             Button { nav.push(.user(o.id)) } label: { Label("Профиль собеседника", systemImage: "person") }
                             if let l = chat.data?.listing { Button { nav.push(.listing(l.id)) } label: { Label("Объявление", systemImage: "doc.text") } }
+                            if chat.safety?.help == nil, chat.safety?.closed == nil {
+                                Button { openHelp() } label: { Label("Позвать поддержку", systemImage: "checkmark.shield") }
+                            }
                             Button(role: chat.data?.block == "me" ? nil : .destructive) { confirmBlock = true } label: {
                                 Label(chat.data?.block == "me" ? "Разблокировать" : "Заблокировать", systemImage: "hand.raised")
                             }
@@ -316,6 +349,7 @@ struct ChatView: View {
                         } else if m.sendState == nil {
                             if kind != .support { Button { chat.editing = nil; chat.replyTo = m; focused = true } label: { Label("Ответить", systemImage: "arrowshape.turn.up.left") } }
                             if chat.canEdit(m) { Button { startEdit(m) } label: { Label("Изменить", systemImage: "pencil") } }
+                            if !m.mine, chat.convId != nil { Button(role: .destructive) { reportFor = m } label: { Label("Пожаловаться", systemImage: "flag") } }
                         }
                         if let b = m.body, !b.isEmpty { Button { UIPasteboard.general.string = b; Haptic.tap() } label: { Label("Копировать", systemImage: "doc.on.doc") } }
                     } preview: {
@@ -358,6 +392,10 @@ struct ChatView: View {
             }
             if let b = m.body, !b.isEmpty {
                 Text(b).font(.on(16)).foregroundStyle(m.mine ? .white : T.text).lineSpacing(2).textSelection(.enabled)
+            }
+            if m.held == true {   // 1.75.0: ссылка нового аккаунта — до проверки модератором
+                Label(m.mine ? "Ссылку увидят после проверки модератором" : "Ссылка скрыта до проверки", systemImage: m.mine ? "clock" : "lock")
+                    .font(.on(12, .semibold)).foregroundStyle(m.mine ? Color.white.opacity(0.85) : T.muted).labelStyle(TightLabel())
             }
             HStack(spacing: 4) {
                 Text((m.editedAt != nil ? "изменено · " : "") + Fmt.time(m.createdAt)).font(.on(11)).foregroundStyle(m.mine ? Color.white.opacity(0.75) : T.faint)
@@ -408,7 +446,9 @@ struct ChatView: View {
     // MARK: поле ввода (.chat-form): ₽ 44 (предложить цену), фото 48, поле со скруглением 24, отправка 48
     private var composer: some View {
         VStack(spacing: 0) {
-            if chat.data?.block != nil {
+            if let closed = chat.safety?.closed {
+                ChatClosedBar(text: closed)
+            } else if chat.data?.block != nil {
                 Label(chat.data?.block == "me" ? "Вы заблокировали собеседника" : "Собеседник ограничил сообщения от вас", systemImage: "hand.raised.fill")
                     .font(.on(14, .medium)).foregroundStyle(T.danger)
                     .frame(maxWidth: .infinity).padding(14).background(T.surface)
@@ -544,32 +584,5 @@ struct ChatView: View {
         chat.editing = m
         text = m.body ?? ""
         focused = true
-    }
-}
-
-extension String {
-    /// «вчера» → «Вчера» (разделитель дней в переписке).
-    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
-}
-
-/// Пузырь по ширине содержимого (а не на всю ширину): строки — слева, последняя строка (время) — справа.
-private struct BubbleStack: Layout {
-    var spacing: CGFloat = 5
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
-        let width = sizes.map(\.width).max() ?? 0
-        let height = sizes.map(\.height).reduce(0, +) + spacing * CGFloat(max(0, sizes.count - 1))
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for (i, view) in subviews.enumerated() {
-            let size = view.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
-            let x = i == subviews.count - 1 ? bounds.maxX - size.width : bounds.minX
-            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: size.width, height: size.height))
-            y += size.height + spacing
-        }
     }
 }

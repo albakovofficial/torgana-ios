@@ -15,15 +15,17 @@ W, H = 5244, 2950
 # середины. Телефон обрезает и шапку страницы, и карточку в поиске примерно до x 1100–4000, поэтому знак, слово и слоган —
 # столбиком по центру (x 2622), а телефоны — только по краям, как украшение: им можно обрезаться.
 CX, CY = W // 2, 1200
+PY = 1475   # центр телефонов по высоте — середина того, что показывает iPhone на странице (x 1100–4000, y 535–2415)
 # Знак на белой плитке (как BrandTile): перекладина и ножка «т» по сетке 73 × 86,5, коралловая улыбка.
 MARK = ('<svg viewBox="-7.5 -0.75 88 88" width="170" height="170"><rect x="2.5" width="68" height="19.5" rx="9.75" fill="#2F6BFF"/>'
         '<rect x="27" width="19" height="54" rx="9.5" fill="#2F6BFF"/>'
         '<path d="M6.5 66Q36.5 94 66.5 66" fill="none" stroke="#FF5A4E" stroke-width="13" stroke-linecap="round"/></svg>')
 TITLE = 'Найдётся всё — и все'   # слоган Торганы (8 декабря)
-# Телефоны по краям: снимок, тема, центр по x, поворот, масштаб.
+# Телефоны по бокам от надписи — целиком в том, что видно на странице на iPhone (11 декабря: владелец хочет их видеть);
+# в карточке поиска обрез уже, там они видны частично. Снимок, тема, центр по x, поворот, масштаб.
 PHONES = [
-    ('', 'dark', 1080, -12, 0.92),
-    ('', 'light', 4160, 12, 0.92),
+    ('', 'dark', 1625, -6, 0.68),
+    ('', 'light', 3615, 6, 0.68),
 ]
 
 
@@ -40,10 +42,10 @@ body{{background:radial-gradient(90% 120% at 50% 40%, #5B92FF 0%, #2F6BFF 45%, #
 .glow{{position:absolute;left:{CX}px;top:{CY}px;width:2400px;height:2400px;transform:translate(-50%,-50%);border-radius:50%;
  background:radial-gradient(circle, rgba(255,255,255,.24) 0%, rgba(255,255,255,0) 60%)}}
 .t{{position:absolute;left:{CX}px;top:{CY}px;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;color:#fff;text-align:center}}
-.t i{{display:grid;place-items:center;width:300px;height:300px;border-radius:70px;background:#fff;box-shadow:0 40px 90px rgba(8,20,70,.32)}}
-.t b{{margin-top:64px;font-size:190px;line-height:1;font-weight:800;letter-spacing:-5px}}
-h1{{margin:52px 0 0;font-size:112px;line-height:1.1;font-weight:700;letter-spacing:-2px;white-space:nowrap;color:rgba(255,255,255,.92)}}
-.phone{{position:absolute;top:{CY + 260}px;width:900px;border-radius:126px;padding:20px;background:#0B0D14;
+.t i{{display:grid;place-items:center;width:280px;height:280px;border-radius:64px;background:#fff;box-shadow:0 40px 90px rgba(8,20,70,.32)}}
+.t b{{margin-top:56px;font-size:172px;line-height:1;font-weight:800;letter-spacing:-5px}}
+h1{{margin:46px 0 0;font-size:100px;line-height:1.1;font-weight:700;letter-spacing:-2px;white-space:nowrap;color:rgba(255,255,255,.92)}}
+.phone{{position:absolute;top:{PY}px;width:900px;border-radius:126px;padding:20px;background:#0B0D14;
  box-shadow:0 80px 180px rgba(8,20,70,.45), inset 0 0 0 4px #2A2F3D}}
 .phone img{{display:block;width:100%;border-radius:106px}}
 </style></head><body><div class="glow"></div>

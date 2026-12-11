@@ -119,8 +119,10 @@ struct LeaveSiteSheet: View {
                     Text(url.host() ?? url.absoluteString).font(.on(13.5, .bold)).foregroundStyle(T.muted).lineLimit(1)
                 }
             }
-            Text("Этот сайт не относится к Торгане, и мы его не проверяли. \(Text("Торгана настоятельно не рекомендует переходить по чужим ссылкам.").bold())")
+            Text("Этот сайт не относится к Торгане, и мы его не проверяли.")
                 .font(.on(14.5)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+            Text("Торгана настоятельно не рекомендует переходить по чужим ссылкам.")
+                .font(.on(14.5, .bold)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 12) {
                 tip("Не вводите данные карты и коды из СМС")
                 tip("Не платите заранее — платите при встрече, когда увидите товар")
@@ -132,7 +134,7 @@ struct LeaveSiteSheet: View {
         }
         .padding(20).padding(.top, 8)
         .background(T.bg.ignoresSafeArea())
-        .presentationDetents([.height(560)])
+        .presentationDetents([.height(590)])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
     }

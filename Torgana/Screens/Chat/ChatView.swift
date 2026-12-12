@@ -153,7 +153,10 @@ struct ChatView: View {
             if case .success(let url) = result { chat.upload(file: url) }
         }
         #if DEBUG
-        .onAppear { if UserDefaults.standard.bool(forKey: "attach") { attachOpen = true } } // снимок экрана с плитками
+        .onAppear {   // снимки экрана: с плитками «+» (-attach) или с окном «Позвать поддержку» (-helpSheet)
+            if UserDefaults.standard.bool(forKey: "attach") { attachOpen = true }
+            if UserDefaults.standard.bool(forKey: "helpSheet") { helpOpen = true }
+        }
         #endif
         .task(id: phase) {
             guard phase == .active else { return }
@@ -179,7 +182,7 @@ struct ChatView: View {
         }
         .fullScreenCover(item: $viewer) { PhotoViewer(start: $0) }
         .sheet(isPresented: $helpOpen) {
-            HelpSheet(name: chat.data?.other?.name ?? "Собеседник", reasons: chat.safety?.helpReasons ?? []) { await chat.callHelp($0) }
+            HelpSheet(name: chat.data?.other?.name ?? "Собеседник") { await chat.callHelp() }
         }
         .sheet(item: $leaving) { LeaveSiteSheet(url: $0.url) }
         .sheet(isPresented: $confirmBlock) {

@@ -82,24 +82,19 @@ struct SiteMenu: View {
     // Модерация — только администраторам: синяя плашка с тем, что ждёт решения.
     private var moderation: some View {
         let a = admin
-        let parts: [String] = [
-            (a?.pending ?? 0) > 0 ? "\(a!.pending!) на проверке" : nil,
-            (a?.reports ?? 0) > 0 ? "\(a!.reports!) \(Fmt.plural(a!.reports!, "жалоба", "жалобы", "жалоб"))" : nil,
-            (a?.support ?? 0) > 0 ? "\(a!.support!) в поддержке" : nil,
-            (a?.appeals ?? 0) > 0 ? "\(a!.appeals!) \(Fmt.plural(a!.appeals!, "апелляция", "апелляции", "апелляций"))" : nil
-        ].compactMap { $0 }
+        let n = a?.inbox ?? 0
         return Button { go("/admin") } label: {
             HStack(spacing: 12) {
                 Image(systemName: "checkmark.shield.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
                     .frame(width: 40, height: 40).background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.2)))
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Модерация").font(.on(16, .bold)).foregroundStyle(.white)
-                    Text(a == nil ? "Загружаем…" : parts.isEmpty ? "Всё разобрано" : parts.joined(separator: " · "))
+                    Text(a == nil ? "Загружаем…" : n == 0 ? "Всё разобрано" : "\(n) \(Fmt.plural(n, "ждёт", "ждут", "ждут")) решения")
                         .font(.on(12.5)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                 }
                 Spacer(minLength: 6)
-                if let t = a?.total, t > 0 {
-                    Text("\(t)").font(.on(13, .heavy)).foregroundStyle(T.accentFill)
+                if n > 0 {
+                    Text("\(n)").font(.on(13, .heavy)).foregroundStyle(T.accentFill)
                         .padding(.horizontal, 8).frame(minWidth: 26, minHeight: 26).background(Capsule().fill(.white))
                 }
             }

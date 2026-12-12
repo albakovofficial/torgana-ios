@@ -81,7 +81,6 @@ items.splice(2, 0, coat);
 
 const json = (res, data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); };
 function safetyConv(id, after) {
-  const reasons = { helpReasons: ['Похоже на обман', 'Не можем договориться', 'Грубит', 'Другое'] };
   const t = now - 2 * H;
   const base = [{ id: 1, mine: true, body: 'Здравствуйте! Ещё продаёте?', createdAt: t, read: true },
     { id: 2, mine: false, body: 'Да, продаю. Оплатите доставку здесь, курьер привезёт завтра: sdek-oplata.ru/89990', links: ['sdek-oplata.ru/89990'], createdAt: t + 3 * 60000,
@@ -97,7 +96,7 @@ function safetyConv(id, after) {
   }[id];
   return { conversation: { id, role: 'buyer' }, deal: null, listing: { id: 2, title: items[1].title, price: items[1].price, priceUnit: '', status: 'active', bargain: true, photo: items[1].photo, city: 'Москва' },
     other: { id: 9, name: 'Сергей', avatar: null }, block: null, offers: [], readUpTo: 4, typing: false,
-    safety: { help: id === 4 ? 'in' : null, closed: id === 5 ? 'Сергей заблокирован модератором. Писать в этот чат больше нельзя.' : null, ...reasons },
+    safety: { help: id === 4 ? 'in' : null, closed: id === 5 ? 'Сергей заблокирован модератором. Писать в этот чат больше нельзя.' : null },
     messages: [...base, ...more].filter((x) => x.id > after) };
 }
 
@@ -246,7 +245,7 @@ http.createServer((req, res) => {
     against: [{ id: 3, title: 'Диван угловой, раскладной', reason: 'Не пришёл на встречу', status: 'open', reply: null, note: '', at: now - 30 * H, canReply: true }],
     mine: [{ id: 2, title: 'Куртка зимняя Columbia', reason: 'Товар не как на фото', status: 'dismissed', reply: null, note: 'Продавец показал фото товара до отправки', at: now - 9 * 24 * H, canReply: false }] });
   if (p === '/api/auth/reset') return json(res, { valid: true });
-  if (p === '/api/admin/stats') return json(res, { pending: 4, reports: 2, support: 1, appeals: 0, biz: 0, rep: 0 });
+  if (p === '/api/admin/stats') return json(res, { pending: 4, reports: 2, support: 1, appeals: 0, biz: 0, rep: 0, chats: 0, inbox: 7 });
   if (p === '/api/blocks') return json(res, { items: [{ id: 9, name: 'Спам-аккаунт', avatar: null, at: now - 3 * 24 * H }] });
   if (p === '/api/notices') return json(res, { items: notices, unread: 2 });
   if (p.startsWith('/api/')) return json(res, { ok: true });

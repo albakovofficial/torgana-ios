@@ -226,27 +226,6 @@ struct ChatClosedBar: View {
     }
 }
 
-/// Причины чипами: выбрана одна.
-private struct ReasonChips: View {
-    let reasons: [String]
-    @Binding var picked: String
-
-    var body: some View {
-        FlowLayout(spacing: 8) {
-            ForEach(reasons, id: \.self) { r in
-                let on = r == picked
-                Button { picked = r; Haptic.soft() } label: {
-                    Text(r).font(.on(14, .semibold)).foregroundStyle(on ? .white : T.text)
-                        .padding(.horizontal, 13).frame(height: 36)
-                        .background(Capsule().fill(on ? AnyShapeStyle(T.grad) : AnyShapeStyle(T.surface)))
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-    }
-}
-
 /// Кнопка внизу окна: пока ждём ответа — колёсико.
 private struct SheetAction: View {
     let title: String
@@ -264,19 +243,10 @@ private struct SheetAction: View {
     }
 }
 
-/// «Позвать поддержку»: что будет дальше, причина, кнопка.
+/// «Позвать поддержку»: что будет дальше и одна кнопка — без выбора причины (решение владельца 12 декабря).
 struct HelpSheet: View {
     let name: String
-    let reasons: [String]
-    let onCall: (String) async -> Bool
-    @State private var reason: String
-
-    init(name: String, reasons: [String], onCall: @escaping (String) async -> Bool) {
-        self.name = name
-        self.reasons = reasons
-        self.onCall = onCall
-        _reason = State(initialValue: reasons.first ?? "")
-    }
+    let onCall: () async -> Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -292,15 +262,14 @@ struct HelpSheet: View {
                 step("bubble.left", "Подключится к чату — его сообщения увидите вы оба")
                 step("checkmark.shield", "Если это обман — заблокирует аккаунт и предупредит других")
             }
-            ReasonChips(reasons: reasons, picked: $reason)
             Text("\(name) увидит, что вы позвали поддержку. Платить и переходить по ссылкам пока не нужно.")
                 .font(.on(12.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            SheetAction(title: "Позвать поддержку", kind: .accent) { await onCall(reason) }
+            SheetAction(title: "Позвать поддержку", kind: .accent) { await onCall() }
         }
         .padding(20).padding(.top, 8)
         .background(T.bg.ignoresSafeArea())
-        .presentationDetents([.height(590)])
+        .presentationDetents([.height(480)])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
     }

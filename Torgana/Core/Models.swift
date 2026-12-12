@@ -152,14 +152,9 @@ struct Me: Codable, Hashable {
 }
 
 /// Счётчики модерации для администратора (GET /api/admin/stats).
+/// Счётчики модерации: inbox — одно число «ждут решения», как на пульте сайта (1.78.0).
 struct AdminStats: Codable {
-    let pending: Int?
-    let reports: Int?
-    let support: Int?
-    let appeals: Int?
-    let biz: Int?
-    let rep: Int?
-    var total: Int { [pending, reports, support, appeals, biz, rep].compactMap { $0 }.reduce(0, +) }
+    let inbox: Int?
 }
 
 struct BlockedUser: Codable, Identifiable, Hashable {
@@ -413,7 +408,6 @@ struct MessageRisk: Codable, Hashable { let k: String; let text: String }
 struct ChatSafety: Codable, Equatable {
     let help: String?
     let closed: String?
-    let helpReasons: [String]?
 }
 /// Правка сообщения, пришедшая при опросе (GET …?edits=).
 struct MessageEdit: Codable, Hashable { let id: Int; let body: String; let editedAt: Double? }

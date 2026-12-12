@@ -178,6 +178,7 @@ jobs:
                 route="$rr"; extra=""
                 case "$rr" in
                   *"#attach") route="${rr%#attach}"; extra="-attach YES" ;;
+                  *"#help") route="${rr%#help}"; extra="-helpSheet YES" ;;    # переписка с окном «Позвать поддержку»
                   *"#bottom") route="${rr%#bottom}"; extra="-bottom YES" ;;   # объявление — у блока продавца, профиль и «Для бизнеса» — внизу
                   *"#slow") route="${rr%#slow}"; extra="-slow YES" ;;        # скелетоны: данные экрана задерживаются
                   *"#kb") route="${rr%#kb}"; extra="-kb YES" ;;              # с клавиатурой: курсор в поле экрана

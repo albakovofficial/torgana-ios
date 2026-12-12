@@ -361,10 +361,10 @@ final class ChatModel: ObservableObject {
     var lastRiskId: Int? { messages.last { $0.risk != nil }?.id }
 
     /// Позвать поддержку в чат. true — позвали.
-    func callHelp(_ reason: String) async -> Bool {
+    func callHelp() async -> Bool {
         guard let id = convId else { return false }
         do {
-            _ = try await API.shared.post("/api/conversations/\(id)/help", ["reason": reason], as: JSONValue.self)
+            _ = try await API.shared.post("/api/conversations/\(id)/help")
             await poll()
             Haptic.success()
             AppState.shared.show("Поддержка позвана — скоро подключится к чату")

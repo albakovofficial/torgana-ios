@@ -10,7 +10,6 @@ struct ProfileView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @StateObject private var store = MyListingsStore()
     @State private var pub: PublicUser?
-    @State private var tab = "ads"
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -25,11 +24,11 @@ struct ProfileView: View {
                             SkeletonProfile().padding(.top, 12)
                         }
                         // 1.66.0: только «Объявления» и «Репутация»; всё из бывшего «Ещё» — в меню ≡ (SiteMenu, вариант A «Плитки»).
-                        Seg(items: [("ads", "Объявления"), ("rep", "Репутация")], value: $tab,
+                        Seg(items: [("ads", "Объявления"), ("rep", "Репутация")], value: $nav.profileTab,
                             level: ("rep", pub?.rep?.level ?? me.rep?.level ?? 0))
                             .padding(.top, 18)
                             .id("tabs")
-                        switch tab {
+                        switch nav.profileTab {
                         case "rep": MyReputationPanel().padding(.top, 14)
                         default: MyListingsSection(store: store).padding(.top, 14)
                         }
@@ -61,11 +60,11 @@ struct ProfileView: View {
         .onChange(of: app.me?.id) { _, _ in openList() }
     }
 
-    /// Открыли профиль из push — сразу на нужной вкладке своих объявлений. Пока профиль не загрузился, вкладку не трогаем:
-    /// после входа экраны собираются заново (.id(app.session)), и выбранная до этого «Репутация» терялась.
+    /// Открыли профиль из push или по ссылке — сразу на нужной вкладке. Вкладка хранится в Nav: после загрузки профиля
+    /// экраны собираются заново (.id(app.session)), и выбранная в самом экране «Репутация» терялась.
     private func openList() {
         guard let t = nav.profileList, app.me != nil else { return }
-        if t == "rep" { tab = "rep" } else if let s = MyStatus(rawValue: t) { tab = "ads"; store.tab = s }
+        if t == "rep" { nav.profileTab = "rep" } else if let s = MyStatus(rawValue: t) { nav.profileTab = "ads"; store.tab = s }
         nav.profileList = nil
     }
 

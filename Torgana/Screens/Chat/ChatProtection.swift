@@ -269,7 +269,7 @@ struct HelpSheet: View {
         }
         .padding(20).padding(.top, 8)
         .background(T.bg.ignoresSafeArea())
-        .presentationDetents([.height(480)])
+        .presentationDetents([.height(410)])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
     }

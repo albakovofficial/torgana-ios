@@ -58,11 +58,13 @@ struct ProfileView: View {
         .task(id: app.me?.id) { await reload() }
         .onAppear(perform: openList)
         .onChange(of: nav.profileList) { _, _ in openList() }
+        .onChange(of: app.me?.id) { _, _ in openList() }
     }
 
-    /// Открыли профиль из push — сразу на нужной вкладке своих объявлений.
+    /// Открыли профиль из push — сразу на нужной вкладке своих объявлений. Пока профиль не загрузился, вкладку не трогаем:
+    /// после входа экраны собираются заново (.id(app.session)), и выбранная до этого «Репутация» терялась.
     private func openList() {
-        guard let t = nav.profileList else { return }
+        guard let t = nav.profileList, app.me != nil else { return }
         if t == "rep" { tab = "rep" } else if let s = MyStatus(rawValue: t) { tab = "ads"; store.tab = s }
         nav.profileList = nil
     }

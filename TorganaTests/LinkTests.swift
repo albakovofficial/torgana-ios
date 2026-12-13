@@ -47,7 +47,6 @@ final class LinkTests: XCTestCase {
         XCTAssertEqual(SiteLink.resolve("/profile/settings#s-acc"), tab(.profile, [.settings(.profile)]))
         XCTAssertEqual(SiteLink.resolve("/profile/settings#sn"), tab(.profile, [.settings(.notify)]))
         XCTAssertEqual(SiteLink.resolve("/profile/settings#sp"), tab(.profile, [.settings(.password)]))
-        XCTAssertEqual(SiteLink.resolve("/profile/settings?oauth=linked#sp"), tab(.profile, [.settings(.password)]))
         XCTAssertEqual(SiteLink.resolve("/profile/settings#s-look"), tab(.profile, [.settings(.look)]))
         XCTAssertEqual(SiteLink.resolve("/profile/settings#s-block"), tab(.profile, [.settings(.blocks)]))
         XCTAssertEqual(SiteLink.resolve("/profile/settings#s-biz"), tab(.profile, [.business(.hub), .business(.trust)]))

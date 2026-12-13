@@ -463,6 +463,7 @@ enum CatIcon {
         case "personal": return "tshirt"
         case "home": return "sofa"
         case "hobby": return "bicycle"
+        case "collectibles": return "medal"
         case "animals": return "pawprint"
         case "business": return "building.2"
         default: return "square.grid.2x2"

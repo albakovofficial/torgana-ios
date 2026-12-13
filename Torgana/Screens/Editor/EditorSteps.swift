@@ -32,7 +32,6 @@ struct EditorPhotosStep: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridW = $0 }
             Text(m.photos.isEmpty ? "до \(m.photoLimit) фото · первое — обложка" : "\(m.photos.count) из \(m.photoLimit) · обложку можно сменить долгим нажатием")
                 .font(.on(13)).foregroundStyle(T.muted).multilineTextAlignment(.center)
-            if m.aiBusy { Label("Заполняем по фото…", systemImage: "sparkles").font(.on(14, .semibold)).foregroundStyle(T.accent) }
         }
     }
 

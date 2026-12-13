@@ -26,16 +26,6 @@ extension EditorModel {
         }
     }
 
-    /// Название, которое ИИ придумал по фото, — в поле названия, если оно пустое (по границе слова, в его длину).
-    func fillTitleField(_ text: String) {
-        guard let f = titleField, (attrs[f.key] ?? "").isEmpty else { return }
-        let max = Int(f.max ?? 30)
-        let t = text.trimmingCharacters(in: .whitespaces)
-        guard t.count > max else { attrs[f.key] = t; return }
-        let cut = String(t.prefix(max))
-        attrs[f.key] = cut.range(of: " ", options: .backwards).map { String(cut[..<$0.lowerBound]) } ?? cut
-    }
-
     /// Подсказки под текстовым полем: модели выбранной марки или общие («*» — должности). Модель машины — списком (fixed).
     func hints(_ f: FieldDef) -> [String] {
         guard f.type == "text", f.fixed != true, let s = f.suggest else { return [] }

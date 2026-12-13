@@ -1,7 +1,7 @@
 import SwiftUI
 import PhotosUI
 
-// Данные формы объявления и всё, что с ними делается: загрузка для правки, фото, заполнение по фото (ИИ),
+// Данные формы объявления и всё, что с ними делается: загрузка для правки, фото,
 // проверка шагов, название из характеристик, отправка. Экран (EditorView и шаги) только показывает и вызывает.
 // Своего названия нет ни в одном разделе (сайт 1.71.0): его собирает сервер из характеристик, форма показывает вживую.
 @MainActor
@@ -26,7 +26,6 @@ final class EditorModel: ObservableObject {
     @Published private(set) var loaded = false
     /// Объявление для изменения не загрузилось — экран с «Повторить» вместо пустой формы.
     @Published private(set) var loadError: String?
-    @Published private(set) var aiBusy = false
     @Published var done: Int?
     @Published private(set) var step = 0
     @Published var stepError: String?
@@ -41,7 +40,6 @@ final class EditorModel: ObservableObject {
     @Published private(set) var autoBusy = false
     var titleTask: Task<Void, Never>?
     private var titleSeq = 0
-    private var aiTried = false
 
     static let stepCount = 3
 
@@ -81,9 +79,8 @@ final class EditorModel: ObservableObject {
         withAnimation(.easeOut(duration: 0.2)) { step = max(0, min(Self.stepCount - 1, to)) }
     }
 
-    /// Черновик вернули в форму: тот же шаг, ИИ по фото уже не звать.
+    /// Черновик вернули в форму: тот же шаг.
     func jumpTo(step s: Int) {
-        aiTried = true
         step = max(0, min(Self.stepCount - 1, s))
         if step == Self.stepCount - 1 { Task { await loadAutoName() } }
     }
@@ -199,7 +196,6 @@ final class EditorModel: ObservableObject {
         do {
             let r = try await Uploader.uploadPhoto(img)
             if let i = photos.firstIndex(where: { $0.id == p.id }) { photos[i].file = r.file; photos[i].url = API.shared.media(r.url) }
-            if !aiTried, photos.first?.id == p.id { aiTried = true; Task { await suggest(r.file) } }
         } catch {
             if let i = photos.firstIndex(where: { $0.id == p.id }) { photos[i].failed = true }
             if !error.isOffline { app.fail(error, "Фото не загрузилось") }
@@ -221,32 +217,6 @@ final class EditorModel: ObservableObject {
     }
 
     func remove(_ p: EditorPhoto) { photos.removeAll { $0.id == p.id } }
-
-    private struct Suggestion: Decodable {
-        let title: String?
-        let category: String?
-        let subcategory: String?
-        let description: String?
-        let attrs: [String: JSONValue]?
-        let priceHint: Int?
-    }
-
-    /// ИИ по первому фото: заполняем только пустые поля.
-    private func suggest(_ file: String) async {
-        guard app.config != nil else { return }
-        aiBusy = true
-        defer { aiBusy = false }
-        guard let s: Suggestion = try? await API.shared.post("/api/ai/suggest", ["file": file]) else { return }
-        if category.isEmpty, let c = s.category { category = c }
-        if sub.isEmpty, let sc = s.subcategory { sub = sc }
-        if text.isEmpty, let d = s.description { text = d }
-        for (k, v) in s.attrs ?? [:] where (attrs[k] ?? "").isEmpty {
-            if let x = Self.attrText(v) { attrs[k] = x }
-        }
-        if let t = s.title { fillTitleField(t) }
-        if price.isEmpty, let h = s.priceHint { price = String(h) }
-        app.show("Заполнили по фото — проверьте")
-    }
 
     /// Значение характеристики с сервера — как в поле: «2017», «1,6» → «1.6», да/нет — «1»/пусто.
     private static func attrText(_ v: JSONValue) -> String? {
@@ -283,7 +253,6 @@ final class EditorModel: ObservableObject {
             exchange = l.exchange ?? false
             for (k, v) in l.attrs ?? [:] { if let x = Self.attrText(v) { attrs[k] = x } }
             photos = (l.photos ?? []).map { EditorPhoto(image: nil, url: API.shared.media($0), file: ($0 as NSString).lastPathComponent) }
-            aiTried = true
         } else if let d = EditorDrafts.load(), draft.photos.isEmpty && category.isEmpty {
             restore(d)   // приложение выгружали посреди подачи — продолжить с того же места
         }
@@ -363,7 +332,7 @@ final class EditorModel: ObservableObject {
         waitingNet = false
         photos = []; category = ""; sub = ""; attrs = [:]; variants = VariantDraft(); text = ""; price = ""; priceUnit = ""; condition = ""
         autoName = ""; autoCut = []; autoError = nil
-        delivery = false; bargain = true; exchange = false; done = nil; aiTried = false; stepError = nil; step = 0
+        delivery = false; bargain = true; exchange = false; done = nil; stepError = nil; step = 0
     }
 
     #if DEBUG

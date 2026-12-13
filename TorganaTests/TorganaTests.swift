@@ -89,11 +89,4 @@ final class AddressTests: XCTestCase {
         XCTAssertFalse(Router.shared.isInternal(URL(string: "https://\(host).evil.com/")!), "чужой домен с нашим именем в начале")
         XCTAssertFalse(Router.shared.isInternal(URL(string: "https://evil\(host)/")!))
     }
-
-    func testLoginPagesOfServices() {
-        XCTAssertTrue(WebController.isAuthHost(URL(string: "https://oauth.yandex.ru/authorize")!))
-        XCTAssertTrue(WebController.isAuthHost(URL(string: "https://id.vk.com/auth")!))
-        XCTAssertFalse(WebController.isAuthHost(URL(string: "https://vk.com.evil.ru/")!))
-        XCTAssertFalse(WebController.isAuthHost(URL(string: "https://example.com/")!))
-    }
 }

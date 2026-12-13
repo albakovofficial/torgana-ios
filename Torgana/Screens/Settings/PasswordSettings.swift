@@ -1,32 +1,20 @@
 import SwiftUI
 import AuthenticationServices
 
-// «Пароль и вход» (#sp сайта): Apple ID — системным окном Apple, Яндекс ID и VK ID — окном входа сервиса
-// (единственное место настроек, где нужна страница: сервис входа живёт у Яндекса и VK), смена пароля.
-// Отвязать можно всегда: пароль у профиля есть всегда.
+// «Пароль и вход» (#sp сайта): Apple ID — системным окном Apple, смена пароля. Отвязать можно всегда: пароль у профиля
+// есть всегда. 1.2: вход через Яндекс ID и VK ID убран (решение владельца 13 декабря).
 struct PasswordSettings: View {
     @EnvironmentObject private var app: AppState
     @State private var current = ""
     @State private var fresh = ""
     @State private var saving = false
     @State private var busy: String?
-    @State private var oauthURL: OAuthLink?
-    @State private var oauthResult = ""
     @FocusState private var focus: Field?
 
     private enum Field { case current, fresh }
 
-    /// Сервисы входа: включённые на сайте и уже привязанные (отвязать можно, даже если вход выключили) — как myOauth сайта.
-    static func services(_ app: AppState) -> [(key: String, name: String)] {
-        [("yandex", "Яндекс ID"), ("vk", "VK ID")].filter { app.config?.oauth?[$0.0] == true || app.me?.oauth?.contains($0.0) == true }
-            .map { (key: $0.0, name: $0.1) }
-    }
-
-    /// Подпись раздела: чем можно войти — «Пароль, Apple, Яндекс ID».
-    @MainActor static func summary(_ me: Me) -> String {
-        let names = ["apple": "Apple", "yandex": "Яндекс ID", "vk": "VK ID"]
-        return (["Пароль"] + ["apple", "yandex", "vk"].filter { me.oauth?.contains($0) == true }.compactMap { names[$0] }).joined(separator: ", ")
-    }
+    /// Подпись раздела: чем можно войти — «Пароль, Apple».
+    @MainActor static func summary(_ me: Me) -> String { me.oauth?.contains("apple") == true ? "Пароль, Apple" : "Пароль" }
 
     private func linked(_ key: String) -> Bool { app.me?.oauth?.contains(key) == true }
 
@@ -38,35 +26,18 @@ struct PasswordSettings: View {
                         .frame(width: 32, height: 32).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.dyn(0x000000, 0xFFFFFF)))
                 }
             }
-            let list = Self.services(app)
-            if !list.isEmpty {
-                SettingsGroup(title: "Быстрый вход") {
-                    ForEach(Array(list.enumerated()), id: \.element.key) { i, s in
-                        row(key: s.key, name: s.name, last: i == list.count - 1) { mark(s.key) }
-                    }
-                }
-            }
             passwordForm
-        }
-        .sheet(item: $oauthURL, onDismiss: oauthDone) { link in
-            NavigationStack {
-                WebScreen(path: link.url.absoluteString, title: "Привязка") { path in
-                    guard path.hasPrefix("/profile/settings") || path.hasPrefix("/login") else { return false }
-                    oauthResult = path
-                    return true
-                }
-            }
         }
     }
 
-    // Строка сервиса: значок, название, «Привязан · телефон подтверждён» и кнопка справа.
+    // Строка Apple ID: значок, название, «Привязан» и кнопка справа.
     private func row<Icon: View>(key: String, name: String, last: Bool, @ViewBuilder icon: () -> Icon) -> some View {
         let on = linked(key)
         return HStack(spacing: 12) {
             icon()
             VStack(alignment: .leading, spacing: 1) {
                 Text(name).font(.on(15.5, .medium)).foregroundStyle(T.text)
-                Text(on ? (app.me?.phoneVia == key ? "Привязан · телефон подтверждён" : "Привязан") : "Не привязан")
+                Text(on ? "Привязан" : "Не привязан")
                     .font(.on(12.5)).foregroundStyle(on ? T.good : T.muted)
             }
             Spacer(minLength: 8)
@@ -85,17 +56,6 @@ struct PasswordSettings: View {
         }
         .padding(.horizontal, 14).frame(minHeight: 62)
         .overlay(alignment: .bottom) { if !last { T.line.opacity(0.6).frame(height: 1).padding(.leading, 58) } }
-    }
-
-    // Знак сервиса — как на экране входа.
-    @ViewBuilder private func mark(_ key: String) -> some View {
-        if key == "vk" {
-            Text("VK").font(.system(size: 12, weight: .black)).foregroundStyle(.white)
-                .frame(width: 32, height: 32).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color(hex: 0x0077FF)))
-        } else {
-            Text("Я").font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
-                .frame(width: 32, height: 32).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color(hex: 0xFC3F1D)))
-        }
     }
 
     // Смена пароля: текущий и новый; «Связка ключей» предложит сохранить новый.
@@ -140,26 +100,15 @@ struct PasswordSettings: View {
     private func link(_ key: String) async {
         busy = key
         defer { busy = nil }
-        if key == "apple" {
-            do {
-                let body = try await AppleSignIn.shared.link()
-                _ = try await API.shared.post("/api/auth/apple", body, as: JSONValue.self)
-                await app.refreshMe()
-                Haptic.success()
-                app.show("Готово — Apple ID привязан")
-            } catch {
-                if (error as? ASAuthorizationError)?.code != .canceled { app.fail(error, "Apple не подтвердил вход — попробуйте ещё раз") }
-            }
-            return
-        }
-        struct Start: Encodable { let link = true; let next = "/profile/settings#sp"; let src = "ios" }
         do {
-            let r: JSONValue = try await API.shared.post("/api/auth/oauth/\(key)/start", Start())
-            guard let s = r["url"]?.string, let u = URL(string: s) else { return }
-            await CookieSync.shared.share("tg_oauth")
-            oauthResult = ""
-            oauthURL = OAuthLink(url: u)
-        } catch { app.fail(error) }
+            let body = try await AppleSignIn.shared.link()
+            _ = try await API.shared.post("/api/auth/apple", body, as: JSONValue.self)
+            await app.refreshMe()
+            Haptic.success()
+            app.show("Готово — Apple ID привязан")
+        } catch {
+            if (error as? ASAuthorizationError)?.code != .canceled { app.fail(error, "Apple не подтвердил вход — попробуйте ещё раз") }
+        }
     }
 
     private func unlink(_ key: String) async {
@@ -170,17 +119,5 @@ struct PasswordSettings: View {
             await app.refreshMe()
             app.show("Отвязано")
         } catch { app.fail(error) }
-    }
-
-    /// Окно сервиса закрылось: сайт вернул ?oauth=linked, ?oauth=taken или /login?oauth_error=…
-    private func oauthDone() {
-        let r = oauthResult
-        oauthResult = ""
-        Task { await app.refreshMe() }
-        guard !r.isEmpty else { return }
-        let q = URLComponents(string: r)?.queryItems ?? []
-        if let e = q.first(where: { $0.name == "oauth_error" })?.value { app.show(e, bad: true) }
-        else if q.first(where: { $0.name == "oauth" })?.value == "linked" { Haptic.success(); app.show("Готово — сервис привязан") }
-        else { app.show("Этот аккаунт сервиса уже привязан к другому пользователю", bad: true) }
     }
 }

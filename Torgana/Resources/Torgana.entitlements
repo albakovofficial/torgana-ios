@@ -12,7 +12,7 @@
 		<!-- Пароли от torgana.ru из «Связки ключей» подставляются в форму входа. -->
 		<string>webcredentials:torgana.ru</string>
 	</array>
-	<!-- «Войти с Apple» — обязателен, раз в приложении есть вход через Яндекс ID и VK ID (правило 4.8). -->
+	<!-- «Войти с Apple» — вход в одно касание рядом с почтой и паролем. -->
 	<key>com.apple.developer.applesignin</key>
 	<array>
 		<string>Default</string>

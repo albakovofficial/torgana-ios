@@ -4,6 +4,7 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
+    @Environment(\.scenePhase) private var phase
     @StateObject private var feed = Feed()
     @State private var category: String?
     @State private var cityPicker = false
@@ -38,6 +39,10 @@ struct HomeView: View {
         }
         .refreshable { await feed.reload(query) }
         .task(id: query) { await feed.reload(query) }
+        // Как на сайте: вернулись на главную (с другой вкладки, из объявления, из фона) — свежие объявления сверху.
+        // Раньше лента обновлялась только при смене города/раздела или потягиванием, и одобренное в модерации не появлялось.
+        .onAppear { feed.freshen() }
+        .onChange(of: phase) { _, p in if p == .active { feed.freshen() } }
         .sitePage()
         .sheet(isPresented: $cityPicker) { OptionPicker(title: "Город", options: app.config?.cities ?? [], value: $app.city, any: "Вся Россия") }
     }
@@ -102,6 +107,7 @@ final class Feed: ObservableObject {
     private var done = false
     private var gen = 0
     private var retried = false
+    private var loadedAt = Date.distantPast
 
     func reload(_ q: SearchQuery) async {
         query = q
@@ -115,6 +121,29 @@ final class Feed: ObservableObject {
     }
 
     func retry() { Task { await reload(query) } }
+
+    /// Тихо подтянуть первую страницу, если лента старше 15 секунд: новое — сверху, изменённое — на месте,
+    /// пролистанное дальше остаётся. Без приглушения и скелетона.
+    func freshen() {
+        guard !items.isEmpty, !loading, Date().timeIntervalSince(loadedAt) > 15 else { return }
+        let g = gen
+        var params = query.params
+        params["limit"] = "24"
+        params["offset"] = "0"
+        Task {
+            guard let page: ListingsPage = try? await API.shared.get("/api/listings", query: params), g == gen else { return }
+            loadedAt = Date()
+            total = page.total
+            if items.count <= 24 {
+                items = page.items
+                done = page.items.count < 24
+            } else {
+                let fresh = Dictionary(page.items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                let old = Set(items.map(\.id))
+                items = page.items.filter { !old.contains($0.id) } + items.map { fresh[$0.id] ?? $0 }
+            }
+        }
+    }
 
     func more() {
         guard !loading, !done, error == nil else { return }
@@ -134,6 +163,7 @@ final class Feed: ObservableObject {
             items = reset ? page.items : items + page.items.filter { n in !items.contains { $0.id == n.id } }
             total = page.total
             done = page.items.count < 24
+            if reset { loadedAt = Date() }
         } catch is CancellationError {
             return
         } catch {

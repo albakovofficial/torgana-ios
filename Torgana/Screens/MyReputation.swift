@@ -66,9 +66,9 @@ struct MyReputationPanel: View {
                 }
                 .padding(14)
                 ForEach(next.tasks, id: \.key) { t in
-                    // Телефон и фото — в настройках профиля: невыполненное задание ведёт туда.
+                    // Фото — в настройках профиля: невыполненное задание ведёт туда.
                     Group {
-                        if !t.done && (t.key == "phone" || t.key == "photo") {
+                        if !t.done && t.key == "photo" {
                             Button { nav.push(.settings(.profile)) } label: { taskRow(t, link: true) }.buttonStyle(.plain)
                         } else {
                             taskRow(t, link: false)

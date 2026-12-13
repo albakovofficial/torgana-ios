@@ -8,7 +8,7 @@ struct SearchQuery: Hashable {
     var city = ""
     var min = ""
     var max = ""
-    var sort = ""            // "" — новые, cheap, expensive
+    var sort = ""            // "" — рекомендуемые, new — сначала новые, cheap, expensive (SortSheet.swift)
     var delivery = false
     var bargain = false
     var exchange = false
@@ -72,6 +72,7 @@ struct SearchView: View {
     @State private var text = ""
     @State private var filters = false
     @State private var cityPicker = false
+    @State private var sortOpen = false
     @FocusState private var focused: Bool
 
     init(query: SearchQuery) {
@@ -106,18 +107,17 @@ struct SearchView: View {
                             }
                         }
                     }
-                    Menu {
-                        Picker("Сортировка", selection: $query.sort) {
-                            Text("Сначала новые").tag("")
-                            Text("Сначала дешевле").tag("cheap")
-                            Text("Сначала дороже").tag("expensive")
+                    Button { sortOpen = true } label: {
+                        HStack(spacing: 4) {
+                            Text(SortOption.of(query.sort).title)
+                            Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold))
                         }
-                    } label: {
-                        Text(query.sort == "cheap" ? "Сначала дешевле" : query.sort == "expensive" ? "Сначала дороже" : "Сначала новые")
-                            .font(.on(14, .semibold)).foregroundStyle(T.text)
-                            .frame(maxWidth: .infinity).frame(height: 40)
-                            .background(Capsule().fill(T.surface))
+                        .font(.on(14, .semibold)).foregroundStyle(T.text)
+                        .frame(maxWidth: .infinity).frame(height: 40)
+                        .background(Capsule().fill(T.surface))
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Сортировка: \(SortOption.of(query.sort).title)")
                 }
                 .padding(.top, 12)
                 FeedView(feed: feed, emptyIcon: "magnifyingglass", emptyTitle: "Ничего не нашлось", emptyText: "Попробуйте другие слова, уберите фильтры или выберите всю Россию.")
@@ -133,6 +133,7 @@ struct SearchView: View {
         .onAppear { if query.focus { focused = true; query.focus = false } }
         .sheet(isPresented: $filters) { FiltersSheet(query: $query) }
         .sheet(isPresented: $cityPicker) { OptionPicker(title: "Город", options: app.config?.cities ?? [], value: $query.city, any: "Вся Россия") }
+        .sheet(isPresented: $sortOpen) { SortSheet(sort: $query.sort) }
     }
 
     /// Как на сайте: «запрос» в кавычках-ёлочках, иначе раздел.

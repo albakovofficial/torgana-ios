@@ -2,7 +2,7 @@ import SwiftUI
 
 // Торгана для iPhone — родное приложение на SwiftUI. Данные — с сервера torgana.ru (те же /api/…, что у сайта).
 // Все разделы — родные экраны (адреса сайта → экраны: App/Links.swift). Страница сайта внутри приложения
-// (Web/WebController.swift) — только вход через Яндекс ID / VK ID и модерация.
+// (Web/WebController.swift) — модерация и разделы сайта, у которых нет родного экрана.
 @main
 struct TorganaApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate

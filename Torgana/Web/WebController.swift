@@ -15,9 +15,6 @@ final class WebController: NSObject {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
     }
 
-    // Вход через Яндекс ID и VK ID идёт внутри приложения — иначе вход сохранится в Safari, а не здесь.
-    nonisolated static let authHosts = ["oauth.yandex.ru", "passport.yandex.ru", "id.vk.com", "oauth.vk.com", "login.vk.com", "vk.com", "id.vk.ru", "oauth.vk.ru", "vk.ru"]
-
     private lazy var handler = WeakScriptHandler(self)
 
     func makeWebView(embedded: Bool) -> WKWebView {
@@ -101,19 +98,14 @@ final class WebController: NSObject {
         return Router.shared.isInternal(url)
     }
 
-    nonisolated static func isAuthHost(_ url: URL) -> Bool {
-        guard let host = url.host?.lowercased() else { return false }
-        return authHosts.contains { host == $0 || host.hasSuffix("." + $0) }
-    }
-
-    /// Куда можно уйти со страницы: свои страницы и вход Яндекс/VK — внутри, остальное — системой или в Safari.
+    /// Куда можно уйти со страницы: свои страницы — внутри, остальное — системой или в Safari.
     static func policy(for action: WKNavigationAction) -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .cancel }
         let scheme = url.scheme?.lowercased() ?? ""
         if !["http", "https", "about", "blob", "data"].contains(scheme) { openOutside(url); return .cancel }
         let mainFrame = action.targetFrame?.isMainFrame ?? true
         if !mainFrame || scheme == "about" || scheme == "blob" || scheme == "data" { return .allow }
-        if Router.shared.isInternal(url) || isAuthHost(url) { return .allow }
+        if Router.shared.isInternal(url) { return .allow }
         openOutside(url)
         return .cancel
     }
@@ -123,7 +115,7 @@ final class WebController: NSObject {
 extension WebController: WKScriptMessageHandler {
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
-        // Только сама страница сайта: ни рамка внутри неё (там бывает чужой код — карта), ни страница входа Яндекса или VK.
+        // Только сама страница сайта, не рамка внутри неё (там бывает чужой код — карта).
         guard WebController.fromOwnPage(message) else { return }
         current = message.webView
         Bridge.handle(type: type, body: body)
@@ -148,10 +140,7 @@ final class WebPage: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
     @Published var cover = WebCover()
     @Published var loading = true
     @Published var failed = false
-    /// Адрес открытой страницы (сайт меняет его без перезагрузки — следим через KVO).
-    @Published var path = ""
     private var lastURL: URL?
-    private var urlWatch: NSKeyValueObservation?
 
     init(path: String, embedded: Bool = true) {
         web = WebController.shared.makeWebView(embedded: embedded)
@@ -162,13 +151,6 @@ final class WebPage: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
             let content = web.configuration.userContentController
             content.add(WeakScriptHandler(self), name: "cover")
             content.addUserScript(WKUserScript(source: Self.coverScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        }
-        // WebKit сообщает о смене адреса на главном потоке; путь обновляем следующим шагом, не посреди отрисовки.
-        urlWatch = web.observe(\.url, options: [.new]) { [weak self] w, _ in
-            MainActor.assumeIsolated {
-                let p = w.url.map { $0.path + ($0.query.map { "?" + $0 } ?? "") } ?? ""
-                Task { @MainActor in if self?.path != p { self?.path = p } }
-            }
         }
         load(path: path)
     }
@@ -242,7 +224,7 @@ final class WebPage: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = navigationAction.request.url {
-            if Router.shared.isInternal(url) || WebController.isAuthHost(url) { webView.load(navigationAction.request) } else { WebController.openOutside(url) }
+            if Router.shared.isInternal(url) { webView.load(navigationAction.request) } else { WebController.openOutside(url) }
         }
         return nil
     }
@@ -303,41 +285,25 @@ struct WebPageView: View {
 struct WebScreen: View {
     let path: String
     var title: String = ""
-    var closeOnLogin = false
-    /// Окно входа сервиса (привязка Яндекса или VK): закрыть, когда сайт вернул на свою страницу — finish(путь) == true.
-    var finish: ((String) -> Bool)? = nil
     @StateObject private var page: WebPage
     @Environment(\.dismiss) private var dismiss
-    @EnvironmentObject private var app: AppState
 
-    init(path: String, title: String = "", closeOnLogin: Bool = false, finish: ((String) -> Bool)? = nil) {
+    init(path: String, title: String = "") {
         self.path = path
         self.title = title
-        self.closeOnLogin = closeOnLogin
-        self.finish = finish
         _page = StateObject(wrappedValue: WebPage(path: path))
     }
 
     var body: some View {
-        if closeOnLogin || finish != nil {
-            // Вход через Яндекс/VK — в окне поверх экрана входа или настроек.
+        // Раздел сайта внутри приложения: шапка и нижнее меню — родные, как на остальных экранах.
+        VStack(alignment: .leading, spacing: 0) {
+            let c = page.cover
+            PageCover(title: c.title.isEmpty ? title : c.title, sub: c.sub, icon: c.symbol, tone: c.toneValue,
+                      back: { if page.web.canGoBack { page.web.goBack() } else { dismiss() } })
+            .padding(.horizontal, 20).padding(.bottom, 8)
             WebPageView(page: page)
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } } }
-                .onChange(of: app.me?.id) { _, id in if closeOnLogin && id != nil { dismiss() } }
-                .onChange(of: page.path) { _, p in if finish?(p) == true { dismiss() } }
-        } else {
-            // Раздел сайта внутри приложения: шапка и нижнее меню — родные, как на остальных экранах.
-            VStack(alignment: .leading, spacing: 0) {
-                let c = page.cover
-                PageCover(title: c.title.isEmpty ? title : c.title, sub: c.sub, icon: c.symbol, tone: c.toneValue,
-                          back: { if page.web.canGoBack { page.web.goBack() } else { dismiss() } })
-                .padding(.horizontal, 20).padding(.bottom, 8)
-                WebPageView(page: page)
-            }
-            .sitePage()
         }
+        .sitePage()
     }
 }
 

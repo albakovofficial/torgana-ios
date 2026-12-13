@@ -115,27 +115,19 @@ struct ProfileEditForm: View {
         .eraseAlert($askErase)
     }
 
-    /// Под телефоном: подтверждён через сервис — зелёная плашка; можно подтвердить — ссылка в «Пароль и вход».
+    /// Под телефоном: подтверждён раньше через Яндекс ID или VK ID — зелёная плашка (сам этот вход убран в 1.2).
     @ViewBuilder private var phoneNote: some View {
         if let via = app.me?.phoneVia, !via.isEmpty {
             note("checkmark.shield.fill", T.good, T.goodSoft, "Подтверждён через \(via == "vk" ? "VK ID" : "Яндекс ID") — у объявлений значок «Телефон подтверждён». Другим пользователям номер не показывается.")
-        } else if !PasswordSettings.services(app).isEmpty {
-            Button { nav.push(.settings(.password)) } label: {
-                note("shield", T.accent, T.accentSoft, "Подтвердите номер через \(PasswordSettings.services(app).map(\.name).joined(separator: " или ")) — у объявлений появится значок «Телефон подтверждён». Другим пользователям номер не показывается.", more: "Подтвердить")
-            }
-            .buttonStyle(.plain)
         } else {
             Text("Телефон виден только вам и модераторам — покупателям его не показываем.").font(.on(12.5)).foregroundStyle(T.muted).padding(.horizontal, 8)
         }
     }
 
-    private func note(_ icon: String, _ tint: Color, _ fill: Color, _ text: String, more: String? = nil) -> some View {
+    private func note(_ icon: String, _ tint: Color, _ fill: Color, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon).font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(text).font(.on(13)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)
-                if let more { Text(more).font(.on(13, .bold)).foregroundStyle(T.accent) }
-            }
+            Text(text).font(.on(13)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .padding(12)

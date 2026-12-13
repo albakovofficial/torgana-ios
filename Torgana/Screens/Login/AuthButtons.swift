@@ -1,12 +1,8 @@
 import SwiftUI
 import AuthenticationServices
 
-// Общее для экрана входа и шторки входа: градиентная шапка, плашки категорий, кнопки Apple / Яндекс ID / VK ID,
-// шторка входа для гостя и значок письма.
-struct OAuthLink: Identifiable {
-    let url: URL
-    var id: String { url.absoluteString }
-}
+// Общее для экрана входа и шторки входа: градиентная шапка, плашки категорий, кнопка Apple,
+// шторка входа для гостя и значок письма. 1.2: вход через Яндекс ID и VK ID убран (решение владельца 13 декабря).
 
 // MARK: - Общее для экрана входа и шторки
 
@@ -38,70 +34,26 @@ struct CategoryChips: View {
     }
 }
 
-/// Вход через Apple, Яндекс ID, VK ID: один ряд значками; если Apple один — широкая кнопка с подписью. Под ними — согласие.
+/// «Продолжить с Apple» — широкая кнопка; под ней — согласие.
 struct AuthButtons: View {
     @EnvironmentObject private var app: AppState
-    @State private var oauthURL: OAuthLink?
-
-    private var providers: [String] { ["yandex", "vk"].filter { app.config?.oauth?[$0] == true } }
-
-    private var fine: String {
-        let names = ["Apple"] + providers.map { $0 == "vk" ? "VK" : "Яндекс" }
-        let who = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " или " + names.last!
-        return "Входя через \(who), вы принимаете правила Торганы и обработку данных"
-    }
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 10) {
-                Button { Task { await apple() } } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "apple.logo").font(.system(size: 19, weight: .medium))
-                        if providers.isEmpty { Text("Продолжить с Apple").font(.on(16.5, .semibold)) }
-                    }
-                    .frame(maxWidth: .infinity).frame(height: 50).foregroundStyle(.white)
-                    .background(Capsule().fill(Color.black))
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 1))
+            Button { Task { await apple() } } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "apple.logo").font(.system(size: 19, weight: .medium))
+                    Text("Продолжить с Apple").font(.on(16.5, .semibold))
                 }
-                .accessibilityLabel("Войти с Apple")
-                if providers.contains("yandex") {
-                    oauth("yandex", label: "Войти с Яндекс ID", fill: Color.dyn(0x161A2B, 0x2C3248)) {
-                        Text("Я").font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
-                            .frame(width: 24, height: 24).background(Circle().fill(Color(hex: 0xFC3F1D)))
-                    }
-                }
-                if providers.contains("vk") {
-                    oauth("vk", label: "Войти с VK ID", fill: Color(hex: 0x0077FF)) {
-                        Text("VK").font(.system(size: 11, weight: .black)).foregroundStyle(Color(hex: 0x0077FF))
-                            .frame(width: 24, height: 24).background(RoundedRectangle(cornerRadius: 7).fill(.white))
-                    }
-                }
+                .frame(maxWidth: .infinity).frame(height: 50).foregroundStyle(.white)
+                .background(Capsule().fill(Color.black))
+                .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 1))
             }
             .buttonStyle(.plain)
-            Text(fine).font(.on(12)).foregroundStyle(T.faint).frame(maxWidth: .infinity).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel("Войти с Apple")
+            Text("Входя через Apple, вы принимаете правила Торганы и обработку данных").font(.on(12)).foregroundStyle(T.faint)
+                .frame(maxWidth: .infinity).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
-        .sheet(item: $oauthURL) { link in
-            NavigationStack { WebScreen(path: link.url.absoluteString, title: "Вход", closeOnLogin: true) }
-        }
-    }
-
-    private struct OAuthStart: Encodable { let next: String; let consent: Bool; let src: String }
-
-    private func oauth<L: View>(_ provider: String, label: String, fill: Color, @ViewBuilder icon: () -> L) -> some View {
-        Button {
-            Task {
-                do {
-                    let r: JSONValue = try await API.shared.post("/api/auth/oauth/\(provider)/start", OAuthStart(next: "/profile", consent: true, src: "ios"))
-                    guard let s = r["url"]?.string, let u = URL(string: s) else { return }
-                    await CookieSync.shared.share("tg_oauth")
-                    oauthURL = OAuthLink(url: u)
-                } catch { app.fail(error) }
-            }
-        } label: {
-            icon().frame(maxWidth: .infinity).frame(height: 50).background(Capsule().fill(fill))
-        }
-        .accessibilityLabel(label)
     }
 
     private func apple() async {

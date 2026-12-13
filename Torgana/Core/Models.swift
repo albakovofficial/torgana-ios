@@ -48,7 +48,6 @@ struct AppConfig: Codable {
     let priceUnits: [String]?
     let subcategories: [String: [Subcategory]]?
     let supportEmail: String?
-    let oauth: [String: Bool]?
     let operatorInfo: Operator?
     /// Письма включены на сервере — тогда в настройках есть переключатели «Почта».
     let mail: Bool?
@@ -58,7 +57,7 @@ struct AppConfig: Codable {
     struct Operator: Codable { let name: String?; let inn: String?; let ogrnip: String? }
 
     enum CodingKeys: String, CodingKey {
-        case categories, cities, priceUnits, subcategories, supportEmail, oauth, mail, supportFaq
+        case categories, cities, priceUnits, subcategories, supportEmail, mail, supportFaq
         case operatorInfo = "operator"
     }
 
@@ -134,7 +133,7 @@ struct Me: Codable, Hashable {
     let emailVerified: Bool?
     /// Владелец площадки (его профиль удалить нельзя).
     let isOwner: Bool?
-    /// Привязанные сервисы входа: apple, yandex, vk. Телефон подтверждён через сервис — phoneVia (vk, yandex).
+    /// Привязанные сервисы входа: apple. Телефон, подтверждённый раньше через Яндекс ID или VK ID, — phoneVia (vk, yandex).
     let oauth: [String]?
     let phoneVia: String?
     /// Витрина (тариф «Магазин» или официальный аккаунт): закреплённые объявления — у «Магазин Про».

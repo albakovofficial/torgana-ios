@@ -74,7 +74,12 @@ final class WebController: NSObject {
             window.TorganaApp.post({ type: 'native.open', path: u.pathname + u.search });
           }, true);
           """# : ""
-        return "(function () { " + app + mark + links + " })();"
+        // Родной экран не масштабируется пальцами: иначе страница модерации уезжает и мельчает (видео владельца 13.12).
+        let noZoom = embedded
+            ? "document.addEventListener('DOMContentLoaded', function () { var v = document.querySelector('meta[name=viewport]'); "
+              + "if (v) v.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover'); });"
+            : ""
+        return "(function () { " + app + mark + noZoom + links + " })();"
     }
 
     // Сообщение сайту: window.addEventListener('torgana-native', e => e.detail).

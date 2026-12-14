@@ -77,20 +77,12 @@ struct LoginView: View {
     }
 
     private var card: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 14) {
-                BrandTile(size: 54)
-                    .overlay(RoundedRectangle(cornerRadius: 54 * 0.225, style: .continuous).strokeBorder(Color.black.opacity(0.06), lineWidth: 1))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(register ? "Регистрация" : "Вход").font(.on(22, .heavy)).foregroundStyle(T.text)
-                    Text(register ? "Объявления бесплатно и без лимитов." : "Рады видеть вас снова — войдите, чтобы писать продавцам.")
-                        .font(.on(14.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padding(.bottom, 6)
-            if register { labeled("Имя") { AuthField(placeholder: "Как к вам обращаться", text: $name, content: .name) } }
-            labeled("Email") { AuthField(placeholder: "name@mail.ru", text: $email, keyboard: .emailAddress, content: .username) }
-            labeled("Пароль") {
+        AuthCard {
+            AuthHead(title: register ? "Регистрация" : "Вход",
+                     sub: register ? "Объявления бесплатно и без лимитов." : "Рады видеть вас снова — войдите, чтобы писать продавцам.")
+            if register { Labeled("Имя") { AuthField(placeholder: "Как к вам обращаться", text: $name, content: .name) } }
+            Labeled("Email") { AuthField(placeholder: "name@mail.ru", text: $email, keyboard: .emailAddress, content: .username) }
+            Labeled("Пароль") {
                 VStack(alignment: .leading, spacing: 10) {
                     PasswordFX(placeholder: register ? "Придумайте пароль" : "Ваш пароль", text: $password, phase: pwPhase, bad: pwBad,
                                register: register, content: register ? .newPassword : .password)
@@ -106,23 +98,13 @@ struct LoginView: View {
             if let error { Text(error).font(.on(14)).foregroundStyle(T.danger).fixedSize(horizontal: false, vertical: true) }
             Button { Task { await submit() } } label: { ctaLabel }
                 .buttonStyle(AuthCTAStyle())
-                .disabled(cta != .idle)
+                .allowsHitTesting(cta == .idle)
             HStack(spacing: 12) {
                 Rectangle().fill(T.line).frame(height: 1)
                 Text("или").font(.on(13)).foregroundStyle(T.faint)
                 Rectangle().fill(T.line).frame(height: 1)
             }
             AuthButtons()
-        }
-        .padding(.horizontal, 20).padding(.vertical, 24)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(T.line, lineWidth: 1))
-    }
-
-    private func labeled<V: View>(_ title: String, @ViewBuilder _ content: () -> V) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.on(14, .semibold)).foregroundStyle(T.text2)
-            content()
         }
     }
 
@@ -239,20 +221,6 @@ struct LoginView: View {
         Haptic.success()
         pwPhase = .ok
         try? await Task.sleep(for: .milliseconds(750))
-    }
-}
-
-/// Главная кнопка входа: прямоугольник со скруглением и синий градиент (по видео владельца).
-private struct AuthCTAStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.on(16.5, .bold)).foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hex: 0x4A77FF), Color(hex: 0x2A55F0)], startPoint: .top, endPoint: .bottom)))
-            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 1))
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 

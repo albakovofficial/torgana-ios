@@ -283,6 +283,8 @@ struct Listing: Codable, Identifiable, Hashable {
     let isOwner: Bool?
     let specs: [Spec]?
     let rejectReason: String?
+    /// Отклонено насовсем (сайт 1.82.0): исправить и обжаловать нельзя, только удалить. Только автору.
+    let rejectFinal: Bool?
     let attrs: [String: JSONValue]?
     let demo: Bool?
     /// Только автору: когда опубликуется (запланированное) и до какого времени висит.
@@ -462,6 +464,8 @@ struct MyListing: Codable, Identifiable, Hashable {
     let views: Int?
     let favCount: Int?
     let rejectReason: String?
+    /// Отклонено насовсем (сайт 1.82.0): исправить и обжаловать нельзя, только удалить.
+    let rejectFinal: Bool?
     let expiresAt: Double?
     /// Запланированное: когда опубликуется (проверено модератором).
     let publishAt: Double?

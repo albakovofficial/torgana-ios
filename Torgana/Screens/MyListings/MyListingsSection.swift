@@ -173,7 +173,7 @@ struct MyCard: View {
         let s = l.myStatus
         Button { nav.push(.listing(l.id)) } label: { Label("Открыть объявление", systemImage: "eye") }
         if l.hasStats { Button { nav.push(.listingStats(l.id)) } label: { Label("Статистика", systemImage: "chart.bar") } }
-        Button { nav.push(.edit(l.id)) } label: { Label(s == .rejected ? "Исправить" : "Изменить", systemImage: "pencil") }
+        if !l.final { Button { nav.push(.edit(l.id)) } label: { Label(s == .rejected ? "Исправить" : "Изменить", systemImage: "pencil") } }
         if s == .active {
             Button { Task { await store.setStatus(l, .sold, "Отмечено как проданное") } } label: { Label("Отметить «Продано»", systemImage: "checkmark.circle") }
             Button { Task { await store.setStatus(l, .archived, "Снято с публикации") } } label: { Label("Снять с публикации", systemImage: "pause.circle") }
@@ -187,7 +187,7 @@ struct MyCard: View {
             Button { Task { await store.setStatus(l, .active, "Опубликовано") } } label: { Label("Опубликовать сейчас", systemImage: "arrow.up.circle") }
             Button { Task { await store.setStatus(l, .archived, "Публикация отменена") } } label: { Label("Не публиковать", systemImage: "pause.circle") }
         }
-        if s == .rejected && l.appealAt == nil && (l.appealReply ?? "").isEmpty {
+        if s == .rejected && !l.final && l.appealAt == nil && (l.appealReply ?? "").isEmpty {
             Button { appeal = true } label: { Label("Подать апелляцию", systemImage: "bubble.left") }
         }
         if s == .active {
@@ -222,6 +222,10 @@ struct MyCard: View {
     }
 
     private var rejectText: Text {
+        if l.final {
+            return Text("Отклонено модерацией: ").fontWeight(.bold) + Text(l.rejectReason.flatMap { $0.isEmpty ? nil : $0 } ?? "причина не указана")
+                + Text(". Исправить или опубликовать снова нельзя — только удалить. Не согласны — напишите в поддержку.")
+        }
         var t = Text("Причина: ").fontWeight(.bold) + Text(l.rejectReason.flatMap { $0.isEmpty ? nil : $0 } ?? "не указана")
         if l.appealAt != nil { t = t + Text(" · апелляция отправлена") }
         if let r = l.appealReply, !r.isEmpty { t = t + Text("\nОтвет на апелляцию: ").fontWeight(.bold) + Text(r) }

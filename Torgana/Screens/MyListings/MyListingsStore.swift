@@ -160,6 +160,11 @@ final class MyListingsStore: ObservableObject {
         await load()
     }
 
+    /// Скидка поставлена или снята (SaleSheet) — сразу в списке.
+    func setSale(_ id: Int, _ sale: Sale?) {
+        if let i = items.firstIndex(where: { $0.id == id }) { items[i].sale = sale }
+    }
+
     /// Закрепить в начале витрины («Магазин Про») или открепить.
     func pin(_ l: MyListing, _ on: Bool) async {
         struct Body: Encodable { let id: Int; let pin: Bool }

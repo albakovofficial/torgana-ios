@@ -171,6 +171,8 @@ struct MeShop: Codable, Hashable {
     let pins: [Int]?
     /// Закреплять можно с тарифом «Магазин Про» и официальному аккаунту.
     var canPin: Bool { official == true || plan == "pro" }
+    /// Скидки на товары (сайт 1.95.0) — тарифы «Магазин» и «Магазин Про».
+    var canSale: Bool { official != true && (plan == "shop" || plan == "pro") }
 }
 
 struct MeResponse: Codable {
@@ -210,7 +212,8 @@ struct ListingCard: Codable, Identifiable, Hashable {
     let title: String
     let price: Int?
     let priceUnit: String?
-    let priceWas: Int?
+    /// Скидка магазина (сайт 1.95.0): price — прежняя, цена со скидкой — sale.price.
+    let sale: Sale?
     let city: String?
     let metro: String?
     let category: String?
@@ -265,7 +268,8 @@ struct Listing: Codable, Identifiable, Hashable {
     let subcategory: String?
     let price: Int?
     let priceUnit: String?
-    let priceWas: Int?
+    /// Скидка магазина (сайт 1.95.0): price — прежняя (для правки), цена со скидкой — sale.price.
+    let sale: Sale?
     let city: String?
     let metro: Station?
     let district: String?
@@ -477,7 +481,9 @@ struct MyListing: Codable, Identifiable, Hashable {
     let promo: MyPromo?
     /// Цвета и размеры (сайт 1.70.0): «от …», если в наличии разные цены.
     let variants: CardVariants?
-    var priceText: String { VariantText.price(price, unit: priceUnit, from: variants?.priceFrom == true) }
+    /// Скидка магазина (сайт 1.95.0); ставит и снимает автор с тарифом.
+    var sale: Sale?
+    var priceText: String { VariantText.price(sale?.price ?? price, unit: priceUnit, from: variants?.priceFrom == true) }
 
     /// Снято само: прошло 30 дней публикации.
     var expired: Bool { status == "archived" && (expiresAt ?? .infinity) <= Date().timeIntervalSince1970 * 1000 }

@@ -70,6 +70,24 @@ struct TariffSwitch: View {
                TariffItem(title: "Автоответ, когда закрыто", icon: "moon.fill", tone: .teal),
                TariffItem(title: "3 закреплённых на витрине", icon: "pin.fill", tone: .green)]
     }
+    private static let saleItem = TariffItem(title: "Скидки на товары", sub: "ставите сами — на любой товар и срок", icon: "percent", tone: .red)
+
+    private func baseTile(_ b: TariffItem) -> some View {
+        HStack(spacing: 10) {
+            ToneTile(icon: b.icon, tone: b.tone, size: 30)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(b.title).font(.on(13.5, .bold)).foregroundStyle(T.text)
+                Text(b.sub).font(.on(12)).foregroundStyle(T.muted)
+            }
+            .lineLimit(2).minimumScaleFactor(0.85)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 9)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+        .accessibilityElement(children: .combine)
+    }
+
     private var active: String? { hub.plan?.id }
     private var full: CGFloat { max(0, rows.maxY - proTop) }
 
@@ -104,22 +122,11 @@ struct TariffSwitch: View {
             }
             Text(Self.who[key] ?? "").font(.on(14)).foregroundStyle(T.text2).padding(.horizontal, 6).padding(.top, -8)
             label(key == "pro" ? "Всё, что в «Магазине»" : "Что входит", color: T.muted)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
-                ForEach(base) { b in
-                    HStack(spacing: 10) {
-                        ToneTile(icon: b.icon, tone: b.tone, size: 30)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(b.title).font(.on(13.5, .bold)).foregroundStyle(T.text)
-                            Text(b.sub).font(.on(12)).foregroundStyle(T.muted)
-                        }
-                        .lineLimit(2).minimumScaleFactor(0.85)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 10).padding(.vertical, 9)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
-                    .accessibilityElement(children: .combine)
+            VStack(spacing: 6) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                    ForEach(base) { b in baseTile(b) }
                 }
+                baseTile(Self.saleItem)   // 1.95.0: «Скидки на товары» — во всю ширину
             }
             proSection(sc)
             if active == key { manage }

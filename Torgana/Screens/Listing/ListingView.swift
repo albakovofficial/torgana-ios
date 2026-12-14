@@ -186,8 +186,12 @@ struct ListingView: View {
             if !tags.isEmpty {
                 FlowLayout(spacing: 6) {
                     ForEach(tags, id: \.text) { t in
-                        Text(t.text).font(.on(13, t.accent ? .bold : .semibold)).foregroundStyle(t.accent ? T.accent : T.text2)
-                            .padding(.horizontal, 11).frame(height: 28).background(Capsule().fill(t.accent ? T.accentSoft : T.surface))
+                        HStack(spacing: 6) {
+                            Image(systemName: t.icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(T.muted)
+                            Text(t.text).font(.on(13.5, .semibold)).foregroundStyle(T.text2)
+                        }
+                        .padding(.horizontal, 11).frame(height: 32)
+                        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(T.surface))
                     }
                 }
                 .padding(.top, 10)
@@ -222,19 +226,35 @@ struct ListingView: View {
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(T.line, lineWidth: 1))
     }
 
-    // Цена (или «Цена договорная»), старая цена зачёркнутой; справа — сердце (коралл) и «Поделиться».
+    // Цена (или «Цена договорная»); справа — сердце (коралл) и «Поделиться». 1.95.0: со скидкой магазина цена
+    // коралловая, старая под ней зачёркнута «от руки», «−N%» — справа напротив (выбор владельца 14.12).
     private func priceRow(_ l: Listing) -> some View {
-        HStack(alignment: .center, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                if l.price == nil && l.variants == nil {
-                    Text("Цена договорная").font(.on(26, .heavy)).foregroundStyle(T.text).kerning(-0.5)
-                    Text("Продавец назовёт её в чате").font(.on(13.5)).foregroundStyle(T.muted)
-                } else {
-                    Text(priceText(l)).font(.on(34, .heavy)).foregroundStyle(T.text).kerning(-1).minimumScaleFactor(0.6).lineLimit(1)
-                    if let was = l.priceWas, let p = l.price, was > p { OldPrice(text: Fmt.price(was), size: 17) }
+        let sale = l.status == "sold" ? nil : l.sale
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if l.price == nil && l.variants == nil {
+                        Text("Цена договорная").font(.on(26, .heavy)).foregroundStyle(T.text).kerning(-0.5)
+                        Text("Продавец назовёт её в чате").font(.on(13.5)).foregroundStyle(T.muted)
+                    } else {
+                        Text(priceText(l)).font(.on(34, .heavy)).foregroundStyle(sale == nil ? T.text : T.sale).kerning(-1).minimumScaleFactor(0.6).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+                priceButtons(l)
+            }
+            if let sale, let was = wasText(l) {
+                HStack(alignment: .center) {
+                    OldPrice(text: was, size: 17)
+                    Spacer(minLength: 8)
+                    SaleChip(sale: sale)
                 }
             }
-            Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder private func priceButtons(_ l: Listing) -> some View {
+        HStack(spacing: 8) {
             editLink(.price)
             if draft == nil {
                 if l.isOwner != true { FavButton(id: l.id, initial: l.isFav, size: 44, fill: T.hot.opacity(0.12)) }
@@ -246,13 +266,21 @@ struct ListingView: View {
         }
     }
 
-    private struct DealTag { let text: String; let accent: Bool }
+    /// Старая цена (до скидки): выбран размер — его, иначе прежняя цена объявления.
+    private func wasText(_ l: Listing) -> String? {
+        if let v = l.variants, let size = pick.size, v.items.indices.contains(pick.item),
+           let s = v.items[pick.item].sizes.first(where: { $0.v == size }), let w = s.was { return Fmt.price(w, unit: l.priceUnit) }
+        return l.price.map { Fmt.price($0, unit: l.priceUnit) }
+    }
 
+    private struct DealTag { let text: String; let icon: String }
+
+    // 1.95.0 (вариант «Д» владельца): спокойные серые плашки со значками.
     private func dealTags(_ l: Listing) -> [DealTag] {
         var t: [DealTag] = []
-        if l.bargain == true && l.price != nil { t.append(DealTag(text: "Торг уместен", accent: true)) }
-        if l.delivery == true { t.append(DealTag(text: "Доставка по России", accent: false)) }
-        if l.exchange == true { t.append(DealTag(text: "Возможен обмен", accent: false)) }
+        if l.bargain == true && l.price != nil { t.append(DealTag(text: "Торг уместен", icon: "tag")) }
+        if l.delivery == true { t.append(DealTag(text: "Доставка по России", icon: "truck.box")) }
+        if l.exchange == true { t.append(DealTag(text: "Возможен обмен", icon: "arrow.triangle.2.circlepath")) }
         return t
     }
 
@@ -300,7 +328,7 @@ struct ListingView: View {
 
     /// Цена в панели: выбран размер — его цена, иначе самая низкая в наличии у цвета, «от …», если цены разные.
     private func priceText(_ l: Listing) -> String {
-        guard let v = l.variants else { return Fmt.price(l.price, unit: l.priceUnit) }
+        guard let v = l.variants else { return Fmt.price(l.status == "sold" ? l.price : (l.sale?.price ?? l.price), unit: l.priceUnit) }   // 1.95.0: со скидкой магазина
         let p = v.price(item: pick.item, size: pick.size)
         return VariantText.price(p.value, unit: l.priceUnit, from: p.from)
     }

@@ -169,7 +169,7 @@ final class EditorModel: ObservableObject {
             return Spec(label: f.label, value: [v, f.type == "number" ? f.unit : nil].compactMap { $0 }.joined(separator: " "))
         }
         let l = Listing(id: editId ?? 0, title: autoName.isEmpty ? (subName ?? "Ваше объявление") : autoName, description: text, category: category, subcategory: sub,
-                        price: Int(price.filter(\.isNumber)), priceUnit: priceUnit, priceWas: nil, city: city, metro: nil, district: nil, condition: condition,
+                        price: Int(price.filter(\.isNumber)), priceUnit: priceUnit, sale: nil, city: city, metro: nil, district: nil, condition: condition,
                         delivery: delivery, bargain: bargain, exchange: exchange, status: nil, views: nil, favCount: nil,
                         createdAt: Date().timeIntervalSince1970 * 1000, updatedAt: nil, photos: photos.map { $0.url?.absoluteString ?? "" },
                         isFav: nil, isOwner: true, specs: specs, rejectReason: nil, rejectFinal: nil, attrs: nil, demo: nil, publishAt: nil, expiresAt: nil,

@@ -94,6 +94,7 @@ struct MyCard: View {
     @EnvironmentObject private var app: AppState
     @State private var askDelete = false
     @State private var appeal = false
+    @State private var saleOpen = false
 
     private var pinned: Bool { app.me?.shop?.pins?.contains(l.id) == true }
 
@@ -113,6 +114,7 @@ struct MyCard: View {
         } message: {
             Text("Объявление пропадёт с сайта, вернуть его нельзя. Переписки с покупателями сохранятся — в них будет пометка «Объявление удалено».")
         }
+        .sheet(isPresented: $saleOpen) { SaleSheet(l: l) { store.setSale(l.id, $0) } }
         .sheet(isPresented: $appeal) {
             TextAskSheet(title: "Апелляция", text: "Объясните, почему решение модерации стоит пересмотреть. Апелляцию рассмотрит человек.",
                          placeholder: "Например: на фото именно этот товар, вот ещё детали…", min: 10) { try await store.appeal(l, $0) }
@@ -129,7 +131,13 @@ struct MyCard: View {
                 Text(l.title).font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(2).multilineTextAlignment(.leading)
                     .padding(.trailing, sideWidth)
                 if l.myStatus == .active && pinned { pill("pin.fill", "Закреплено на витрине", soft: true) }
-                Text(l.priceText).font(.on(16, .heavy)).foregroundStyle(T.text)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(l.priceText).font(.on(16, .heavy)).foregroundStyle(l.sale == nil ? T.text : T.sale)
+                    if l.sale != nil, let p = l.price { OldPrice(text: Fmt.price(p, unit: l.priceUnit), size: 12.5) }
+                }
+                if let s = l.sale {
+                    HStack(spacing: 6) { SaleBadge(pct: s.pct, small: true); Text("до \(s.untilText)").font(.on(12.5, .semibold)).foregroundStyle(T.text2) }
+                }
                 if let p = l.promo { pill("megaphone.fill", promoText(p)) }
                 meta
             }
@@ -174,6 +182,9 @@ struct MyCard: View {
         Button { nav.push(.listing(l.id)) } label: { Label("Открыть объявление", systemImage: "eye") }
         if l.hasStats { Button { nav.push(.listingStats(l.id)) } label: { Label("Статистика", systemImage: "chart.bar") } }
         if !l.final { Button { nav.push(.edit(l.id)) } label: { Label(s == .rejected ? "Исправить" : "Изменить", systemImage: "pencil") } }
+        if app.me?.shop?.canSale == true, l.price != nil, [.active, .pending, .scheduled, .archived].contains(s) {
+            Button { saleOpen = true } label: { Label(l.sale.map { "Скидка −\($0.pct)%" } ?? "Поставить скидку", systemImage: "percent") }
+        }
         if s == .active {
             Button { Task { await store.setStatus(l, .sold, "Отмечено как проданное") } } label: { Label("Отметить «Продано»", systemImage: "checkmark.circle") }
             Button { Task { await store.setStatus(l, .archived, "Снято с публикации") } } label: { Label("Снять с публикации", systemImage: "pause.circle") }

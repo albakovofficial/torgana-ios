@@ -12,8 +12,8 @@ struct ChipPose: Equatable {
 /// На «Магазин»: через 0,36 с плашки по очереди (шаг 0,12 с) отрываются, падают с ускорением, у стопки чуть
 /// подпрыгивают; первая ложится в самый низ. На «Магазин Про»: взлетают с перелётом, верхняя в стопке — первой.
 enum TariffFall {
-    static let pitch: CGFloat = 44                    // шаг стопки: плашка 40 + 4
-    static let chipHeight: CGFloat = 40
+    static let pitch: CGFloat = 48                    // шаг стопки: плашка 44 + 4
+    static let chipHeight: CGFloat = 44
     static let rowGap: CGFloat = 6
     private static let slots: [(CGFloat, Double)] = [(2, 0.6), (-5, -0.8), (6, 1), (-4, -0.6), (4, 0.7), (-3, -0.5)]
     static let riseDuration = 0.48

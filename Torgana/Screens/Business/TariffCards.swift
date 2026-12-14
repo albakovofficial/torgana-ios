@@ -2,7 +2,7 @@ import SwiftUI
 
 // Тарифы «Магазин» и «Магазин Про» в приложении — только для информации (решение владельца 6 декабря, вариант 1).
 // 1.93.0 (видео владельца «Pro features fall off», как на сайте 1.93.0): одна карточка с переключателем
-// «Магазин | Магазин Про», ценой и шестью строками; строки «Про» — тёмные плашки. На «Магазин» плашки падают в
+// «Магазин | Магазин Про», ценой и шестью строками со значками как в меню (ToneTile); строки «Про» — тёмные плашки. На «Магазин» плашки падают в
 // стопку под карточкой (TariffFall), под ними видны строки «Магазина»; «Магазин Про» или нажатие плашки — взлетают.
 // В приложении тариф не продаётся и ничто не ведёт к оплате: ни кнопки «Оплатить», ни формы ЮKassa, ни ссылки на сайт
 // у тарифа (правило App Store 3.1.1). Подключён — срок и управление магазином. Где подключают — строка в BizHubView.
@@ -24,6 +24,8 @@ struct BizPrices: Decodable {
 private struct TariffRow: Identifiable {
     let t: String
     var b: String?
+    let icon: String
+    let tone: Tone
     var id: String { t }
 }
 
@@ -44,12 +46,12 @@ struct TariffSwitch: View {
 
     private var rows: [TariffRow] {
         let budget = Int(hub.prices?.proBudget ?? 0)
-        return [TariffRow(t: "Витрина: обложка, часы, адрес"),
-                TariffRow(t: "3 сотрудника в чатах", b: "В чатах — только вы")]
-            + (budget > 0 ? [TariffRow(t: "Продвижение на \(Fmt.number(budget)) ₽/мес", b: "Продвижение — отдельно")] : [])
-            + [TariffRow(t: "Статистика и выгрузка в Excel"),
-               TariffRow(t: "Автоответ, когда закрыто", b: "Без автоответа"),
-               TariffRow(t: "Путь покупателя до сделки", b: "Без пути покупателя")]
+        return [TariffRow(t: "Витрина: обложка, часы, адрес", icon: "storefront.fill", tone: .blue),
+                TariffRow(t: "3 сотрудника в чатах", b: "В чатах — только вы", icon: "person.2.fill", tone: .purple)]
+            + (budget > 0 ? [TariffRow(t: "Продвижение на \(Fmt.number(budget)) ₽/мес", b: "Продвижение — отдельно", icon: "wallet.bifold.fill", tone: .yellow)] : [])
+            + [TariffRow(t: "Статистика и выгрузка в Excel", icon: "chart.bar.fill", tone: .green),
+               TariffRow(t: "Автоответ, когда закрыто", b: "Без автоответа", icon: "moon.fill", tone: .teal),
+               TariffRow(t: "Путь покупателя до сделки", b: "Без пути покупателя", icon: "chart.line.uptrend.xyaxis", tone: .red)]
     }
     /// Номера строк с плашками «Про».
     private var proRows: [Int] { rows.indices.filter { rows[$0].b != nil } }
@@ -85,9 +87,9 @@ struct TariffSwitch: View {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { k, r in
                     if r.b != nil, let i = proRows.firstIndex(of: k) {
                         let f = frames.indices.contains(i) ? frames[i] : nil
-                        rowView(r.b ?? "", lose: true).opacity(dimShown(f) ? 1 : 0)
+                        rowView(r.b ?? "", icon: r.icon, tone: .gray, lose: true).opacity(dimShown(f) ? 1 : 0)
                     } else {
-                        rowView(r.t, lose: false)
+                        rowView(r.t, icon: r.icon, tone: r.tone, lose: false)
                     }
                 }
             }
@@ -127,14 +129,13 @@ struct TariffSwitch: View {
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
     }
 
-    private func rowView(_ text: String, lose: Bool) -> some View {
+    private func rowView(_ text: String, icon: String, tone: Tone, lose: Bool) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: lose ? "minus.circle" : "checkmark.circle").font(.system(size: 17, weight: .regular))
-                .foregroundStyle(lose ? T.faint : T.good)
+            ToneTile(icon: icon, tone: tone, size: 28).opacity(lose ? 0.5 : 1)
             Text(text).font(.on(14.5)).foregroundStyle(lose ? T.muted : T.text).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 8)
         .frame(height: TariffFall.chipHeight)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(lose ? T.surface : .clear))
     }
@@ -168,8 +169,7 @@ struct TariffSwitch: View {
             ForEach(Array(proRows.enumerated()), id: \.offset) { i, k in
                 if frames.indices.contains(i), list.width > 0 {
                     let f = frames[i]
-                    let out = key == "pro" ? !f.landed : f.landed
-                    Button { if key != "pro" { select("pro") } } label: { chip(rows[k].t, plus: out) }
+                    Button { if key != "pro" { select("pro") } } label: { chip(rows[k]) }
                         .buttonStyle(.plain)
                         .allowsHitTesting(key != "pro")
                         .rotationEffect(.degrees(f.pose.r))
@@ -182,21 +182,17 @@ struct TariffSwitch: View {
         }
     }
 
-    private func chip(_ text: String, plus: Bool) -> some View {
+    private func chip(_ r: TariffRow) -> some View {
         HStack(spacing: 10) {
-            ZStack {
-                Circle().fill(T.onInk).frame(width: 18, height: 18)
-                Image(systemName: plus ? "plus" : "checkmark").font(.system(size: 9.5, weight: .heavy)).foregroundStyle(T.ink)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            Text(text).font(.on(14.5, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            ToneTile(icon: r.icon, tone: r.tone, size: 28)
+            Text(r.t).font(.on(14.5, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 4)
             Text("Про").font(.on(11, .semibold)).padding(.horizontal, 7).frame(height: 20)
                 .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(T.onInk.opacity(0.28), lineWidth: 1))
                 .opacity(0.85)
         }
         .foregroundStyle(T.onInk)
-        .padding(.leading, 12).padding(.trailing, 8)
+        .padding(.horizontal, 8)
         .frame(width: list.width, height: TariffFall.chipHeight, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.ink))
         .shadow(color: .black.opacity(0.12), radius: 7, y: 6)

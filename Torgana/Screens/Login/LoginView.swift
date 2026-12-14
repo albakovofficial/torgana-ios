@@ -27,7 +27,7 @@ struct LoginView: View {
     var body: some View {
         Group {
             if mode == .code {
-                CodeStep(email: email, back: { withAnimation { mode = back } }, done: { await app.withVeil("Почта подтверждена") { await AuthButtons.signedIn() } })
+                CodeStep(email: email, back: { withAnimation { mode = back } }, done: { await app.withVeil { await AuthButtons.signedIn() } })
             } else {
                 form
             }

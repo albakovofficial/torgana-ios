@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Объёмные цветные значки (холст «Торгана — меню и код из письма», версия 3; на сайте — .ic3d в app.css).
-// Плитка с градиентом сверху-слева вниз-вправо, блик и мягкая цветная тень; значок — белый с тенью.
+// Плитка с градиентом сверху-слева вниз-вправо, блик и мягкая нейтральная тень (цветных теней нет); значок — белый.
 
 struct Icon3D: View {
     let symbol: String
@@ -26,7 +26,7 @@ struct Icon3D: View {
                 .shadow(color: .black.opacity(0.22), radius: 1.5, y: 1.5)
         }
         .frame(width: size, height: size)
-        .shadow(color: bottom.opacity(locked ? 0.2 : 0.38), radius: size * 0.2, y: size * 0.14)
+        .shadow(color: Color.black.opacity(locked ? 0.08 : 0.14), radius: size * 0.16, y: size * 0.12)
         .overlay(alignment: .bottomTrailing) {
             if locked {
                 Image(systemName: "lock.fill").font(.system(size: size * 0.24, weight: .bold)).foregroundStyle(T.muted)

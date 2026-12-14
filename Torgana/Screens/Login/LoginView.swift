@@ -1,8 +1,8 @@
 import SwiftUI
 
 // Вход и регистрация — отдельные экраны. 14 декабря — дизайн по видео владельца в палитре Торганы (как на сайте,
-// 1.89.0): карточка с мягким синим свечением, знак на белой плитке и заголовок в строку, подписи над полями,
-// поля-заливки, кнопка-прямоугольник со свечением, «Продолжить с Apple», внизу — ссылка на соседний экран.
+// 1.89.0): карточка, знак на белой плитке и заголовок в строку, подписи над полями,
+// поля-заливки, кнопка-прямоугольник (без синих свечений и теней), «Продолжить с Apple», внизу — ссылка на соседний экран.
 // После регистрации (или входа с неподтверждённой почтой) — код из письма.
 // Гостю вход предлагается шторкой (LoginSheet в AuthButtons.swift, решение 25.11): во вкладках «Избранное», «+», «Сообщения»,
 // «Профиль» и по кнопкам «Написать», «♡», «Подписаться»; «Войти по почте» в шторке открывает этот экран.
@@ -80,7 +80,6 @@ struct LoginView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
                 BrandTile(size: 54)
-                    .shadow(color: T.accent.opacity(0.45), radius: 12, y: 8)
                     .overlay(RoundedRectangle(cornerRadius: 54 * 0.225, style: .continuous).strokeBorder(Color.black.opacity(0.06), lineWidth: 1))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(register ? "Регистрация" : "Вход").font(.on(22, .heavy)).foregroundStyle(T.text)
@@ -118,10 +117,6 @@ struct LoginView: View {
         .padding(.horizontal, 20).padding(.vertical, 24)
         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card))
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(T.line, lineWidth: 1))
-        .background(alignment: .top) {
-            Ellipse().fill(T.accent.opacity(0.34)).frame(height: 150).padding(.horizontal, 24).offset(y: -26).blur(radius: 30)
-        }
-        .shadow(color: T.accent.opacity(0.22), radius: 30, y: 22)
     }
 
     private func labeled<V: View>(_ title: String, @ViewBuilder _ content: () -> V) -> some View {
@@ -138,7 +133,7 @@ struct LoginView: View {
                                 "Неплохо. Ещё пара символов — будет надёжнее", "Надёжный пароль"][lv]
         let color: Color = pwReason != nil || lv == 1 ? T.danger : lv == 2 ? Color(hex: 0xB45309) : lv == 3 ? T.good : T.muted
         return Text(text).font(.on(13)).foregroundStyle(color)
-            .opacity(pwPhase == .idle || pwPhase == .wave || pwPhase == .gather || pwPhase == .dot || pwPhase == .ok ? 1 : 0)
+            .opacity(pwPhase == .fail ? 0 : 1)
             .animation(.easeOut(duration: 0.2), value: pwPhase)
     }
 
@@ -222,17 +217,11 @@ struct LoginView: View {
         }
     }
 
-    /// Неверный пароль: линия вспыхивает и наклоняется, точки падают, скатываются вправо и тают; поле очищается.
+    /// Неверный пароль: линия вспыхивает и наклоняется, точки краснеют, падают, скатываются вправо и тают; поле очищается.
     private func dropPassword() async {
         Haptic.impact(.medium)
-        pwPhase = .flash
-        try? await Task.sleep(for: .milliseconds(70))
-        pwPhase = .tilt
-        try? await Task.sleep(for: .milliseconds(150))
-        pwPhase = .drop
-        try? await Task.sleep(for: .milliseconds(240))
-        pwPhase = .roll
-        try? await Task.sleep(for: .milliseconds(1330))
+        pwPhase = .fail
+        try? await Task.sleep(for: .seconds(UIAccessibility.isReduceMotionEnabled ? 0.2 : PasswordFall.duration))
         password = ""
         pwPhase = .idle
         pwBad = true
@@ -253,7 +242,7 @@ struct LoginView: View {
     }
 }
 
-/// Главная кнопка входа: прямоугольник со скруглением, синий градиент и свечение (по видео владельца).
+/// Главная кнопка входа: прямоугольник со скруглением и синий градиент (по видео владельца).
 private struct AuthCTAStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -262,7 +251,6 @@ private struct AuthCTAStyle: ButtonStyle {
             .background(RoundedRectangle(cornerRadius: 13, style: .continuous)
                 .fill(LinearGradient(colors: [Color(hex: 0x4A77FF), Color(hex: 0x2A55F0)], startPoint: .top, endPoint: .bottom)))
             .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 1))
-            .shadow(color: Color(hex: 0x2F5BFF).opacity(0.5), radius: 12, y: 8)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
@@ -319,7 +307,6 @@ struct AuthField: View {
         .padding(.horizontal, 16).frame(height: icon == nil ? 50 : 56)
         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(T.surface))
         .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(focused ? T.accent.opacity(0.55) : .clear, lineWidth: 1.5))
-        .shadow(color: focused ? T.accent.opacity(0.14) : .clear, radius: 6)
         .animation(.easeOut(duration: 0.15), value: focused)
         .contentShape(Rectangle())
         .onTapGesture { focused = true }

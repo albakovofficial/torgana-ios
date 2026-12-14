@@ -63,7 +63,7 @@ struct AccountSheet: View {
                 if current {
                     Text("Сейчас").font(.on(11.5, .heavy)).foregroundStyle(T.accent)
                         .padding(.horizontal, 9).padding(.vertical, 4)
-                        .background(Capsule().fill(T.card)).shadow(color: T.accent.opacity(0.18), radius: 5, y: 2)
+                        .background(Capsule().fill(T.card)).shadow(color: Color.black.opacity(0.08), radius: 4, y: 2)
                 } else if unread > 0 {
                     CountBadge(n: unread)
                 } else {

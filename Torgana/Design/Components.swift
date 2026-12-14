@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import ImageIO
+import CoreImage
 
 // MARK: - Картинки с сервера.
 // Картинка раскодируется сразу в нужном размере (ImageIO, не на главном потоке): превью 170 pt — около 600 точек,
@@ -56,6 +57,34 @@ final class ImageCache: @unchecked Sendable {
                                      kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: maxPixel]
         guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return UIImage(data: data) }
         return UIImage(cgImage: cg)
+    }
+
+    // 1.2 (плавная прокрутка): размытая подложка под фото карточки — маленькая копия, размытая один раз и сохранённая.
+    // Раньше это был .blur(radius: 22) прямо на картинке: размытие считалось заново на каждом кадре прокрутки ленты.
+    private static let blurPx = 128
+    private let ci = CIContext(options: [.cacheIntermediates: false])   // потокобезопасен; класс — @unchecked Sendable
+    private static func blurKey(_ url: URL) -> NSString { "blur|\(url.absoluteString)" as NSString }
+
+    func cachedBlur(_ url: URL) -> UIImage? { memory.object(forKey: Self.blurKey(url)) }
+
+    func blurred(_ url: URL) async -> UIImage? {
+        if let b = cachedBlur(url) { return b }
+        guard let small = await load(url, px: Self.blurPx) else { return nil }
+        let out = await Task.detached(priority: .utility) { [self] in blur(small) }.value
+        if let out, let cg = out.cgImage { memory.setObject(out, forKey: Self.blurKey(url), cost: cg.bytesPerRow * cg.height) }
+        return out
+    }
+
+    /// Размытие (как у сайта: blur 22 и насыщенность 1,15) на копии 128 px — по краям карточки разницы не видно.
+    private func blur(_ img: UIImage) -> UIImage? {
+        guard let cg = img.cgImage else { return nil }
+        let input = CIImage(cgImage: cg)
+        let sigma = Double(max(cg.width, cg.height)) / 32
+        let out = input.clampedToExtent().applyingGaussianBlur(sigma: sigma)
+            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.15])
+            .cropped(to: input.extent)
+        guard let res = ci.createCGImage(out, from: input.extent) else { return nil }
+        return UIImage(cgImage: res)
     }
 }
 
@@ -115,10 +144,31 @@ struct FullPhoto: View {
     // раздувал рамку под размер картинки, и чёткий слой вписывался уже в неё — вертикальное фото снова обрезалось.
     var body: some View {
         Color.clear
-            .overlay(RemoteImage(url: url, maxPixel: maxPixel).blur(radius: 22).saturation(1.15).opacity(0.55))
+            .overlay(BlurredBackdrop(url: url).opacity(0.55))
             .overlay(RemoteImage(url: url, contentMode: .fit, maxPixel: maxPixel))
             .background(T.surface)
             .clipped()
+    }
+}
+
+/// Размытая подложка FullPhoto: готовое размытое изображение из ImageCache — прокрутке ничего не нужно пересчитывать.
+private struct BlurredBackdrop: View {
+    let url: URL?
+    @State private var image: UIImage?
+    @State private var loaded: URL?
+
+    var body: some View {
+        let shown = (loaded == url ? image : nil) ?? url.flatMap { ImageCache.shared.cachedBlur($0) }
+        ZStack {
+            if let shown { Image(uiImage: shown).resizable().interpolation(.medium).scaledToFill() }
+        }
+        .task(id: url) {
+            guard let url else { image = nil; loaded = nil; return }
+            if let c = ImageCache.shared.cachedBlur(url) { image = c; loaded = url; return }
+            let b = await ImageCache.shared.blurred(url)
+            guard !Task.isCancelled, let b else { return }
+            withAnimation(.easeOut(duration: 0.2)) { image = b; loaded = url }
+        }
     }
 }
 

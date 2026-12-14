@@ -2,20 +2,27 @@ import SwiftUI
 
 // MARK: - Код из письма
 
-/// Код из письма: шесть клеток, «Отправить ещё раз» через минуту. Вход и регистрация — код из /api/auth/code/resend;
-/// подтверждение почты из настроек — resend: /api/me/verify, без «Изменить почту».
+// По видео владельца (14 декабря, сверено кадр в кадр; на сайте — public/assets/js/code.js):
+// по центру значок письма, «Проверьте почту», почта плашкой; шесть клеток с рамкой фокуса, кнопка
+// «Подтвердить → Проверяем… → Подтверждено», «Отправить снова через 0:59». Анимация — CodeCells.swift,
+// после подтверждения — экран «Почта подтверждена» (VerifiedView) и «Продолжить».
+
+/// Код из письма. Вход и регистрация — код из /api/auth/code/resend; подтверждение почты из настроек —
+/// resend: /api/me/verify, без «Изменить почту» и без экрана «Почта подтверждена».
 struct CodeStep: View {
     let email: String
     let back: () -> Void
     let done: () async -> Void
-    var resendCode: (() async throws -> Void)? = nil
-    var canChange = true
+    var resendCode: (() async throws -> Void)?
+    var canChange: Bool
     @EnvironmentObject private var app: AppState
     @State private var code = ""
     @State private var busy = false
     @State private var wait = 60
-    @State private var fx: Fx = .row          // анимация проверки (холст «Торгана — меню и код из письма», версия 3)
-    @State private var bad = false
+    @State private var fx = CodeFx()
+    @State private var button: CodeButton.State = .idle
+    @State private var error: String?
+    @State private var verified: String??          // имя для «Добро пожаловать» (nil — экран кода)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -30,15 +37,29 @@ struct CodeStep: View {
     }
 
     var body: some View {
+        ZStack {
+            if let name = verified {
+                VerifiedView(email: email, name: name, next: done)
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 1.02)), removal: .opacity))
+            } else {
+                form.transition(.opacity)
+            }
+        }
+        .background(T.bg.ignoresSafeArea())
+    }
+
+    private var form: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                BackButton(action: back)
-                Image(systemName: "envelope").font(.system(size: 28, weight: .medium)).foregroundStyle(T.accent)
-                    .frame(width: 64, height: 64).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.accentSoft))
-                    .padding(.top, 28)
-                Text("Подтвердите почту").font(.on(30, .heavy)).foregroundStyle(T.text).padding(.top, 18)
-                (Text("Отправили код на ").foregroundStyle(T.muted) + Text(email).foregroundStyle(T.text).fontWeight(.bold))
-                    .font(.on(15)).padding(.top, 8)
+            VStack(spacing: 0) {
+                BackButton(action: back).frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "envelope").font(.system(size: 24, weight: .semibold)).foregroundStyle(T.accent)
+                    .frame(width: 56, height: 56).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.accentSoft))
+                    .padding(.top, 8)
+                Text("Проверьте почту").font(.on(28, .heavy)).foregroundStyle(T.text).padding(.top, 14)
+                Text("Введите 6 цифр из письма — так мы убедимся, что почта ваша. Код действует 15 минут.")
+                    .font(.on(15)).foregroundStyle(T.muted).multilineTextAlignment(.center).padding(.top, 6).padding(.horizontal, 10)
+                Label(email, systemImage: "envelope").font(.on(14, .semibold)).foregroundStyle(T.text)
+                    .labelStyle(EmailChip()).padding(.top, 14)
                 ZStack {
                     TextField("", text: $code)
                         .keyboardType(.numberPad).textContentType(.oneTimeCode)
@@ -46,70 +67,103 @@ struct CodeStep: View {
                         .onChange(of: code) { _, v in
                             let d = String(v.filter(\.isNumber).prefix(6))
                             if d != v { code = d }
-                            if bad && !d.isEmpty { bad = false }
+                            if fx.bad && !d.isEmpty { fx.bad = false }
+                            if !busy { button = d.count == 6 ? .ready : .idle }
                             if d.count == 6 { Task { await submit() } }
                         }
-                    cells
-                        .allowsHitTesting(false)
+                    CodeCells(code: code, focused: focused, fx: fx).allowsHitTesting(false)
                 }
+                .frame(height: 172)
                 .contentShape(Rectangle())
                 .onTapGesture { focused = true }
-                .padding(.top, 26)
-                Group {
-                    if wait > 0 {
-                        (Text("Отправить ещё раз через ").foregroundStyle(T.muted) + Text(String(format: "0:%02d", wait)).foregroundStyle(T.text).fontWeight(.bold))
-                    } else {
-                        Text("Отправить код ещё раз").foregroundStyle(T.accent).fontWeight(.semibold)
-                    }
+                .padding(.top, 6)
+                if let error {
+                    Text(error).font(.on(14, .semibold)).foregroundStyle(T.danger).multilineTextAlignment(.center)
+                        .padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.dangerSoft))
+                        .padding(.bottom, 14)
+                        .transition(.opacity)
                 }
-                .font(.on(14.5)).padding(.top, 18)
-                .onTapGesture { if wait == 0 { Task { await resend() } } }
+                CodeButton(state: button) { if code.count == 6 { Task { await submit() } } }
+                resendLine.padding(.top, 16)
                 if canChange {
-                    Button("Изменить почту", action: back).font(.on(14.5, .semibold)).foregroundStyle(T.accent).padding(.top, 12)
+                    Button("Изменить почту", action: back).font(.on(14.5, .semibold)).foregroundStyle(T.accent).padding(.top, 10)
                 }
-                Text("Письма нет? Проверьте папку «Спам» — код приходит в течение минуты.")
-                    .font(.on(13)).foregroundStyle(T.muted).padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.surface))
-                    .padding(.top, 28)
             }
-            .padding(.horizontal, 22).padding(.top, 12)
+            .padding(.horizontal, 22).padding(.top, 12).padding(.bottom, 30)
         }
-        .background(T.bg.ignoresSafeArea())
         .onAppear { focused = true }
         .onReceive(tick) { _ in if wait > 0 { wait -= 1 } }
     }
 
-    // Цифры собираются в шестиугольник (пока идёт проверка) → линии через центр → схлопываются в точку →
-    // зелёная плашка с галочкой. Неверный код — цифры возвращаются в ряд красными, ряд вздрагивает.
+    private var resendLine: some View {
+        HStack(spacing: 6) {
+            Text("Не пришло письмо?").foregroundStyle(T.muted)
+            Button { Task { await resend() } } label: {
+                Label(wait > 0 ? String(format: "Отправить снова через %d:%02d", wait / 60, wait % 60) : "Отправить снова", systemImage: "arrow.clockwise")
+                    .font(.on(14, .bold)).monospacedDigit()
+                    .foregroundStyle(wait > 0 ? T.text : T.accent)
+            }
+            .disabled(wait > 0)
+        }
+        .font(.on(14))
+        .frame(maxWidth: .infinity)
+    }
+
     private func submit() async {
         guard !busy else { return }
         busy = true
         defer { busy = false }
-        bad = false
+        withAnimation(.easeOut(duration: 0.2)) { error = nil }
+        focused = false
+        button = .busy
         let slow = !reduceMotion
-        if slow { withAnimation(.timingCurve(0.2, 0.9, 0.25, 1, duration: 0.62)) { fx = .round } }
+        if slow { fx.phase = .hex }
         let started = Date()
         var failure: Error?
-        do { _ = try await API.shared.post("/api/auth/code", ["email": email, "code": code], as: JSONValue.self) } catch { failure = error }
-        if slow, Date().timeIntervalSince(started) < 0.7 { try? await Task.sleep(for: .seconds(0.7 - Date().timeIntervalSince(started))) }
+        var name: String?
+        do {
+            let r = try await API.shared.post("/api/auth/code", ["email": email, "code": code], as: JSONValue.self)
+            name = r["user"]?["name"]?.string
+        } catch { failure = error }
+        if slow, Date().timeIntervalSince(started) < 0.95 { try? await Task.sleep(for: .seconds(0.95 - Date().timeIntervalSince(started))) }
         if let failure {
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) { fx = .row; bad = true }
+            fx.phase = .row
+            try? await Task.sleep(for: .milliseconds(slow ? 340 : 0))
+            withAnimation(.linear(duration: 0.3)) { fx.bad = true }
             Haptic.impact(.medium)
-            app.fail(failure, "Неверный код")
+            withAnimation(.easeOut(duration: 0.2)) { error = (failure as? LocalizedError)?.errorDescription ?? "Неверный код — проверьте цифры" }
+            button = .idle
             code = ""
+            focused = true
             return
         }
-        if slow {
-            withAnimation(.easeInOut(duration: 0.45)) { fx = .link }
-            try? await Task.sleep(for: .milliseconds(600))
-            withAnimation(.timingCurve(0.5, 0, 0.75, 0, duration: 0.42)) { fx = .collapse }
-            try? await Task.sleep(for: .milliseconds(380))
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.6)) { fx = .win }
-            Haptic.success()
-            try? await Task.sleep(for: .milliseconds(850))
+        withAnimation(.easeOut(duration: 0.25)) { button = .ok }
+        if slow { await play() }
+        Haptic.success()
+        guard canChange else { await done(); return }
+        withAnimation(.easeInOut(duration: reduceMotion ? 0.15 : 0.3)) { verified = .some(name) }
+    }
+
+    /// Верный код: диагонали одна за другой красят клетки, линии втягиваются, клетки слетаются в плитку, галочка.
+    /// Время — как на сайте (code.js), от вспышки зелёной кнопки.
+    private func play() async {
+        var t = 0
+        func at(_ ms: Int, _ change: (inout CodeFx) -> Void) async {
+            if ms > t { try? await Task.sleep(for: .milliseconds(ms - t)); t = ms }
+            change(&fx)
         }
-        await done()
+        await at(0) { $0.lines[0] = true; $0.greens.insert(0) }
+        await at(130) { $0.lines[1] = true; $0.greens.insert(1) }
+        await at(200) { $0.greens.insert(3) }
+        await at(260) { $0.lines[2] = true; $0.greens.insert(2) }
+        await at(330) { $0.greens.insert(4) }
+        await at(460) { $0.greens.insert(5) }
+        await at(840) { $0.phase = .pull }
+        await at(950) { $0.phase = .gather }
+        await at(1180) { $0.phase = .win }
+        await at(1600) { $0.phase = .tick }
+        await at(2750) { _ in }
     }
 
     private func resend() async {
@@ -120,86 +174,64 @@ struct CodeStep: View {
             app.show("Отправили новый код")
         } catch { app.fail(error) }
     }
+}
 
-    enum Fx { case row, round, link, collapse, win }
-
-    /// Шесть клеток: в ряд — для ввода, в шестиугольник — пока проверяем, затем точка и зелёная плашка.
-    private var cells: some View {
-        GeometryReader { g in
-            cellsLayer(width: g.size.width)
+/// Почта плашкой по центру.
+private struct EmailChip: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 7) {
+            configuration.icon.font(.system(size: 13, weight: .semibold)).foregroundStyle(T.accent)
+            configuration.title.lineLimit(1).truncationMode(.middle)
         }
-        .frame(height: fx == .row ? 60 : 170)
-        .modifier(Shake(amount: bad ? 1 : 0))
-    }
-
-    private func hexPoints(_ center: CGPoint) -> [CGPoint] {
-        (0..<6).map { (i: Int) -> CGPoint in
-            let a: Double = (-90 + 60 * Double(i)) * Double.pi / 180
-            return CGPoint(x: center.x + 62 * CGFloat(cos(a)), y: center.y + 62 * CGFloat(sin(a)))
-        }
-    }
-
-    private func cellsLayer(width w: CGFloat) -> some View {
-        let h: CGFloat = fx == .row ? 60 : 170
-        let cw: CGFloat = (w - 40) / 6
-        let center = CGPoint(x: w / 2, y: h / 2)
-        let hex = hexPoints(center)
-        let gone = fx == .collapse || fx == .win
-        let round = fx == .round || fx == .link
-        return ZStack {
-            Path { p in for i in 0..<3 { p.move(to: hex[i]); p.addLine(to: hex[i + 3]) } }
-                .trim(from: 0, to: fx == .link ? 1 : 0)
-                .stroke(T.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                .opacity(fx == .link ? 1 : 0)
-            ForEach(0..<6, id: \.self) { (i: Int) in
-                let row = CGPoint(x: cw / 2 + CGFloat(i) * (cw + 8), y: h / 2)
-                cell(i, width: cw, round: round, gone: gone)
-                    .position(gone ? center : (round ? hex[i] : row))
-            }
-            winTile.position(center)
-        }
-        .frame(width: w, height: h)
-    }
-
-    private func cell(_ i: Int, width cw: CGFloat, round: Bool, gone: Bool) -> some View {
-        let ch: String = i < code.count ? String(code[code.index(code.startIndex, offsetBy: i)]) : ""
-        let cur: Bool = focused && fx == .row && i == min(code.count, 5)
-        let fg: Color = round ? T.accent : (bad ? T.danger : T.text)
-        let fill: Color = round ? T.accent.opacity(0.12) : (bad ? T.danger.opacity(0.08) : (cur ? T.card : T.surface))
-        let stroke: Color = round ? T.accent : (bad ? T.danger : (cur ? T.accent : Color.clear))
-        let side: CGFloat = round ? 46 : (gone ? 10 : 60)
-        let shape = RoundedRectangle(cornerRadius: round ? 23 : 14, style: .continuous)
-        return Text(ch)
-            .font(.on(round ? 20 : 26, .bold))
-            .foregroundStyle(fg)
-            .frame(width: round ? 46 : (gone ? 10 : cw), height: side)
-            .background(shape.fill(fill))
-            .overlay(shape.strokeBorder(stroke, lineWidth: 2))
-            .rotation3DEffect(.degrees(round ? 360 : 0), axis: (x: 0, y: 1, z: 0))
-            .opacity(gone ? 0 : 1)
-    }
-
-    private var winTile: some View {
-        let on = fx == .win
-        return RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.good)
-            .overlay(Image(systemName: "checkmark").font(.system(size: 30, weight: .heavy)).foregroundStyle(.white))
-            .frame(width: 68, height: 68)
-            .shadow(color: T.good.opacity(0.35), radius: 14, y: 10)
-            .rotation3DEffect(.degrees(on ? 0 : 180), axis: (x: 0, y: 1, z: 0))
-            .scaleEffect(on ? 1 : 0.15)
-            .opacity(on ? 1 : 0)
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .background(Capsule().fill(T.surface))
     }
 }
 
-/// Ряд клеток вздрагивает (неверный код): amount 0 → 1 — три затухающих качания.
-struct Shake: GeometryEffect {
-    var amount: CGFloat
-    var animatableData: CGFloat {
-        get { amount }
-        set { amount = newValue }
-    }
+/// Кнопка под клетками: «Подтвердить» → вспышка и «Проверяем…» (белая со спиннером) → зелёная «Подтверждено».
+struct CodeButton: View {
+    enum State { case idle, ready, busy, ok }
+    let state: State
+    let action: () -> Void
+    @SwiftUI.State private var sweep: CGFloat = -1
 
-    func effectValue(size: CGSize) -> ProjectionTransform {
-        ProjectionTransform(CGAffineTransform(translationX: 9 * sin(amount * .pi * 6) * (1 - amount), y: 0))
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                switch state {
+                case .busy: ProgressView().tint(T.bg).controlSize(.small); Text("Проверяем…")
+                case .ok: Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy)); Text("Подтверждено")
+                default: Text("Подтвердить")
+                }
+            }
+            .font(.on(16, .bold))
+            .foregroundStyle(state == .idle ? T.muted : state == .ok ? Color.white : T.bg)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background {
+                ZStack {
+                    if state == .ok {
+                        LinearGradient(colors: [Color(hex: 0x3FD47A), Color(hex: 0x22A858)], startPoint: .top, endPoint: .bottom)
+                    } else {
+                        state == .idle ? T.surface2 : T.text
+                    }
+                    GeometryReader { g in
+                        LinearGradient(colors: [.clear, .white.opacity(0.7), .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: g.size.width * 0.6)
+                            .offset(x: sweep * g.size.width)
+                    }
+                }
+            }
+            .clipShape(Capsule())
+            .shadow(color: state == .ok ? Color(hex: 0x22A858).opacity(0.35) : .clear, radius: 12, y: 8)
+        }
+        .buttonStyle(.plain)
+        .disabled(state != .ready)
+        .animation(.easeOut(duration: 0.25), value: state)
+        .onChange(of: state) { _, s in
+            guard s == .busy else { return }
+            sweep = -0.7
+            withAnimation(.easeOut(duration: 0.45)) { sweep = 1.1 }
+        }
+        .onAppear { sweep = -1 }
     }
 }

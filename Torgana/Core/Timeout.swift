@@ -5,8 +5,7 @@ import Foundation
 /// не открывали (например, приложение запустили ссылкой из письма), — тогда «Входим…» висело без конца.
 @MainActor
 func atMost<T>(_ seconds: Double, _ work: @escaping @MainActor () async -> T) async -> T? {
-    final class Once { var done = false }
-    let once = Once()
+    let once = OnceFlag()
     return await withCheckedContinuation { (k: CheckedContinuation<T?, Never>) in
         Task { @MainActor in
             let v = await work()
@@ -17,4 +16,10 @@ func atMost<T>(_ seconds: Double, _ work: @escaping @MainActor () async -> T) as
             if !once.done { once.done = true; k.resume(returning: nil) }
         }
     }
+}
+
+/// Флажок «уже ответили» для atMost.
+@MainActor
+private final class OnceFlag {
+    var done = false
 }

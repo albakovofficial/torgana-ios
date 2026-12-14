@@ -1,9 +1,11 @@
 import SwiftUI
 
 // Тарифы «Магазин» и «Магазин Про» в приложении — только для информации (решение владельца 6 декабря, вариант 1).
-// 1.93.0 (видео владельца «Pro features fall off», как на сайте 1.93.0): одна карточка с переключателем
-// «Магазин | Магазин Про», ценой и шестью строками со значками как в меню (ToneTile); строки «Про» — тёмные плашки. На «Магазин» плашки падают в
-// стопку под карточкой (TariffFall), под ними видны строки «Магазина»; «Магазин Про» или нажатие плашки — взлетают.
+// 1.93.0 (видео владельца «Pro features fall off»): одна карточка с переключателем «Магазин | Магазин Про».
+// 1.94.0 (как на сайте): понятно, что в каком тарифе — «для кого», плитки «Что входит» (есть в обоих) и раздел
+// «Только в «Магазин Про»» со светлыми плашками; «Про» — коралловый цвет логотипа. На «Магазин» плашки падают в
+// стопку под карточкой, а раздел «Про» сворачивается (TariffFall); «Магазин Про» или нажатие плашки — всё обратно.
+// Под карточкой — «Сравнить все тарифы» (TariffCompare).
 // В приложении тариф не продаётся и ничто не ведёт к оплате: ни кнопки «Оплатить», ни формы ЮKassa, ни ссылки на сайт
 // у тарифа (правило App Store 3.1.1). Подключён — срок и управление магазином. Где подключают — строка в BizHubView.
 
@@ -20,13 +22,19 @@ struct BizPrices: Decodable {
     func yearMonthly(_ plan: String) -> Int? { (plan == "pro" ? pro : shop)?["12"].map { Int(($0 / 12).rounded()) } }
 }
 
-/// Строка тарифа: что даёт «Магазин Про» (t) и как это на «Магазине» (b); без b — есть в обоих.
-private struct TariffRow: Identifiable {
-    let t: String
-    var b: String?
+/// Плитка или плашка тарифа: значок как в меню (ToneTile) и подпись.
+private struct TariffItem: Identifiable {
+    let title: String
+    var sub = ""
     let icon: String
     let tone: Tone
-    var id: String { t }
+    var id: String { title }
+}
+
+/// Цвет «Про» — коралловый из логотипа.
+enum ProTint {
+    static let text = Color.dyn(0xE8473B, 0xFF7B70)
+    static let soft = Color.dyn(0xFFECEA, 0x3A2224)
 }
 
 struct TariffSwitch: View {
@@ -36,64 +44,84 @@ struct TariffSwitch: View {
     @State private var key = "pro"
     @State private var switchedAt = Date.distantPast
     @State private var from: [ChipPose] = []
+    @State private var fromSection: CGFloat = 0
     @State private var moving = false
     @State private var grown = false
-    @State private var list: CGRect = .zero
+    @State private var rows: CGRect = .zero          // места плашек в разделе «Про» (в развёрнутом виде)
+    @State private var proTop: CGFloat = 0
+    @State private var proBottom: CGFloat = 0
     @State private var footTop: CGFloat = 0
+    @State private var gap: CGFloat = 0              // от низа раздела «Про» до подложки — меряется, пока ничего не движется
 
     private static let names = ["shop": "Магазин", "pro": "Магазин Про"]
     private static let pill = Color.dyn(0xFFFFFF, 0x272D3E)
+    private static let who = ["shop": "Для тех, кто продаёт постоянно", "pro": "Для магазина с командой и рекламой"]
 
-    private var rows: [TariffRow] {
-        let budget = Int(hub.prices?.proBudget ?? 0)
-        return [TariffRow(t: "Витрина: обложка, часы, адрес", icon: "storefront.fill", tone: .blue),
-                TariffRow(t: "3 сотрудника в чатах", b: "В чатах — только вы", icon: "person.2.fill", tone: .purple)]
-            + (budget > 0 ? [TariffRow(t: "Продвижение на \(Fmt.number(budget)) ₽/мес", b: "Продвижение — отдельно", icon: "wallet.bifold.fill", tone: .yellow)] : [])
-            + [TariffRow(t: "Статистика и выгрузка в Excel", icon: "chart.bar.fill", tone: .green),
-               TariffRow(t: "Автоответ, когда закрыто", b: "Без автоответа", icon: "moon.fill", tone: .teal),
-               TariffRow(t: "Путь покупателя до сделки", b: "Без пути покупателя", icon: "chart.line.uptrend.xyaxis", tone: .red)]
+    private let base = [TariffItem(title: "Витрина", sub: "обложка, часы, адрес", icon: "storefront.fill", tone: .blue),
+                        TariffItem(title: "Значок «Магазин»", sub: "у вашего имени", icon: "checkmark.seal.fill", tone: .teal),
+                        TariffItem(title: "Статистика", sub: "и выгрузка в Excel", icon: "chart.bar.fill", tone: .green),
+                        TariffItem(title: "30 шаблонов", sub: "ответов в чате", icon: "arrowshape.turn.up.left.fill", tone: .purple)]
+    private var pro: [TariffItem] {
+        let budget = Int(hub.prices?.proBudget ?? 0), off = Int(hub.prices?.proDiscount ?? 0)
+        let promo = [budget > 0 ? "\(Fmt.number(budget)) ₽/мес" : "", off > 0 ? "−\(off)%" : ""].filter { !$0.isEmpty }.joined(separator: " и ")
+        return [TariffItem(title: "3 сотрудника в чатах", icon: "person.2.fill", tone: .purple)]
+            + (promo.isEmpty ? [] : [TariffItem(title: "\(promo) на рекламу", icon: "wallet.bifold.fill", tone: .yellow)])
+            + [TariffItem(title: "Путь покупателя до сделки", icon: "chart.line.uptrend.xyaxis", tone: .blue),
+               TariffItem(title: "Автоответ, когда закрыто", icon: "moon.fill", tone: .teal),
+               TariffItem(title: "3 закреплённых на витрине", icon: "pin.fill", tone: .green)]
     }
-    /// Номера строк с плашками «Про».
-    private var proRows: [Int] { rows.indices.filter { rows[$0].b != nil } }
     private var active: String? { hub.plan?.id }
+    private var full: CGFloat { max(0, rows.maxY - proTop) }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: nil, paused: !moving)) { ctx in
-            let frames = framesAt(ctx.date)
-            VStack(spacing: 10) {
-                card(frames)
-                foot
+        VStack(spacing: 12) {
+            TimelineView(.animation(minimumInterval: nil, paused: !moving)) { ctx in
+                let sc = scene(ctx.date)
+                VStack(spacing: 10) {
+                    card(sc)
+                    foot
+                }
+                .coordinateSpace(.named("tf"))
+                .overlay(alignment: .topLeading) { chips(sc.frames) }
             }
-            .coordinateSpace(.named("tf"))
-            .overlay(alignment: .topLeading) { chips(frames) }
+            TariffCompare(prices: hub.prices, key: key)
         }
         .onAppear { key = active ?? "pro"; grown = key != "pro" }
     }
 
     // MARK: карточка
 
-    private func card(_ frames: [TariffFall.Frame]) -> some View {
+    private func card(_ sc: Scene) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             segment
             if let m = hub.prices?.month(key) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(Fmt.number(m)) ₽").font(.on(44, .heavy)).kerning(-2).foregroundStyle(T.text)
-                        .contentTransition(.numericText(value: Double(m)))
+                        .contentTransition(.numericText(value: Double(m))).animation(.snappy, value: key)
                     Text("/ мес").font(.on(16)).foregroundStyle(T.muted)
                 }
                 .padding(.horizontal, 6)
             }
-            VStack(spacing: TariffFall.rowGap) {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { k, r in
-                    if r.b != nil, let i = proRows.firstIndex(of: k) {
-                        let f = frames.indices.contains(i) ? frames[i] : nil
-                        rowView(r.b ?? "", icon: r.icon, tone: .gray, lose: true).opacity(dimShown(f) ? 1 : 0)
-                    } else {
-                        rowView(r.t, icon: r.icon, tone: r.tone, lose: false)
+            Text(Self.who[key] ?? "").font(.on(14)).foregroundStyle(T.text2).padding(.horizontal, 6).padding(.top, -8)
+            label(key == "pro" ? "Всё, что в «Магазине»" : "Что входит", color: T.muted)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                ForEach(base) { b in
+                    HStack(spacing: 10) {
+                        ToneTile(icon: b.icon, tone: b.tone, size: 30)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(b.title).font(.on(13.5, .bold)).foregroundStyle(T.text)
+                            Text(b.sub).font(.on(12)).foregroundStyle(T.muted)
+                        }
+                        .lineLimit(2).minimumScaleFactor(0.85)
+                        Spacer(minLength: 0)
                     }
+                    .padding(.horizontal, 10).padding(.vertical, 9)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+                    .accessibilityElement(children: .combine)
                 }
             }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("tf")) } action: { list = $0 }
+            proSection(sc)
             if active == key { manage }
         }
         .padding(14)
@@ -102,11 +130,46 @@ struct TariffSwitch: View {
         .shadow(color: Color(hex: 0x101318).opacity(0.06), radius: 15, y: 10)
     }
 
+    private func label(_ text: String, color: Color, crown: Bool = false) -> some View {
+        HStack(spacing: 6) {
+            if crown { Image(systemName: "crown.fill").font(.system(size: 11, weight: .bold)) }
+            Text(text.uppercased()).font(.on(11.5, .bold)).kerning(0.6).lineLimit(1)
+            Rectangle().fill(T.line).frame(height: 1)
+        }
+        .foregroundStyle(color)
+        .padding(.horizontal, 6)
+    }
+
+    // Раздел «Только в «Магазин Про»»: места плашек; на «Магазине» свёрнут.
+    private func proSection(_ sc: Scene) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            label("Только в «Магазин Про»", color: ProTint.text, crown: true)
+            VStack(spacing: TariffFall.rowGap) {
+                ForEach(Array(pro.indices), id: \.self) { i in
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(T.faint.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                        .frame(height: TariffFall.chipHeight)
+                        .opacity(sc.frames.indices.contains(i) && emptyShown(sc.frames[i]) ? 1 : 0)
+                }
+            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("tf")) } action: { rows = $0 }
+        }
+        .frame(height: sc.section, alignment: .top)
+        .clipped()
+        .opacity(full > 0 ? Double((sc.section ?? full) / full) : 1)
+        .accessibilityHidden(true)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("tf")) } action: { r in
+            proTop = r.minY; proBottom = r.maxY
+            if !moving { gap = footTop - proBottom }
+        }
+    }
+
     private var segment: some View {
         HStack(spacing: 0) {
             ForEach(["shop", "pro"], id: \.self) { k in
                 Button { select(k) } label: {
                     HStack(spacing: 6) {
+                        if k == "pro" { Image(systemName: "crown.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(ProTint.text) }
                         Text(Self.names[k] ?? k).font(.on(14.5, .semibold)).foregroundStyle(key == k ? T.text : T.muted)
                         if active == k { Text("ваш").font(.on(11, .bold)).foregroundStyle(T.good) }
                     }
@@ -124,36 +187,26 @@ struct TariffSwitch: View {
                     .shadow(color: Color(hex: 0x101318).opacity(0.08), radius: 4, y: 2)
                     .frame(width: w, height: g.size.height - 8)
                     .offset(x: 4 + (key == "pro" ? w : 0), y: 4)
+                    .animation(.timingCurve(0.3, 0.8, 0.3, 1, duration: 0.34), value: key)
             }
         }
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
     }
 
-    private func rowView(_ text: String, icon: String, tone: Tone, lose: Bool) -> some View {
-        HStack(spacing: 10) {
-            ToneTile(icon: icon, tone: tone, size: 28).opacity(lose ? 0.5 : 1)
-            Text(text).font(.on(14.5)).foregroundStyle(lose ? T.muted : T.text).lineLimit(1).minimumScaleFactor(0.8)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 8)
-        .frame(height: TariffFall.chipHeight)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(lose ? T.surface : .clear))
-    }
-
     // Подложка под карточкой: условия оплаты; на «Магазине» — место для стопки и подпись.
     private var foot: some View {
-        let n = proRows.count
-        let note = grown
-            ? "\(n) \(Fmt.plural(n, "возможность «Про» осталась", "возможности «Про» остались", "возможностей «Про» остались")) внизу. Нажмите любую — вернём «Про»."
-            : footText
+        let note = grown ? "Это есть только в «Магазин Про». Нажмите любую — переключим." : footText
         return VStack(spacing: 0) {
-            Color.clear.frame(height: grown ? TariffFall.stackHeight(n) : 0)
+            Color.clear.frame(height: grown ? TariffFall.stackHeight(pro.count) : 0)
             Text(note).font(.on(13.5)).foregroundStyle(T.muted).multilineTextAlignment(.center)
                 .padding(.horizontal, 16).padding(.vertical, 14).frame(maxWidth: .infinity)
                 .id(note).transition(.opacity)
         }
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface))
-        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("tf")).minY } action: { footTop = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("tf")).minY } action: { y in
+            footTop = y
+            if !moving { gap = footTop - proBottom }
+        }
     }
 
     private var footText: String {
@@ -166,82 +219,84 @@ struct TariffSwitch: View {
 
     private func chips(_ frames: [TariffFall.Frame]) -> some View {
         ZStack(alignment: .topLeading) {
-            ForEach(Array(proRows.enumerated()), id: \.offset) { i, k in
-                if frames.indices.contains(i), list.width > 0 {
+            ForEach(Array(pro.enumerated()), id: \.offset) { i, item in
+                if frames.indices.contains(i), rows.width > 0 {
                     let f = frames[i]
-                    Button { if key != "pro" { select("pro") } } label: { chip(rows[k]) }
+                    Button { if key != "pro" { select("pro") } } label: { chip(item) }
                         .buttonStyle(.plain)
                         .allowsHitTesting(key != "pro")
                         .rotationEffect(.degrees(f.pose.r))
                         .offset(x: f.pose.x, y: f.pose.y)
                         .zIndex(Double(i))
-                        .accessibilityLabel("\(rows[k].t) — есть в «Магазин Про»")
-                        .accessibilityHint(key == "pro" ? "" : "Вернуть «Магазин Про»")
+                        .accessibilityLabel("\(item.title) — есть в «Магазин Про»")
+                        .accessibilityHint(key == "pro" ? "" : "Переключить на «Магазин Про»")
                 }
             }
         }
     }
 
-    private func chip(_ r: TariffRow) -> some View {
+    private func chip(_ item: TariffItem) -> some View {
         HStack(spacing: 10) {
-            ToneTile(icon: r.icon, tone: r.tone, size: 28)
-            Text(r.t).font(.on(14.5, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            ToneTile(icon: item.icon, tone: item.tone, size: 28)
+            Text(item.title).font(.on(14.5, .semibold)).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 4)
-            Text("Про").font(.on(11, .semibold)).padding(.horizontal, 7).frame(height: 20)
-                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(T.onInk.opacity(0.28), lineWidth: 1))
-                .opacity(0.85)
+            Text("Про").font(.on(11, .bold)).foregroundStyle(ProTint.text).padding(.horizontal, 7).frame(height: 20)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(ProTint.soft))
         }
-        .foregroundStyle(T.onInk)
         .padding(.horizontal, 8)
-        .frame(width: list.width, height: TariffFall.chipHeight, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.ink))
-        .shadow(color: .black.opacity(0.12), radius: 7, y: 6)
+        .frame(width: rows.width, height: TariffFall.chipHeight, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Self.pill))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .shadow(color: Color(hex: 0x101318).opacity(0.09), radius: 8, y: 6)
     }
 
     // MARK: движение
 
+    /// Кадр: где плашки и какой высоты раздел «Про» (nil — своей, раздел раскрыт и ничего не движется).
+    private struct Scene { var frames: [TariffFall.Frame]; var section: CGFloat? }
+
     private func home(_ i: Int) -> ChipPose {
-        ChipPose(x: list.minX, y: list.minY + CGFloat(proRows[i]) * (TariffFall.chipHeight + TariffFall.rowGap), r: 0)
-    }
-    private func target(_ i: Int) -> ChipPose {
-        key == "pro" ? home(i) : TariffFall.slot(i, of: proRows.count, homeX: list.minX, foot: footTop)
+        ChipPose(x: rows.minX, y: rows.minY + CGFloat(i) * (TariffFall.chipHeight + TariffFall.rowGap), r: 0)
     }
 
-    /// Кадры всех плашек на момент date; без смены (или «Уменьшение движения») — все на местах.
-    private func framesAt(_ date: Date) -> [TariffFall.Frame] {
-        let n = proRows.count
+    private func scene(_ date: Date) -> Scene {
+        let n = pro.count
         let t = date.timeIntervalSince(switchedAt)
-        return (0..<n).map { i in
-            let to = target(i)
-            guard from.count == n, t < 3 else { return TariffFall.Frame(pose: to, started: true, landed: true) }
-            return key == "pro" ? TariffFall.rise(i, of: n, from: from[i], to: to, at: t) : TariffFall.fall(i, from: from[i], to: to, at: t)
+        let falling = key != "pro"
+        let animating = from.count == n && t < 3 && full > 0
+        let h: CGFloat? = animating ? TariffFall.section(full: full, from: fromSection, falling: falling, at: t) : (falling ? 0 : nil)
+        let foot = proTop + (h ?? full) + gap
+        let frames = (0..<n).map { i -> TariffFall.Frame in
+            let to = falling ? TariffFall.slot(i, of: n, homeX: rows.minX, foot: foot) : home(i)
+            guard animating else { return TariffFall.Frame(pose: to, started: true, landed: true) }
+            return falling ? TariffFall.fall(i, from: from[i], to: to, at: t) : TariffFall.rise(i, of: n, from: from[i], to: to, at: t)
         }
+        return Scene(frames: frames, section: h)
     }
 
-    /// Строка «Магазина» под плашкой видна, пока плашки нет на месте.
-    private func dimShown(_ f: TariffFall.Frame?) -> Bool {
-        guard let f else { return key != "pro" }
-        return key == "pro" ? !f.landed : f.started
-    }
+    /// Пустое место плашки в разделе «Про» видно, пока плашки на нём нет.
+    private func emptyShown(_ f: TariffFall.Frame) -> Bool { key == "pro" ? !f.landed : f.started }
 
     private func select(_ k: String) {
         guard k != key else { return }
         Haptic.tap()
         let now = Date()
-        from = framesAt(now).map(\.pose)
+        let sc = scene(now)
+        from = sc.frames.map(\.pose)
+        fromSection = sc.section ?? full
         switchedAt = reduceMotion ? .distantPast : now
-        withAnimation(.timingCurve(0.3, 0.8, 0.3, 1, duration: 0.34)) { key = k }
+        key = k
         if k == "pro" {
-            withAnimation(.timingCurve(0.3, 0.7, 0.3, 1, duration: 0.45)) { grown = false }
+            withAnimation(.timingCurve(0.3, 0.7, 0.3, 1, duration: 0.42)) { grown = false }
         } else {
-            withAnimation(.timingCurve(0.3, 0.7, 0.3, 1, duration: 0.5).delay(reduceMotion ? 0 : TariffFall.footDelay)) { grown = true }
+            withAnimation(.timingCurve(0.3, 0.7, 0.3, 1, duration: 0.6).delay(reduceMotion ? 0 : TariffFall.footDelay)) { grown = true }
         }
         guard !reduceMotion else { return }
         moving = true
         let stamp = now
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2.6))
-            if switchedAt == stamp { moving = false }
+            if switchedAt == stamp { moving = false; gap = footTop - proBottom }
         }
     }
 

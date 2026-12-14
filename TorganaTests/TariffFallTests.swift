@@ -33,6 +33,13 @@ final class TariffFallTests: XCTestCase {
         }
     }
 
+    func testSectionShutsOnShopAndOpensOnPro() {
+        XCTAssertEqual(TariffFall.section(full: 300, from: 300, falling: true, at: 0.2), 300)
+        XCTAssertEqual(TariffFall.section(full: 300, from: 300, falling: true, at: 2), 0, accuracy: 0.01)
+        XCTAssertEqual(TariffFall.section(full: 300, from: 0, falling: false, at: 0), 0, accuracy: 0.01)
+        XCTAssertEqual(TariffFall.section(full: 300, from: 0, falling: false, at: 1), 300, accuracy: 0.01)
+    }
+
     func testRisesTopOfStackFirstAndSettles() {
         XCTAssertLessThan(TariffFall.riseStart(n - 1, of: n), TariffFall.riseStart(0, of: n))
         let end = TariffFall.rise(2, of: n, from: slot(2), to: home(2), at: 2)

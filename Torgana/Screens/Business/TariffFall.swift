@@ -11,13 +11,18 @@ struct ChipPose: Equatable {
 /// Полёт плашек «Про» при смене тарифа — расчёт по времени, тот же, что на сайте (plansfx.js), а не цепочка анимаций.
 /// На «Магазин»: через 0,36 с плашки по очереди (шаг 0,12 с) отрываются, падают с ускорением, у стопки чуть
 /// подпрыгивают; первая ложится в самый низ. На «Магазин Про»: взлетают с перелётом, верхняя в стопке — первой.
+/// 1.94.0 (как на сайте): раздел «Только в «Магазин Про»» на «Магазине» сворачивается (section), стопка едет вверх
+/// вместе с подложкой — цели плашек считаются заново на каждом кадре.
 enum TariffFall {
-    static let pitch: CGFloat = 48                    // шаг стопки: плашка 44 + 4
+    static let pitch: CGFloat = 36                    // шаг стопки: плашки 44 лежат внахлёст, у каждой видна строка
     static let chipHeight: CGFloat = 44
     static let rowGap: CGFloat = 6
     private static let slots: [(CGFloat, Double)] = [(2, 0.6), (-5, -0.8), (6, 1), (-4, -0.6), (4, 0.7), (-3, -0.5)]
-    static let riseDuration = 0.48
-    static let footDelay = 0.64                      // подложка под стопкой начинает расти
+    static let riseDuration = 0.52
+    static let footDelay = 0.42                      // подложка под стопкой начинает расти
+    static let shutAt = 0.42                         // раздел «Про» начинает сворачиваться
+    static let shutDuration = 0.7
+    static let openDuration = 0.42
 
     /// Место плашки i в стопке; foot — верх подложки, n — сколько плашек.
     static func slot(_ i: Int, of n: Int, homeX: CGFloat, foot: CGFloat) -> ChipPose {
@@ -26,7 +31,13 @@ enum TariffFall {
     }
 
     /// Высота стопки в подложке (без подписи).
-    static func stackHeight(_ n: Int) -> CGFloat { n == 0 ? 0 : 10 + CGFloat(n) * pitch - 4 }
+    static func stackHeight(_ n: Int) -> CGFloat { n == 0 ? 0 : 10 + CGFloat(n - 1) * pitch + chipHeight + 4 }
+
+    /// Высота раздела «Про» через t секунд после смены: на «Магазине» сворачивается до 0, на «Про» раскрывается до full.
+    static func section(full: CGFloat, from: CGFloat, falling: Bool, at t: Double) -> CGFloat {
+        let u = io(clamp((t - (falling ? shutAt : 0)) / (falling ? shutDuration : openDuration)))
+        return from + ((falling ? 0 : full) - from) * CGFloat(u)
+    }
 
     static func fallStart(_ i: Int) -> Double { 0.36 + Double(i) * 0.12 }
     static func fallDuration(_ from: ChipPose, _ to: ChipPose) -> Double { 0.42 + Double(hypot(to.x - from.x, to.y - from.y)) / 1600 }

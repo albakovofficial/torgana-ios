@@ -133,7 +133,7 @@ struct LoginView: View {
                                 "Неплохо. Ещё пара символов — будет надёжнее", "Надёжный пароль"][lv]
         let color: Color = pwReason != nil || lv == 1 ? T.danger : lv == 2 ? Color(hex: 0xB45309) : lv == 3 ? T.good : T.muted
         return Text(text).font(.on(13)).foregroundStyle(color)
-            .opacity(pwPhase == .idle || pwPhase == .wave || pwPhase == .gather || pwPhase == .dot || pwPhase == .ok ? 1 : 0)
+            .opacity(pwPhase == .fail ? 0 : 1)
             .animation(.easeOut(duration: 0.2), value: pwPhase)
     }
 
@@ -217,17 +217,11 @@ struct LoginView: View {
         }
     }
 
-    /// Неверный пароль: линия вспыхивает и наклоняется, точки падают, скатываются вправо и тают; поле очищается.
+    /// Неверный пароль: линия вспыхивает и наклоняется, точки краснеют, падают, скатываются вправо и тают; поле очищается.
     private func dropPassword() async {
         Haptic.impact(.medium)
-        pwPhase = .flash
-        try? await Task.sleep(for: .milliseconds(70))
-        pwPhase = .tilt
-        try? await Task.sleep(for: .milliseconds(150))
-        pwPhase = .drop
-        try? await Task.sleep(for: .milliseconds(240))
-        pwPhase = .roll
-        try? await Task.sleep(for: .milliseconds(1330))
+        pwPhase = .fail
+        try? await Task.sleep(for: .seconds(UIAccessibility.isReduceMotionEnabled ? 0.2 : PasswordFall.duration))
         password = ""
         pwPhase = .idle
         pwBad = true

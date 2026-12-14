@@ -36,6 +36,9 @@ final class AppState: ObservableObject {
     /// Меню из шапки (≡) и карточка «Выйти из профиля?» (решение 27.11, вариант B) — одни на всё приложение.
     @Published var menuOpen = false
     @Published var askLogout = false
+    /// «Входим…» со знаком-монетой поверх размытого экрана (1.83, холст «Торгана — меню и код из письма», версия 3).
+    struct Veil: Equatable { let title: String; let sub: String }
+    @Published var veil: Veil?
 
     struct Toast: Equatable { let text: String; let bad: Bool; let id = UUID() }
 

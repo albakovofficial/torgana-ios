@@ -1,14 +1,18 @@
 import SwiftUI
 
 // Нижнее меню (1.83.0, холст «Торгана — меню и код из письма», версия 3; на сайте — navbar.js):
-// открытый раздел — синий шарик над полупрозрачной панелью, под ним плавный вырез. Шарик с вырезом едут к другой
-// вкладке на пружине; на ходу шарик чуть сплющивается, значок в нём поворачивается, как у катящегося шара.
+// открытый раздел — синий шарик над стеклянной панелью со светлой кромкой, под ним плавный вырез. 14 декабря — движение
+// по видео владельца, сверено кадр в кадр: значок в шарике сразу гаснет, пустой шарик с вырезом за 0,1–0,2 с мягко
+// (без перелёта) едет к новой вкладке, по прибытии в нём «распускается» новый значок с лёгким перелётом.
 // Число непрочитанных — у «Сообщений»; у вошедшего вместо значка «Профиля» — аватарка.
 struct TabBar: View {
     @EnvironmentObject private var nav: Nav
     @EnvironmentObject private var app: AppState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var squash = false
+    /// Вкладка, над которой стоит шарик (едет к nav.tab с длительностью по расстоянию), и значок в шарике.
+    @State private var at: Tab?
+    @State private var iconTab: Tab?
+    @State private var iconShown = true
 
     private struct Item { let tab: Tab; let icon: String; let label: String }
     private let items: [Item] = [
@@ -25,30 +29,30 @@ struct TabBar: View {
             let w = geo.size.width
             let step = (w - 28) / CGFloat(items.count)
             let center = { (i: Int) -> CGFloat in 14 + step * (CGFloat(i) + 0.5) }
-            let sel = items.firstIndex { $0.tab == nav.tab } ?? 0
+            let sel = items.firstIndex { $0.tab == (at ?? nav.tab) } ?? 0
             let x = center(sel)
             ZStack(alignment: .topLeading) {
                 // Матовое стекло: размывает то, что под панелью, и слегка тонирует (текст под ней не читается).
                 NotchBar(x: x)
                     .fill(.regularMaterial)
-                    .overlay(NotchBar(x: x).fill(Color.dyn(0xFFFFFF, 0x1E222D).opacity(0.45)))
-                    .overlay(NotchBar(x: x).stroke(T.line.opacity(0.8), lineWidth: 1))
-                    .shadow(color: Color.black.opacity(0.13), radius: 16, y: 10)
+                    .overlay(NotchBar(x: x).fill(Color.dyn(0xFFFFFF, 0x969FB9).opacity(0.3)))
+                    .overlay(NotchBar(x: x).stroke(Color.dyn(0x101318, 0x000000).opacity(0.1), lineWidth: 1))
+                    .overlay(NotchBar(x: x, inset: 1.5).stroke(Color.white.opacity(scheme == .dark ? 0.34 : 0.85), lineWidth: 1.5))
+                    .shadow(color: Color.black.opacity(0.15), radius: 16, y: 10)
                     .frame(height: Self.barHeight)
                     .offset(y: 26)
                 ForEach(Array(items.enumerated()), id: \.offset) { i, item in
-                    let near = min(1, abs(x - center(i)) / 44)
+                    let near = min(1, max(0, (abs(x - center(i)) - 8) / 40))
                     Button { nav.reselect(item.tab) } label: {
-                        glyph(item, size: 22, weight: .regular)
-                            .foregroundStyle(T.text)
+                        glyph(item, size: 21, weight: .regular)
                             .overlay(alignment: .topTrailing) {
                                 if item.tab == .messages { CountBadge(n: app.unread).offset(x: 11, y: -8) }
                             }
-                            .opacity(near).scaleEffect(0.7 + 0.3 * near)
+                            .opacity(near).scaleEffect(0.82 + 0.18 * near)
                             .frame(width: 48, height: 48)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TabPress())
                     .position(x: center(i), y: 26 + Self.barHeight / 2)
                     .accessibilityLabel(item.label)
                     .accessibilityValue(item.tab == .messages && app.unread > 0 ? "\(app.unread) непрочитанных" : "")
@@ -60,9 +64,7 @@ struct TabBar: View {
                         app.accountsOpen = true
                     })
                 }
-                bubble(items[sel])
-                    .scaleEffect(x: squash ? 1.12 : 1, y: squash ? 0.9 : 1)
-                    .offset(y: squash ? -4 : 0)
+                bubble(items.first { $0.tab == (iconTab ?? nav.tab) } ?? items[sel])
                     .position(x: x, y: 28)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -72,11 +74,25 @@ struct TabBar: View {
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
         .dynamicTypeSize(...DynamicTypeSize.large)
-        .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.72), value: nav.tab)
-        .onChange(of: nav.tab) { _, _ in
-            guard !reduceMotion else { return }
-            withAnimation(.easeOut(duration: 0.14)) { squash = true }
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.6).delay(0.14)) { squash = false }
+        .onChange(of: nav.tab) { old, new in move(from: old, to: new) }
+    }
+
+    @Environment(\.colorScheme) private var scheme
+
+    /// Переход: значок гаснет сразу, шарик едет (длительность по расстоянию, как на сайте), значок распускается в конце.
+    private func move(from old: Tab, to new: Tab) {
+        guard !reduceMotion, let a = items.firstIndex(where: { $0.tab == old }), let b = items.firstIndex(where: { $0.tab == new }) else {
+            at = nil; iconTab = nil; iconShown = true
+            return
+        }
+        let duration = 0.105 + min(0.12, Double(abs(a - b)) * 0.024)
+        iconShown = false
+        iconTab = new
+        withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: duration)) { at = new }
+        Task {
+            try? await Task.sleep(for: .seconds(max(0.03, duration - 0.03)))
+            guard nav.tab == new else { return }
+            withAnimation(.spring(response: 0.2, dampingFraction: 0.55)) { iconShown = true }
         }
     }
 
@@ -88,20 +104,25 @@ struct TabBar: View {
         }
     }
 
-    // Объёмный шарик: градиент, мягкий блик сверху, тень снизу. Значок поворачивается при смене вкладки.
+    // Шарик: ровный синий с тонким светлым кольцом и мягкой тенью; значок появляется по прибытии.
     private func bubble(_ item: Item) -> some View {
         ZStack {
-            Circle().fill(LinearGradient(colors: [Color(hex: 0x5B95FF), Color(hex: 0x2F5BFF)], startPoint: .topLeading, endPoint: .bottomTrailing))
-            Circle().fill(RadialGradient(colors: [.white.opacity(0.6), .white.opacity(0)], center: UnitPoint(x: 0.34, y: 0.22), startRadius: 0, endRadius: 26))
-            Circle().strokeBorder(Color.black.opacity(0.12), lineWidth: 1)
-            glyph(item, size: 22, weight: .semibold)
+            Circle().fill(LinearGradient(colors: [Color(hex: 0x3E6BFF), Color(hex: 0x2A55F0)], startPoint: .top, endPoint: .bottom))
+            Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1.5)
+            glyph(item, size: 21, weight: .semibold)
                 .foregroundStyle(.white)
-                .id(item.tab)
-                .transition(.asymmetric(insertion: .scale(scale: 0.6).combined(with: .opacity), removal: .opacity))
-                .rotation3DEffect(.degrees(squash ? 40 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
+                .scaleEffect(iconShown ? 1 : 0.45)
+                .opacity(iconShown ? 1 : 0)
         }
-        .frame(width: 56, height: 56)
-        .shadow(color: Color(hex: 0x2F5BFF).opacity(0.38), radius: 11, y: 10)
+        .frame(width: 52, height: 52)
+        .shadow(color: Color(hex: 0x14288C).opacity(0.32), radius: 8, y: 6)
+    }
+}
+
+/// Нажатая иконка меню — синяя (на видео владельца иконка подсвечивается до перехода).
+private struct TabPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.foregroundStyle(configuration.isPressed ? T.accent : T.text)
     }
 }
 
@@ -109,16 +130,19 @@ struct TabBar: View {
 /// x анимируется — вырез едет вместе с шариком.
 struct NotchBar: Shape {
     var x: CGFloat
+    /// Отступ внутрь — для светлой кромки по краю стекла.
+    var inset: CGFloat = 0
     var animatableData: CGFloat { get { x } set { x = newValue } }
 
     func path(in r: CGRect) -> Path {
+        let r = r.insetBy(dx: inset, dy: inset)
         let base = Path(roundedRect: r, cornerRadius: r.height / 2, style: .continuous)
-        let d: CGFloat = 38, a: CGFloat = 52
+        let d: CGFloat = 38 + inset, a: CGFloat = 54 + inset
         var notch = Path()
         notch.move(to: CGPoint(x: x - a, y: -4))
-        notch.addLine(to: CGPoint(x: x - a, y: 0))
-        notch.addCurve(to: CGPoint(x: x, y: d), control1: CGPoint(x: x - a + 22, y: 0), control2: CGPoint(x: x - 30, y: d))
-        notch.addCurve(to: CGPoint(x: x + a, y: 0), control1: CGPoint(x: x + 30, y: d), control2: CGPoint(x: x + a - 22, y: 0))
+        notch.addLine(to: CGPoint(x: x - a, y: r.minY))
+        notch.addCurve(to: CGPoint(x: x, y: d), control1: CGPoint(x: x - a + 24, y: r.minY), control2: CGPoint(x: x - 31, y: d))
+        notch.addCurve(to: CGPoint(x: x + a, y: r.minY), control1: CGPoint(x: x + 31, y: d), control2: CGPoint(x: x + a - 24, y: r.minY))
         notch.addLine(to: CGPoint(x: x + a, y: -4))
         notch.closeSubpath()
         return base.subtracting(notch)

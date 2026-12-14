@@ -280,7 +280,13 @@ struct TariffSwitch: View {
         let frames = (0..<n).map { i -> TariffFall.Frame in
             let to = falling ? TariffFall.slot(i, of: n, homeX: rows.minX, foot: foot) : home(i)
             guard animating else { return TariffFall.Frame(pose: to, started: true, landed: true) }
-            return falling ? TariffFall.fall(i, from: from[i], to: to, at: t) : TariffFall.rise(i, of: n, from: from[i], to: to, at: t)
+            if falling { return TariffFall.fall(i, from: from[i], to: to, at: t) }
+            // Плашка ждёт своей очереди в стопке — едет вместе с ней: подложка опускается, пока раскрывается раздел «Про».
+            guard fromSection < 1 else { return TariffFall.rise(i, of: n, from: from[i], to: to, at: t) }
+            let footAt = { (tt: Double) -> CGFloat in proTop + TariffFall.section(full: full, from: fromSection, falling: false, at: tt) + gap }
+            let t0 = TariffFall.riseStart(i, of: n)
+            if t < t0 { return TariffFall.Frame(pose: TariffFall.slot(i, of: n, homeX: rows.minX, foot: footAt(t)), started: false, landed: false) }
+            return TariffFall.rise(i, of: n, from: TariffFall.slot(i, of: n, homeX: rows.minX, foot: footAt(t0)), to: to, at: t)
         }
         return Scene(frames: frames, section: h)
     }

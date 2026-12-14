@@ -74,11 +74,11 @@ final class Accounts: ObservableObject {
         // Push — только для того, кто сейчас в приложении: адрес iPhone у сервера один на человека, его заберёт новый
         // аккаунт (если у него уведомления включены). Иначе нажатие на push прежнего открыло бы чужой чат.
         await PushManager.shared.forget()
-        await use(a)
+        // Экран размывается, знак-монета: «Переключаем на «…»… · Открываем ваш профиль» (холст, версия 3).
+        await app.withVeil("Переключаем на «\(a.name)»…", "Открываем ваш профиль", minimum: 1.5) { await self.use(a) }
         if app.me?.id == a.id {
             Nav.shared.paths = [:]
             Haptic.success()
-            app.show("Вы в аккаунте «\(a.name)»")
         } else {
             app.show("Аккаунта «\(a.name)» больше нет — он убран из списка", bad: true)
         }

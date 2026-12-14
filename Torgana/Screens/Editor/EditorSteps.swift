@@ -164,7 +164,7 @@ struct EditorWhatStep: View {
                     let on = m.category == c.id
                     Button { m.pick(category: c.id) } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: CatIcon.of(c.id)).font(.system(size: 17)).foregroundStyle(on ? T.accent : T.text2).frame(width: 24)
+                            CatIcon.badge(c.id, size: 32)
                             Text(c.name).font(.on(14, .semibold)).foregroundStyle(T.text).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                         }
@@ -190,7 +190,7 @@ struct EditorWhatStep: View {
         Button { m.pickingCat = true } label: {
             EditorBox("Категория") {
                 HStack(spacing: 8) {
-                    Image(systemName: CatIcon.of(m.category)).font(.system(size: 15)).foregroundStyle(T.accent)
+                    CatIcon.badge(m.category, size: 26)
                     Text([app.config?.category(m.category)?.name, m.subs.first { $0.id == m.sub }?.name].compactMap { $0 }.joined(separator: " · "))
                         .font(.on(16, .semibold)).foregroundStyle(T.text).lineLimit(1)
                     Spacer(minLength: 6)

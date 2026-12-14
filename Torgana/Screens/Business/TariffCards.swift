@@ -23,32 +23,38 @@ struct BizPrices: Decodable {
 struct TariffCard: View {
     let plan: String              // shop | pro
     let hub: BizHub
+    /// Карточка сейчас на экране (свайп) — плитки «есть в Про» падают на место.
+    var shown = true
     @EnvironmentObject private var nav: Nav
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dropped = false
 
+    private static let grid = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
     private var pro: Bool { plan == "pro" }
     private var active: Bool { hub.plan?.id == plan }
     private var name: String { pro ? "Магазин Про" : "Магазин" }
 
     private var budget: Int { Int(hub.prices?.proBudget ?? 500) }
-    /// Значок, текст, новое ли (метка «Новое»).
-    private var perks: [(String, String, Bool)] {
+    /// Плитки тарифа: значок, текст, цвета объёмного значка (Icon3D), новое ли.
+    private var tiles: [TariffTile] {
         let d = hub.prices?.proDiscount.map { Int($0) } ?? 30
         return pro
-            ? [("checkmark", "Всё, что есть в «Магазине»", false),
-               ("person.2.fill", "Сотрудники: до 3 человек отвечают в чатах", true)]
-              + (budget > 0 ? [("wallet.bifold.fill", "\(Fmt.number(budget)) ₽ на продвижение каждый месяц", true)] : [])
-              + [("moon.fill", "Автоответ, пока магазин закрыт", true),
-                 ("chart.line.uptrend.xyaxis", "Путь покупателя: от показа до чата и сделки", true),
-                 ("pin.fill", "До 3 закреплённых объявлений на витрине", false),
-                 ("percent", "Скидка \(d)% на рекламу над поиском", false)]
-            : [("storefront.fill", "Витрина: обложка, описание, часы, адрес", false),
-               ("bag.fill", "Значок «Магазин» у имени и в объявлениях", false),
-               ("chart.bar.fill", "Статистика всех объявлений и выгрузка в Excel", false),
-               ("text.bubble.fill", "До 30 шаблонов ответов в чате", false)]
+            ? [TariffTile("person.2", "Сотрудники: до 3 человек в чатах", (0xB79CFF, 0x7C3AED), true)]
+              + (budget > 0 ? [TariffTile("wallet.bifold", "\(Fmt.number(budget)) ₽ на продвижение в месяц", (0xFFC45C, 0xFF7A1A), true)] : [])
+              + [TariffTile("moon", "Автоответ, пока магазин закрыт", (0x8F9BFF, 0x4338CA), true),
+                 TariffTile("chart.line.uptrend.xyaxis", "Путь покупателя до чата и сделки", (0xFF9C8F, 0xF0453A), true),
+                 TariffTile("pin", "До 3 закреплённых на витрине", (0x5FE39A, 0x14A34A)),
+                 TariffTile("percent", "Скидка \(d)% на рекламу над поиском", (0x5EE0CF, 0x0E9F8E))]
+            : [TariffTile("storefront", "Витрина: обложка, часы, адрес", (0x6AA8FF, 0x2F5BFF)),
+               TariffTile("bag", "Значок «Магазин» у имени", (0xFFB36B, 0xF2711C)),
+               TariffTile("chart.bar", "Статистика и выгрузка в Excel", (0x5FE39A, 0x14A34A)),
+               TariffTile("text.bubble", "До 30 шаблонов ответов", (0xB79CFF, 0x7C3AED))]
     }
-    /// Что есть только в «Про» — подсказка внизу карточки «Магазина».
-    private var proOnly: [String] {
-        ["Сотрудники в чатах"] + (budget > 0 ? ["\(Fmt.number(budget)) ₽ на продвижение каждый месяц"] : []) + ["Автоответ, пока закрыто", "Путь покупателя до сделки"]
+    /// Что есть только в «Про» — серые плитки с замком внизу карточки «Магазина»; падают, когда карточка открыта.
+    private var proOnly: [TariffTile] {
+        [TariffTile("person.2", "Сотрудники в чатах", (0, 0))]
+        + (budget > 0 ? [TariffTile("wallet.bifold", "\(Fmt.number(budget)) ₽ на продвижение", (0, 0))] : [])
+        + [TariffTile("moon", "Автоответ, пока закрыто", (0, 0)), TariffTile("chart.line.uptrend.xyaxis", "Путь покупателя", (0, 0))]
     }
 
     var body: some View {
@@ -65,28 +71,26 @@ struct TariffCard: View {
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.warnSoft))
                 .padding(.top, 14)
             }
-            VStack(alignment: .leading, spacing: 11) {
-                ForEach(perks, id: \.1) { icon, text, isNew in
-                    HStack(alignment: .top, spacing: 11) {
-                        Image(systemName: icon).font(.system(size: 12, weight: .bold)).foregroundStyle(T.accent)
-                            .frame(width: 26, height: 26).background(Circle().fill(T.accentSoft))
-                        (Text(text) + (isNew ? Text("  Новое").font(.on(11.5, .bold)).foregroundStyle(T.hot) : Text("")))
-                            .font(.on(14.5, .medium)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, 3)
-                    }
-                }
+            if pro {
+                Label("Всё, что есть в «Магазине»", systemImage: "checkmark.circle.fill")
+                    .font(.on(14, .semibold)).foregroundStyle(T.text).padding(.top, 16)
             }
-            .padding(.top, 16)
+            LazyVGrid(columns: Self.grid, spacing: 10) {
+                ForEach(tiles) { TileView(tile: $0) }
+            }
+            .padding(.top, 14)
             if !pro && !active {
-                VStack(alignment: .leading, spacing: 9) {
-                    Text("ЕСТЬ В «МАГАЗИН ПРО»").font(.on(11.5, .semibold)).kerning(0.5).foregroundStyle(T.muted)
-                    ForEach(proOnly, id: \.self) { t in
-                        Label { Text(t).font(.on(13.5)).foregroundStyle(T.muted) } icon: { Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(T.faint) }
+                Text("ЕСТЬ В «МАГАЗИН ПРО»").font(.on(11.5, .semibold)).kerning(0.5).foregroundStyle(T.muted).padding(.top, 18)
+                LazyVGrid(columns: Self.grid, spacing: 10) {
+                    ForEach(Array(proOnly.enumerated()), id: \.element.id) { n, t in
+                        TileView(tile: t, locked: true)
+                            .rotation3DEffect(.degrees(dropped ? 0 : -70), axis: (1, 0, 0), anchor: .top, perspective: 0.6)
+                            .offset(y: dropped ? 0 : -26)
+                            .opacity(dropped ? 1 : 0)
+                            .animation(.spring(response: 0.7, dampingFraction: 0.62).delay(dropped ? 0.12 + Double(n) * 0.11 : 0), value: dropped)
                     }
                 }
-                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.surface))
-                .padding(.top, 16)
+                .padding(.top, 10)
             }
             Spacer(minLength: 0)
             if active { manage }
@@ -108,6 +112,8 @@ struct TariffCard: View {
             }
         }
         .accessibilityElement(children: .contain)
+        .onAppear { dropped = shown || reduceMotion }
+        .onChange(of: shown) { _, on in dropped = on || reduceMotion }
     }
 
     // Название, значок, цена и статус.
@@ -203,7 +209,7 @@ struct TariffCarousel: View {
                 // HStack, а не LazyHStack: высота — по самой высокой карточке, «Про» не обрезается снизу; обе карточки одной высоты
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(["shop", "pro"], id: \.self) { key in
-                        TariffCard(plan: key, hub: hub)
+                        TariffCard(plan: key, hub: hub, shown: (page ?? "shop") == key)
                             .containerRelativeFrame(.horizontal) { w, _ in w * 0.86 }
                             .id(key)
                     }
@@ -227,5 +233,38 @@ struct TariffCarousel: View {
             .accessibilityHidden(true)
         }
         .onAppear { if page == nil { page = hub.plan?.id ?? "shop" } }
+    }
+}
+
+/// Плитка тарифа: объёмный значок и подпись; «Новое» — оранжевая точка-метка.
+struct TariffTile: Identifiable {
+    let symbol: String
+    let text: String
+    let colors: (UInt32, UInt32)
+    var isNew = false
+    var id: String { text }
+    init(_ symbol: String, _ text: String, _ colors: (UInt32, UInt32), _ isNew: Bool = false) {
+        self.symbol = symbol; self.text = text; self.colors = colors; self.isNew = isNew
+    }
+}
+
+private struct TileView: View {
+    let tile: TariffTile
+    var locked = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                Icon3D(symbol: tile.symbol, colors: tile.colors, size: 38, locked: locked)
+                Spacer(minLength: 4)
+                if tile.isNew { Text("Новое").font(.on(11, .bold)).foregroundStyle(T.hot) }
+            }
+            Text(tile.text).font(.on(13.5, .semibold)).foregroundStyle(locked ? T.muted : T.text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
+        .accessibilityElement(children: .combine)
     }
 }

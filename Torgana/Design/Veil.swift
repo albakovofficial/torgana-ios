@@ -17,9 +17,9 @@ struct BallMark: View {
                 ZStack {
                     Circle().fill(RadialGradient(colors: [.white, Color(hex: 0xF6F8FD), Color(hex: 0xDDE4F2), Color(hex: 0xC9D2E6)],
                                                  center: UnitPoint(x: 0.34, y: 0.28), startRadius: 0, endRadius: size * 0.72))
-                    // Три знака по шару через 120° — спереди всегда виден хотя бы один.
-                    ForEach(0..<3, id: \.self) { k in
-                        let phase = ((t / period) + Double(k) / 3).truncatingRemainder(dividingBy: 1)
+                    // Два знака на противоположных сторонах шара.
+                    ForEach(0..<2, id: \.self) { k in
+                        let phase = ((t / period) + Double(k) * 0.5).truncatingRemainder(dividingBy: 1)
                         // Передняя половина оборота: θ от −90° до 90°; x = R·sin θ, ширина = cos θ.
                         let theta = (phase * 2 - 0.5) * .pi
                         BrandMark(width: size * 0.47)

@@ -74,17 +74,17 @@ struct PasswordSettings: View {
                     .textContentType(.newPassword).focused($focus, equals: .fresh).submitLabel(.done)
                     .onSubmit { Task { await change() } }
                     .modifier(InputBox())
-                Text("Минимум 8 символов. На других устройствах потребуется войти заново.").font(.on(12.5)).foregroundStyle(T.muted)
+                Text(PasswordRule.hint + ". На других устройствах потребуется войти заново.").font(.on(12.5)).foregroundStyle(T.muted)
                 Button { Task { await change() } } label: { if saving { ProgressView().tint(.white) } else { Text("Сменить пароль") } }
                     .buttonStyle(TButton(kind: .accent, height: 50))
-                    .disabled(saving || current.isEmpty || fresh.count < 8)
+                    .disabled(saving || current.isEmpty || PasswordRule.problem(fresh) != nil)
             }
             .panel(radius: 20, padding: 14)
         }
     }
 
     private func change() async {
-        guard !current.isEmpty, fresh.count >= 8, !saving else { return }
+        guard !current.isEmpty, PasswordRule.problem(fresh) == nil, !saving else { return }
         saving = true
         defer { saving = false }
         do {

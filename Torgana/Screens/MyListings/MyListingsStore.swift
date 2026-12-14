@@ -74,7 +74,10 @@ extension MyListing {
     var myStatus: MyStatus { MyStatus(rawValue: status ?? "") ?? .archived }
 
     /// Плашка над названием; у снятого по сроку — «Срок истёк».
-    var tag: (text: String, tone: TagTone) { expired ? ("Срок истёк", .off) : myStatus.tag }
+    var tag: (text: String, tone: TagTone) { expired ? ("Срок истёк", .off) : final ? ("Отклонено", .bad) : myStatus.tag }
+
+    /// Отклонено насовсем: ни исправить, ни обжаловать — только удалить.
+    var final: Bool { myStatus == .rejected && rejectFinal == true }
 
     /// Статистика есть у того, что уже было опубликовано.
     var hasStats: Bool { [.active, .sold, .archived].contains(myStatus) }
@@ -118,7 +121,7 @@ final class MyListingsStore: ObservableObject {
     /// «Запланированы» — только когда такие есть (или открыты по ссылке).
     var tabs: [MyStatus] { MyStatus.allCases.filter { $0 != .scheduled || count(.scheduled) > 0 || tab == .scheduled } }
     /// Отклонённые — баннер «Нужно исправить» над списком.
-    var toFix: [MyListing] { items.filter { $0.myStatus == .rejected } }
+    var toFix: [MyListing] { items.filter { $0.myStatus == .rejected && !$0.final } }
 
     /// Опубликовать снова, «Продано», снять, опубликовать сейчас или отменить публикацию — PATCH со статусом.
     /// Общее для «Моих объявлений» и страницы своего объявления. true — получилось (сообщение уже показано).

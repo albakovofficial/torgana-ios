@@ -172,7 +172,7 @@ final class EditorModel: ObservableObject {
                         price: Int(price.filter(\.isNumber)), priceUnit: priceUnit, priceWas: nil, city: city, metro: nil, district: nil, condition: condition,
                         delivery: delivery, bargain: bargain, exchange: exchange, status: nil, views: nil, favCount: nil,
                         createdAt: Date().timeIntervalSince1970 * 1000, updatedAt: nil, photos: photos.map { $0.url?.absoluteString ?? "" },
-                        isFav: nil, isOwner: true, specs: specs, rejectReason: nil, attrs: nil, demo: nil, publishAt: nil, expiresAt: nil,
+                        isFav: nil, isOwner: true, specs: specs, rejectReason: nil, rejectFinal: nil, attrs: nil, demo: nil, publishAt: nil, expiresAt: nil,
                         variants: previewVariants)
         let seller = app.me.map { Seller(id: $0.id, name: $0.name, avatar: $0.avatar, activeCount: nil,
                                          rep: $0.rep, badges: $0.badges, followers: nil, following: nil) }

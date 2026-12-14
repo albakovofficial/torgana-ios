@@ -37,8 +37,10 @@ struct OwnerActions: View {
             if l.status == "scheduled" {
                 Button("Опубликовать сейчас") { set(.active, "Опубликовано") }.buttonStyle(TButton(kind: .accent, height: 58))
             }
-            Button { nav.push(.edit(l.id)) } label: { Label(l.status == "rejected" ? "Исправить" : "Редактировать", systemImage: "pencil") }
-                .buttonStyle(TButton(kind: .dark, height: 58))
+            if l.rejectFinal != true {
+                Button { nav.push(.edit(l.id)) } label: { Label(l.status == "rejected" ? "Исправить" : "Редактировать", systemImage: "pencil") }
+                    .buttonStyle(TButton(kind: .dark, height: 58))
+            }
             let list = tiles
             if !list.isEmpty {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: list.count == 1 ? 1 : list.count % 3 == 0 ? 3 : 2), spacing: 8) {

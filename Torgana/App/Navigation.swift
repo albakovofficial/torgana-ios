@@ -212,86 +212,10 @@ struct RouteView: View {
 
 /// Место под нижнее меню внизу прокрутки.
 struct TabBarSpace: View {
-    var body: some View { Color.clear.frame(height: 92) }
+    var body: some View { Color.clear.frame(height: 104) } // 1.83.0: панель 64 + шарик над ней
 }
 
-// Нижнее меню сайта (.bottom-nav): белая «таблетка» 64 с отступом 12, кнопки 46, у открытого раздела — подпись 14/650
-// на синем 12 %, «+» — круг с переходом. Число непрочитанных — у «Сообщений» (уведомления — в колокольчике шапки).
-struct TabBar: View {
-    @EnvironmentObject private var nav: Nav
-    @EnvironmentObject private var app: AppState
-    @Namespace private var pill
-
-    var body: some View {
-        // Кнопки — своей ширины (открытая — с подписью), между ними поровну свободного места, как justify-content сайта.
-        HStack(spacing: 0) {
-            item(.home, "house", "Главная")
-            Spacer(minLength: 2)
-            item(.favorites, "heart", "Избранное")
-            Spacer(minLength: 2)
-            Button { nav.reselect(.post) } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 21, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 46, height: 46)
-                    .background(Circle().fill(T.grad))
-                    .shadow(color: Color(hex: 0x2F6BFF).opacity(0.35), radius: 10, y: 8)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Подать объявление")
-            .accessibilityShowsLargeContentViewer { Label("Подать объявление", systemImage: "plus") }
-            Spacer(minLength: 2)
-            item(.messages, "message", "Сообщения", badge: app.unread)
-            Spacer(minLength: 2)
-            item(.profile, "person", "Профиль")
-                // Долгое нажатие — шторка «Аккаунты» (та же, что по имени в профиле; решение 27.11, вариант A).
-                .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
-                    guard app.me != nil else { return }
-                    Haptic.impact(.medium)
-                    app.accountsOpen = true
-                })
-        }
-        .padding(.horizontal, 8)
-        .frame(height: 64)
-        // Как у панели вкладок iOS: подписи не растут с крупным шрифтом (иначе не помещаются), а при долгом нажатии
-        // с включённым крупным шрифтом показывается увеличенная подпись (Large Content Viewer).
-        .dynamicTypeSize(...DynamicTypeSize.large)
-        .animation(.spring(response: 0.36, dampingFraction: 0.82), value: nav.tab)   // «таблетка» переезжает к выбранной вкладке
-        .background(Capsule().fill(T.card))
-        .overlay(Capsule().strokeBorder(T.line, lineWidth: 1))
-        .shadow(color: Color(hex: 0x101010).opacity(0.12), radius: 18, y: 12)
-        .padding(.horizontal, 12)
-        .padding(.bottom, 4)
-    }
-
-    private func item(_ tab: Tab, _ icon: String, _ label: String, badge: Int = 0) -> some View {
-        let on = nav.tab == tab
-        return Button { nav.reselect(tab) } label: {
-            HStack(spacing: 8) {
-                Group {
-                    // Вошли — вместо значка своя аватарка (видно, в каком аккаунте вы).
-                    if tab == .profile, let me = app.me { Avatar(name: me.name, url: me.avatar, size: 26) }
-                    else { Image(systemName: icon).font(.system(size: 20, weight: .regular)) }
-                }
-                .overlay(alignment: .topTrailing) { CountBadge(n: badge).offset(x: 11, y: -8) }
-                if on { Text(label).font(.on(14, .semibold)).lineLimit(1).fixedSize() }
-            }
-            .foregroundStyle(on ? Color.dyn(0x2F53B5, 0x8EA9F7) : T.text)
-            .padding(.leading, on ? 12 : 0).padding(.trailing, on ? 16 : 0)
-            .frame(minWidth: 46, minHeight: 46)
-            .background {
-                if on { Capsule().fill(T.accentFill.opacity(0.12)).matchedGeometryEffect(id: "pill", in: pill) }
-            }
-            .fixedSize()
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityValue(badge > 0 ? "\(badge) непрочитанных" : "")
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityShowsLargeContentViewer { Label(label, systemImage: icon) }
-    }
-}
+// Нижнее меню — TabBar.swift (1.83.0: шарик с вырезом, как на сайте).
 
 /// Экран со своей нижней панелью прячет нижнее меню, пока он открыт.
 struct HidesTabBar: ViewModifier {

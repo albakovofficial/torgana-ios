@@ -26,7 +26,7 @@ struct BizHubView: View {
                 // в разделе. Ничего у тарифа не ведёт к оплате: только строка под карточками, без ссылки, тарифа и цены.
                 if h.plan == nil { intro }
                 if !h.invites.isEmpty { invites }
-                TariffCarousel(hub: h)
+                TariffSwitch(hub: h)
                 if open && !launched { checklist }
                 if let b = h.budget { budgetCard(b) }
                 if open { toolTiles }

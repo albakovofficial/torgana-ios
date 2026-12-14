@@ -2,10 +2,11 @@ import SwiftUI
 
 // «Забыли пароль?» — дизайн по видео владельца в палитре Торганы (как на сайте, forgot.js): три шага с полосками.
 // 1) Почта: адрес похож на почту — в поле галочка, «Продолжить» оживает; нажали — кнопка сжимается в кружок
-//    с прыгающими точками, затем зелёная галочка, экран мягко сменяется вторым шагом.
-// 2) «Проверьте почту»: конверт, адрес со звёздочками, сколько действует ссылка, «Отправить ещё раз через 0:30».
-// 3) Новый пароль по ссылке: полоска надёжности со словом, условия с галочками, «Пароли совпадают»;
-//    затем «Пароль изменён» — круг с рисующейся галочкой и «Продолжить» («Входим…» и профиль).
+//    с прыгающими точками, затем зелёная галочка.
+// 2) Код из письма (1.92.0): экран с шестью клетками (CodeStep) — верный код сразу ведёт к новому паролю.
+// 3) Новый пароль: полоска надёжности со словом, условия с галочками, «Пароли совпадают»; затем «Пароль изменён» —
+//    круг с рисующейся галочкой и «Продолжить» («Входим…» и профиль: человек уже вошёл).
+// Запасная ссылка из письма (torgana.ru/reset?token=…) открывает сразу шаг 3 (ResetView).
 
 /// Каркас: «‹», карточка по центру, снизу место под меню.
 private struct ForgotPage<Content: View>: View {
@@ -33,46 +34,45 @@ private extension AnyTransition {
 }
 
 enum MailMask {
-    /// d•••••i@gmail.com — адрес не целиком.
-    static func masked(_ email: String) -> String {
-        let parts = email.split(separator: "@", maxSplits: 1).map(String.init)
-        guard parts.count == 2, let first = parts[0].first else { return email }
-        let u = parts[0]
-        if u.count <= 2 { return "\(first)•@\(parts[1])" }
-        return "\(first)\(String(repeating: "•", count: min(6, u.count - 2)))\(u.last!)@\(parts[1])"
-    }
-
     static func looksLikeMail(_ s: String) -> Bool {
         s.trimmingCharacters(in: .whitespaces).firstMatch(of: #/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/#) != nil
     }
 }
 
 struct ForgotView: View {
+    private enum Step: Equatable { case mail, code(String, Int), password(String) }
+
     @EnvironmentObject private var app: AppState
+    @State private var step: Step = .mail
     @State private var email = ""
     @State private var phase: MorphButton.Phase = .idle
     @State private var error: String?
-    @State private var sentTo: String?
-    @State private var wait = 30
-    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        ForgotPage {
-            AuthCard {
-                AuthSteps(step: sentTo == nil ? 1 : 2)
-                if let to = sentTo { sent(to).transition(.step) } else { form.transition(.step) }
+        Group {
+            switch step {
+            case .mail:
+                ForgotPage { AuthCard { AuthSteps(step: 1); form } }.transition(.step)
+            case .code(let addr, let wait):
+                CodeStep(email: addr, title: "Введите код", text: "Отправили 6 цифр на почту — так мы убедимся, что аккаунт ваш. Код действует 15 минут.",
+                         wait: wait, back: { withAnimation { step = .mail } },
+                         resend: { _ = try await API.shared.post("/api/auth/forgot", ["email": addr], as: JSONValue.self) },
+                         check: { code in try await API.shared.post("/api/auth/forgot/code", ["email": addr, "code": code], as: JSONValue.self) },
+                         passed: { r in withAnimation(.easeInOut(duration: 0.3)) { step = .password(r["token"]?.string ?? "") } })
+                    .transition(.step)
+            case .password(let token):
+                ForgotPage { AuthCard { ResetForm(token: token) } }.transition(.step)
             }
-            .animation(.easeInOut(duration: 0.3), value: sentTo)
         }
+        .animation(.easeInOut(duration: 0.3), value: step)
         .onAppear { if email.isEmpty { email = app.me?.email ?? "" } }
-        .onReceive(tick) { _ in if sentTo != nil && wait > 0 { wait -= 1 } }
     }
 
     private var valid: Bool { MailMask.looksLikeMail(email) }
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 16) {
-            AuthHead(title: "Забыли пароль?", sub: "Не страшно. Укажите почту аккаунта — пришлём ссылку для нового пароля.")
+            AuthHead(title: "Забыли пароль?", sub: "Не страшно. Укажите почту аккаунта — пришлём код для нового пароля.")
             Labeled("Почта аккаунта") {
                 AuthField(placeholder: "name@mail.ru", text: $email, keyboard: .emailAddress, content: .username)
                     .overlay(alignment: .trailing) {
@@ -92,68 +92,61 @@ struct ForgotView: View {
         }
     }
 
-    private func sent(_ to: String) -> some View {
-        VStack(spacing: 16) {
-            EnvelopeFX()
-            VStack(spacing: 6) {
-                Text("Проверьте почту").font(.on(26, .heavy)).foregroundStyle(T.text)
-                (Text("Отправили ссылку для нового пароля на ").foregroundStyle(T.muted) + Text(MailMask.masked(to)).foregroundStyle(T.text).fontWeight(.bold))
-                    .font(.on(15)).multilineTextAlignment(.center)
-            }
-            VStack(spacing: 0) {
-                Label("Ссылка действует 1 час", systemImage: "clock").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                Divider()
-                Label("Не видно письма? Загляните в «Спам»", systemImage: "folder").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            }
-            .font(.on(14.5)).foregroundStyle(T.text)
-            .padding(.horizontal, 16).padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
-            Button("Вернуться ко входу") { app.loginFull = .login }.buttonStyle(AuthCTAStyle())
-            HStack(spacing: 6) {
-                Text("Не пришло письмо?").foregroundStyle(T.muted)
-                Button { Task { await resend(to) } } label: {
-                    Label(wait > 0 ? String(format: "Отправить ещё раз через 0:%02d", wait) : "Отправить ещё раз", systemImage: "arrow.clockwise")
-                        .font(.on(14, .bold)).monospacedDigit().foregroundStyle(wait > 0 ? T.text : T.accent)
-                }
-                .disabled(wait > 0)
-            }
-            .font(.on(14))
-        }
-        .frame(maxWidth: .infinity)
-    }
-
     private func send() async {
         let addr = email.trimmingCharacters(in: .whitespaces).lowercased()
         error = nil
         phase = .busy
         let started = Date()
         do {
-            _ = try await API.shared.post("/api/auth/forgot", ["email": addr], as: JSONValue.self)
+            let r = try await API.shared.post("/api/auth/forgot", ["email": addr], as: JSONValue.self)
             let left = 0.9 - Date().timeIntervalSince(started)
             if left > 0 { try? await Task.sleep(for: .seconds(left)) }
             phase = .ok
             Haptic.success()
             try? await Task.sleep(for: .milliseconds(650))
-            wait = 30
-            sentTo = addr
+            step = .code(addr, r["wait"]?.int ?? 30)
             phase = .idle
         } catch {
             phase = .idle
             self.error = error.userMessage()
         }
     }
+}
 
-    private func resend(_ to: String) async {
-        do { _ = try await API.shared.post("/api/auth/forgot", ["email": to], as: JSONValue.self); wait = 30; app.show("Отправили ещё одно письмо") } catch { app.fail(error) }
+/// Запасная ссылка из письма: ссылка действует час и один раз — сразу шаг 3.
+struct ResetView: View {
+    let token: String
+    @EnvironmentObject private var nav: Nav
+    @State private var valid: Bool?
+
+    var body: some View {
+        ForgotPage {
+            AuthCard {
+                switch valid {
+                case .none:
+                    AuthHead(title: "Новый пароль", sub: "Проверяем ссылку…")
+                    LoadingView()
+                case .some(false):
+                    AuthHead(title: "Ссылка устарела", sub: "Она действует 1 час и срабатывает один раз. Запросите новый код — это займёт минуту.")
+                    Button("Получить новый код") { nav.push(.forgot) }.buttonStyle(AuthCTAStyle())
+                case .some(true):
+                    ResetForm(token: token)
+                }
+            }
+        }
+        .task {
+            guard valid == nil else { return }
+            let r: JSONValue? = try? await API.shared.get("/api/auth/reset", query: ["token": token])
+            if case .bool(let ok) = r?["valid"] ?? .null { valid = ok } else { valid = false }
+        }
     }
 }
 
-/// Новый пароль по ссылке из письма: ссылка действует час и один раз; после смены — вход и выход на других устройствах.
-struct ResetView: View {
+/// Шаг 3 — новый пароль; после смены — вход и выход на других устройствах.
+struct ResetForm: View {
     let token: String
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
-    @State private var valid: Bool?
     @State private var password = ""
     @State private var again = ""
     @State private var phase: MorphButton.Phase = .idle
@@ -170,28 +163,14 @@ struct ResetView: View {
     private var ready: Bool { met[0] && met[1] && met[2] && !again.isEmpty && again == password }
 
     var body: some View {
-        ForgotPage {
-            AuthCard {
-                if changed { done.transition(.step) } else { content.transition(.step) }
-            }
-            .animation(.easeInOut(duration: 0.3), value: changed)
+        ZStack {
+            if changed { done.transition(.step) } else { content.transition(.step) }
         }
-        .task {
-            guard valid == nil else { return }
-            let r: JSONValue? = try? await API.shared.get("/api/auth/reset", query: ["token": token])
-            if case .bool(let ok) = r?["valid"] ?? .null { valid = ok } else { valid = false }
-        }
+        .animation(.easeInOut(duration: 0.3), value: changed)
     }
 
-    @ViewBuilder private var content: some View {
-        switch valid {
-        case .none:
-            AuthHead(title: "Новый пароль", sub: "Проверяем ссылку…")
-            LoadingView()
-        case .some(false):
-            AuthHead(title: "Ссылка устарела", sub: "Она действует 1 час и срабатывает один раз. Запросите новую — это займёт минуту.")
-            Button("Получить новую ссылку") { nav.push(.forgot) }.buttonStyle(AuthCTAStyle())
-        case .some(true):
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 16) {
             AuthSteps(step: 3)
             AuthHead(title: "Новый пароль", sub: "Придумайте надёжный пароль. После смены мы выйдем из аккаунта на других устройствах.")
             Labeled("Новый пароль") {

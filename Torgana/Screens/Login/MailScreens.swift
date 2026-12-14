@@ -86,39 +86,3 @@ struct MailLinkView: View {
         }
     }
 }
-
-/// Конверт, из которого выезжает письмо (экран «Проверьте почту»).
-struct EnvelopeFX: View {
-    @State private var out = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        ZStack(alignment: .top) {
-            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: 0x2F5BFF))
-                .frame(width: 120, height: 82).offset(y: 52)
-            Path { p in p.move(to: CGPoint(x: 15, y: 66)); p.addLine(to: CGPoint(x: 75, y: 22)); p.addLine(to: CGPoint(x: 135, y: 66)); p.closeSubpath() }
-                .fill(Color(hex: 0x2449D8))
-            VStack(alignment: .leading, spacing: 7) {
-                Capsule().fill(Color(hex: 0x101318)).frame(width: 40, height: 5)
-                Capsule().fill(Color(hex: 0xC9CFDA)).frame(width: 62, height: 4)
-                Capsule().fill(Color(hex: 0xC9CFDA)).frame(width: 50, height: 4)
-                Capsule().fill(Color(hex: 0xFF8A3D)).frame(width: 34, height: 9)
-            }
-            .padding(12)
-            .frame(width: 86, height: 70, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white))
-            .offset(y: out ? 14 : 62)
-            Path { p in
-                p.move(to: CGPoint(x: 15, y: 72)); p.addLine(to: CGPoint(x: 75, y: 108)); p.addLine(to: CGPoint(x: 135, y: 72))
-                p.addLine(to: CGPoint(x: 135, y: 120)); p.addQuadCurve(to: CGPoint(x: 121, y: 134), control: CGPoint(x: 135, y: 134))
-                p.addLine(to: CGPoint(x: 29, y: 134)); p.addQuadCurve(to: CGPoint(x: 15, y: 120), control: CGPoint(x: 15, y: 134)); p.closeSubpath()
-            }
-            .fill(Color(hex: 0x4C80FF))
-        }
-        .frame(width: 150, height: 140)
-        .accessibilityHidden(true)
-        .onAppear {
-            if reduceMotion { out = true } else { withAnimation(.timingCurve(0.2, 0.9, 0.25, 1, duration: 0.9).delay(0.35)) { out = true } }
-        }
-    }
-}

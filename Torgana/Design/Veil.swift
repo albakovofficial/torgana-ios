@@ -99,7 +99,8 @@ extension AppState {
                   _ work: @escaping @MainActor () async -> Void) async {
         veil = Veil(title: title, sub: sub)
         let start = Date()
-        await work()
+        // Вуаль не висит дольше 8 с, даже если что-то не ответило (работа доделается без неё).
+        _ = await atMost(8) { await work() }
         let left = minimum - Date().timeIntervalSince(start)
         if left > 0 { try? await Task.sleep(for: .seconds(left)) }
         veil = nil

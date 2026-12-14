@@ -222,7 +222,7 @@ struct TariffSwitch: View {
             ForEach(Array(pro.enumerated()), id: \.offset) { i, item in
                 if frames.indices.contains(i), rows.width > 0 {
                     let f = frames[i]
-                    Button { if key != "pro" { select("pro") } } label: { chip(item) }
+                    Button { if key != "pro" { select("pro") } } label: { chip(item, ghost: ghost(f)) }
                         .buttonStyle(.plain)
                         .allowsHitTesting(key != "pro")
                         .rotationEffect(.degrees(f.pose.r))
@@ -235,19 +235,30 @@ struct TariffSwitch: View {
         }
     }
 
-    private func chip(_ item: TariffItem) -> some View {
+    /// В стопке на «Магазине» плашка «призрачная» (выбор владельца 14.12): пунктир, серый значок — этого в тарифе нет.
+    /// Сереет, когда ложится в стопку; цвет возвращается, как только взлетает.
+    private func ghost(_ f: TariffFall.Frame) -> Bool { key == "pro" ? !f.started : f.landed }
+
+    private func chip(_ item: TariffItem, ghost: Bool) -> some View {
         HStack(spacing: 10) {
             ToneTile(icon: item.icon, tone: item.tone, size: 28)
-            Text(item.title).font(.on(14.5, .semibold)).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.8)
+                .grayscale(ghost ? 1 : 0).opacity(ghost ? 0.4 : 1)
+            Text(item.title).font(.on(14.5, ghost ? .medium : .semibold)).foregroundStyle(ghost ? T.faint : T.text)
+                .lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 4)
             Text("Про").font(.on(11, .bold)).foregroundStyle(ProTint.text).padding(.horizontal, 7).frame(height: 20)
                 .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(ProTint.soft))
         }
         .padding(.horizontal, 8)
         .frame(width: rows.width, height: TariffFall.chipHeight, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Self.pill))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(T.line, lineWidth: 1))
-        .shadow(color: Color(hex: 0x101318).opacity(0.09), radius: 8, y: 6)
+        // фон «призрачной» — как у подложки: плашки внахлёст не просвечивают друг через друга
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ghost ? T.surface : Self.pill))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(ghost ? T.faint.opacity(0.6) : T.line, style: StrokeStyle(lineWidth: ghost ? 1.5 : 1, dash: ghost ? [5, 4] : []))
+        }
+        .shadow(color: Color(hex: 0x101318).opacity(ghost ? 0 : 0.09), radius: 8, y: 6)
+        .animation(.easeOut(duration: 0.3), value: ghost)
     }
 
     // MARK: движение

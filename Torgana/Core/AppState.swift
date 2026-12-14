@@ -174,7 +174,7 @@ final class AppState: ObservableObject {
         if Accounts.shared.addingFrom != nil { Task { await Accounts.shared.cancelAdding() } }   // передумали добавлять — обратно
     }
 
-    /// Добавить в избранное или убрать. Гостю — шторка входа, после входа — добавить.
+    /// Добавить в избранное или убрать. Гостю — экран входа, после входа — добавить.
     func toggleFav(_ id: Int, current: Bool) async -> Bool {
         guard me != nil else {
             requireLogin { [weak self] in

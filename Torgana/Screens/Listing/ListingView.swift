@@ -266,7 +266,7 @@ struct ListingView: View {
             let offerable = l.bargain == true && l.price != nil
             HStack(spacing: 8) {
                 if offerable {
-                    Button { if app.me == nil { app.requireLogin(.init(title: "Войдите, чтобы предложить цену", text: "Продавец увидит ваше предложение в сообщениях")) } else { offer = true } } label: {
+                    Button { if app.me == nil { app.requireLogin() } else { offer = true } } label: {
                         Label("Своя цена", systemImage: "tag")
                     }
                     .buttonStyle(TButton(kind: .tint, height: 54, full: false))   // по ширине подписи, остальное — «Написать»

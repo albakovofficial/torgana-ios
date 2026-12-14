@@ -94,11 +94,11 @@ struct ResetView: View {
                 MailPage(icon: "key", title: "Новый пароль", text: "Придумайте пароль — после смены мы выйдем из аккаунта на других устройствах.") {
                     AuthField(icon: "lock", placeholder: "Новый пароль", text: $password, secure: true, content: .newPassword)
                     AuthField(icon: "lock", placeholder: "Ещё раз", text: $again, secure: true, content: .newPassword)
-                    Text("Минимум 8 символов").font(.on(12.5)).foregroundStyle(T.muted)
+                    Text(PasswordRule.problem(password).map { _ in PasswordRule.hint } ?? "Пароль подходит").font(.on(12.5)).foregroundStyle(PasswordRule.problem(password) == nil && !password.isEmpty ? T.good : T.muted)
                     if let error { Text(error).font(.on(14)).foregroundStyle(T.danger).fixedSize(horizontal: false, vertical: true) }
                     Button { Task { await save() } } label: { if busy { ProgressView().tint(T.onInk) } else { Text("Сохранить и войти") } }
                         .buttonStyle(TButton(kind: .dark, height: 54))
-                        .disabled(busy || password.count < 8 || again.isEmpty)
+                        .disabled(busy || PasswordRule.problem(password) != nil || again.isEmpty)
                 }
             }
         }

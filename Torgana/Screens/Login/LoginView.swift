@@ -152,7 +152,7 @@ struct LoginView: View {
             let r: AuthResult
             if register {
                 guard name.trimmingCharacters(in: .whitespaces).count >= 2 else { error = "Укажите имя"; return }
-                guard password.count >= 8 else { error = "Пароль — минимум 8 символов"; return }
+                if let p = PasswordRule.problem(password) { error = p; return }
                 guard consent else { error = "Отметьте согласие с правилами и обработкой данных"; return }
                 r = try await API.shared.post("/api/auth/register", RegisterBody(name: name, email: mail, password: password, consent: true, src: "ios"))
             } else {
@@ -240,12 +240,12 @@ private struct Strength: View {
         if password.rangeOfCharacter(from: .decimalDigits) != nil && password.rangeOfCharacter(from: .letters) != nil { s += 1 }
         if password.rangeOfCharacter(from: .uppercaseLetters) != nil && password.rangeOfCharacter(from: .lowercaseLetters) != nil
             || password.rangeOfCharacter(from: CharacterSet.alphanumerics.inverted) != nil { s += 1 }
-        return password.count < 8 ? 0 : max(s, 1)
+        return PasswordRule.problem(password) != nil ? 0 : max(s, 1)
     }
 
     var body: some View {
         let (label, color): (String, Color) = switch score {
-        case 0: ("Нужно ещё \(8 - password.count) \(Fmt.plural(8 - password.count, "символ", "символа", "символов"))", T.danger)
+        case 0: (password.count < 8 ? "Нужно ещё \(8 - password.count) \(Fmt.plural(8 - password.count, "символ", "символа", "символов")), заглавная буква и цифра" : PasswordRule.problem(password) ?? "", T.danger)
         case 1: ("Слабый пароль", Color(hex: 0xE9A23B))
         case 2: ("Неплохой пароль", Color(hex: 0xE9A23B))
         case 3: ("Хороший пароль", T.good)

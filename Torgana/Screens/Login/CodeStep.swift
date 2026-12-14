@@ -112,55 +112,6 @@ struct CodeStep: View {
         await done()
     }
 
-    enum Fx { case row, round, link, collapse, win }
-
-    /// Шесть клеток: в ряд — для ввода, в шестиугольник — пока проверяем, затем точка и зелёная плашка.
-    private var cells: some View {
-        GeometryReader { g in
-            let w = g.size.width
-            let h: CGFloat = fx == .row ? 60 : 170
-            let cw = (w - 40) / 6
-            let center = CGPoint(x: w / 2, y: h / 2)
-            let hex: [CGPoint] = (0..<6).map { i in
-                let a = (-90 + 60 * Double(i)) * .pi / 180
-                return CGPoint(x: center.x + 62 * cos(a), y: center.y + 62 * sin(a))
-            }
-            ZStack {
-                Path { p in for i in 0..<3 { p.move(to: hex[i]); p.addLine(to: hex[i + 3]) } }
-                    .trim(from: 0, to: fx == .link ? 1 : 0)
-                    .stroke(T.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .opacity(fx == .link ? 1 : 0)
-                ForEach(0..<6, id: \.self) { i in
-                    let ch = i < code.count ? String(code[code.index(code.startIndex, offsetBy: i)]) : ""
-                    let cur = focused && fx == .row && i == min(code.count, 5)
-                    let round = fx == .round || fx == .link
-                    let gone = fx == .collapse || fx == .win
-                    let p: CGPoint = gone ? center : round ? hex[i] : CGPoint(x: cw / 2 + CGFloat(i) * (cw + 8), y: h / 2)
-                    Text(ch).font(.on(round ? 20 : 26, .bold)).foregroundStyle(round ? T.accent : bad ? T.danger : T.text)
-                        .frame(width: round ? 46 : (gone ? 10 : cw), height: round ? 46 : (gone ? 10 : 60))
-                        .background(RoundedRectangle(cornerRadius: round ? 23 : 14, style: .continuous)
-                            .fill(round ? T.accent.opacity(0.12) : bad ? T.danger.opacity(0.08) : (cur ? T.card : T.surface)))
-                        .overlay(RoundedRectangle(cornerRadius: round ? 23 : 14, style: .continuous)
-                            .strokeBorder(round ? T.accent : bad ? T.danger : (cur ? T.accent : .clear), lineWidth: 2))
-                        .rotation3DEffect(.degrees(round ? 360 : 0), axis: (x: 0, y: 1, z: 0))
-                        .opacity(gone ? 0 : 1)
-                        .position(p)
-                }
-                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.good)
-                    .overlay(Image(systemName: "checkmark").font(.system(size: 30, weight: .heavy)).foregroundStyle(.white))
-                    .frame(width: 68, height: 68)
-                    .shadow(color: T.good.opacity(0.35), radius: 14, y: 10)
-                    .rotation3DEffect(.degrees(fx == .win ? 0 : 180), axis: (x: 0, y: 1, z: 0))
-                    .scaleEffect(fx == .win ? 1 : 0.15)
-                    .opacity(fx == .win ? 1 : 0)
-                    .position(center)
-            }
-            .frame(width: w, height: h)
-        }
-        .frame(height: fx == .row ? 60 : 170)
-        .modifier(Shake(amount: bad ? 1 : 0))
-    }
-
     private func resend() async {
         do {
             if let resendCode { try await resendCode() }
@@ -168,6 +119,75 @@ struct CodeStep: View {
             wait = 60
             app.show("Отправили новый код")
         } catch { app.fail(error) }
+    }
+
+    enum Fx { case row, round, link, collapse, win }
+
+    /// Шесть клеток: в ряд — для ввода, в шестиугольник — пока проверяем, затем точка и зелёная плашка.
+    private var cells: some View {
+        GeometryReader { g in
+            cellsLayer(width: g.size.width)
+        }
+        .frame(height: fx == .row ? 60 : 170)
+        .modifier(Shake(amount: bad ? 1 : 0))
+    }
+
+    private func hexPoints(_ center: CGPoint) -> [CGPoint] {
+        (0..<6).map { (i: Int) -> CGPoint in
+            let a: Double = (-90 + 60 * Double(i)) * Double.pi / 180
+            return CGPoint(x: center.x + 62 * CGFloat(cos(a)), y: center.y + 62 * CGFloat(sin(a)))
+        }
+    }
+
+    private func cellsLayer(width w: CGFloat) -> some View {
+        let h: CGFloat = fx == .row ? 60 : 170
+        let cw: CGFloat = (w - 40) / 6
+        let center = CGPoint(x: w / 2, y: h / 2)
+        let hex = hexPoints(center)
+        let gone = fx == .collapse || fx == .win
+        let round = fx == .round || fx == .link
+        return ZStack {
+            Path { p in for i in 0..<3 { p.move(to: hex[i]); p.addLine(to: hex[i + 3]) } }
+                .trim(from: 0, to: fx == .link ? 1 : 0)
+                .stroke(T.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .opacity(fx == .link ? 1 : 0)
+            ForEach(0..<6, id: \.self) { (i: Int) in
+                let row = CGPoint(x: cw / 2 + CGFloat(i) * (cw + 8), y: h / 2)
+                cell(i, width: cw, round: round, gone: gone)
+                    .position(gone ? center : (round ? hex[i] : row))
+            }
+            winTile.position(center)
+        }
+        .frame(width: w, height: h)
+    }
+
+    private func cell(_ i: Int, width cw: CGFloat, round: Bool, gone: Bool) -> some View {
+        let ch: String = i < code.count ? String(code[code.index(code.startIndex, offsetBy: i)]) : ""
+        let cur: Bool = focused && fx == .row && i == min(code.count, 5)
+        let fg: Color = round ? T.accent : (bad ? T.danger : T.text)
+        let fill: Color = round ? T.accent.opacity(0.12) : (bad ? T.danger.opacity(0.08) : (cur ? T.card : T.surface))
+        let stroke: Color = round ? T.accent : (bad ? T.danger : (cur ? T.accent : Color.clear))
+        let side: CGFloat = round ? 46 : (gone ? 10 : 60)
+        let shape = RoundedRectangle(cornerRadius: round ? 23 : 14, style: .continuous)
+        return Text(ch)
+            .font(.on(round ? 20 : 26, .bold))
+            .foregroundStyle(fg)
+            .frame(width: round ? 46 : (gone ? 10 : cw), height: side)
+            .background(shape.fill(fill))
+            .overlay(shape.strokeBorder(stroke, lineWidth: 2))
+            .rotation3DEffect(.degrees(round ? 360 : 0), axis: (x: 0, y: 1, z: 0))
+            .opacity(gone ? 0 : 1)
+    }
+
+    private var winTile: some View {
+        let on = fx == .win
+        return RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.good)
+            .overlay(Image(systemName: "checkmark").font(.system(size: 30, weight: .heavy)).foregroundStyle(.white))
+            .frame(width: 68, height: 68)
+            .shadow(color: T.good.opacity(0.35), radius: 14, y: 10)
+            .rotation3DEffect(.degrees(on ? 0 : 180), axis: (x: 0, y: 1, z: 0))
+            .scaleEffect(on ? 1 : 0.15)
+            .opacity(on ? 1 : 0)
     }
 }
 

@@ -115,7 +115,7 @@ struct TabBar: View {
                 .opacity(iconShown ? 1 : 0)
         }
         .frame(width: 52, height: 52)
-        .shadow(color: Color(hex: 0x14288C).opacity(0.32), radius: 8, y: 6)
+        .shadow(color: Color.black.opacity(0.16), radius: 5, y: 4)
     }
 }
 

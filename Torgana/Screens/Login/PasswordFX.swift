@@ -70,7 +70,6 @@ struct PasswordFX: View {
         .padding(.leading, 16).padding(.trailing, 14).frame(height: h)
         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(T.surface))
         .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(focused ? T.accent.opacity(0.55) : .clear, lineWidth: 1.5))
-        .shadow(color: focused ? T.accent.opacity(0.14) : .clear, radius: 6)
     }
 
     // MARK: Линия

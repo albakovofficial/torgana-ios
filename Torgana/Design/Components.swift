@@ -380,7 +380,7 @@ struct EmptyState: View {
         VStack(spacing: 10) {
             Glyph(name: icon, size: 30, weight: .medium).foregroundStyle(T.accent)
                 .frame(width: 84, height: 84)
-                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card).shadow(color: T.accentFill.opacity(0.12), radius: 15, y: 10))
+                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card).shadow(color: Color.black.opacity(0.07), radius: 12, y: 8))
                 .scaleEffect(shown ? 1 : 0.86)
                 .padding(.bottom, 6)
             Text(title).font(.on(22, .bold)).foregroundStyle(T.text).multilineTextAlignment(.center)

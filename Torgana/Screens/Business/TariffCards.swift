@@ -298,7 +298,7 @@ struct TariffSwitch: View {
         switchedAt = reduceMotion ? .distantPast : now
         key = k
         if k == "pro" {
-            withAnimation(.timingCurve(0.3, 0.7, 0.3, 1, duration: 0.42)) { grown = false }
+            withAnimation(.timingCurve(0.3, 0.7, 0.3, 1, duration: 0.45).delay(reduceMotion ? 0 : TariffFall.footShrinkDelay(pro.count))) { grown = false }
         } else {
             withAnimation(.timingCurve(0.3, 0.7, 0.3, 1, duration: 0.6).delay(reduceMotion ? 0 : TariffFall.footDelay)) { grown = true }
         }

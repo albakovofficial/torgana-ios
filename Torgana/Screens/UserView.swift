@@ -196,7 +196,7 @@ struct UserView: View {
 
     /// Переписка всегда об объявлении: одно — сразу в чат, несколько — выбрать (как writePicker сайта).
     private func write(_ u: PublicUser) {
-        guard app.me != nil else { app.requireLogin(.init(title: "Войдите, чтобы написать", text: "Продавец ответит вам в сообщениях")); return }
+        guard app.me != nil else { app.requireLogin(); return }
         Task {
             do {
                 let page: ListingsPage = try await API.shared.get("/api/listings", query: ["user": String(id), "limit": "60"])

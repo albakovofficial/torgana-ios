@@ -57,7 +57,7 @@ struct SiteMenu: View {
                         }
                     }
                 } else {
-                    Button("Войти или зарегистрироваться") { dismiss(); app.requireLogin(Tab.profile.loginAsk) }.buttonStyle(TButton(kind: .dark))
+                    Button("Войти или зарегистрироваться") { dismiss(); app.requireLogin() }.buttonStyle(TButton(kind: .dark))
                 }
                 SettingsGroup {
                     SettingsRow(icon: "headphones", color: Tint.sky, title: "Поддержка", sub: "Отвечают люди, а не боты") { go("/messages/support") }

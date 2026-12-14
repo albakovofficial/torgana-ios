@@ -18,11 +18,11 @@ enum TariffFall {
     static let chipHeight: CGFloat = 44
     static let rowGap: CGFloat = 6
     private static let slots: [(CGFloat, Double)] = [(2, 0.6), (-5, -0.8), (6, 1), (-4, -0.6), (4, 0.7), (-3, -0.5)]
-    static let riseDuration = 0.62                   // 1.94.1: взлёт как падение — по очереди, шаг 0,12 с, не залпом
+    static let riseDuration = 0.85                   // 1.94.1: взлёт неспешный — по очереди, шаг 0,18 с, не залпом
     static let footDelay = 0.42                      // подложка под стопкой начинает расти
     static let shutAt = 0.42                         // раздел «Про» начинает сворачиваться
     static let shutDuration = 0.7
-    static let openDuration = 0.6
+    static let openDuration = 0.9
 
     /// Место плашки i в стопке; foot — верх подложки, n — сколько плашек.
     static func slot(_ i: Int, of n: Int, homeX: CGFloat, foot: CGFloat) -> ChipPose {
@@ -41,7 +41,7 @@ enum TariffFall {
 
     static func fallStart(_ i: Int) -> Double { 0.36 + Double(i) * 0.12 }
     static func fallDuration(_ from: ChipPose, _ to: ChipPose) -> Double { 0.42 + Double(hypot(to.x - from.x, to.y - from.y)) / 1600 }
-    static func riseStart(_ i: Int, of n: Int) -> Double { 0.05 + Double(n - 1 - i) * 0.12 }
+    static func riseStart(_ i: Int, of n: Int) -> Double { 0.05 + Double(n - 1 - i) * 0.18 }
     /// Подложка под стопкой сжимается, когда взлетела последняя плашка, — не раньше: иначе стопка висит в пустоте.
     static func footShrinkDelay(_ n: Int) -> Double { riseStart(0, of: max(1, n)) }
 

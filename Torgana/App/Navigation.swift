@@ -2,16 +2,6 @@ import SwiftUI
 
 enum Tab: Int, CaseIterable {
     case home, favorites, post, messages, profile
-
-    /// Шторка входа, когда гость открывает вкладку.
-    var loginAsk: AppState.LoginAsk {
-        switch self {
-        case .favorites: return .init(title: "Войдите, чтобы сохранять", text: "Отмечайте объявления сердечком — сообщим, когда подешевеют")
-        case .post: return .init(title: "Войдите, чтобы продать", text: "Бесплатно и без лимитов — через пару минут объявление уйдёт на проверку")
-        case .messages: return .init(title: "Войдите, чтобы переписываться", text: "Спрашивайте, торгуйтесь и договаривайтесь о встрече прямо здесь")
-        default: return .init(title: "Войдите в Торгану", text: "Объявления, переписка и избранное — в одном профиле")
-        }
-    }
 }
 
 // Навигация: выбранная вкладка и стопка экранов в каждой.
@@ -84,7 +74,7 @@ final class Nav: ObservableObject {
     func reselect(_ t: Tab) {
         // Гостю вне главной — шторка входа; после входа откроется выбранная вкладка.
         if t != .home && AppState.shared.me == nil {
-            AppState.shared.requireLogin(t.loginAsk) { Nav.shared.tab = t }
+            AppState.shared.requireLogin { Nav.shared.tab = t }
             return
         }
         if tab == t {
@@ -109,7 +99,7 @@ struct MainView: View {
         let t = nav.tab
         guard app.meKnown, t != .home, app.me == nil else { return }
         nav.tab = .home
-        app.requireLogin(t.loginAsk) { Nav.shared.tab = t }
+        app.requireLogin { Nav.shared.tab = t }
     }
 
     var body: some View {
@@ -136,7 +126,6 @@ struct MainView: View {
         .animation(.easeOut(duration: 0.2), value: nav.barVisible)
         .animation(.easeOut(duration: 0.2), value: keyboard.visible)
         .modifier(ToastHost())
-        .sheet(item: $app.ask, onDismiss: { app.loginClosed() }) { LoginSheet(ask: $0) }
         .sheet(isPresented: $app.accountsOpen) { AccountSheet() }
         .sheet(isPresented: $app.menuOpen) { SiteMenu().presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
         .overlay { LogoutCard() }

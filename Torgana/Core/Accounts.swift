@@ -99,7 +99,7 @@ final class Accounts: ObservableObject {
         await CookieSync.shared.drop()
         app.favs = [:]
         await app.refreshMe()
-        app.ask = AppState.LoginAsk(title: "Добавить аккаунт", text: "Войдите в другой профиль — переключаться можно одним касанием")
+        app.loginFull = .login   // 1.3: сразу экран входа, без шторки
     }
 
     /// Окно входа закрыли, не войдя, — вернуться в прежний аккаунт.

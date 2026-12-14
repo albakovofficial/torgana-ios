@@ -271,6 +271,9 @@ struct ListingCardView: View {
                     .zoomSource(item.id)     // из фото карточки «вырастает» объявление
                     .overlay(alignment: .topLeading) { if item.demo == true { DemoBadge() } }
                     .overlay(alignment: .bottomLeading) {
+                        if let s = item.sale, item.status != "sold" { SaleBadge(pct: s.pct).padding(10).padding(.bottom, item.hasVideo == true ? 32 : 0) }
+                    }
+                    .overlay(alignment: .bottomLeading) {
                         if item.hasVideo == true {
                             Label("Видео", systemImage: "play.fill")
                                 .font(.on(12, .semibold))
@@ -289,10 +292,9 @@ struct ListingCardView: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(VariantText.price(item.price, unit: item.priceUnit, from: item.variants?.priceFrom == true)).font(.on(17, .bold)).foregroundStyle(T.text).kerning(-0.17)
-                    if let was = item.priceWas, let p = item.price, was > p {
-                        Text(Fmt.price(was)).font(.on(12)).strikethrough().foregroundStyle(T.faint)
-                    }
+                    let sale = item.status == "sold" ? nil : item.sale
+                    Text(VariantText.price(sale?.price ?? item.price, unit: item.priceUnit, from: item.variants?.priceFrom == true)).font(.on(17, .bold)).foregroundStyle(sale == nil ? T.text : T.sale).kerning(-0.17)
+                    if sale != nil, let p = item.price { OldPrice(text: Fmt.price(p), size: 12.5) }
                 }
                 .lineLimit(1)
                 .padding(.bottom, 3)

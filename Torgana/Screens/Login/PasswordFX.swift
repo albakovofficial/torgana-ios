@@ -111,9 +111,13 @@ struct PasswordFX: View {
         let lv = Self.level(text)
         let sag: CGFloat = phase == .idle && register ? [0, 7, 3, 0][lv] : 0
         let (color, glow) = lineColor(lv)
+        // 1.3 (решение владельца 14.12): серой линии в покое нет — видна, только когда что-то говорит
+        // (надёжность пароля при регистрации, неверный пароль, успех).
+        let shown = won || bad || phase == .fail || (register && lv > 0)
         return PwLine(sag: sag, tilt: 0)
             .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round))
             .shadow(color: color.opacity(glow ? 0.55 : 0), radius: 4)
+            .opacity(shown ? 1 : 0)
             .frame(width: w, height: 1)
             .offset(y: h)
             .animation(.easeInOut(duration: 0.42), value: lv)

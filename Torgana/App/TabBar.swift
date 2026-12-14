@@ -32,10 +32,11 @@ struct TabBar: View {
             let sel = items.firstIndex { $0.tab == (at ?? nav.tab) } ?? 0
             let x = center(sel)
             ZStack(alignment: .topLeading) {
-                // Матовое стекло: размывает то, что под панелью, и слегка тонирует (текст под ней не читается).
+                // Матовое стекло (выбор владельца 14.12: матовая, совсем чуть-чуть прозрачная): сильно размывает то,
+                // что под панелью, и почти закрывает его светлым тоном (на сайте — --bn-fill .8, blur 34).
                 NotchBar(x: x)
-                    .fill(.regularMaterial)
-                    .overlay(NotchBar(x: x).fill(Color.dyn(0xFFFFFF, 0x969FB9).opacity(0.3)))
+                    .fill(.thickMaterial)
+                    .overlay(NotchBar(x: x).fill(Color.dyn(0xF6F7FB, 0x222735).opacity(0.72)))
                     .overlay(NotchBar(x: x).stroke(Color.dyn(0x101318, 0x000000).opacity(0.1), lineWidth: 1))
                     .overlay(NotchBar(x: x, inset: 1.5).stroke(Color.white.opacity(scheme == .dark ? 0.34 : 0.85), lineWidth: 1.5))
                     .shadow(color: Color.black.opacity(0.15), radius: 16, y: 10)

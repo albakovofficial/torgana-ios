@@ -291,7 +291,7 @@ struct ListingCardView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(VariantText.price(item.price, unit: item.priceUnit, from: item.variants?.priceFrom == true)).font(.on(17, .bold)).foregroundStyle(T.text).kerning(-0.17)
                     if let was = item.priceWas, let p = item.price, was > p {
-                        Text(Fmt.price(was)).font(.on(12)).strikethrough().foregroundStyle(T.faint)
+                        OldPrice(text: Fmt.price(was), size: 12.5)
                     }
                 }
                 .lineLimit(1)

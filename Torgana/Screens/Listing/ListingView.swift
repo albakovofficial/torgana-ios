@@ -231,7 +231,7 @@ struct ListingView: View {
                     Text("Продавец назовёт её в чате").font(.on(13.5)).foregroundStyle(T.muted)
                 } else {
                     Text(priceText(l)).font(.on(34, .heavy)).foregroundStyle(T.text).kerning(-1).minimumScaleFactor(0.6).lineLimit(1)
-                    if let was = l.priceWas, let p = l.price, was > p { Text(Fmt.price(was)).font(.on(15)).strikethrough().foregroundStyle(T.faint) }
+                    if let was = l.priceWas, let p = l.price, was > p { OldPrice(text: Fmt.price(was), size: 17) }
                 }
             }
             Spacer(minLength: 0)

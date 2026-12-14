@@ -21,6 +21,8 @@ struct LoginView: View {
     @State private var busy = false
     @State private var error: String?
     @State private var doc: String?
+    @State private var pwPhase: PasswordFX.Phase = .idle   // анимация пароля (PasswordFX.swift)
+    @State private var pwBad = false
 
     var body: some View {
         Group {
@@ -96,8 +98,9 @@ struct LoginView: View {
         VStack(alignment: .leading, spacing: 12) {
             if register { AuthField(icon: "person", placeholder: "Имя", text: $name, content: .name) }
             AuthField(icon: "envelope", placeholder: "Почта", text: $email, keyboard: .emailAddress, content: .username)
-            AuthField(icon: "lock", placeholder: register ? "Придумайте пароль" : "Пароль", text: $password, secure: true,
-                      content: register ? .newPassword : .password)
+            PasswordFX(placeholder: register ? "Придумайте пароль" : "Пароль", text: $password, phase: pwPhase, bad: pwBad,
+                       content: register ? .newPassword : .password)
+                .onChange(of: password) { _, _ in if pwPhase == .idle { pwBad = false } }
             if register {
                 if !password.isEmpty { Strength(password: password) }
                 Button { consent.toggle(); Haptic.tap() } label: {
@@ -152,7 +155,7 @@ struct LoginView: View {
             let r: AuthResult
             if register {
                 guard name.trimmingCharacters(in: .whitespaces).count >= 2 else { error = "Укажите имя"; return }
-                if let p = PasswordRule.problem(password) { error = p; return }
+                if let p = PasswordRule.problem(password) { await dropPassword(); error = p; return }
                 guard consent else { error = "Отметьте согласие с правилами и обработкой данных"; return }
                 r = try await API.shared.post("/api/auth/register", RegisterBody(name: name, email: mail, password: password, consent: true, src: "ios"))
             } else {
@@ -164,8 +167,30 @@ struct LoginView: View {
                 withAnimation { mode = .code }
                 return
             }
-            await AuthButtons.signedIn()
-        } catch { self.error = error.userMessage("Нет связи с Торганой — попробуйте ещё раз") }
+            // Верный пароль: точки в зелёную галочку, затем «Входим…» со знаком-монетой поверх размытого экрана.
+            withAnimation { pwPhase = .won }
+            try? await Task.sleep(for: .milliseconds(560))
+            pwPhase = .ok
+            try? await Task.sleep(for: .milliseconds(450))
+            await app.withVeil { await AuthButtons.signedIn() }
+            pwPhase = .idle
+        } catch {
+            let text = error.userMessage("Нет связи с Торганой — попробуйте ещё раз")
+            if !register || text.lowercased().contains("парол") { await dropPassword() }
+            self.error = text
+        }
+    }
+
+    /// Неверный пароль: линия наклоняется, точки скатываются, поле очищается, линия остаётся красной.
+    private func dropPassword() async {
+        Haptic.impact(.medium)
+        pwPhase = .drop
+        try? await Task.sleep(for: .milliseconds(270))
+        pwPhase = .slide
+        try? await Task.sleep(for: .milliseconds(1000))
+        password = ""
+        pwPhase = .idle
+        pwBad = true
     }
 
 }

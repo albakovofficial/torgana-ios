@@ -140,6 +140,7 @@ struct MainView: View {
         .sheet(isPresented: $app.accountsOpen) { AccountSheet() }
         .sheet(isPresented: $app.menuOpen) { SiteMenu().presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
         .overlay { LogoutCard() }
+        .overlay { VeilOverlay() }
         .fullScreenCover(item: Binding(get: { app.loginFull.map(LoginFull.init) }, set: { app.loginFull = $0?.mode }),
                          onDismiss: { app.loginClosed() }) { f in NavigationStack { LoginView(start: f.mode) } }
         // Ссылка или push открыли раздел, а профиля нет — на главную и шторка входа.

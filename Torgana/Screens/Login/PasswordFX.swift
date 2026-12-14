@@ -14,6 +14,9 @@ struct PasswordFX: View {
     var bad = false
     var register = false
     var content: UITextContentType = .password
+    /// 1.4 (вариант 1 владельца, 14.12): подпись внутри поля и значок слева — как у остальных полей входа.
+    var label: String? = nil
+    var icon: String? = nil
     @State private var shown = false
     @State private var reveal = false
     @State private var revealTask: Task<Void, Never>?
@@ -21,7 +24,10 @@ struct PasswordFX: View {
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let h: CGFloat = 50
+    private var h: CGFloat { label == nil ? 50 : 58 }
+    /// Сдвиг точек вправо — место под значок; высота строки ввода — под подписью.
+    private var dx: CGFloat { icon == nil ? 0 : 31 }
+    private var dotY: CGFloat { label == nil ? h / 2 : 38 }
     private var masked: Bool { !shown || phase != .idle }
     private var won: Bool { [.wave, .gather, .dot, .ok].contains(phase) }
 
@@ -60,6 +66,24 @@ struct PasswordFX: View {
 
     private var field: some View {
         HStack(spacing: 10) {
+            if let icon { Image(systemName: icon).font(.system(size: 17)).foregroundStyle(focused ? T.accent : T.faint).frame(width: 22) }
+            VStack(alignment: .leading, spacing: 1) {
+                if let label { Text(label).font(.on(11.5, .semibold)).foregroundStyle(T.muted) }
+                input
+            }
+            Button { shown.toggle() } label: {
+                Image(systemName: shown ? "eye.slash" : "eye").font(.system(size: 16)).foregroundStyle(T.faint)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(shown ? "Скрыть пароль" : "Показать пароль")
+        }
+        .padding(.leading, icon == nil ? 16 : 13).padding(.trailing, 14).padding(.top, label == nil ? 0 : 4).frame(height: h)
+        .background(RoundedRectangle(cornerRadius: label == nil ? 13 : 16, style: .continuous).fill(label != nil && focused ? T.card : T.surface))
+        .overlay(RoundedRectangle(cornerRadius: label == nil ? 13 : 16, style: .continuous)
+            .strokeBorder(focused ? T.accent.opacity(label == nil ? 0.55 : 1) : .clear, lineWidth: 1.5))
+    }
+
+    private var input: some View {
             Group {
                 if masked { SecureField(placeholder, text: $text).foregroundStyle(.clear).tint(.clear) }
                 else { TextField(placeholder, text: $text).foregroundStyle(T.text).tint(T.hot) }
@@ -70,22 +94,13 @@ struct PasswordFX: View {
             .autocorrectionDisabled()
             .font(.on(16.5))
             .disabled(phase != .idle)
-            Button { shown.toggle() } label: {
-                Image(systemName: shown ? "eye.slash" : "eye").font(.system(size: 16)).foregroundStyle(T.faint)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(shown ? "Скрыть пароль" : "Показать пароль")
-        }
-        .padding(.leading, 16).padding(.trailing, 14).frame(height: h)
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(T.surface))
-        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(focused ? T.accent.opacity(0.55) : .clear, lineWidth: 1.5))
     }
 
     // MARK: Падение (неверный пароль) — кадр по времени t
 
     private func failLayer(_ w: CGFloat, t: Double) -> some View {
         let n = min(text.count, 24)
-        let model = PasswordFall(width: w, count: n, fieldHalf: h / 2)
+        let model = PasswordFall(width: w, count: n, fieldHalf: h - dotY)
         let flash = PasswordFall.flash(t)
         let tilt = w * CGFloat(tan(PasswordFall.tilt(t) * .pi / 180))
         return ZStack(alignment: .topLeading) {
@@ -95,7 +110,7 @@ struct PasswordFX: View {
                 .frame(width: w, height: 1)
                 .offset(y: h)
             ForEach(0..<n, id: \.self) { i in
-                let p = model.dot(i, x0: PasswordFall.x0(i), at: t)
+                let p = model.dot(i, x0: PasswordFall.x0(i) + dx, at: t)
                 Circle().fill(flash ? T.text : T.danger).frame(width: 8, height: 8)
                     .position(x: p.x, y: h + p.y)
                     .opacity(p.opacity)
@@ -142,9 +157,9 @@ struct PasswordFX: View {
 
     private func dotPosition(_ i: Int, width w: CGFloat) -> CGPoint {
         switch phase {
-        case .wave: CGPoint(x: PasswordFall.x0(i), y: h / 2 - 6)
+        case .wave: CGPoint(x: PasswordFall.x0(i) + dx, y: dotY - 6)
         case .gather, .dot, .ok: CGPoint(x: w / 2, y: h / 2)
-        default: CGPoint(x: PasswordFall.x0(i), y: h / 2)
+        default: CGPoint(x: PasswordFall.x0(i) + dx, y: dotY)
         }
     }
 
@@ -181,7 +196,7 @@ struct PasswordFX: View {
             // Свой курсор сразу после последней точки — мигает, пока поле в фокусе.
             if focused && phase == .idle && !shown {
                 Caret().frame(width: 2, height: 20)
-                    .position(x: n == 0 ? 17 : PasswordFall.x0(n - 1) + (reveal ? 10 : 8), y: h / 2)
+                    .position(x: (n == 0 ? 17 : PasswordFall.x0(n - 1) + (reveal ? 10 : 8)) + dx, y: dotY)
             }
         }
         .allowsHitTesting(false)

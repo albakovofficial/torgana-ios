@@ -4,7 +4,7 @@ import SwiftUI
 // улыбка под ней. В логотипе знак встаёт на место первой «т»: перекладина на высоте строчных, улыбка уходит вниз,
 // как хвостик у «р». Рисуется векторно по сетке 73 × 86,5 — чёткий в любом размере, в обеих темах одинаковый.
 // Растровые копии (иконка, аватар поддержки) — ci/brand/make_brand.py по той же сетке. Экран запуска — пустой фон,
-// знак собирается уже в приложении (Design/LaunchIntro.swift).
+// знак-монета подпрыгивает уже в приложении (Design/LaunchIntro.swift).
 
 extension T {
     static let brandBlue = Color(hex: 0x2F6BFF)
@@ -96,26 +96,3 @@ struct BrandTile: View {
     }
 }
 
-/// Знак по частям — для заставки при запуске: доли 0…1 перекладины (растёт из центра), ножки (опускается от перекладины)
-/// и улыбки (дорисовывается слева направо). Все по 1 — тот же знак, что BrandMark.
-struct BrandMarkBuild: View {
-    var width: CGFloat
-    var bar: CGFloat
-    var stem: CGFloat
-    var smile: CGFloat
-
-    var body: some View {
-        ZStack {
-            MarkStem().fill(T.brandBlue)
-                .scaleEffect(x: 1, y: max(stem, 0.001), anchor: .top)
-            MarkBar().fill(T.brandBlue)
-                .scaleEffect(x: max(bar, 0.001), y: 1, anchor: .center)
-            MarkSmile().trim(from: 0, to: smile)
-                .stroke(T.brandSmile, style: StrokeStyle(lineWidth: 13 * width / 73, lineCap: .round))
-                .opacity(smile > 0.001 ? 1 : 0)
-        }
-        .opacity(bar > 0.001 ? 1 : 0)
-        .frame(width: width, height: width * 86.5 / 73)
-        .accessibilityHidden(true)
-    }
-}

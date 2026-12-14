@@ -209,18 +209,16 @@ struct BizHubView: View {
     }
 
     // Без тарифа: что даёт магазин; проверка ИП и галочка — бесплатно и без тарифа.
+    // 1.94.0: вместо большой карточки «Магазин на Торгане» — одна строка (как на сайте): тарифы видны сразу.
     private var intro: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "storefront.fill").font(.system(size: 26)).foregroundStyle(T.accent)
-                .frame(width: 56, height: 56).background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(T.accentSoft))
-            VStack(spacing: 6) {
-                Text("Магазин на Торгане").font(.on(19, .heavy)).foregroundStyle(T.text)
-                Text("Объявления бесплатны для всех. Тариф добавляет витрину, статистику и значок «Магазин».")
-                    .font(.on(14)).foregroundStyle(T.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            }
+        HStack(spacing: 12) {
+            ToneTile(icon: "gift.fill", tone: .yellow, size: 32)
+            Text("\(Text("Объявления бесплатны для всех.").bold().foregroundStyle(T.text)) Тариф — витрина магазина и инструменты продаж.")
+                .font(.on(13.5)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity)
-        .panel(radius: 22)
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
     }
 
     // Чек-лист запуска: тариф, обложка и описание, проверка ИП; галочка — по желанию.

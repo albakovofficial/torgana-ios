@@ -7,12 +7,10 @@ struct Icon3D: View {
     let symbol: String
     let colors: (UInt32, UInt32)
     var size: CGFloat = 40
-    /// Серая плитка с замком (чего нет в тарифе).
-    var locked = false
 
     var body: some View {
-        let top = locked ? Color.dyn(0xC9CFDA, 0x4A5163) : Color(hex: colors.0)
-        let bottom = locked ? Color.dyn(0x9AA3B5, 0x343A4A) : Color(hex: colors.1)
+        let top = Color(hex: colors.0)
+        let bottom = Color(hex: colors.1)
         let r = size * 0.3
         ZStack {
             RoundedRectangle(cornerRadius: r, style: .continuous)
@@ -26,14 +24,7 @@ struct Icon3D: View {
                 .shadow(color: .black.opacity(0.22), radius: 1.5, y: 1.5)
         }
         .frame(width: size, height: size)
-        .shadow(color: Color.black.opacity(locked ? 0.08 : 0.14), radius: size * 0.16, y: size * 0.12)
-        .overlay(alignment: .bottomTrailing) {
-            if locked {
-                Image(systemName: "lock.fill").font(.system(size: size * 0.24, weight: .bold)).foregroundStyle(T.muted)
-                    .frame(width: size * 0.42, height: size * 0.42).background(Circle().fill(T.card))
-                    .offset(x: size * 0.12, y: size * 0.12)
-            }
-        }
+        .shadow(color: Color.black.opacity(0.14), radius: size * 0.16, y: size * 0.12)
         .accessibilityHidden(true)
     }
 }

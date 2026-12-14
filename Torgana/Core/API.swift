@@ -212,7 +212,8 @@ final class CookieSync: NSObject, WKHTTPCookieStoreObserver {
 
     /// Страница сайта вошла (или вошла другим профилем) — забираем её сессию. Нет куки у сайта — спрашиваем сервер.
     func pullFromWeb() async {
-        let cookies = await store.allCookies()
+        let store = self.store
+        guard let cookies = await atMost(2, { await store.allCookies() }) else { return }
         guard !adopting else { return }
         guard let web = cookies.first(where: { $0.name == name && ours($0) && !$0.value.isEmpty }) else {
             if lastSid != nil { onChange?() }   // вышли на странице сайта? проверит /api/me
@@ -232,7 +233,9 @@ final class CookieSync: NSObject, WKHTTPCookieStoreObserver {
         SessionVault.save(c)
         lastSid = c.value
         adopting = true
-        await store.setCookie(c)
+        // Хранилище кук страниц сайта может не ответить, пока ни одной страницы не открывали, — не ждём больше 2 с.
+        let store = self.store
+        _ = await atMost(2) { await store.setCookie(c) }
         adopting = false
     }
 

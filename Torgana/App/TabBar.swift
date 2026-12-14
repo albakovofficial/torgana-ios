@@ -28,8 +28,10 @@ struct TabBar: View {
             let sel = items.firstIndex { $0.tab == nav.tab } ?? 0
             let x = center(sel)
             ZStack(alignment: .topLeading) {
+                // Матовое стекло: размывает то, что под панелью, и слегка тонирует (текст под ней не читается).
                 NotchBar(x: x)
-                    .fill(Color.dyn(0xFFFFFF, 0x1E222D).opacity(0.78))
+                    .fill(.regularMaterial)
+                    .overlay(NotchBar(x: x).fill(Color.dyn(0xFFFFFF, 0x1E222D).opacity(0.45)))
                     .overlay(NotchBar(x: x).stroke(T.line.opacity(0.8), lineWidth: 1))
                     .shadow(color: Color.black.opacity(0.13), radius: 16, y: 10)
                     .frame(height: Self.barHeight)

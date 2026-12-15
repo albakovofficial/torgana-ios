@@ -73,7 +73,7 @@ struct AdminRepView: View {
             if !x["text"].s.isEmpty { Text(x["text"].s).font(.on(14)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true) }
             if !x["reply"].s.isEmpty { Text("\(Text("Объяснение:").bold()) \(x["reply"].s)").font(.on(14)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true) }
             else { Text("Вторая сторона ещё не объяснилась").font(.on(13)).foregroundStyle(T.muted) }
-            HStack(spacing: 8) {
+            VStack(spacing: 8) {
                 Button("Подтвердить") {
                     ctx.ask.wrappedValue = ReasonAsk(title: "Подтвердить жалобу", hint: "Увидят обе стороны. Жалоба появится в профиле и на 90 дней снизит уровень.", url: "/api/admin/issues/\(id)",
                                                      ok: "Подтвердить", reasons: ["Подтверждено перепиской", "Подтверждено фото", "Повторные жалобы на одно и то же"], placeholder: "Что подтвердилось",
@@ -95,7 +95,7 @@ struct AdminRepView: View {
             Text("«\(x["title"].s)» · \(Fmt.dayTime(x["at"].double))").font(.on(13)).foregroundStyle(T.muted)
             HStack(spacing: 4) { Text("Продавец:").font(.on(13.5)).foregroundStyle(T.muted); who(x["seller"]) }
             HStack(spacing: 4) { Text("Покупатель:").font(.on(13.5)).foregroundStyle(T.muted); who(x["buyer"]) }
-            HStack(spacing: 8) {
+            VStack(spacing: 8) {
                 Button("Засчитать") { Task { await ctx.act("/api/admin/deals/\(id)", ["decision": .string("count")], ok: "Сделка засчитана") } }
                     .buttonStyle(TButton(kind: .soft, height: 40))
                 Button("Не засчитывать") { Task { await ctx.act("/api/admin/deals/\(id)", ["decision": .string("drop")], ok: "Не засчитана") } }

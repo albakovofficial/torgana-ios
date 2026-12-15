@@ -299,7 +299,7 @@ http.createServer((req, res) => {
     if (p === '/api/admin/log') return json(res, { admins: [who(1, 'Иван Тестов'), who(5, 'Ирина')], more: false, items: [
       { id: 1, at: now - 20 * 60000, action: 'approved', data: {}, admin: who(1, 'Иван Тестов'), listing: { id: 31, title: 'Пальто шерстяное' }, user: null },
       { id: 2, at: now - 2 * H, action: 'rejected', data: { reason: 'Телефон в описании — уберите, покупатели напишут в чат' }, admin: who(5, 'Ирина'), listing: { id: 22, title: 'Кроссовки Nike Air Max' }, user: null },
-      { id: 3, at: now - 26 * H, action: 'blocked', data: { reason: 'Спам в сообщениях' }, admin: who(1, 'Иван Тестов'), listing: null, user: who(3, 'Олег Смирнов') }] });
+      { id: 3, at: now - 26 * H, action: 'user-blocked', data: { reason: 'Спам в сообщениях' }, admin: who(1, 'Иван Тестов'), listing: null, user: who(3, 'Олег Смирнов') }] });
     const people = [{ id: 2, name: 'Мария Кузнецова', avatar: null, email: 'maria@example.com', blocked: false, isAdmin: false, emailVerified: true, listings: 14, active: 9, reports: 1, bizPending: true, tmPending: false },
       { id: 3, name: 'Олег Смирнов', avatar: null, email: 'oleg@example.com', blocked: true, isAdmin: false, emailVerified: true, listings: 3, active: 0, reports: 0 },
       { id: 1, name: 'Иван Тестов', avatar: null, email: 'ivan@example.com', blocked: false, isAdmin: true, isOwner: true, emailVerified: true, listings: 6, active: 5, reports: 0 }];

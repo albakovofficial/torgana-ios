@@ -3,7 +3,6 @@ import Foundation
 // Модерация в приложении (1.5, решение владельца 15.12: «всё нативным, дизайн как сейчас»). Ответы тех же запросов,
 // что у модерации сайта (admin*.js): /api/admin/stats, /users, /users/:id, очереди для «Ждут решения».
 
-struct AdminStats: Decodable { let inbox: Int? }
 
 struct AdminBrief: Decodable, Hashable { let id: Int; let name: String; let avatar: String? }
 

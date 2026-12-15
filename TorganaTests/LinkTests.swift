@@ -82,7 +82,12 @@ final class LinkTests: XCTestCase {
         XCTAssertEqual(SiteLink.resolve("/admin/l/5"), .push(.admin(.listing(5))))
         XCTAssertEqual(SiteLink.resolve("/admin?status=reports"), .push(.admin(.listings(.reports))))
         XCTAssertEqual(SiteLink.resolve("/admin?status=sold"), .push(.admin(.listings(.sold))))
-        XCTAssertEqual(SiteLink.resolve("/admin?status=dash"), .push(.web("/admin?status=dash")))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=dash"), .push(.admin(.stats("dash"))))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=chats&c=12"), .push(.admin(.chat(12))))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=support"), .push(.admin(.support)))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=ads"), .push(.admin(.money("ads"))))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=backup"), .push(.admin(.backup)))
+        XCTAssertEqual(SiteLink.resolve("/admin/device"), .push(.admin(.device)))
         let native = ["/", "/l/1", "/search", "/c/home", "/favorites", "/new", "/edit/1", "/messages", "/messages/1", "/messages/support", "/u/1",
                       "/profile", "/profile/listings", "/profile/reputation", "/profile/following", "/profile/stats/1", "/profile/settings",
                       "/profile/settings#sp", "/profile/business", "/profile/business/shop", "/profile/business/stats", "/business",

@@ -3,7 +3,7 @@ import Foundation
 // Адреса сайта → экраны приложения. Один разбор для всего: ссылки в приложении, push, уведомления, Universal Links
 // (сайт открывает в приложении любой путь, кроме /api, /.well-known и /uploads — apple-app-site-association),
 // ссылки torgana://, переходы со страниц сайта внутри приложения. Страница сайта (.web) — только разделы модерации,
-// которые ещё не перенесены в приложение (1.5: пульт, люди, карточка пользователя и объявления — уже нативные).
+// которые ещё не перенесены в приложение (модерация целиком нативная — 15.12; .web — запасной путь для неизвестных адресов).
 
 /// Экран в стопке вкладки.
 enum Route: Hashable {
@@ -44,6 +44,14 @@ enum AdminRoute: Hashable {
     case listings(AdminListingTab)
     /// Проверка объявления «от и до».
     case listing(Int)
+    /// «Люди»: сделки (жалобы и подозрительные), чаты с поддержкой, обращения в поддержку.
+    case rep, chats, chat(Int), support, supportThread(Int)
+    /// «Статистика»: сводка (dash) или «Откуда приходят» (sources).
+    case stats(String)
+    /// «Настройки» и их разделы; money — платежи (payments), реклама (ads, «ads:7» — с выбранным пользователем), оплата (billing).
+    case settings, money(String), log, notify, mail, apns, seo, backup, demo, site
+    /// Подтверждение устройства кодом из письма (защита входа в модерацию).
+    case device
 }
 
 /// Ссылка из письма: /verify?token=… или /unsubscribe?t=…&k=…
@@ -105,11 +113,27 @@ enum SiteLink: Equatable {
         case "admin":
             if parts.count > 2, parts[1] == "u", let uid = Int(parts[2]) { return .push(.admin(.user(uid))) }
             if parts.count > 2, parts[1] == "l", let lid = Int(parts[2]) { return .push(.admin(.listing(lid))) }
+            if parts.count == 2, parts[1] == "device" { return .push(.admin(.device)) }
             guard parts.count == 1 else { break }
             switch q["status"] ?? "home" {
             case "home": return .push(.admin(.hub))
             case "users": return .push(.admin(.users(AdminUserFilter(rawValue: q["f"] ?? "") ?? .all)))
             case "biz": return .push(.admin(.users(.biz)))
+            case "rep": return .push(.admin(.rep))
+            case "chats": return .push(.admin(Int(q["c"] ?? "").map { .chat($0) } ?? .chats))
+            case "support": return .push(.admin(Int(q["t"] ?? "").map { .supportThread($0) } ?? .support))
+            case "dash", "sources": return .push(.admin(.stats(q["status"] ?? "dash")))
+            case "payments", "billing": return .push(.admin(.money(q["status"] ?? "payments")))
+            case "ads": return .push(.admin(.money(q["u"].map { "ads:\($0)" } ?? "ads")))
+            case "settings": return .push(.admin(.settings))
+            case "log": return .push(.admin(.log))
+            case "notify": return .push(.admin(.notify))
+            case "mail": return .push(.admin(.mail))
+            case "apns": return .push(.admin(.apns))
+            case "seo": return .push(.admin(.seo))
+            case "backup": return .push(.admin(.backup))
+            case "demo": return .push(.admin(.demo))
+            case "site": return .push(.admin(.site))
             case let s: if let t = AdminListingTab(rawValue: s) { return .push(.admin(.listings(t))) }
             }
         default: break

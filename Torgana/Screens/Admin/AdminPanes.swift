@@ -96,11 +96,12 @@ struct AdminUserReports: View {
 /// Журнал действий модераторов (logRow сайта): точка-тон, что сделал, с чем, причина, кто и когда.
 struct AdminLogList: View {
     let items: [AdminLogItem]
+    var empty = "Действия модераторов с этим пользователем появятся здесь."
     @EnvironmentObject private var nav: Nav
 
     var body: some View {
         if items.isEmpty {
-            EmptyState(icon: "list.bullet.rectangle", title: "Пока пусто", text: "Действия модераторов с этим пользователем появятся здесь.")
+            EmptyState(icon: "list.bullet.rectangle", title: "Пока пусто", text: empty)
         } else {
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, e in
@@ -119,7 +120,7 @@ struct AdminLogList: View {
             VStack(alignment: .leading, spacing: 4) {
                 (Text(AdminLogText.text(e)).font(.on(14.5, .bold)) + Text(e.listing.map { " «\($0.title)»" } ?? "").font(.on(14.5)))
                     .foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
-                    .onTapGesture { if let l = e.listing { nav.open(path: "/admin/l/\(l.id)") } }
+                    .onTapGesture { if let l = e.listing { nav.push(.admin(.listing(l.id))) } }
                 if let r = e.reason { Text(r).font(.on(13.5)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true) }
                 HStack(spacing: 6) {
                     if let a = e.admin { Avatar(name: a.name, url: a.avatar, size: 18) }

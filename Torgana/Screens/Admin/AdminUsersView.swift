@@ -70,27 +70,12 @@ struct AdminUsersView: View {
         .overlay(Capsule().strokeBorder(focused ? T.accent : T.line, lineWidth: focused ? 1.5 : 1))
     }
 
-    /// Вкладки раздела «Люди» — как у сайта; кроме «Люди», пока страницы сайта.
+    /// Вкладки раздела «Люди»: «Люди» и «Бизнес» — фильтр этого экрана, остальные — свои экраны.
     private var tabs: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                ForEach([("Люди", ""), ("Сделки", "rep"), ("Чаты", "chats"), ("Поддержка", "support"), ("Бизнес", "biz")], id: \.0) { t, k in
-                    let on = k.isEmpty ? filter != .biz : (k == "biz" && filter == .biz)
-                    Button {
-                        if k.isEmpty { filter = .all; Task { await load() } }
-                        else if k == "biz" { filter = .biz; Task { await load() } }
-                        else { nav.open(path: "/admin?status=\(k)") }
-                    } label: {
-                        Text(t).font(.on(14, .semibold)).foregroundStyle(on ? T.text : T.text2)
-                            .padding(.horizontal, 16).frame(height: 38)
-                            .background(Capsule().fill(on ? T.card : .clear).shadow(color: .black.opacity(on ? 0.08 : 0), radius: 5, y: 2))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(4)
+        AdminPeopleTabs(current: filter == .biz ? "biz" : "users") { k in
+            filter = k == "biz" ? .biz : .all
+            Task { await load() }
         }
-        .background(Capsule().fill(T.surface))
     }
 
     /// Фильтры — капсулы с числом (chip сайта): выбранный — синий градиент.

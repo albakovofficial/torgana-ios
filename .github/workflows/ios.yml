@@ -185,7 +185,8 @@ jobs:
                   *"#swipe") route="${rr%#swipe}"; extra="-swipe YES" ;;     # сообщения: у первой переписки открыта «Удалить»
                   *"#update") route="${rr%#update}"; extra="-update YES" ;;   # экран «Пора обновиться»
                   *"#offline") route="${rr%#offline}"; extra="-offline YES" ;;  # без сети: полоса «Нет интернета», экраны «Нет связи»
-                  *"#intro"*) route="${rr%%#intro*}"; extra="-introAt ${rr##*#intro}" ;;  # заставка при запуске, остановленная на N-й секунде
+                  *"#intro"*) route="${rr%%#intro*}"; extra="-introAt ${rr##*#intro}" ;;  # заставка при запуске (загрузка), остановленная на N-й секунде
+                  *"#veil"*) route="${rr%%#veil*}"; extra="-veil YES -loaderAt ${rr##*#veil}" ;;  # вуаль «Входим в аккаунт», кадр загрузки на N-й секунде
                   *"#age-"*) route="${rr%%#age-*}"; extra="-ageGate ${rr##*#age-}" ;;  # подтверждение возраста: ask|ok|declined|minor
                   *"#xl") route="${rr%#xl}"; extra="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXL" ;;  # самый крупный шрифт
                   "/new#step"*) route="/new"; extra="-step ${rr##*#step}" ;;
@@ -202,7 +203,7 @@ jobs:
                 for k in 1 2 3; do
                   xcrun simctl io "$UDID" screenshot "$f" > /dev/null
                   # кадры заставки почти пустые — маленький файл для них не признак пустого экрана
-                  { [ "$(stat -f%z "$f")" -gt "$MIN_SHOT" ] || [[ "$extra" == -introAt* ]]; } && break 2
+                  { [ "$(stat -f%z "$f")" -gt "$MIN_SHOT" ] || [[ "$extra" == -introAt* ]] || [[ "$extra" == -veil* ]]; } && break 2
                   sleep 6
                 done
                 echo "пустой экран: $mode $r (попытка $try)"

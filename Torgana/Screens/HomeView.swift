@@ -38,7 +38,7 @@ struct HomeView: View {
             TabBarSpace()
         }
         .refreshable { await feed.reload(query) }
-        .task(id: query) { await feed.reload(query) }
+        .task(id: query) { await feed.reload(query); app.feedReady = true }
         // Как на сайте: вернулись на главную (с другой вкладки, из объявления, из фона) — свежие объявления сверху.
         // Раньше лента обновлялась только при смене города/раздела или потягиванием, и одобренное в модерации не появлялось.
         .onAppear { feed.freshen() }

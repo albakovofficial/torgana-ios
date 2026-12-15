@@ -33,8 +33,16 @@ final class AppState: ObservableObject {
     @Published var menuOpen = false
     @Published var askLogout = false
     /// «Входим…» со знаком-монетой поверх размытого экрана (1.83, холст «Торгана — меню и код из письма», версия 3).
-    struct Veil: Equatable { let title: String; let sub: String }
+    /// Вуаль загрузки (Design/Veil.swift): с какого момента идёт и когда работа закончилась.
+    struct Veil: Equatable {
+        let id = UUID()
+        let title: String
+        let start = Date.now
+        var doneAt: Date?
+    }
     @Published var veil: Veil?
+    /// Первая страница ленты пришла (или не пришла) — заставка при запуске может таять (Design/LaunchIntro.swift).
+    @Published var feedReady = false
 
     struct Toast: Equatable { let text: String; let bad: Bool; let id = UUID() }
 
@@ -49,6 +57,13 @@ final class AppState: ObservableObject {
         CookieSync.shared.onChange = { [weak self] in Task { await self?.refreshMe() } }
         CookieSync.shared.start()
         #if DEBUG
+        // Снимок вуали загрузки (-veil YES -loaderAt 0.6): вуаль без конца, кадр остановлен.
+        if UserDefaults.standard.bool(forKey: "veil") {
+            Task {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                veil = Veil(title: "Входим в аккаунт")
+            }
+        }
         // Снимки экранов: запуск с -route /l/5 сразу открывает нужный экран (данные он грузит сам).
         if let r = UserDefaults.standard.string(forKey: "route"), !r.isEmpty {
             if r == "/accounts" {

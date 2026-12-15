@@ -3,7 +3,7 @@ import Foundation
 // Адреса сайта → экраны приложения. Один разбор для всего: ссылки в приложении, push, уведомления, Universal Links
 // (сайт открывает в приложении любой путь, кроме /api, /.well-known и /uploads — apple-app-site-association),
 // ссылки torgana://, переходы со страниц сайта внутри приложения. Страница сайта (.web) — только разделы модерации,
-// которые ещё не перенесены в приложение (1.5: пульт, люди и карточка пользователя — уже нативные).
+// которые ещё не перенесены в приложение (1.5: пульт, люди, карточка пользователя и объявления — уже нативные).
 
 /// Экран в стопке вкладки.
 enum Route: Hashable {
@@ -40,6 +40,10 @@ enum AdminRoute: Hashable {
     case hub
     case users(AdminUserFilter)
     case user(Int)
+    /// «Объявления»: вкладка раздела (на проверке, жалобы, апелляции, все статусы).
+    case listings(AdminListingTab)
+    /// Проверка объявления «от и до».
+    case listing(Int)
 }
 
 /// Ссылка из письма: /verify?token=… или /unsubscribe?t=…&k=…
@@ -100,12 +104,13 @@ enum SiteLink: Equatable {
         case "confirm": return .tab(.home, [])    // подтверждение почты после регистрации — его ведёт сам экран входа
         case "admin":
             if parts.count > 2, parts[1] == "u", let uid = Int(parts[2]) { return .push(.admin(.user(uid))) }
+            if parts.count > 2, parts[1] == "l", let lid = Int(parts[2]) { return .push(.admin(.listing(lid))) }
             guard parts.count == 1 else { break }
             switch q["status"] ?? "home" {
             case "home": return .push(.admin(.hub))
             case "users": return .push(.admin(.users(AdminUserFilter(rawValue: q["f"] ?? "") ?? .all)))
             case "biz": return .push(.admin(.users(.biz)))
-            default: break
+            case let s: if let t = AdminListingTab(rawValue: s) { return .push(.admin(.listings(t))) }
             }
         default: break
         }

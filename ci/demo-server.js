@@ -249,17 +249,31 @@ http.createServer((req, res) => {
   // Модерация в приложении (1.5): пульт «Ждут решения», «Люди», карточка пользователя — для снимков.
   {
     const who = (id, name) => ({ id, name, avatar: null });
-    const ali = (id, title, extra = {}) => ({ id, title, price: 12000 + id * 1500, priceUnit: null, city: 'Москва', user: { name: 'Мария К.' }, updatedAt: now - id * H, checks: [], ...extra });
+    const ali = (id, title, extra = {}) => ({ id, title, price: 12000 + id * 1500, priceUnit: null, city: 'Москва', category: 'electronics', status: 'pending', photo: `/demo/x${(id % 6) + 1}-1.jpg`,
+      user: { id: 2, name: 'Мария К.', email: 'maria@example.com', blocked: false }, updatedAt: now - id * H, checks: [], ...extra });
     if (p === '/api/admin/chats') return json(res, { cases: [{ id: 1, kind: 'help', status: 'open', at: now - 2 * H, listing: 'Диван угловой, раскладной', author: who(3, 'Анна'), target: who(4, 'Олег'), conversationId: 12 }] });
     if (p === '/api/admin/reputation') return json(res, { issues: [{ id: 2, at: now - 5 * H, reason: 'Не пришёл на встречу', author: who(5, 'Ирина'), target: who(6, 'Денис'), targetRole: 'seller', title: 'Велосипед горный', text: 'Договорились на 18:00, продавец не пришёл', reply: null, conversationId: 14 }],
       deals: [{ id: 3, at: now - 20 * H, title: 'Худи оверсайз', seller: who(7, 'Ольга'), buyer: who(8, 'Пётр'), conversationId: 15, flagText: 'Покупатель и продавец из одной сети' }] });
     if (p === '/api/admin/support') return json(res, { items: [{ id: 4, updatedAt: now - 40 * 60000, user: who(9, 'Сергей'), pro: true, lastBody: 'Не могу добавить сотрудника в чаты', waiting: true }] });
     if (p === '/api/admin/listings') {
       const st = u.searchParams.get('status');
-      if (st === 'reports') return json(res, { items: [ali(21, 'iPhone 13, 128 ГБ', { reports: 2 })] });
-      if (st === 'pending') return json(res, { items: [ali(22, 'Кроссовки Nike Air Max'), ali(23, 'Коляска 2 в 1', { flags: 'оружие' })] });
+      if (st === 'reports') return json(res, { items: [ali(21, 'iPhone 13, 128 ГБ', { reports: 2, status: 'active' })] });
+      if (st === 'pending') return json(res, { items: [ali(23, 'Пневматический пистолет', { flags: 'оружие' }), ali(22, 'Кроссовки Nike Air Max', { checks: [{ kind: 'contacts', text: 'Телефон в тексте' }] })] });
       return json(res, { items: [] });
     }
+    // Проверка объявления «от и до» (/admin/l/:id): запрещённое, автопроверка, фото, поля, продавец, жалобы, история.
+    const lm = p.match(/^\/api\/admin\/listings\/(\d+)$/);
+    if (lm) return json(res, {
+      listing: { id: +lm[1], title: 'Пневматический пистолет', description: 'Продаю пневматический пистолет, почти не пользовался. Звоните 8 900 000-00-00.', category: 'hobby', subcategory: null,
+        price: 9000, priceUnit: '', city: 'Казань', metro: null, district: null, condition: 'used', delivery: false, status: 'pending', views: 12, createdAt: now - 5 * H, updatedAt: now - 2 * H,
+        rejectReason: null, rejectFinal: false, appealText: null, appealAt: null, photos: [1, 2, 3, 4].map((n) => `/demo/x3-${(n % 3) + 1}.jpg`), favCount: 1, chats: 0,
+        matches: [{ title: 'Оружие и боеприпасы', words: ['пистолет'] }], checks: [{ kind: 'contacts', text: 'Телефон в описании', ref: null }], specs: [{ label: 'Состояние', value: 'Б/у' }], variants: null, video: null },
+      seller: { id: 2, name: 'Мария Кузнецова', email: 'maria@example.com', phone: '+7 900 000-00-00', avatar: null, emailVerified: true, blocked: false, isAdmin: false,
+        counts: { total: 14, active: 9, pending: 1, rejected: 2 }, reportsAgainst: 1 },
+      events: [{ id: 1, kind: 'created', at: now - 5 * H, actor: { id: 2, name: 'Мария Кузнецова', isAdmin: false }, data: { flags: 'оружие' } },
+        { id: 2, kind: 'edited', at: now - 2 * H, actor: { id: 2, name: 'Мария Кузнецова', isAdmin: false }, data: { changes: { price: [10000, 9000] } } }],
+      reports: [{ id: 7, reason: 'Запрещённый товар', text: 'Похоже на оружие', at: now - 3 * H, user: { id: 5, name: 'Ирина', isAdmin: false }, resolvedAt: null, resolution: null }],
+      next: 22 });
     const people = [{ id: 2, name: 'Мария Кузнецова', avatar: null, email: 'maria@example.com', blocked: false, isAdmin: false, emailVerified: true, listings: 14, active: 9, reports: 1, bizPending: true, tmPending: false },
       { id: 3, name: 'Олег Смирнов', avatar: null, email: 'oleg@example.com', blocked: true, isAdmin: false, emailVerified: true, listings: 3, active: 0, reports: 0 },
       { id: 1, name: 'Иван Тестов', avatar: null, email: 'ivan@example.com', blocked: false, isAdmin: true, isOwner: true, emailVerified: true, listings: 6, active: 5, reports: 0 }];

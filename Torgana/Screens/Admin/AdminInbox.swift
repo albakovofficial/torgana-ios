@@ -49,7 +49,8 @@ enum InboxKind: Int, CaseIterable {
 
 /// Кнопка задачи: ссылка, запрос сразу или окно с причиной.
 struct InboxAction: Identifiable {
-    enum Kind { case accent, soft, danger, link }
+    /// danger — красная заливка; dangerLine — светло-красная с красным текстом («Отклонить» сайта).
+    enum Kind { case accent, soft, danger, dangerLine, link }
     let id = UUID()
     let title: String
     var kind: Kind = .soft

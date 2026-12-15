@@ -10,17 +10,8 @@ struct AdminUserView: View {
     @State private var error: String?
     @State private var ask: ReasonAsk?
     @State private var erase = false
-    @State private var confirm: Confirm?
+    @State private var confirm: AdminConfirm?
     @State private var pane = 0
-
-    private struct Confirm: Identifiable {
-        let id = UUID()
-        let title: String
-        let text: String
-        let button: String
-        var destructive = false
-        let run: () async -> Void
-    }
 
     var body: some View {
         ScrollView {
@@ -51,10 +42,7 @@ struct AdminUserView: View {
                 }
             }
         }
-        .alert(confirm?.title ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { c in
-            Button(c.button, role: c.destructive ? .destructive : nil) { Task { await c.run() } }
-            Button("Отмена", role: .cancel) {}
-        } message: { c in Text(c.text) }
+        .adminConfirm($confirm)
     }
 
     private func load() async {
@@ -124,12 +112,10 @@ struct AdminUserView: View {
             }
         case .profile: nav.push(.user(u.id))
         case .removePhoto:
-            confirm = Confirm(title: "Убрать фото профиля?", text: "Фото удалится, вместо него будет буква имени. Пользователь сможет загрузить другое.", button: "Убрать", destructive: true) {
-                await AdminAct.post("/api/admin/users/\(u.id)/avatar/remove", ok: "Фото убрано") { await load() }
-            }
+            confirm = .removePhoto(u.id) { await load() }
         case .repReset:
             if u.repReset != nil {
-                confirm = Confirm(title: "Снять сброс репутации?", text: "Уровень сразу пересчитается по засчитанным сделкам.", button: "Снять") {
+                confirm = AdminConfirm(title: "Снять сброс репутации?", text: "Уровень сразу пересчитается по засчитанным сделкам.", button: "Снять") {
                     await AdminAct.post("/api/admin/users/\(u.id)/rep-reset", ["undo": .bool(true)], ok: "Сброс снят") { await load() }
                 }
             } else {
@@ -140,9 +126,7 @@ struct AdminUserView: View {
             }
         case .block:
             if u.blocked == true {
-                confirm = Confirm(title: "Разблокировать?", text: "Объявления снова будут видны, войти можно будет как обычно. Пользователь получит письмо.", button: "Разблокировать") {
-                    await AdminAct.post("/api/admin/users/\(u.id)/block", ["blocked": .bool(false)], ok: "Разблокирован") { await load() }
-                }
+                confirm = .unblock(u.id) { await load() }
             } else { ask = AdminAsk.block(u.id) }
         case .deactivate:
             ask = ReasonAsk(title: "Удалить профиль \(u.name) временно?",
@@ -150,7 +134,7 @@ struct AdminUserView: View {
                             url: "/api/admin/users/\(u.id)/deactivate", ok: "Удалить временно", reasons: ["Просьба пользователя", "Нарушение правил площадки", "Подозрение на мошенничество"],
                             minText: 0, placeholder: "Причина — для журнала (необязательно)", done: "Профиль временно удалён")
         case .restore:
-            confirm = Confirm(title: "Восстановить профиль?", text: "Профиль снова будет виден. Объявления останутся в архиве — пользователь опубликует их сам.", button: "Восстановить") {
+            confirm = AdminConfirm(title: "Восстановить профиль?", text: "Профиль снова будет виден. Объявления останутся в архиве — пользователь опубликует их сам.", button: "Восстановить") {
                 await AdminAct.post("/api/admin/users/\(u.id)/restore", ok: "Профиль восстановлен") { await load() }
             }
         case .erase: erase = true

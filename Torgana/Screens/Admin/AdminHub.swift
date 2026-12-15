@@ -9,7 +9,6 @@ struct AdminHub: View {
     @State private var error: String?
     @State private var filter = ""
     @State private var ask: ReasonAsk?
-    @State private var busy: UUID?
 
     private static let filters = [("", "Все"), ("people", "Люди"), ("listings", "Объявления"), ("biz", "Бизнес")]
 
@@ -99,7 +98,7 @@ struct AdminHub: View {
                     .padding(.horizontal, 12).padding(.vertical, 9).frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.surface))
             }
-            actions(x.actions).padding(.top, 2)
+            AdminActionsView(list: x.actions, ask: $ask) { await load() }.padding(.top, 2)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -107,45 +106,11 @@ struct AdminHub: View {
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(T.line, lineWidth: 1))
     }
 
-    /// Кнопки по две в ряд (одна — во всю ширину), ссылки — отдельной строкой по центру.
-    private func actions(_ list: [InboxAction]) -> some View {
-        let buttons = list.filter { $0.kind != .link }
-        let links = list.filter { $0.kind == .link }
-        let rows = stride(from: 0, to: buttons.count, by: 2).map { Array(buttons[$0..<min($0 + 2, buttons.count)]) }
-        return VStack(spacing: 8) {
-            ForEach(rows.indices, id: \.self) { r in
-                HStack(spacing: 8) { ForEach(rows[r]) { a in button(a) } }
-            }
-            ForEach(links) { a in button(a) }
-        }
-    }
-
-    @ViewBuilder private func button(_ a: InboxAction) -> some View {
-        if a.kind == .link {
-            Button { if let p = a.path { nav.open(path: p) } } label: {
-                Text(a.title).font(.on(14, .bold)).foregroundStyle(T.accent).frame(maxWidth: .infinity).frame(height: 30)
-            }
-            .buttonStyle(.plain)
-        } else {
-            let kind: TButton.Kind = a.kind == .accent ? .accent : a.kind == .danger ? .red : .soft
-            Button { run(a) } label: { if busy == a.id { ProgressView() } else { Text(a.title).minimumScaleFactor(0.85) } }
-                .buttonStyle(TButton(kind: kind, height: 42)).disabled(busy != nil)
-        }
-    }
-
-    private func run(_ a: InboxAction) {
-        if let r = a.ask { ask = r; return }
-        if let p = a.path { nav.open(path: p); return }
-        guard let url = a.post else { return }
-        busy = a.id
-        Task { await AdminAct.post(url, a.body, ok: a.ok) { await load() }; busy = nil }
-    }
-
     // MARK: разделы
 
     private var sections: some View {
         SettingsGroup(title: "Разделы") {
-            row("Объявления", "проверка, жалобы, апелляции, все статусы", "tag.fill", .blue) { nav.open(path: "/admin?status=pending") }
+            row("Объявления", "проверка, жалобы, апелляции, все статусы", "tag.fill", .blue) { nav.push(.admin(.listings(.pending))) }
             Divider().overlay(T.line).padding(.leading, 66)
             row("Люди", "поиск, блокировка, сделки, чаты, поддержка", "person.2.fill", .blue) { nav.push(.admin(.users(.all))) }
             Divider().overlay(T.line).padding(.leading, 66)

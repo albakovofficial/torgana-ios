@@ -79,7 +79,9 @@ final class LinkTests: XCTestCase {
         XCTAssertEqual(SiteLink.resolve("/admin?status=users&f=blocked"), .push(.admin(.users(.blocked))))
         XCTAssertEqual(SiteLink.resolve("/admin?status=biz"), .push(.admin(.users(.biz))))
         XCTAssertEqual(SiteLink.resolve("/admin/u/7"), .push(.admin(.user(7))))
-        XCTAssertEqual(SiteLink.resolve("/admin/l/5"), .push(.web("/admin/l/5")))
+        XCTAssertEqual(SiteLink.resolve("/admin/l/5"), .push(.admin(.listing(5))))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=reports"), .push(.admin(.listings(.reports))))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=sold"), .push(.admin(.listings(.sold))))
         XCTAssertEqual(SiteLink.resolve("/admin?status=dash"), .push(.web("/admin?status=dash")))
         let native = ["/", "/l/1", "/search", "/c/home", "/favorites", "/new", "/edit/1", "/messages", "/messages/1", "/messages/support", "/u/1",
                       "/profile", "/profile/listings", "/profile/reputation", "/profile/following", "/profile/stats/1", "/profile/settings",

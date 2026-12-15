@@ -92,6 +92,79 @@ enum AdminAct {
     }
 }
 
+/// Кнопки задачи или объявления: по две в ряд (одна — во всю ширину), ссылки — отдельной строкой по центру.
+/// Окно с причиной открывает экран (ask), запрос сразу — здесь, после успеха — reload.
+struct AdminActionsView: View {
+    let list: [InboxAction]
+    @Binding var ask: ReasonAsk?
+    var reload: () async -> Void
+    @EnvironmentObject private var nav: Nav
+    @State private var busy: UUID?
+
+    var body: some View {
+        let buttons = list.filter { $0.kind != .link }
+        let links = list.filter { $0.kind == .link }
+        let rows = stride(from: 0, to: buttons.count, by: 2).map { Array(buttons[$0..<min($0 + 2, buttons.count)]) }
+        VStack(spacing: 8) {
+            ForEach(rows.indices, id: \.self) { r in
+                HStack(spacing: 8) { ForEach(rows[r]) { a in button(a) } }
+            }
+            ForEach(links) { a in button(a) }
+        }
+    }
+
+    @ViewBuilder private func button(_ a: InboxAction) -> some View {
+        if a.kind == .link {
+            Button { if let p = a.path { nav.open(path: p) } } label: {
+                Text(a.title).font(.on(14, .bold)).foregroundStyle(T.accent).frame(maxWidth: .infinity).frame(height: 30)
+            }
+            .buttonStyle(.plain)
+        } else {
+            let kind: TButton.Kind = switch a.kind { case .accent: .accent; case .danger: .red; case .dangerLine: .danger; default: .soft }
+            Button { run(a) } label: { if busy == a.id { ProgressView() } else { Text(a.title).minimumScaleFactor(0.85) } }
+                .buttonStyle(TButton(kind: kind, height: 42)).disabled(busy != nil)
+        }
+    }
+
+    private func run(_ a: InboxAction) {
+        if let r = a.ask { ask = r; return }
+        if let p = a.path { nav.open(path: p); return }
+        guard let url = a.post else { return }
+        busy = a.id
+        Task { await AdminAct.post(url, a.body, ok: a.ok) { await reload() }; busy = nil }
+    }
+}
+
+/// Подтверждение без причины (confirmModal сайта): заголовок, пояснение, кнопка и что сделать.
+struct AdminConfirm: Identifiable {
+    let id = UUID()
+    let title: String
+    let text: String
+    let button: String
+    var destructive = false
+    let run: () async -> Void
+
+    static func removePhoto(_ uid: Int, after: @escaping () async -> Void) -> AdminConfirm {
+        AdminConfirm(title: "Убрать фото профиля?", text: "Фото удалится, вместо него будет буква имени. Пользователь сможет загрузить другое.", button: "Убрать", destructive: true) {
+            await AdminAct.post("/api/admin/users/\(uid)/avatar/remove", ok: "Фото убрано", after: after)
+        }
+    }
+    static func unblock(_ uid: Int, after: @escaping () async -> Void) -> AdminConfirm {
+        AdminConfirm(title: "Разблокировать?", text: "Объявления снова будут видны, войти можно будет как обычно. Пользователь получит письмо.", button: "Разблокировать") {
+            await AdminAct.post("/api/admin/users/\(uid)/block", ["blocked": .bool(false)], ok: "Разблокирован", after: after)
+        }
+    }
+}
+
+extension View {
+    func adminConfirm(_ item: Binding<AdminConfirm?>) -> some View {
+        alert(item.wrappedValue?.title ?? "", isPresented: Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } }), presenting: item.wrappedValue) { c in
+            Button(c.button, role: c.destructive ? .destructive : nil) { Task { await c.run() } }
+            Button("Отмена", role: .cancel) {}
+        } message: { c in Text(c.text) }
+    }
+}
+
 /// Готовые окна модерации — те же тексты и причины, что у сайта (admin.js).
 enum AdminAsk {
     static let fixReasons = ["Контакты или QR-код на фото", "Контакты или ссылки в тексте", "Фото не соответствует описанию", "Неверный раздел",

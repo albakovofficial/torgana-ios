@@ -200,6 +200,8 @@ struct RouteView: View {
             case .hub: AdminHub()
             case .users(let f): AdminUsersView(initial: f)
             case .user(let id): AdminUserView(id: id)
+            case .listings(let t): AdminListingsView(initial: t)
+            case .listing(let id): AdminListingView(id: id)
             }
         case .web(let path): WebScreen(path: path)
         }

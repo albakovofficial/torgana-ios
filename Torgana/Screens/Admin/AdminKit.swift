@@ -97,7 +97,7 @@ enum AdminAct {
 struct AdminActionsView: View {
     let list: [InboxAction]
     @Binding var ask: ReasonAsk?
-    var reload: () async -> Void
+    var reload: @MainActor () async -> Void
     @EnvironmentObject private var nav: Nav
     @State private var busy: UUID?
 

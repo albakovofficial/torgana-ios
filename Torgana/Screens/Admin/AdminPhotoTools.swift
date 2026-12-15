@@ -4,7 +4,7 @@ import SwiftUI
 // двойное нажатие — крупно. Сохраняет POST /api/admin/listings/:id/photos, автор получает уведомление.
 struct AdminPhotoTools: View {
     let listing: AdminListingPage.Detail
-    var reload: () async -> Void
+    var reload: @MainActor () async -> Void
     @EnvironmentObject private var app: AppState
     @State private var picked: String?
     @State private var viewer: PhotoViewer.Start?
@@ -116,7 +116,7 @@ struct AdminPhotoTools: View {
 /// Обрезка: рамка (двигать — за середину, менять — за углы), пропорции «Свободно / 4:3 / 1:1 / 3:4», поворот.
 struct AdminCropSheet: View {
     let src: String
-    var done: (UIImage) async -> Void
+    var done: @MainActor (UIImage) async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var original: UIImage?
     @State private var pic: UIImage?                 // повёрнутое фото — считается при повороте, а не на каждом кадре

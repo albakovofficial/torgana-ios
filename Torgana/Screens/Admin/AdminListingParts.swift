@@ -93,7 +93,7 @@ enum AdminEventText {
 struct AdminSellerPanel: View {
     let u: AdminListingPage.Seller
     @Binding var ask: ReasonAsk?
-    var reload: () async -> Void
+    var reload: @MainActor () async -> Void
     @EnvironmentObject private var nav: Nav
     @State private var confirm: AdminConfirm?
 

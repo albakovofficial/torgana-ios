@@ -57,18 +57,26 @@ struct AdminBackupView: View {
 
     private func verifyLine(_ v: JSONValue) -> some View {
         let c = v["copy"], l = v["live"], p = v["photos"]
-        return AdminState(kind: v["ok"].b ? .ok : .bad, title: "\(v["ok"].b ? "Копия проверена" : "Проверка нашла расхождения") — \(Fmt.dayTime(v["at"].double))",
-                          sub: "копия от \(Fmt.dayTime(v["made"].double)) (\(AdminText.bytes(v["size"].double ?? 0))), всего копий базы: \(v["copies"].n). В копии: \(Fmt.number(c?["users"].n ?? 0)) польз., \(Fmt.number(c?["listings"].n ?? 0)) объявл., \(Fmt.number(c?["messages"].n ?? 0)) сообщ.; на сайте сейчас: \(Fmt.number(l?["users"].n ?? 0)), \(Fmt.number(l?["listings"].n ?? 0)), \(Fmt.number(l?["messages"].n ?? 0)). Фото: проверено \(p?["ok"].n ?? 0) из \(p?["checked"].n ?? 0), в облаке \(Fmt.number(p?["total"].n ?? 0)).")
+        let title: String = "\(v["ok"].b ? "Копия проверена" : "Проверка нашла расхождения") — \(Fmt.dayTime(v["at"].double))"
+        let copy: String = "копия от \(Fmt.dayTime(v["made"].double)) (\(AdminText.bytes(v["size"].double ?? 0))), всего копий базы: \(v["copies"].n)."
+        let inCopy: String = " В копии: \(Fmt.number(c["users"].n)) польз., \(Fmt.number(c["listings"].n)) объявл., \(Fmt.number(c["messages"].n)) сообщ.;"
+        let live: String = " на сайте сейчас: \(Fmt.number(l["users"].n)), \(Fmt.number(l["listings"].n)), \(Fmt.number(l["messages"].n))."
+        let photos: String = " Фото: проверено \(p["ok"].n) из \(p["checked"].n), в облаке \(Fmt.number(p["total"].n))."
+        return AdminState(kind: v["ok"].b ? .ok : .bad, title: title, sub: copy + inCopy + live + photos)
     }
 
     private func server(_ sv: JSONValue) -> some View {
         let disk = sv["disk"]
-        let used = disk.present ? Int(((1 - (disk?["free"].double ?? 0) / max(1, disk?["total"].double ?? 1)) * 100).rounded()) : nil
+        let free: Double = disk["free"].double ?? 0, total: Double = disk["total"].double ?? 0
+        let used: Int? = disk.present ? Int(((1 - free / max(1, total)) * 100).rounded()) : nil
+        let diskText: String = used.map { "\(AdminText.bytes(free)) из \(AdminText.bytes(total)) (занято \($0)%)" } ?? "—"
+        let local: String = sv["localBackup"].present ? Fmt.dayTime(sv["localBackup"].double) : "нет данных"
+        let errs: String = "\(sv["errorsHour"].n) / \(sv["errorsDay"].n)"
+        let mail: String = sv["mail"].b ? (sv["owner"].s.isEmpty ? "первому модератору" : sv["owner"].s) : "почта не подключена"
+        let rows: [(String, String, Color?)] = [("Свободно на диске", diskText, (used ?? 0) > 90 ? T.danger : nil), ("Копия на самом сервере", local, nil),
+                                                ("Ошибок за час / сутки", errs, sv["errorsHour"].n >= 5 ? T.warn : nil), ("Письма о сбоях", mail, nil)]
         return AdminPanel(title: "Сервер") {
-            AdminKV(rows: [("Свободно на диске", used.map { "\(AdminText.bytes(disk?["free"].double ?? 0)) из \(AdminText.bytes(disk?["total"].double ?? 0)) (занято \($0)%)" } ?? "—", (used ?? 0) > 90 ? T.danger : nil),
-                           ("Копия на самом сервере", sv["localBackup"].present ? Fmt.dayTime(sv["localBackup"].double) : "нет данных", nil),
-                           ("Ошибок за час / сутки", "\(sv["errorsHour"].n) / \(sv["errorsDay"].n)", sv["errorsHour"].n >= 5 ? T.warn : nil),
-                           ("Письма о сбоях", sv["mail"].b ? (sv["owner"].s.isEmpty ? "первому модератору" : sv["owner"].s) : "почта не подключена", nil)])
+            AdminKV(rows: rows)
             ForEach(sv["lastErrors"].arr.indices, id: \.self) { i in
                 let e = sv["lastErrors"].arr[i]
                 Text("\(Text(AdminTime.hm(e["at"].double)).bold()) \(e["msg"].s)").font(.system(size: 12, design: .monospaced)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)

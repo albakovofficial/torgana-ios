@@ -53,7 +53,7 @@ struct AdminAdsView: View {
                     Avatar(name: u["name"].s, url: u["avatar"]?.string, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(u["name"].s).font(.on(15.5, .bold)).foregroundStyle(T.text)
-                        Text("\(u["email"].s) · № \(u["id"].n)\(u["plan"].present ? " · \(u["plan"]?["trial"].b == true ? "бесплатный " : "")«\(u["plan"]?["name"].s ?? "")» до \(Fmt.day(u["plan"]?["until"].double))" : " · без тарифа")")
+                        Text(Self.who(u))
                             .font(.on(12.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
@@ -69,14 +69,18 @@ struct AdminAdsView: View {
                     Button { gift = .boost } label: { Label("Подарить продвижение", systemImage: "bolt") }.buttonStyle(TButton(kind: .soft, height: 44))
                         .disabled(!ls.contains { ["active", "pending", "scheduled", "rejected"].contains($0["status"].s) })
                 }
-                if u["plan"].present { stopRow("storefront", "\(u["plan"]?["trial"].b == true ? "Бесплатный тариф" : "Тариф") «\(u["plan"]?["name"].s ?? "")»", "до \(Fmt.day(u["plan"]?["until"].double))", planStop(u["id"].n, u["name"].s), ctx) }
-                ForEach(t["services"]?["promos"].arr.indices ?? 0..<0, id: \.self) { i in
-                    let p = t["services"]?["promos"].arr[i] ?? .null
-                    stopRow("megaphone", "Реклама над поиском", "«\(p["title"].s)» · до \(Fmt.day(p["endsAt"].double))", promoStop(p["id"].n), ctx)
+                if u["plan"].present {
+                    let pl = u["plan"]
+                    stopRow("storefront", (pl["trial"].b ? "Бесплатный тариф" : "Тариф") + " «\(pl["name"].s)»", "до " + Fmt.day(pl["until"].double), planStop(u["id"].n, u["name"].s), ctx)
                 }
-                ForEach(t["services"]?["boosts"].arr.indices ?? 0..<0, id: \.self) { i in
-                    let b = t["services"]?["boosts"].arr[i] ?? .null
-                    stopRow("bolt", "Продвижение\(b["kinds"].arr.isEmpty ? "" : ": \(b["kinds"].arr.map(\.s).joined(separator: ", "))")", "«\(b["title"].s)» · \(b["status"].s == "active" ? "до \(Fmt.day(b["endsAt"].double))" : "начнётся после проверки")", boostStop(b["id"].n), ctx)
+                let promos = t["services"]["promos"].arr, boosts = t["services"]["boosts"].arr
+                ForEach(promos.indices, id: \.self) { i in
+                    let p = promos[i]
+                    stopRow("megaphone", "Реклама над поиском", "«\(p["title"].s)» · до " + Fmt.day(p["endsAt"].double), promoStop(p["id"].n), ctx)
+                }
+                ForEach(boosts.indices, id: \.self) { i in
+                    let b = boosts[i]
+                    stopRow("bolt", "Продвижение" + Self.kinds(b, ": "), "«\(b["title"].s)» · " + Self.until(b), boostStop(b["id"].n), ctx)
                 }
             } else {
                 Text(user > 0 ? "Пользователь № \(user) не найден." : "Найдите пользователя — подарите тариф любому, а рекламу и продвижение — его объявлениям. Всё бесплатно, пользователь получит уведомление.")
@@ -88,17 +92,29 @@ struct AdminAdsView: View {
     // MARK: идущее
 
     private func svcRow(_ x: JSONValue, _ ctx: AdminPageCtx) -> some View {
+        let name: String = x["user"]["name"].s
+        let gift: String = x["gift"].b ? " · подарок" : ""
         switch tab {
         case "boosts":
-            return stopRow("bolt", "\(x["title"].s)\(x["kinds"].arr.isEmpty ? "" : " — \(x["kinds"].arr.map(\.s).joined(separator: ", "))")",
-                           "\(x["user"]?["name"].s ?? "") · \(x["status"].s == "active" ? "до \(Fmt.day(x["endsAt"].double))" : "начнётся после проверки")\(x["gift"].b ? " · подарок" : "")", boostStop(x["id"].n), ctx)
+            return stopRow("bolt", x["title"].s + Self.kinds(x, " — "), name + " · " + Self.until(x) + gift, boostStop(x["id"].n), ctx)
         case "plans":
-            return stopRow("storefront", "«\(x["plan"]?["name"].s ?? "")»\(x["plan"]?["trial"].b == true ? " · бесплатный" : "")", "\(x["user"]?["name"].s ?? "") · до \(Fmt.day(x["plan"]?["until"].double))",
-                           planStop(x["user"]?["id"].n ?? 0, x["user"]?["name"].s ?? ""), ctx)
+            let pl = x["plan"]
+            return stopRow("storefront", "«\(pl["name"].s)»" + (pl["trial"].b ? " · бесплатный" : ""), name + " · до " + Fmt.day(pl["until"].double), planStop(x["user"]["id"].n, name), ctx)
         default:
-            return stopRow("megaphone", x["title"].s, "\(x["user"]?["name"].s ?? "") · до \(Fmt.day(x["endsAt"].double)) · показы \(Fmt.number(x["shows"].n)), переходы \(Fmt.number(x["clicks"].n))\(x["gift"].b ? " · подарок" : "")",
-                           promoStop(x["id"].n), ctx)
+            let stats: String = " · показы \(Fmt.number(x["shows"].n)), переходы \(Fmt.number(x["clicks"].n))"
+            return stopRow("megaphone", x["title"].s, name + " · до " + Fmt.day(x["endsAt"].double) + stats + gift, promoStop(x["id"].n), ctx)
         }
+    }
+
+    private static func kinds(_ b: JSONValue, _ sep: String) -> String {
+        let k = b["kinds"].arr.map(\.s)
+        return k.isEmpty ? "" : sep + k.joined(separator: ", ")
+    }
+    private static func until(_ b: JSONValue) -> String { b["status"].s == "active" ? "до " + Fmt.day(b["endsAt"].double) : "начнётся после проверки" }
+    private static func who(_ u: JSONValue) -> String {
+        let pl = u["plan"]
+        let plan: String = pl.present ? " · " + (pl["trial"].b ? "бесплатный " : "") + "«\(pl["name"].s)» до " + Fmt.day(pl["until"].double) : " · без тарифа"
+        return "\(u["email"].s) · № \(u["id"].n)" + plan
     }
 
     private func stopRow(_ icon: String, _ t: String, _ sub: String, _ ask: ReasonAsk, _ ctx: AdminPageCtx) -> some View {
@@ -227,7 +243,8 @@ struct AdminGiftSheet: View {
             case .boost:
                 _ = try await API.shared.post("/api/admin/listings/\(listing)/boost", ["xl": JSONValue.bool(xl), "frame": .bool(ring), "tags": .array(picked.sorted().map { .string($0) })], as: JSONValue.self)
             }
-            Haptic.success(); AppState.shared.show("\(kind == .plan ? "Тариф" : kind == .promo ? "Реклама" : "Продвижение") подарен\(kind == .plan ? "" : kind == .promo ? "а" : "о") — продавец получил уведомление")
+            let what: String = kind == .plan ? "Тариф подарен" : kind == .promo ? "Реклама подарена" : "Продвижение подарено"
+            Haptic.success(); AppState.shared.show(what + " — продавец получил уведомление")
             dismiss(); await done()
         } catch { if !error.isCancellation { AppState.shared.show(error.userMessage(), bad: true) } }
     }

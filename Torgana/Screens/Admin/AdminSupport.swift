@@ -295,11 +295,11 @@ struct AdminWhoSheet: View {
         return "+7 \(String(a[1...3])) ••• •• \(String(a[9...10]))"
     }
     private func listings(_ l: JSONValue?) -> String {
-        let total = l?["total"].n ?? 0
+        let total = l["total"].n
         guard total > 0 else { return "нет" }
-        let parts = [("активных", l?["active"].n ?? 0), ("на проверке", l?["pending"].n ?? 0), ("на исправлении", l?["rejected"].n ?? 0), ("других", l?["other"].n ?? 0)]
-            .filter { $0.1 > 0 }.map { "\($0.0) \($0.1)" }
-        if parts.count == 1 { return AdminSupportText.ads(total) + ((l?["active"].n ?? 0) == total ? ", все активные" : " · \(parts[0])") }
+        let all: [(String, Int)] = [("активных", l["active"].n), ("на проверке", l["pending"].n), ("на исправлении", l["rejected"].n), ("других", l["other"].n)]
+        let parts: [String] = all.filter { $0.1 > 0 }.map { "\($0.0) \($0.1)" }
+        if parts.count == 1 { return AdminSupportText.ads(total) + (l["active"].n == total ? ", все активные" : " · \(parts[0])") }
         return "\(total): \(parts.joined(separator: " · "))"
     }
     private func status(_ l: JSONValue) -> String {

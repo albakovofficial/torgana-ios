@@ -26,6 +26,9 @@ extension Optional where Wrapped == JSONValue {
     var n: Int { self?.n ?? 0 }
     var b: Bool { self?.b ?? false }
     var double: Double? { self?.double }
+    var string: String? { self?.string }
+    var bool: Bool? { self?.bool }
+    subscript(key: String) -> JSONValue? { self?[key] ?? nil }
     var present: Bool { if let v = self, !v.isNull { return true } else { return false } }
 }
 

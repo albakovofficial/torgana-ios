@@ -246,6 +246,38 @@ http.createServer((req, res) => {
     mine: [{ id: 2, title: 'Куртка зимняя Columbia', reason: 'Товар не как на фото', status: 'dismissed', reply: null, note: 'Продавец показал фото товара до отправки', at: now - 9 * 24 * H, canReply: false }] });
   if (p === '/api/auth/reset') return json(res, { valid: true });
   if (p === '/api/admin/stats') return json(res, { pending: 4, reports: 2, support: 1, appeals: 0, biz: 0, rep: 0, chats: 0, inbox: 7 });
+  // Модерация в приложении (1.5): пульт «Ждут решения», «Люди», карточка пользователя — для снимков.
+  {
+    const who = (id, name) => ({ id, name, avatar: null });
+    const ali = (id, title, extra = {}) => ({ id, title, price: 12000 + id * 1500, priceUnit: null, city: 'Москва', user: { name: 'Мария К.' }, updatedAt: now - id * H, checks: [], ...extra });
+    if (p === '/api/admin/chats') return json(res, { cases: [{ id: 1, kind: 'help', status: 'open', at: now - 2 * H, listing: 'Диван угловой, раскладной', author: who(3, 'Анна'), target: who(4, 'Олег'), conversationId: 12 }] });
+    if (p === '/api/admin/reputation') return json(res, { issues: [{ id: 2, at: now - 5 * H, reason: 'Не пришёл на встречу', author: who(5, 'Ирина'), target: who(6, 'Денис'), targetRole: 'seller', title: 'Велосипед горный', text: 'Договорились на 18:00, продавец не пришёл', reply: null, conversationId: 14 }],
+      deals: [{ id: 3, at: now - 20 * H, title: 'Худи оверсайз', seller: who(7, 'Ольга'), buyer: who(8, 'Пётр'), conversationId: 15, flagText: 'Покупатель и продавец из одной сети' }] });
+    if (p === '/api/admin/support') return json(res, { items: [{ id: 4, updatedAt: now - 40 * 60000, user: who(9, 'Сергей'), pro: true, lastBody: 'Не могу добавить сотрудника в чаты', waiting: true }] });
+    if (p === '/api/admin/listings') {
+      const st = u.searchParams.get('status');
+      if (st === 'reports') return json(res, { items: [ali(21, 'iPhone 13, 128 ГБ', { reports: 2 })] });
+      if (st === 'pending') return json(res, { items: [ali(22, 'Кроссовки Nike Air Max'), ali(23, 'Коляска 2 в 1', { flags: 'оружие' })] });
+      return json(res, { items: [] });
+    }
+    const people = [{ id: 2, name: 'Мария Кузнецова', avatar: null, email: 'maria@example.com', blocked: false, isAdmin: false, emailVerified: true, listings: 14, active: 9, reports: 1, bizPending: true, tmPending: false },
+      { id: 3, name: 'Олег Смирнов', avatar: null, email: 'oleg@example.com', blocked: true, isAdmin: false, emailVerified: true, listings: 3, active: 0, reports: 0 },
+      { id: 1, name: 'Иван Тестов', avatar: null, email: 'ivan@example.com', blocked: false, isAdmin: true, isOwner: true, emailVerified: true, listings: 6, active: 5, reports: 0 }];
+    if (p === '/api/admin/users') {
+      const f = u.searchParams.get('f') || 'all';
+      const items = f === 'biz' ? people.slice(0, 1) : f === 'blocked' ? people.slice(1, 2) : people;
+      return json(res, { total: items.length, counts: { all: 3, new: 1, reported: 1, biz: 1, blocked: 1, admins: 1 }, items });
+    }
+    const um = p.match(/^\/api\/admin\/users\/(\d+)$/);
+    if (um) return json(res, { user: { ...people[0], phone: '+7 900 000-00-00', rep: { level: 1, levelName: 'Надёжный' }, repReset: null, blockReason: null,
+        business: { status: 'pending', kind: 'ip', name: 'ИП Кузнецова М. А.', inn: '772012345678', ogrn: '320774600123456', note: null, at: now - 26 * H }, trademark: null, tmReview: null,
+        plan: { name: 'Магазин', until: now + 20 * 24 * H, trial: false }, shop: { about: 'Одежда и обувь из Европы', cover: null, site: null } },
+      counts: { total: 3, active: 2, pending: 1 },
+      listings: [{ id: 31, title: 'Пальто шерстяное', price: 18500, city: 'Москва', photo: null, status: 'active', reports: 1 }, { id: 32, title: 'Ботинки кожаные', price: 9900, city: 'Москва', photo: null, status: 'pending' }],
+      reports: { against: [{ id: 5, reason: 'Подозрение на подделку', text: 'Бирка не та', at: now - 30 * H, resolvedAt: null, listing: { id: 31, title: 'Пальто шерстяное' }, from: who(5, 'Ирина') }], by: [] },
+      support: { thread: 4, messages: 3, waiting: false }, services: { promos: [{ id: 1 }], boosts: [] },
+      log: [{ id: 1, at: now - 3 * 24 * H, action: 'approved', data: {}, admin: who(1, 'Иван Тестов'), listing: { id: 31, title: 'Пальто шерстяное' }, user: null }] });
+  }
   if (p === '/api/blocks') return json(res, { items: [{ id: 9, name: 'Спам-аккаунт', avatar: null, at: now - 3 * 24 * H }] });
   if (p === '/api/notices') return json(res, { items: notices, unread: 2 });
   if (p.startsWith('/api/')) return json(res, { ok: true });

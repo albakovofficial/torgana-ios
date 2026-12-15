@@ -1,0 +1,156 @@
+import Foundation
+
+// Модерация в приложении (1.5, решение владельца 15.12: «всё нативным, дизайн как сейчас»). Ответы тех же запросов,
+// что у модерации сайта (admin*.js): /api/admin/stats, /users, /users/:id, очереди для «Ждут решения».
+
+
+struct AdminBrief: Decodable, Hashable { let id: Int; let name: String; let avatar: String? }
+
+// MARK: - Люди
+
+struct AdminUserRow: Decodable, Identifiable, Hashable {
+    let id: Int
+    let name: String
+    let avatar: String?
+    let email: String?
+    let blocked: Bool?
+    let isAdmin: Bool?
+    let isOwner: Bool?
+    let emailVerified: Bool?
+    let listings: Int?
+    let active: Int?
+    let reports: Int?
+    let bizPending: Bool?
+    let tmPending: Bool?
+}
+
+struct AdminUsersPage: Decodable {
+    let total: Int
+    let counts: [String: Int]
+    let items: [AdminUserRow]
+}
+
+/// Фильтры списка людей — как USER_FILTERS сайта.
+enum AdminUserFilter: String, CaseIterable, Identifiable {
+    case all, new, reported, biz, blocked, admins
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .all: "Все"
+        case .new: "Новые за неделю"
+        case .reported: "С жалобами"
+        case .biz: "Заявки бизнеса"
+        case .blocked: "Заблокированные"
+        case .admins: "Модераторы"
+        }
+    }
+}
+
+// MARK: - Карточка пользователя
+
+struct AdminUserData: Decodable {
+    let user: AdminUser
+    let counts: [String: Int]
+    let listings: [AdminListing]
+    let reports: Reports
+    let support: Support?
+    let services: Services?
+    let log: [AdminLogItem]
+
+    struct Reports: Decodable { let against: [AdminReport]; let by: [AdminReport] }
+    struct Support: Decodable { let thread: Int; let messages: Int; let waiting: Bool }
+    struct Services: Decodable { let promos: [Service]; let boosts: [Service] }
+    struct Service: Decodable { let id: Int }
+}
+
+struct AdminUser: Decodable {
+    let id: Int
+    let name: String
+    let avatar: String?
+    let email: String?
+    let phone: String?
+    let emailVerified: Bool?
+    let blocked: Bool?
+    let blockReason: String?
+    let blockedAt: Double?
+    let deactivatedAt: Double?
+    let deletedAt: Double?
+    let isAdmin: Bool?
+    let isOwner: Bool?
+    let rep: Rep?
+    let repReset: RepReset?
+    let phoneVerified: Bool?
+    let business: Business?
+    let trademark: Trademark?
+    let tmReview: TmReview?
+    let plan: Plan?
+    let shop: Shop?
+
+    struct RepReset: Decodable { let until: Double; let note: String? }
+    struct Business: Decodable { let status: String; let kind: String?; let name: String; let inn: String; let ogrn: String?; let note: String?; let at: Double? }
+    struct Trademark: Decodable { let status: String; let number: String; let name: String; let until: Double?; let note: String?; let live: Bool? }
+    struct TmReview: Decodable {
+        let code: String?
+        let docs: [Doc]
+        let checks: [String: String]
+        let fips: String?
+        let sameNumber: [Other]
+        let sameInn: [Other]
+        struct Doc: Decodable, Identifiable { let id: Int; let kindName: String?; let name: String?; let mime: String?; let at: Double? }
+        struct Other: Decodable, Identifiable { let id: Int; let name: String; let email: String? }
+    }
+    struct Plan: Decodable { let name: String; let until: Double?; let trial: Bool? }
+    struct Shop: Decodable { let about: String?; let cover: String?; let site: String? }
+}
+
+struct AdminListing: Decodable, Identifiable {
+    let id: Int
+    let title: String
+    let price: Int?
+    let priceUnit: String?
+    let city: String?
+    let photo: String?
+    let status: String?
+    let rejectFinal: Bool?
+    let rejectReason: String?
+    let reports: Int?
+    let updatedAt: Double?
+}
+
+struct AdminReport: Decodable, Identifiable {
+    let id: Int
+    let reason: String
+    let text: String?
+    let at: Double?
+    let resolvedAt: Double?
+    let resolution: String?
+    let listing: Ref
+    let from: AdminBrief?
+    struct Ref: Decodable { let id: Int; let title: String }
+}
+
+struct AdminLogItem: Decodable, Identifiable {
+    let id: Int
+    let at: Double
+    let action: String
+    let data: JSONValue?
+    let admin: AdminBrief?
+    let listing: Ref?
+    let user: AdminBrief?
+    struct Ref: Decodable { let id: Int; let title: String }
+
+    /// Причина или комментарий из записи журнала.
+    var reason: String? {
+        for k in ["reason", "comment", "text"] { if case .string(let s)? = data?[k], !s.isEmpty { return s } }
+        return nil
+    }
+}
+
+/// Статусы объявлений — как STATUS_LABEL сайта; у отклонённых насовсем — «Отклонено».
+enum AdminStatus {
+    static func label(_ status: String?, final: Bool?) -> String {
+        if status == "rejected" && final == true { return "Отклонено" }
+        return ["pending": "На проверке", "scheduled": "Запланировано", "active": "Опубликовано", "rejected": "На исправлении",
+                "sold": "Продано", "archived": "Снято", "deleted": "Удалено автором"][status ?? ""] ?? (status ?? "")
+    }
+}

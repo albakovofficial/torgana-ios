@@ -2,8 +2,8 @@ import Foundation
 
 // Адреса сайта → экраны приложения. Один разбор для всего: ссылки в приложении, push, уведомления, Universal Links
 // (сайт открывает в приложении любой путь, кроме /api, /.well-known и /uploads — apple-app-site-association),
-// ссылки torgana://, переходы со страниц сайта внутри приложения. Страница сайта (.web) — только для того, чего
-// в приложении нет совсем (модерация).
+// ссылки torgana://, переходы со страниц сайта внутри приложения. Страница сайта (.web) — только разделы модерации,
+// которые ещё не перенесены в приложение (1.5: пульт, люди и карточка пользователя — уже нативные).
 
 /// Экран в стопке вкладки.
 enum Route: Hashable {
@@ -29,8 +29,17 @@ enum Route: Hashable {
     case reset(token: String)
     /// Ссылка из письма: подтверждение почты или отписка.
     case mail(MailLink)
-    /// Страница сайта — только то, чего нет в приложении (модерация).
+    /// Модерация (1.5, решение владельца 15.12 — нативно): пульт, люди, карточка пользователя.
+    case admin(AdminRoute)
+    /// Страница сайта — только разделы модерации, которые ещё не перенесены в приложение.
     case web(String)
+}
+
+/// Экраны модерации в приложении. Остальные её разделы пока открываются страницей сайта.
+enum AdminRoute: Hashable {
+    case hub
+    case users(AdminUserFilter)
+    case user(Int)
 }
 
 /// Ссылка из письма: /verify?token=… или /unsubscribe?t=…&k=…
@@ -89,6 +98,15 @@ enum SiteLink: Equatable {
         case "verify": return .push(.mail(MailLink(kind: .verify, params: q)))
         case "unsubscribe": return .push(.mail(MailLink(kind: .unsubscribe, params: q)))
         case "confirm": return .tab(.home, [])    // подтверждение почты после регистрации — его ведёт сам экран входа
+        case "admin":
+            if parts.count > 2, parts[1] == "u", let uid = Int(parts[2]) { return .push(.admin(.user(uid))) }
+            guard parts.count == 1 else { break }
+            switch q["status"] ?? "home" {
+            case "home": return .push(.admin(.hub))
+            case "users": return .push(.admin(.users(AdminUserFilter(rawValue: q["f"] ?? "") ?? .all)))
+            case "biz": return .push(.admin(.users(.biz)))
+            default: break
+            }
         default: break
         }
         return .push(.web(clean))

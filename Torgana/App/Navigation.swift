@@ -195,6 +195,12 @@ struct RouteView: View {
         case .forgot: ForgotView()
         case .reset(let token): ResetView(token: token)
         case .mail(let link): MailLinkView(link: link)
+        case .admin(let r):
+            switch r {
+            case .hub: AdminHub()
+            case .users(let f): AdminUsersView(initial: f)
+            case .user(let id): AdminUserView(id: id)
+            }
         case .web(let path): WebScreen(path: path)
         }
     }

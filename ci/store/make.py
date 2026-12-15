@@ -79,7 +79,7 @@ body{{background:{grad};font-family:Onest,sans-serif;position:relative}}
 h1{{margin:0;font-size:112px;line-height:1.04;font-weight:800;letter-spacing:-3px;color:{fg}}}
 p{{margin:36px 0 0;font-size:50px;line-height:1.22;font-weight:500;color:{fg2}}}
 .phone{{position:absolute;left:50%;top:560px;width:1000px;transform:translateX(-50%);border-radius:140px;padding:22px;
- background:#0B0D14;box-shadow:0 60px 140px rgba(10,20,60,.35), inset 0 0 0 4px #2A2F3D}}
+ background:#0B0D14;box-shadow:0 60px 140px rgba(0,0,0,.25), inset 0 0 0 4px #2A2F3D}}
 .phone img{{display:block;width:100%;border-radius:118px}}
 </style></head><body><div class="t"><h1>{title.replace('|', '<br>')}</h1><p>{sub}</p></div>
 <div class="phone"><img src="file://{shot}"></div></body></html>"""

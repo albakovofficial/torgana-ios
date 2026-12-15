@@ -73,10 +73,14 @@ final class LinkTests: XCTestCase {
         XCTAssertEqual(SiteLink.resolve("/unsubscribe?t=x&k=digest"), .push(.mail(MailLink(kind: .unsubscribe, params: ["t": "x", "k": "digest"]))))
     }
 
-    /// Страница сайта — только модерация и то, чего нет совсем.
+    /// Модерация: пульт, люди и карточка пользователя — нативные (1.5), остальные разделы пока страницей сайта.
     func testOnlyModerationStaysWeb() {
-        XCTAssertEqual(SiteLink.resolve("/admin"), .push(.web("/admin")))
+        XCTAssertEqual(SiteLink.resolve("/admin"), .push(.admin(.hub)))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=users&f=blocked"), .push(.admin(.users(.blocked))))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=biz"), .push(.admin(.users(.biz))))
+        XCTAssertEqual(SiteLink.resolve("/admin/u/7"), .push(.admin(.user(7))))
         XCTAssertEqual(SiteLink.resolve("/admin/l/5"), .push(.web("/admin/l/5")))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=dash"), .push(.web("/admin?status=dash")))
         let native = ["/", "/l/1", "/search", "/c/home", "/favorites", "/new", "/edit/1", "/messages", "/messages/1", "/messages/support", "/u/1",
                       "/profile", "/profile/listings", "/profile/reputation", "/profile/following", "/profile/stats/1", "/profile/settings",
                       "/profile/settings#sp", "/profile/business", "/profile/business/shop", "/profile/business/stats", "/business",

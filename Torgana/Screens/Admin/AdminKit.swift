@@ -1,0 +1,161 @@
+import SwiftUI
+
+// Общее для модерации: окно с причиной (reasonModal сайта), запрос модератора, тексты журнала.
+
+/// Окно «с причиной»: заголовок, пояснение, готовые причины плашками, поле, кнопка. Тело запроса — как у сайта:
+/// { ...extra, reason: текст }.
+struct ReasonAsk: Identifiable {
+    let id = UUID()
+    var title: String
+    var hint: String
+    var url: String
+    var ok: String
+    var reasons: [String] = []
+    var minText = 5
+    var placeholder = "Объяснение для автора"
+    var danger = true
+    var extra: [String: JSONValue] = [:]
+    var done = "Готово"
+}
+
+struct ReasonSheet: View {
+    let ask: ReasonAsk
+    var after: () async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var app: AppState
+    @State private var text = ""
+    @State private var picked = ""
+    @State private var busy = false
+    @FocusState private var focused: Bool
+
+    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(ask.title).font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+                Text(ask.hint).font(.on(14.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+                if !ask.reasons.isEmpty {
+                    FlowLayout(spacing: 8) {
+                        ForEach(ask.reasons, id: \.self) { r in
+                            Button { picked = r; text = r; Haptic.select() } label: {
+                                Text(r).font(.on(14, .semibold)).foregroundStyle(picked == r ? T.onInk : T.text)
+                                    .padding(.horizontal, 14).frame(height: 38)
+                                    .background(Capsule().fill(picked == r ? T.ink : T.card))
+                                    .overlay(Capsule().strokeBorder(picked == r ? .clear : T.line, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.top, 14)
+                }
+                TextField(ask.placeholder, text: $text, axis: .vertical)
+                    .lineLimit(4...8).focused($focused)
+                    .modifier(InputBox(multiline: true)).padding(.top, 14)
+                    .onChange(of: text) { _, v in if v.count > 1000 { text = String(v.prefix(1000)) } }
+                Button { Task { await send() } } label: {
+                    if busy { ProgressView().tint(.white) } else { Text(ask.ok) }
+                }
+                .buttonStyle(TButton(kind: ask.danger ? .red : .dark)).disabled(busy).padding(.top, 18)
+                Button("Отмена") { dismiss() }.buttonStyle(TButton(kind: .soft)).padding(.top, 8)
+            }
+            .padding(20)
+        }
+        .background(T.bg.ignoresSafeArea())
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(28)
+    }
+
+    private func send() async {
+        guard trimmed.count >= ask.minText else { app.show("Напишите объяснение — его увидит автор", bad: true); return }
+        busy = true; defer { busy = false }
+        var body = ask.extra
+        body["reason"] = .string(trimmed)
+        do {
+            _ = try await API.shared.post(ask.url, body, as: JSONValue.self)
+            Haptic.success(); app.show(ask.done); dismiss()
+            await after()
+        } catch { if !error.isCancellation { app.show(error.userMessage(), bad: true) } }
+    }
+}
+
+/// Запрос модератора без окна: показать итог или ошибку, после успеха — перерисовать.
+@MainActor
+enum AdminAct {
+    static func post(_ url: String, _ body: [String: JSONValue] = [:], ok: String, after: () async -> Void) async {
+        do {
+            _ = try await API.shared.post(url, body, as: JSONValue.self)
+            Haptic.success(); AppState.shared.show(ok)
+            await after()
+        } catch { if !error.isCancellation { AppState.shared.show(error.userMessage(), bad: true) } }
+    }
+}
+
+/// Готовые окна модерации — те же тексты и причины, что у сайта (admin.js).
+enum AdminAsk {
+    static let fixReasons = ["Контакты или QR-код на фото", "Контакты или ссылки в тексте", "Фото не соответствует описанию", "Неверный раздел",
+                             "Неполное описание", "Неверная цена", "Повторное объявление", "Запрещённый товар или услуга"]
+    static let declineReasons = ["Запрещённый товар или услуга", "Мошенничество", "Чужие фото или подделка", "Повторное объявление", "Не товар и не услуга"]
+    static let blockReasons = ["Мошенничество", "Продажа запрещённого", "Спам и повторные объявления", "Чужие фото и подделки", "Оскорбления"]
+
+    static func fix(_ id: Int) -> ReasonAsk {
+        ReasonAsk(title: "Отправить на исправление", hint: "Объявление скроется с показа. Автор получит уведомление с причиной и кнопку «Исправить», после правки оно снова придёт на проверку.",
+                  url: "/api/admin/listings/\(id)/reject", ok: "Отправить", reasons: fixReasons, minText: 3, placeholder: "Что исправить — увидит автор", danger: false)
+    }
+    static func decline(_ id: Int) -> ReasonAsk {
+        ReasonAsk(title: "Отклонить объявление", hint: "Объявление снимется насовсем: автор не сможет его исправить или снова опубликовать — только удалить. Причину он увидит в уведомлении.",
+                  url: "/api/admin/listings/\(id)/reject", ok: "Отклонить", reasons: declineReasons, minText: 3, placeholder: "Причина — увидит автор", extra: ["final": .bool(true)])
+    }
+    static func dismissReports(_ id: Int) -> ReasonAsk {
+        ReasonAsk(title: "Закрыть жалобы", hint: "Объявление останется опубликованным. Комментарий видят только модераторы.", url: "/api/admin/listings/\(id)/reports/dismiss",
+                  ok: "Закрыть жалобы", minText: 0, placeholder: "Например: проверили — нарушений нет", danger: false)
+    }
+    static func appealDeny(_ id: Int) -> ReasonAsk {
+        ReasonAsk(title: "Отказать по апелляции", hint: "Ответ увидит автор.", url: "/api/admin/listings/\(id)/appeal-deny", ok: "Отказать")
+    }
+    static func block(_ uid: Int) -> ReasonAsk {
+        ReasonAsk(title: "Заблокировать пользователя", hint: "Объявления скроются из поиска, войти он не сможет. Причину увидит пользователь и получит письмом.",
+                  url: "/api/admin/users/\(uid)/block", ok: "Заблокировать", reasons: blockReasons, placeholder: "Причина для пользователя", extra: ["blocked": .bool(true)], done: "Заблокирован")
+    }
+}
+
+/// Журнал действий — тексты и цвет точки, как LOG_TEXT / LOG_TONE сайта.
+enum AdminLogText {
+    static func text(_ e: AdminLogItem) -> String {
+        if e.action == "rejected" {
+            if case .string(let from)? = e.data?["from"], from == "pending" { return "Отправил на исправление" }
+            return "Снял с публикации на исправление"
+        }
+        return texts[e.action] ?? e.action
+    }
+    static func tone(_ action: String) -> Color? {
+        let ok: Set = ["promo-erid", "user-restored", "biz-verified", "tm-verified", "approved", "restored", "appeal-approved", "user-unblocked"]
+        let bad: Set = ["promo-stopped", "plan-stopped", "boost-stopped", "user-deactivated", "user-erased", "shop-cleared", "biz-rejected", "tm-rejected",
+                        "rejected", "appeal-denied", "user-blocked"]
+        return ok.contains(action) ? T.good : bad.contains(action) ? T.danger : nil
+    }
+    private static let texts: [String: String] = [
+        "approved": "Опубликовал объявление", "restored": "Восстановил объявление", "appeal-approved": "Одобрил апелляцию", "appeal-denied": "Отказал по апелляции",
+        "photos-edited": "Поправил фото объявления", "reports-dismissed": "Закрыл жалобы на объявление", "plan-gift": "Подарил тариф", "push-text": "Изменил текст уведомления",
+        "promo-gift": "Подарил рекламу над поиском", "boost-gift": "Подарил продвижение в ленте", "avatar-removed": "Убрал фото профиля",
+        "user-blocked": "Заблокировал пользователя", "user-unblocked": "Разблокировал пользователя", "biz-verified": "Подтвердил бизнес",
+        "biz-rejected": "Отказал в подтверждении бизнеса", "support-reply": "Ответил в поддержке", "billing-settings": "Изменил настройки оплаты",
+        "billing-prices": "Изменил цены", "payment-refund": "Оформил возврат", "promo-erid": "Указал erid и запустил рекламу", "promo-stopped": "Отключил рекламу над поиском",
+        "plan-stopped": "Отключил тариф", "boost-stopped": "Отключил продвижение", "user-deactivated": "Временно удалил профиль", "user-restored": "Восстановил профиль",
+        "user-erased": "Удалил профиль навсегда", "seo-settings": "Изменил настройки поиска и Метрики", "ads-settings": "Изменил настройки рекламы",
+        "shop-cleared": "Очистил витрину магазина", "starter-settings": "Изменил бесплатный старт", "issue-confirmed": "Подтвердил жалобу по сделке",
+        "issue-dismissed": "Закрыл жалобу по сделке", "deal-counted": "Засчитал подозрительную сделку", "deal-dropped": "Не засчитал подозрительную сделку",
+        "tm-verified": "Выдал галочку бренда", "tm-rejected": "Вернул заявку на галочку на исправление", "tm-doc-viewed": "Открыл документ заявки на галочку",
+        "rep-reset": "Сбросил репутацию за накрутку", "rep-reset-undo": "Снял сброс репутации", "chat-joined": "Подключился к чату", "chat-closed": "Завершил разговор в чате",
+        "chat-spam-approved": "Снял запрет на новые диалоги", "chat-spam-dismissed": "Закрыл дело о рассылке"
+    ]
+}
+
+/// «40 мин», «3 ч», «2 д» назад — как ago() пульта сайта.
+func adminAgo(_ ms: Double) -> String {
+    let m = max(1, Int((Date().timeIntervalSince1970 * 1000 - ms) / 60000))
+    if m < 60 { return "\(m) мин" }
+    if m < 1440 { return "\(m / 60) ч" }
+    return "\(m / 1440) д"
+}

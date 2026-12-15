@@ -44,20 +44,24 @@ struct AdminHub: View {
 
     // MARK: лента
 
+    // Как пульт сайта на телефоне (admin-inbox.js, app.css .inb-*): фильтры-капсулы, карточки без значка,
+    // плашка вида и «сколько ждёт», кнопки по две в ряд, ссылка — под ними по центру.
     @ViewBuilder private func inbox(_ all: [InboxTask]) -> some View {
         let list = all.filter { filter.isEmpty || $0.kind.group == filter }
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Ждут решения").font(.on(22, .heavy)).foregroundStyle(T.text)
-                if !all.isEmpty { Text("\(all.count)").font(.on(22, .heavy)).foregroundStyle(T.accent) }
-            }
-            Text("Сначала споры и вызовы поддержки, потом объявления и бизнес").font(.on(13.5)).foregroundStyle(T.muted)
-        }
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(Self.filters, id: \.0) { k, t in
                     let n = k.isEmpty ? all.count : all.filter { $0.kind.group == k }.count
-                    Chip(title: "\(t) · \(n)", on: filter == k) { filter = k; Haptic.select() }
+                    Button { filter = k; Haptic.select() } label: {
+                        HStack(spacing: 6) {
+                            Text(t).font(.on(14, .semibold))
+                            Text("\(n)").font(.on(14, .bold)).opacity(0.65)
+                        }
+                        .foregroundStyle(filter == k ? T.onInk : T.text2)
+                        .padding(.horizontal, 14).frame(height: 36)
+                        .background(Capsule().fill(filter == k ? T.ink : T.surface))
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -65,56 +69,67 @@ struct AdminHub: View {
         if list.isEmpty {
             EmptyState(icon: "checkmark.circle", title: "Всё разобрано", text: "Новые задачи появятся здесь сами.")
         } else {
-            VStack(spacing: 10) { ForEach(list) { card($0) } }
+            VStack(spacing: 12) { ForEach(list) { card($0) } }
         }
     }
 
     private func card(_ x: InboxTask) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            ToneTile(icon: x.kind.icon, tone: x.kind.tone, size: 40)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    Text(x.kind.title).font(.on(11.5, .bold)).foregroundStyle(x.kind.tone.color)
-                        .padding(.horizontal, 8).frame(height: 22).background(Capsule().fill(x.kind.tone.color.opacity(0.12)))
-                    Spacer(minLength: 0)
-                    if x.at > 0 { Text(adminAgo(x.at)).font(.on(12.5)).foregroundStyle(T.muted) }
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(x.title).font(.on(15.5, .bold)).foregroundStyle(T.text).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-                    if !x.meta.isEmpty { Text(x.meta).font(.on(13)).foregroundStyle(T.muted).lineLimit(3) }
-                }
-                if let f = x.flag, !f.isEmpty {
-                    Label(f, systemImage: "exclamationmark.triangle.fill").font(.on(13, .semibold)).foregroundStyle(x.warn ? T.warn : T.danger)
-                        .padding(.horizontal, 10).padding(.vertical, 7)
-                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill((x.warn ? T.warn : T.danger).opacity(0.1)))
-                }
-                let note = [x.note, x.quote].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
-                if !note.isEmpty {
-                    Text(note).font(.on(13.5)).foregroundStyle(T.text2).lineLimit(5).padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.surface))
-                }
-                // Кнопки в ряд; не помещаются — столбиком (как перенос кнопок на сайте).
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { ForEach(x.actions) { a in button(a) } }
-                    VStack(alignment: .leading, spacing: 8) { ForEach(x.actions) { a in button(a) } }
-                }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(x.kind.title).font(.on(12, .bold)).foregroundStyle(x.kind.tone.color)
+                    .padding(.horizontal, 9).frame(height: 24).background(Capsule().fill(x.kind.tone.color.opacity(0.12)))
+                if x.at > 0 { Text(adminAgo(x.at)).font(.on(12.5)).foregroundStyle(T.muted) }
             }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(x.title).font(.on(16, .bold)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+                if !x.meta.isEmpty { Text(x.meta).font(.on(13.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+            }
+            if let f = x.flag, !f.isEmpty {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle").font(.system(size: 13, weight: .bold)).padding(.top, 1)
+                    Text(f).font(.on(13.5, .semibold)).fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(x.warn ? T.warn : T.danger)
+                .padding(.horizontal, 12).padding(.vertical, 9).frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill((x.warn ? T.warn : T.danger).opacity(0.1)))
+            }
+            let note = [x.note, x.quote].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
+            if !note.isEmpty {
+                Text(note).font(.on(13.5)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 12).padding(.vertical, 9).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.surface))
+            }
+            actions(x.actions).padding(.top, 2)
         }
         .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.card))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+    }
+
+    /// Кнопки по две в ряд (одна — во всю ширину), ссылки — отдельной строкой по центру.
+    private func actions(_ list: [InboxAction]) -> some View {
+        let buttons = list.filter { $0.kind != .link }
+        let links = list.filter { $0.kind == .link }
+        let rows = stride(from: 0, to: buttons.count, by: 2).map { Array(buttons[$0..<min($0 + 2, buttons.count)]) }
+        return VStack(spacing: 8) {
+            ForEach(rows.indices, id: \.self) { r in
+                HStack(spacing: 8) { ForEach(rows[r]) { a in button(a) } }
+            }
+            ForEach(links) { a in button(a) }
+        }
     }
 
     @ViewBuilder private func button(_ a: InboxAction) -> some View {
         if a.kind == .link {
             Button { if let p = a.path { nav.open(path: p) } } label: {
-                Text(a.title).font(.on(14, .semibold)).foregroundStyle(T.accent).frame(height: 38).padding(.horizontal, 4)
+                Text(a.title).font(.on(14, .bold)).foregroundStyle(T.accent).frame(maxWidth: .infinity).frame(height: 30)
             }
             .buttonStyle(.plain)
         } else {
             let kind: TButton.Kind = a.kind == .accent ? .accent : a.kind == .danger ? .red : .soft
-            Button { run(a) } label: { if busy == a.id { ProgressView() } else { Text(a.title) } }
-                .buttonStyle(TButton(kind: kind, height: 38, full: false)).disabled(busy != nil)
+            Button { run(a) } label: { if busy == a.id { ProgressView() } else { Text(a.title).minimumScaleFactor(0.85) } }
+                .buttonStyle(TButton(kind: kind, height: 42)).disabled(busy != nil)
         }
     }
 

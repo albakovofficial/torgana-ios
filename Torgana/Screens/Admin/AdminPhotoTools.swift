@@ -34,7 +34,7 @@ struct AdminPhotoTools: View {
                     Text("Нажмите на фото — действия").font(.on(13)).foregroundStyle(T.muted)
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                    ForEach(Array(photos.enumerated()), id: \.element) { i, p in tile(i, p) }
+                    ForEach(photos.indices, id: \.self) { i in tile(i, photos[i]) }
                 }
                 if let sel = picked {
                     HStack(spacing: 8) {

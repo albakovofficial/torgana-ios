@@ -13,6 +13,7 @@ struct AdminListingView: View {
     @State private var ask: ReasonAsk?
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 PageCover(title: "Проверка объявления", icon: "tray.full.fill", tone: .blue)
@@ -26,6 +27,14 @@ struct AdminListingView: View {
             }
             .padding(.horizontal, 20)
             TabBarSpace()
+        }
+        #if DEBUG
+        .task {   // снимок «/admin/l/…#bottom» — решение, продавец и жалобы
+            guard UserDefaults.standard.bool(forKey: "bottom") else { return }
+            try? await Task.sleep(for: .seconds(3))
+            proxy.scrollTo("adm-decision", anchor: .top)
+        }
+        #endif
         }
         .sitePage()
         .refreshable { await load() }
@@ -76,6 +85,7 @@ struct AdminListingView: View {
             Text("После решения откроется следующее объявление из очереди.").font(.on(13)).foregroundStyle(T.muted)
         }
         .panel(radius: 22, padding: 16)
+        .id("adm-decision")
         AdminSellerPanel(u: d.seller, ask: $ask) { await load() }
         if !d.reports.isEmpty { AdminReportsPanel(items: d.reports) }
         AdminHistoryPanel(events: d.events)

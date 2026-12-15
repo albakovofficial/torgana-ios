@@ -266,7 +266,7 @@ http.createServer((req, res) => {
     if (lm) return json(res, {
       listing: { id: +lm[1], title: 'Пневматический пистолет', description: 'Продаю пневматический пистолет, почти не пользовался. Звоните 8 900 000-00-00.', category: 'hobby', subcategory: null,
         price: 9000, priceUnit: '', city: 'Казань', metro: null, district: null, condition: 'used', delivery: false, status: 'pending', views: 12, createdAt: now - 5 * H, updatedAt: now - 2 * H,
-        rejectReason: null, rejectFinal: false, appealText: null, appealAt: null, photos: [1, 2, 3, 4].map((n) => `/demo/x3-${(n % 3) + 1}.jpg`), favCount: 1, chats: 0,
+        rejectReason: null, rejectFinal: false, appealText: null, appealAt: null, photos: ['/demo/x3-1.jpg', '/demo/x3-2.jpg', '/demo/x3-3.jpg', '/demo/x4-1.jpg'], favCount: 1, chats: 0,
         matches: [{ title: 'Оружие и боеприпасы', words: ['пистолет'] }], checks: [{ kind: 'contacts', text: 'Телефон в описании', ref: null }], specs: [{ label: 'Состояние', value: 'Б/у' }], variants: null, video: null },
       seller: { id: 2, name: 'Мария Кузнецова', email: 'maria@example.com', phone: '+7 900 000-00-00', avatar: null, emailVerified: true, blocked: false, isAdmin: false,
         counts: { total: 14, active: 9, pending: 1, rejected: 2 }, reportsAgainst: 1 },

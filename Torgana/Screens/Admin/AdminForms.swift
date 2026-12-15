@@ -290,6 +290,9 @@ struct AdminState: View {
 struct AdminBanner: View {
     let text: String
     var danger = false
+    /// Как в карточке пользователя: жирный заголовок и пояснение, красным.
+    init(title: String, text: String? = nil) { self.text = "**\(title)**" + (text.map { " " + $0 } ?? ""); danger = true }
+    init(text: String, danger: Bool = false) { self.text = text; self.danger = danger }
     var body: some View {
         Text(AdminText.md(text)).font(.on(14)).foregroundStyle(danger ? T.danger : T.warn).tint(T.accent)
             .fixedSize(horizontal: false, vertical: true)

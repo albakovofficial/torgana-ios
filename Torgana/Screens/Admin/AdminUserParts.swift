@@ -128,18 +128,6 @@ struct PressStyle: ButtonStyle {
     }
 }
 
-/// Красная плашка-предупреждение (banner danger сайта).
-struct AdminBanner: View {
-    let title: String
-    var text: String? = nil
-    var body: some View {
-        (Text(title).font(.on(14, .bold)) + Text(text.map { " " + $0 } ?? "").font(.on(14)))
-            .foregroundStyle(T.danger).fixedSize(horizontal: false, vertical: true)
-            .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.danger.opacity(0.1)))
-    }
-}
-
 /// Факты по два в ряд (adm-facts сайта); последний без пары — во всю ширину.
 struct AdminFacts: View {
     let items: [(String, String)]

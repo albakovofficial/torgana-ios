@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Шапка страницы в App Store: одна картинка 16:9, 5244×2950 PNG — App Store Connect берёт её и для шапки страницы,
-и для карточки в поиске; iPhone обрезает обе. 15 декабря (вариант 2 владельца): знак, «Торгана», слоган и два телефона
-(тёмная лента, светлое объявление) собраны в середине — телефоны видны целиком и в шапке (x 1100–4000, y 535–2415),
-и в карточке поиска (примерно x 1700–3544, y 857–2094, замер по записи экрана). Без свечений и цветных теней.
+"""Шапка страницы и карточка поиска в App Store (15 декабря, вариант 3 владельца): светлый фон, знак, «Торгана», синий
+слоган и телефон с объявлением — целиком. Два файла: шапка 21:9 (3840×1646) и поиск 3:2 (3840×2560), без прозрачности.
+На iPhone шапка обрезается по бокам примерно до 2535 px в середине — всё в этой зоне.
 
-Запуск: python3 ci/store/header.py <папка со снимками> <файл.png>. Снимки и окружение — как у make.py
-(нужны снимки «/» тёмный и «/l/9» светлый с iPhone Pro Max).
+Запуск: python3 ci/store/header.py <папка со снимками> <папка для файлов>. Снимки и окружение — как у make.py
+(нужен светлый снимок «/l/9» с iPhone Pro Max).
 """
 import json, os, pathlib, subprocess, sys
 
@@ -38,18 +37,25 @@ def text(x, cy, color, color2, tile=True, align='flex-start', k=1.0):
             f'<div class="sl" style="font-size:{96*k}px;color:{color2};margin-top:{34*k}px">Найдётся всё —<br>и все</div></div>')
 
 
+def layout(W, H, k):
+    cx, cy = W / 2, H / 2
+    X = lambda dx: cx + (dx - 2622) * k
+    Y = lambda dy: cy + (dy - 1475) * k
+    return text(X(1820), Y(1475), '#0E1220', '#2F6BFF', k=k) + phone('l-9', 'light', X(3110), Y(1475), 1060 * k)
+
+
 def main():
     global SH, TMP
-    SH, png = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2]).resolve()
-    TMP = png.parent
-    body = (text(1790, 1475, '#fff', 'rgba(255,255,255,.9)', k=.86) + phone('', 'dark', 2830, 1500, 1010, 1)
-            + phone('l-9', 'light', 3170, 1450, 1060, 2))
-    html = TMP / 'header.html'
-    html.write_text(f'<!doctype html><html><head><meta charset="utf-8"><style>{face}{CSS % (W, H, BLUE)}</style></head><body>{body}</body></html>',
-                    encoding='utf-8')
+    SH, TMP = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2]).resolve()
+    TMP.mkdir(parents=True, exist_ok=True)
     js = pathlib.Path(__file__).with_name('render.js')
-    subprocess.run(['node', str(js), json.dumps([[str(html), str(png)]]), str(W), str(H)], check=True, env={**os.environ})
-    html.unlink()
+    for name, w, h, k in [('Torgana-shapka', 3840, 1646, 1.3), ('Torgana-poisk', 3840, 2560, 1.9)]:
+        css = (CSS % (w, h, '#F3F5FA')).replace('0 60px 140px', f'0 {60*k:.0f}px {140*k:.0f}px')
+        html = TMP / f'{name}.html'
+        html.write_text(f'<!doctype html><html><head><meta charset="utf-8"><style>{face}{css}</style></head><body>{layout(w, h, k)}</body></html>',
+                        encoding='utf-8')
+        subprocess.run(['node', str(js), json.dumps([[str(html), str(TMP / f'{name}.png')]]), str(w), str(h)], check=True, env={**os.environ})
+        html.unlink()
     for f in TMP.glob('soft-*.png'):
         f.unlink()
 

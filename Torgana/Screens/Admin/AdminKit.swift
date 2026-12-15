@@ -136,20 +136,21 @@ struct AdminActionsView: View {
 }
 
 /// Подтверждение без причины (confirmModal сайта): заголовок, пояснение, кнопка и что сделать.
+@MainActor
 struct AdminConfirm: Identifiable {
     let id = UUID()
     let title: String
     let text: String
     let button: String
     var destructive = false
-    let run: () async -> Void
+    let run: @MainActor () async -> Void
 
-    static func removePhoto(_ uid: Int, after: @escaping () async -> Void) -> AdminConfirm {
+    static func removePhoto(_ uid: Int, after: @escaping @MainActor () async -> Void) -> AdminConfirm {
         AdminConfirm(title: "Убрать фото профиля?", text: "Фото удалится, вместо него будет буква имени. Пользователь сможет загрузить другое.", button: "Убрать", destructive: true) {
             await AdminAct.post("/api/admin/users/\(uid)/avatar/remove", ok: "Фото убрано", after: after)
         }
     }
-    static func unblock(_ uid: Int, after: @escaping () async -> Void) -> AdminConfirm {
+    static func unblock(_ uid: Int, after: @escaping @MainActor () async -> Void) -> AdminConfirm {
         AdminConfirm(title: "Разблокировать?", text: "Объявления снова будут видны, войти можно будет как обычно. Пользователь получит письмо.", button: "Разблокировать") {
             await AdminAct.post("/api/admin/users/\(uid)/block", ["blocked": .bool(false)], ok: "Разблокирован", after: after)
         }

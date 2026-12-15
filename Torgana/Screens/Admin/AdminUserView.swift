@@ -75,7 +75,10 @@ struct AdminUserView: View {
                     Text("№ \(u.id)").font(.on(14)).foregroundStyle(T.muted)
                     if let r = u.rep {
                         Button { nav.push(.user(u.id)) } label: {
-                            Label(r.levelName ?? "Новичок", systemImage: "seal.fill").font(.on(14, .bold)).foregroundStyle(T.text)
+                            HStack(spacing: 6) {
+                                Image(systemName: "rosette").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.accent)
+                                Text(r.levelName ?? "Новичок").font(.on(14, .bold)).foregroundStyle(T.text)
+                            }
                         }
                         .buttonStyle(.plain)
                     }

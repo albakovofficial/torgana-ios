@@ -93,7 +93,11 @@ struct AdminHub: View {
                     Text(note).font(.on(13.5)).foregroundStyle(T.text2).lineLimit(5).padding(10).frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.surface))
                 }
-                FlowLayout(spacing: 8) { ForEach(x.actions) { a in button(a) } }
+                // Кнопки в ряд; не помещаются — столбиком (как перенос кнопок на сайте).
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { ForEach(x.actions) { a in button(a) } }
+                    VStack(alignment: .leading, spacing: 8) { ForEach(x.actions) { a in button(a) } }
+                }
             }
         }
         .padding(14)

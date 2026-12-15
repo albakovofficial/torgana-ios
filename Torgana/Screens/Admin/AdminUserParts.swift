@@ -140,21 +140,26 @@ struct AdminBanner: View {
     }
 }
 
-/// Факты сеткой два на два (adm-facts сайта).
+/// Факты по два в ряд (adm-facts сайта); последний без пары — во всю ширину.
 struct AdminFacts: View {
     let items: [(String, String)]
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 2), GridItem(.flexible(), spacing: 2)], spacing: 2) {
-            ForEach(items, id: \.0) { k, v in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(k).font(.on(12.5)).foregroundStyle(T.muted)
-                    Text(v).font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(T.surface)
+        let rows = stride(from: 0, to: items.count, by: 2).map { Array(items[$0..<min($0 + 2, items.count)]) }
+        VStack(spacing: 2) {
+            ForEach(rows.indices, id: \.self) { r in
+                HStack(spacing: 2) { ForEach(rows[r], id: \.0) { k, v in cell(k, v) } }.fixedSize(horizontal: false, vertical: true)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func cell(_ k: String, _ v: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(k).font(.on(12.5)).foregroundStyle(T.muted)
+            Text(v).font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(3).minimumScaleFactor(0.75)
+        }
+        .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(T.surface)
     }
 }
 

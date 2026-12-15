@@ -108,7 +108,7 @@ private struct MailCodes: View {
     }
 
     private func change(_ v: Bool) {
-        let save = { (value: Bool) in
+        let save = { (value: Bool) -> Void in
             Task { on = value; await ctx.act("PUT", "/api/admin/mail/codes", ["on": .bool(value)], ok: value ? "Коды включены" : "Коды выключены") }
         }
         if v {

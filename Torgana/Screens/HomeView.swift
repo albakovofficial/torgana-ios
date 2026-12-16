@@ -26,7 +26,8 @@ struct HomeView: View {
                 }
                 Text(title).font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 22)
-                FeedView(feed: feed).padding(.top, 14)   // 16.12, карточка C: продавец и уровень — и на главной
+                FeedView(feed: feed, emptyIcon: category.map(CatIcon.of) ?? "square.grid.2x2", emptyTitle: emptyTitle, emptyText: emptyText)
+                    .padding(.top, 14)   // 16.12, карточка C: продавец и уровень — и на главной
             }
             .padding(.horizontal, 20)
             TabBarSpace()
@@ -61,6 +62,19 @@ struct HomeView: View {
         q.city = app.city
         q.sort = "new"
         return q
+    }
+
+    /// Пусто — по разделу, «Даром» и городу, как на сайте (было одно «Здесь появятся первые объявления» на всё).
+    private var emptyTitle: String {
+        let where_ = app.city.isEmpty ? "" : " в городе \(app.city)"
+        if let name = app.config?.category(category)?.name { return "В разделе «\(name)» пока пусто" + where_ }
+        if tab == .free { return "Даром пока ничего нет" + where_ }
+        return app.city.isEmpty ? "Здесь появятся первые объявления" : "В городе \(app.city) пока нет объявлений"
+    }
+    private var emptyText: String {
+        if category != nil { return "Станьте первым — разместить объявление бесплатно." }
+        if tab == .free { return "Отдаёте что-то бесплатно? Поставьте цену 0 ₽ — объявление появится здесь." }
+        return "Разместите своё — это бесплатно и займёт пару минут."
     }
 
     private var title: String {

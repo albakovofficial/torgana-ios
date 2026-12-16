@@ -55,40 +55,76 @@ enum CatTone {
     }
 }
 
-/// Разделы цветными плитками; nil — «Все».
+/// Разделы цветными плитками; nil — «Все». «Все» раскрывает все разделы сеткой по 4 прямо на главной
+/// (17.12, вариант B «Раскрыть на месте»); выбрали раздел или «Свернуть» — снова ряд.
 struct HomeCategories: View {
     @Binding var category: String?
     let categories: [Category]
+    @State private var open = false
 
     var body: some View {
+        if open { grid } else { row }
+    }
+
+    private var row: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 4) {
-                tile(nil, "Все", "square.grid.2x2.fill", .blue)
-                ForEach(categories) { c in tile(c.id, c.name, CatIcon.of(c.id), CatTone.of(c.id)) }
+                tile(nil, "Все", "square.grid.2x2.fill", .blue, size: 52)
+                ForEach(categories) { c in tile(c.id, c.name, CatIcon.of(c.id), CatTone.of(c.id), size: 52) }
             }
             .padding(.horizontal, 16).padding(.vertical, 6)
         }
         .padding(.horizontal, -20)
     }
 
-    private func tile(_ id: String?, _ name: String, _ icon: String, _ tone: Tone) -> some View {
-        let on = category == id
+    private var grid: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Все категории").font(.on(17, .heavy)).foregroundStyle(T.text)
+                Spacer()
+                Text(Fmt.plural(categories.count, "раздел", "раздела", "разделов")).font(.on(12.5)).foregroundStyle(T.muted)
+            }
+            .padding(.horizontal, 4)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4, alignment: .top), count: 4), spacing: 14) {
+                ForEach(categories) { c in tile(c.id, c.name, CatIcon.of(c.id), CatTone.of(c.id), size: 54) }
+                Button { toggle(false) } label: {
+                    VStack(spacing: 7) {
+                        Image(systemName: "chevron.up").font(.system(size: 20, weight: .bold)).foregroundStyle(T.accent)
+                            .frame(width: 54, height: 54).background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(T.accentSoft))
+                        Text("Свернуть").font(.on(11.5, .bold)).foregroundStyle(T.accent)
+                    }
+                    .padding(.top, 4)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 14)
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card).shadow(color: Color(hex: 0x1F5AF0).opacity(0.08), radius: 17, y: 10))
+        .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+    }
+
+    private func toggle(_ v: Bool) { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { open = v } }
+
+    private func tile(_ id: String?, _ name: String, _ icon: String, _ tone: Tone, size: CGFloat) -> some View {
+        let on = category == id && !(open && id == nil)
         return Button {
             Haptic.select()
             category = id
+            toggle(id == nil)   // «Все» — раскрыть все разделы, раздел — выбрать и свернуть
         } label: {
             VStack(spacing: 7) {
-                ToneTile(icon: icon, tone: tone, size: 52)
+                ToneTile(icon: icon, tone: tone, size: size)
                     .shadow(color: Color(hex: 0x1F5AF0).opacity(0.16), radius: 7, y: 6)
                     .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(T.accent.opacity(on ? 0.35 : 0), lineWidth: 3).padding(-5))
                 Text(name).font(.on(11.5, .semibold)).foregroundStyle(on ? T.accent : T.text)
-                    .multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(minWidth: 72, maxWidth: 96)
+            .frame(minWidth: open ? 0 : 72, maxWidth: open ? .infinity : 96)
             .padding(.top, 4)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityHint(id == nil ? "Показать все разделы" : "")
     }
 }
 

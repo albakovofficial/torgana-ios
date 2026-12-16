@@ -8,7 +8,11 @@ enum Tab: Int, CaseIterable {
 @MainActor
 final class Nav: ObservableObject {
     static let shared = Nav()
-    @Published var tab: Tab = .home
+    @Published var tab: Tab = .home {
+        didSet { if tab == .post && oldValue != .post { beforePost = oldValue } }
+    }
+    /// Откуда открыли «+» — туда и вернёт «Назад» на первом шаге подачи (видео владельца 16.12: уводило в профиль).
+    private(set) var beforePost: Tab = .home
     @Published var paths: [Tab: [Route]] = [:]   // стопка экранов в каждой вкладке
     /// Экраны со своей нижней панелью (объявление) прячут нижнее меню.
     @Published var barHidden = 0
@@ -31,6 +35,9 @@ final class Nav: ObservableObject {
         if case .user(let id) = route, id == AppState.shared.me?.id { tab = .profile; paths[.profile] = []; return }
         paths[tab, default: []].append(route)
     }
+
+    /// «Назад» на первом шаге нового объявления — на экран, с которого нажали «+».
+    func leavePost() { tab = beforePost == .post ? .home : beforePost }
 
     /// С чистого листа: все вкладки — к началу, открыта главная (после выхода из профиля).
     func reset() { paths = [:]; tab = .home; profileTab = "ads" }

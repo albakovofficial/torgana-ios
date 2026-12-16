@@ -1,13 +1,12 @@
 import SwiftUI
 
-// Профиль = ваша витрина (решение 25.11, «вариант 2»): сверху та же карточка, что видят покупатели (SellerCard), —
-// с «Изменить профиль» и «Поделиться»; под ней вкладки «Объявления» (свои, шесть статусов — Screens/MyListings)
-// и «Репутация» (своя: задания до уровня и жалобы — MyReputation). Остальное — в меню ≡ (SiteMenu).
+// Профиль (1.100.0, дизайн «Воздух» — утверждён 16.12, как /profile сайта): шапка с обложкой (у магазина — своя),
+// карточка с тремя числами и уровнем, инструменты тарифа (свёрнуты), плитки разделов, «Мои объявления» или «Репутация».
+// Колокольчик и меню ≡ — кругами в левом верхнем углу шапки, «Поделиться» и «Изменить» — в правом.
 struct ProfileView: View {
     @AppStorage("theme") private var theme = ""   // подпись «Оформление» меняется сразу
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
-    @Environment(\.dynamicTypeSize) private var typeSize
     @StateObject private var store = MyListingsStore()
     @State private var pub: PublicUser?
 
@@ -15,29 +14,45 @@ struct ProfileView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 Color.clear.frame(height: 0).id("tab-top")
-                VStack(alignment: .leading, spacing: 0) {
-                    if let me = app.me {
-                        if let u = pub {
-                            SellerCard(user: u, count: active, own: true) { ownActions(u) }
-                                .padding(.horizontal, -20)   // шапка во всю ширину экрана (решение 7.12)
-                        } else {
-                            SkeletonProfile().padding(.top, 12)
+                if let me = app.me {
+                    let shop = pub?.shop
+                    AirHero(name: shop?.name ?? me.name, avatar: me.avatar, cover: shop?.cover, shop: shop != nil,
+                            verified: me.badges?.official == true || me.badges?.shop == true, onAvatar: { nav.push(.settings(.profile)) }) {
+                        if let plan = me.plan { AirPlanPill(pro: plan.id == "pro", dark: shop?.cover != nil) }
+                        else if shop?.official == true { AirPlanPill(pro: false, official: true, dark: shop?.cover != nil) }
+                    } corner: {
+                        HStack(spacing: 8) {
+                            BellButton(size: 40); MenuButton(size: 40)
+                            Spacer()
+                            ShareLink(item: API.shared.url("/u/\(me.id)"), subject: Text(me.name)) { AirCircle(icon: "square.and.arrow.up") }
+                                .accessibilityLabel("Поделиться профилем")
+                            Button { nav.push(shop != nil ? .business(.shop) : .settings(.profile)) } label: { AirCircle(icon: "pencil") }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(shop != nil ? "Изменить витрину" : "Изменить профиль")
                         }
-                        // 1.66.0: только «Объявления» и «Репутация»; всё из бывшего «Ещё» — в меню ≡ (SiteMenu, вариант A «Плитки»).
-                        Seg(items: [("ads", "Объявления"), ("rep", "Репутация")], value: $nav.profileTab,
-                            level: ("rep", pub?.rep?.level ?? me.rep?.level ?? 0))
-                            .padding(.top, 18)
-                            .id("tabs")
+                    } actions: { EmptyView() }
+                    VStack(alignment: .leading, spacing: 16) {
+                        if pub == nil && store.items.isEmpty && store.loading { SkeletonProfile() }
+                        AirInfoCard(shop: shop, nums: numbers(me), rep: shop?.official == true ? nil : (pub?.rep ?? me.rep), onLevel: { nav.profileTab = "rep" }) {
+                            if let plan = me.plan, let until = plan.until {
+                                Text("Тариф «\(plan.name ?? "Магазин")» \(plan.trial == true ? "бесплатно " : "")до \(Fmt.day(until))")
+                                    .font(.on(12.5)).foregroundStyle(T.muted).frame(maxWidth: .infinity)
+                            }
+                        }
+                        if let plan = me.plan { AirTools(pro: plan.id == "pro") }
+                        AirNavTiles(active: nav.profileTab == "rep" ? "rep" : "listings")
+                        head(me).id("tabs")
                         switch nav.profileTab {
-                        case "rep": MyReputationPanel().padding(.top, 14)
-                        default: MyListingsSection(store: store).padding(.top, 14)
+                        case "rep": MyReputationPanel()
+                        default: MyListingsSection(store: store)
                         }
                     }
+                    .padding(.horizontal, 20).padding(.top, 16)
                 }
-                .padding(.horizontal, 20)
                 TabBarSpace()
             }
             .onChange(of: nav.toTop[.profile]) { _, _ in withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { proxy.scrollTo("tab-top", anchor: .top) } }
+            .onChange(of: nav.profileTab) { _, _ in withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("tabs", anchor: .top) } }
             #if DEBUG
             .task {   // снимок «/profile?status=…#bottom» — сразу к своим объявлениям
                 guard UserDefaults.standard.bool(forKey: "bottom") else { return }
@@ -46,18 +61,33 @@ struct ProfileView: View {
             }
             #endif
         }
-        // Шапки нет (решение 7.12): колокольчик и меню ≡ — кругами в правом верхнем углу профиля, на месте при прокрутке.
-        .overlay(alignment: .topTrailing) {
-            if app.me != nil {
-                HStack(spacing: 8) { BellButton(size: 44); MenuButton(size: 44) }.padding(.top, 10).padding(.trailing, 16)
-            }
-        }
         .sitePage()
         .refreshable { await app.refreshMe(); await reload() }
         .task(id: app.me?.id) { await reload() }
         .onAppear(perform: openList)
         .onChange(of: nav.profileList) { _, _ in openList() }
         .onChange(of: app.me?.id) { _, _ in openList() }
+    }
+
+    // «Мои объявления» и «+ Разместить»; на вкладке «Репутация» — «‹ К объявлениям».
+    private func head(_ me: Me) -> some View {
+        HStack(spacing: 10) {
+            Text(nav.profileTab == "rep" ? "Репутация" : "Мои объявления").font(.on(22, .heavy)).foregroundStyle(T.text)
+            Spacer()
+            if nav.profileTab == "rep" {
+                Button { nav.profileTab = "ads" } label: { Label("К объявлениям", systemImage: "chevron.left").font(.on(14, .bold)) }
+                    .foregroundStyle(T.text).padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(T.surface)).buttonStyle(.plain)
+            } else {
+                Button { nav.open(path: "/new") } label: { Label("Разместить", systemImage: "plus").font(.on(14, .bold)) }
+                    .foregroundStyle(T.accent).padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(T.accentSoft)).buttonStyle(.plain)
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func numbers(_ me: Me) -> [(Int, String)] {
+        let a = store.count(.active), s = store.count(.sold), f = pub?.followers ?? me.followers ?? 0
+        return [(a, Fmt.plural(a, "активное", "активных", "активных")), (s, "продано"), (f, Fmt.plural(f, "подписчик", "подписчика", "подписчиков"))]
     }
 
     /// Открыли профиль из push или по ссылке — сразу на нужной вкладке. Вкладка хранится в Nav: после загрузки профиля
@@ -72,26 +102,6 @@ struct ProfileView: View {
         guard let me = app.me else { return }
         if let r: UserResponse = try? await API.shared.get("/api/users/\(me.id)") { pub = r.user }
         await store.load()
-    }
-
-    private var active: Int { store.count(.active) }
-
-    // «Изменить профиль» — тёмная, «Поделиться» — круглая рядом (решение 7.12); крупный шрифт — друг под другом, с подписью.
-    private func ownActions(_ u: PublicUser) -> some View {
-        let big = typeSize.isAccessibilitySize
-        let layout = big ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-        return layout {
-            Button { nav.push(.settings(.profile)) } label: { Text("Изменить профиль") }
-                .buttonStyle(TButton(kind: .dark, height: 48))
-            ShareLink(item: API.shared.url("/u/\(u.id)"), subject: Text(u.name)) {
-                Group {
-                    if big { Label("Поделиться", systemImage: "square.and.arrow.up").font(.on(15, .semibold)).frame(maxWidth: .infinity) }
-                    else { Image(systemName: "square.and.arrow.up").font(.system(size: 17, weight: .semibold)).frame(width: 48) }
-                }
-                .foregroundStyle(T.text).frame(height: 48).background(Capsule().fill(T.surface))
-            }
-            .accessibilityLabel("Поделиться")
-        }
     }
 }
 

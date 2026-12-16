@@ -1,8 +1,10 @@
 import SwiftUI
 
-// Страница продавца (решение 25.11, вариант A; viewUser сайта): карточка SellerCard и вкладки «Объявления» / «Репутация».
-// У магазина — «Главное в магазине» (закреплённые), поиск, разделы и порядок витрины, «О магазине». Объявления —
-// лентой с подгрузкой. Своя страница не открывается: свой профиль и есть витрина (ProfileView, решение 25.11 «вариант 2»).
+// Страница продавца (1.100.0, дизайн «Воздух» — утверждён 16.12, как viewUser сайта): шапка с обложкой, под именем —
+// коралловая «+ Подписаться» (тариф продавца покупателю не показываем), в углу «⋯» (поделиться, ссылка, пожаловаться,
+// чёрный список), снизу шапки — белая «Написать продавцу». Ниже карточка «О магазине» с числами и уровнем (по нему —
+// «Репутация»), затем объявления: у магазина — «Главное в магазине», поиск, разделы и порядок витрины.
+// Своя страница не открывается: свой профиль — ProfileView.
 struct UserView: View {
     let id: Int
     @EnvironmentObject private var app: AppState
@@ -30,16 +32,36 @@ struct UserView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     PageHeader().padding(.bottom, 14)
                     if let u = user {
-                        SellerCard(user: u, count: u.activeCount ?? 0) { actions(u) }
-                            .padding(.horizontal, -20)   // шапка во всю ширину экрана (решение 7.12)
+                        AirHero(name: u.shop?.name ?? u.name, avatar: u.avatar, cover: u.shop?.cover, shop: u.shop != nil,
+                                verified: u.badges?.official == true || u.badges?.shop == true) {
+                            if u.demo != true { AirFollow(on: u.following == true, dark: u.shop?.cover != nil) { follow(u) } }
+                        } corner: {
+                            HStack { Spacer(); more(u) }
+                        } actions: {
+                            if canWrite(u) { AirWrite(title: u.shop != nil ? "Написать магазину" : "Написать продавцу") { write(u) } }
+                        }
+                        .padding(.horizontal, -20)   // шапка во всю ширину экрана
                         if u.demo == true {
                             Label("Пример продавца — так выглядит профиль на Торгане", systemImage: "info.circle")
                                 .font(.on(13.5, .medium)).foregroundStyle(T.text2).padding(.top, 12)
                         }
                         if u.block == "me" { blocked(u).padding(.top, 12) }
-                        Seg(items: [("ads", "Объявления"), ("rep", "Репутация")], value: $tab, counts: ["ads": u.activeCount ?? 0], level: ("rep", u.rep?.level ?? 0))
-                            .padding(.top, 18)
-                            .id("tabs")
+                        let sold = u.soldCount ?? 0, fans = u.followers ?? 0
+                        AirInfoCard(shop: u.shop, nums: [(u.activeCount ?? 0, "в продаже"), (sold, "продано"), (fans, Fmt.plural(fans, "подписчик", "подписчика", "подписчиков"))],
+                                    rep: u.shop?.official == true ? nil : u.rep, onLevel: { tab = "rep" }) {
+                            if let since = AirFmt.since(u.joinedAt) { Text(since).font(.on(12.5)).foregroundStyle(T.muted).frame(maxWidth: .infinity) }
+                        }
+                        .padding(.top, 16)
+                        HStack(spacing: 10) {
+                            Text(tab == "rep" ? "Репутация" : u.shop != nil ? "Витрина" : "Объявления").font(.on(22, .heavy)).foregroundStyle(T.text)
+                            Spacer()
+                            if tab == "rep" {
+                                Button { tab = "ads" } label: { Label("К объявлениям", systemImage: "chevron.left").font(.on(14, .bold)) }
+                                    .foregroundStyle(T.text).padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(T.surface)).buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.top, 20)
+                        .id("tabs")
                         if tab == "rep" {
                             ReputationPanel(rep: u.rep).padding(.top, 14)
                         } else {
@@ -90,7 +112,7 @@ struct UserView: View {
         return s
     }
 
-    // Объявления: закреплённые, инструменты витрины, лента, «О магазине».
+    // Объявления: закреплённые, инструменты витрины, лента («О магазине» — в карточке выше).
     @ViewBuilder private func ads(_ u: PublicUser) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             if !pinned.isEmpty {
@@ -100,7 +122,6 @@ struct UserView: View {
             if u.shop != nil && (u.activeCount ?? 0) > 0 { shopTools(u) }
             FeedView(feed: feed, emptyTitle: q.isEmpty && section.isEmpty ? "Активных объявлений нет" : "Ничего не нашлось",
                      emptyText: q.isEmpty && section.isEmpty ? "Загляните позже." : "Попробуйте другие слова или раздел.", seller: false)
-            if let shop = u.shop { ShopAbout(shop: shop).padding(.top, 10) }
         }
     }
 
@@ -162,36 +183,25 @@ struct UserView: View {
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.dangerSoft))
     }
 
-    private func actions(_ u: PublicUser) -> some View {
-        HStack(spacing: 8) {
-            if canWrite(u) {
-                Button { write(u) } label: {
-                    Label(u.shop != nil ? "Написать магазину" : "Написать", systemImage: "message").font(.on(15, .semibold)).foregroundStyle(.white).lineLimit(1)
-                        .frame(maxWidth: .infinity).frame(height: 48).background(Capsule().fill(T.grad))
-                }
-                .buttonStyle(.plain)
-            }
-            Button {
-                Task { if let r = await app.follow(u.id, !(u.following ?? false)) { user?.following = r.following; if let n = r.followers { user?.followers = n } } }
-            } label: {
-                Label(u.following == true ? "Вы подписаны" : "Подписаться", systemImage: u.following == true ? "bell.fill" : "bell")
-                    .font(.on(15, .semibold)).foregroundStyle(canWrite(u) ? T.text : .white).lineLimit(1).fixedSize()
-                    .padding(.horizontal, 14).frame(height: 48)
-                    .frame(maxWidth: canWrite(u) ? nil : .infinity)
-                    .background(Capsule().fill(canWrite(u) ? AnyShapeStyle(T.surface) : AnyShapeStyle(T.grad)))
-            }
-            .buttonStyle(.plain)
+    private func follow(_ u: PublicUser) {
+        Task { if let r = await app.follow(u.id, !(u.following ?? false)) { user?.following = r.following; if let n = r.followers { user?.followers = n } } }
+    }
+
+    /// «⋯»: поделиться, скопировать ссылку; после черты — пожаловаться и чёрный список (как меню сайта).
+    private func more(_ u: PublicUser) -> some View {
+        let url = API.shared.url("/u/\(u.id)")
+        return Menu {
+            ShareLink(item: url, subject: Text(u.shop?.name ?? u.name)) { Label("Поделиться", systemImage: "square.and.arrow.up") }
+            Button { UIPasteboard.general.url = url; app.show("Ссылка скопирована") } label: { Label("Скопировать ссылку", systemImage: "link") }
             if app.me != nil {
-                Menu {
-                    Button(u.block == "me" ? "Разблокировать" : "Заблокировать", systemImage: u.block == "me" ? "hand.raised.slash" : "hand.raised") { confirmBlock = true }
-                    Button("Пожаловаться в поддержку", systemImage: "flag") { nav.push(.support) }
-                } label: {
-                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(T.text)
-                        .frame(width: 48, height: 48).background(Circle().fill(T.surface))
+                Divider()
+                Button(role: .destructive) { nav.push(.support) } label: { Label("Пожаловаться", systemImage: "flag") }
+                Button(role: .destructive) { confirmBlock = true } label: {
+                    Label(u.block == "me" ? "Убрать из чёрного списка" : "В чёрный список", systemImage: u.block == "me" ? "hand.raised.slash" : "nosign")
                 }
-                .accessibilityLabel("Ещё")
             }
-        }
+        } label: { AirCircle(icon: "ellipsis") }
+        .accessibilityLabel("Ещё")
     }
 
     /// Переписка всегда об объявлении: одно — сразу в чат, несколько — выбрать (как writePicker сайта).

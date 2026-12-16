@@ -138,6 +138,10 @@ struct Me: Codable, Hashable {
     let phoneVia: String?
     /// Витрина (тариф «Магазин» или официальный аккаунт): закреплённые объявления — у «Магазин Про».
     let shop: MeShop?
+    /// 1.100.0: тариф (для подписи «Тариф «Магазин Про» до 15 января»), подписчики и дата регистрации — в своей карточке.
+    var plan: MePlan? = nil
+    var followers: Int? = nil
+    var joinedAt: Double? = nil
     // Уведомления (NOTIFY_FIELDS сайта): push — на iPhone и в браузере, notify — письмом.
     let pushMessages: Bool?
     let pushSearches: Bool?
@@ -164,6 +168,14 @@ struct BlockedUser: Codable, Identifiable, Hashable {
 }
 
 struct BlockList: Codable { let items: [BlockedUser] }
+
+/// Тариф продавца (planOf сервера): id — shop или pro, name — «Магазин» / «Магазин Про», until — до какого дня.
+struct MePlan: Codable, Hashable {
+    let id: String
+    let name: String?
+    let until: Double?
+    let trial: Bool?
+}
 
 struct MeShop: Codable, Hashable {
     let plan: String?
@@ -306,6 +318,9 @@ struct Seller: Codable, Hashable {
     let name: String
     let avatar: String?
     let activeCount: Int?
+    /// 1.100.0 «Воздух»: «продано» в карточке продавца и «На Торгане с …».
+    var soldCount: Int? = nil
+    var joinedAt: Double? = nil
     let rep: Rep?
     let badges: Badges?
     var followers: Int?
@@ -523,6 +538,9 @@ struct PublicUser: Codable, Hashable {
     let name: String
     let avatar: String?
     let activeCount: Int?
+    /// 1.100.0 «Воздух»: «продано» в карточке продавца и «На Торгане с …».
+    var soldCount: Int? = nil
+    var joinedAt: Double? = nil
     let rep: Rep?
     let badges: Badges?
     var followers: Int?

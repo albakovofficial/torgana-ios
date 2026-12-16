@@ -57,13 +57,16 @@ struct SiteMenu: View {
                         }
                     }
                 } else {
-                    Button("Войти или зарегистрироваться") { dismiss(); app.requireLogin() }.buttonStyle(TButton(kind: .dark))
+                    guest
                 }
-                SettingsGroup {
-                    SettingsRow(icon: "headphones", color: Tint.sky, title: "Поддержка", sub: "Отвечают люди, а не боты") { go("/messages/support") }
-                    SettingsRow(icon: "questionmark", color: Tint.sky, title: "Помощь и безопасность") { go("/page/help") }
-                    SettingsRow(icon: "doc.text", color: Tint.gray, title: "Правила и документы", last: true) { go("/page/rules") }
+                if app.me == nil { cap("ПОМОЩЬ") }
+                VStack(spacing: 0) {
+                    helpRow("headphones", .blue, "Поддержка", "Отвечают люди, а не боты", "/messages/support")
+                    helpRow("checkmark.shield.fill", .green, "Помощь и безопасность", "Как не попасться мошенникам", "/page/help", line: true)
+                    helpRow("doc.text.fill", .gray, "Правила и документы", "Условия, конфиденциальность", "/page/rules", line: true)
                 }
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
                 if app.me != nil {
                     HStack(spacing: 8) {
                         pill("Сменить аккаунт", "arrow.left.arrow.right", T.text) { then { app.accountsOpen = true } }
@@ -77,6 +80,66 @@ struct SiteMenu: View {
         }
         .background(T.bg)
         .task { if app.me?.isAdmin == true { admin = try? await API.shared.get("/api/admin/stats") } }
+    }
+
+    // 1.100.0, меню гостя (как на сайте): карточка входа со знаком Торганы, «Начать» — две плитки, «Помощь» — строками.
+    private var guest: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(spacing: 10) {
+                Image("SupportAvatar").resizable().frame(width: 64, height: 64)
+                Text("Найдётся всё — и все").font(.on(22, .heavy)).foregroundStyle(T.text)
+                Text("Войдите, чтобы писать продавцам, сохранять избранное и размещать объявления")
+                    .font(.on(14)).foregroundStyle(T.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Button("Войти") { dismiss(); app.requireLogin() }.buttonStyle(TButton(kind: .accent))
+                Button("Создать аккаунт") { dismiss(); app.requireLogin() }.buttonStyle(TButton(kind: .line))
+            }
+            .padding(.horizontal, 18).padding(.top, 22).padding(.bottom, 18)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.card))
+            .shadow(color: Color(hex: 0x1F5AF0).opacity(0.06), radius: 14, y: 8)
+            cap("НАЧАТЬ")
+            HStack(spacing: 8) {
+                startTile("plus", .blue, "Разместить", "Бесплатно", "/new")
+                startTile("magnifyingglass", .red, "Как искать", "Советы", "/page/search")
+            }
+        }
+    }
+
+    private func cap(_ t: String) -> some View {
+        Text(t).font(.on(12, .bold)).tracking(0.6).foregroundStyle(T.muted).padding(.horizontal, 8).padding(.top, 4)
+    }
+
+    private func startTile(_ icon: String, _ tone: Tone, _ title: String, _ sub: String, _ path: String) -> some View {
+        Button { go(path) } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                ToneTile(icon: icon, tone: tone, size: 36)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.on(15, .bold)).foregroundStyle(T.text)
+                    Text(sub).font(.on(12.5)).foregroundStyle(T.muted)
+                }
+            }
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func helpRow(_ icon: String, _ tone: Tone, _ title: String, _ sub: String, _ path: String, line: Bool = false) -> some View {
+        Button { go(path) } label: {
+            HStack(spacing: 12) {
+                ToneTile(icon: icon, tone: tone, size: 32)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.on(15, .semibold)).foregroundStyle(T.text)
+                    Text(sub).font(.on(12.5)).foregroundStyle(T.muted)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.faint)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 11).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .top) { if line { T.line.frame(height: 1) } }
     }
 
     // Модерация — только администраторам: синяя плашка с тем, что ждёт решения.

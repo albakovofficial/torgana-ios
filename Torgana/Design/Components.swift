@@ -294,7 +294,7 @@ struct ListingCardView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     let sale = item.status == "sold" ? nil : item.sale
                     Text(VariantText.price(sale?.price ?? item.price, unit: item.priceUnit, from: item.variants?.priceFrom == true)).font(.on(17, .bold)).foregroundStyle(sale == nil ? T.text : T.sale).kerning(-0.17)
-                    if sale != nil, let p = item.price { OldPrice(text: Fmt.price(p), size: 12.5) }
+                    if sale != nil, let p = item.price { OldPrice(text: Fmt.price(p), size: 14) }
                 }
                 .lineLimit(1)
                 .padding(.bottom, 3)

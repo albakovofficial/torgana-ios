@@ -1,8 +1,9 @@
 import SwiftUI
 
-// «Мои объявления» в профиле — как renderMyListings сайта (мобильная вёрстка 393 pt): плашки статусов с числами,
-// баннер «Нужно исправить», карточки .ml-card (фото 84, статус точкой, название 15/600, цена 16/800, просмотры,
-// избранное, город и срок; справа — «Статистика» и «…»), под карточкой — пояснение статуса (.ml-note).
+// «Мои объявления» в профиле — как renderMyListings сайта (1.100.0, дизайн «Воздух»): плашки статусов с числами,
+// баннер «Нужно исправить», крупные карточки (.air-lcard): фото 220 со статусом, «Статистика» и «⋯» на фото,
+// цена, название, город; «просмотры · в избранном · до …»; кнопки «Продано» и «Изменить»; пояснение статуса.
+// «Продвинуть» в приложении не показываем — продвижение покупают на сайте (правило App Store 3.1.1).
 struct MyListingsSection: View {
     @ObservedObject var store: MyListingsStore
     @EnvironmentObject private var nav: Nav
@@ -21,7 +22,7 @@ struct MyListingsSection: View {
             } else if store.shown.isEmpty {
                 EmptyState(icon: "tray", title: "Здесь пусто", text: store.tab.empty)
             } else {
-                LazyVStack(spacing: 12) {
+                LazyVStack(spacing: 16) {
                     ForEach(store.shown) { l in MyCard(l: l, store: store) }
                 }
             }
@@ -86,7 +87,7 @@ struct MyListingsSection: View {
     }
 }
 
-/// Своё объявление (.ml-card).
+/// Своё объявление (.air-lcard).
 struct MyCard: View {
     let l: MyListing
     @ObservedObject var store: MyListingsStore
@@ -99,16 +100,48 @@ struct MyCard: View {
     private var pinned: Bool { app.me?.shop?.pins?.contains(l.id) == true }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ZStack(alignment: .topTrailing) {
-                Button { nav.push(.listing(l.id)) } label: { main }.buttonStyle(.plain)
-                side
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .top) {
+                Button { nav.push(.listing(l.id)) } label: {
+                    FullPhoto(url: API.shared.media(l.photo)).frame(maxWidth: .infinity).frame(height: 220).clipped()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(l.title)
+                HStack(alignment: .top, spacing: 6) {
+                    FlowLayout(spacing: 6) {
+                        chip { StatusTag(tag: l.tag) }
+                        if l.myStatus == .active && pinned {
+                            chip { Label("Закреплено", systemImage: "pin.fill").labelStyle(TightLabel()).font(.on(12.5, .bold)).foregroundStyle(Color(hex: 0x1F7A45)) }
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    side
+                }
+                .padding(14)
             }
-            note
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(l.priceText).font(.on(24, .heavy)).foregroundStyle(l.sale == nil ? T.text : T.sale)
+                    if l.sale != nil, let p = l.price { OldPrice(text: Fmt.price(p, unit: l.priceUnit), size: 15) }
+                }
+                Button { nav.push(.listing(l.id)) } label: {
+                    Text(l.title).font(.on(16, .semibold)).foregroundStyle(T.text).lineLimit(2).multilineTextAlignment(.leading)
+                }
+                .buttonStyle(.plain)
+                if !place.isEmpty { Text(place).font(.on(13)).foregroundStyle(T.muted) }
+                if let s = l.sale {
+                    HStack(spacing: 6) { SaleBadge(pct: s.pct, small: true); Text("до \(s.untilText)").font(.on(12.5, .semibold)).foregroundStyle(T.text2) }
+                }
+                if let p = l.promo { pill("megaphone.fill", promoText(p)) }
+                meta
+                buttons
+                note.padding(.top, 2)
+            }
+            .padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 18)
         }
-        .padding(10)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(T.card)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .shadow(color: Color(hex: 0x1F5AF0).opacity(0.06), radius: 14, y: 8)
         .confirmationDialog("Удалить объявление?", isPresented: $askDelete, titleVisibility: .visible) {
             Button("Удалить", role: .destructive) { Task { await store.delete(l) } }
         } message: {
@@ -121,59 +154,66 @@ struct MyCard: View {
         }
     }
 
-    private var main: some View {
-        HStack(alignment: .top, spacing: 12) {
-            FullPhoto(url: API.shared.media(l.photo))
-                .frame(width: 84, height: 84)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            VStack(alignment: .leading, spacing: 3) {
-                StatusTag(tag: l.tag).padding(.trailing, sideWidth)
-                Text(l.title).font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(2).multilineTextAlignment(.leading)
-                    .padding(.trailing, sideWidth)
-                if l.myStatus == .active && pinned { pill("pin.fill", "Закреплено на витрине", soft: true) }
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(l.priceText).font(.on(16, .heavy)).foregroundStyle(l.sale == nil ? T.text : T.sale)
-                    if l.sale != nil, let p = l.price { OldPrice(text: Fmt.price(p, unit: l.priceUnit), size: 12.5) }
-                }
-                if let s = l.sale {
-                    HStack(spacing: 6) { SaleBadge(pct: s.pct, small: true); Text("до \(s.untilText)").font(.on(12.5, .semibold)).foregroundStyle(T.text2) }
-                }
-                if let p = l.promo { pill("megaphone.fill", promoText(p)) }
-                meta
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Открыть объявление")
+    private var place: String { [l.city, Fmt.day(l.createdAt)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+
+    /// Белая плашка на фото (статус, «Закреплено»).
+    private func chip<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        content().padding(.horizontal, 11).frame(height: 28).background(Capsule().fill(.white.opacity(0.95)))
     }
 
-    // Просмотры, в избранном, город и дата, срок публикации (.ml-meta).
+    // Просмотры, в избранном, срок публикации.
     private var meta: some View {
-        FlowLayout(spacing: 12) {
+        HStack(spacing: 14) {
             Label(Fmt.number(l.views ?? 0), systemImage: "eye").accessibilityLabel("Просмотры: \(l.views ?? 0)")
             Label("\(l.favCount ?? 0)", systemImage: "heart").accessibilityLabel("В избранном: \(l.favCount ?? 0)")
-            let place = [l.city, Fmt.day(l.createdAt)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-            if !place.isEmpty { Text(place) }
+            Spacer(minLength: 0)
             if l.myStatus == .active, let until = l.expiresAt { Label("до \(Fmt.day(until))", systemImage: "clock") }
         }
         .font(.on(13)).foregroundStyle(T.muted).labelStyle(TightLabel())
-        .padding(.top, 2)
+        .padding(.top, 4)
     }
 
-    private var sideWidth: CGFloat { l.hasStats ? 84 : 42 }
+    // «Продано» (зелёная) и «Изменить»; снято по сроку — «Опубликовать снова»; отклонено — «Исправить».
+    private var buttons: some View {
+        let s = l.myStatus
+        return HStack(spacing: 8) {
+            if s == .active {
+                bigButton("Продано", "checkmark", T.good, T.goodSoft) { Task { await store.setStatus(l, .sold, "Отмечено как проданное") } }
+            }
+            if l.expired {
+                bigButton("Опубликовать снова", "arrow.clockwise", T.accent, T.accentSoft) { Task { await store.setStatus(l, .active, "Снова опубликовано — на 30 дней") } }
+            }
+            if !l.final {
+                bigButton(s == .rejected ? "Исправить" : "Изменить", "pencil", s == .rejected ? T.accent : T.text, s == .rejected ? T.accentSoft : T.surface) { nav.push(.edit(l.id)) }
+            }
+        }
+        .padding(.top, 8)
+    }
 
-    // «Статистика» и «…» в правом верхнем углу (.ml-side, 38 pt).
+    private func bigButton(_ title: String, _ icon: String, _ fg: Color, _ bg: Color, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon).font(.on(15, .bold)).foregroundStyle(fg).lineLimit(1).minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity).frame(height: 44).background(Capsule().fill(bg))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // «Статистика» и «…» на фото (.air-lbtns, 36 pt, белые).
     private var side: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             if l.hasStats {
-                Button { nav.push(.listingStats(l.id)) } label: { RoundIcon(icon: "chart.bar", size: 38) }
+                Button { nav.push(.listingStats(l.id)) } label: { photoIcon("chart.bar") }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Статистика объявления")
             }
-            Menu { actions } label: { RoundIcon(icon: "ellipsis", size: 38) }
+            Menu { actions } label: { photoIcon("ellipsis") }
                 .accessibilityLabel("Действия с объявлением")
         }
+    }
+
+    private func photoIcon(_ name: String) -> some View {
+        Image(systemName: name).font(.system(size: 15, weight: .bold)).foregroundStyle(Color(hex: 0x161A2B))
+            .frame(width: 36, height: 36).background(Circle().fill(.white.opacity(0.95)))
     }
 
     // Действия — как actionSheet сайта, в том же порядке.

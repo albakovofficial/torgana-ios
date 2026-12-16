@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Сообщения (вариант A, «мессенджер», выбран владельцем 13 ноября): на всю ширину, поиск по перепискам,
-// фильтры «Все / Непрочитанные / Покупаю / Продаю», поддержка закреплена первой, строки с фото товара и аватаркой.
+// фильтры «Все / Новые / Покупаю / Продаю» (1.100.0 — одна полоса на всю ширину, как на сайте), поддержка закреплена первой, строки с фото товара и аватаркой.
 struct MessagesView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
@@ -59,33 +59,35 @@ struct MessagesView: View {
     }
 
     private var filters: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                chip(.all, "Все")
-                chip(.unread, "Непрочитанные", count: items.filter { ($0.unread ?? 0) > 0 }.count)
-                chip(.buy, "Покупаю")
-                chip(.sell, "Продаю")
-            }
-            .padding(.horizontal, 16)
+        HStack(spacing: 2) {
+            chip(.all, "Все")
+            chip(.unread, "Новые", count: items.filter { ($0.unread ?? 0) > 0 }.count)
+            chip(.buy, "Покупаю")
+            chip(.sell, "Продаю")
         }
-        .padding(.bottom, 10)
+        .padding(4)
+        .background(Capsule().fill(T.card))
+        .shadow(color: Color(hex: 0x1F5AF0).opacity(0.07), radius: 8, y: 3)
+        .padding(.horizontal, 16).padding(.bottom, 10)
     }
 
     private func chip(_ f: Filter, _ title: String, count: Int = 0) -> some View {
         let on = filter == f
         return Button { filter = f; Haptic.select() } label: {
-            HStack(spacing: 6) {
-                Text(title).font(.on(14, .semibold))
+            HStack(spacing: 4) {
+                Text(title).font(.on(13.5, on ? .bold : .semibold)).lineLimit(1).minimumScaleFactor(0.85)
                 if count > 0 {
-                    Text("\(count)").font(.on(12, .bold)).foregroundStyle(.white)
-                        .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20).background(Capsule().fill(T.accentFill))
+                    Text("\(count)").font(.on(11, .heavy)).foregroundStyle(.white)
+                        .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).background(Capsule().fill(T.hot))
                 }
             }
-            .foregroundStyle(on ? T.onInk : T.text)
-            .padding(.horizontal, 14).frame(height: 36)
-            .background(Capsule().fill(on ? T.ink : T.surface))
+            .foregroundStyle(on ? .white : T.text2)
+            .frame(maxWidth: .infinity).frame(height: 36)
+            .background(Capsule().fill(on ? T.accentFill : .clear))
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     // Поддержка: закреплена первой — отдельная карточка с мягким фирменным фоном, знак Торганы 56, галочка у названия.

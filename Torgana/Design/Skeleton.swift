@@ -151,7 +151,7 @@ struct SkeletonChat: View {
 struct SkeletonProfile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // Шапка профиля (SellerCard, «лист поверх обложки»): аватарка по центру, имя, числа, кнопки.
+            // Шапка профиля (пока грузится): аватарка, имя, числа, кнопки.
             VStack(spacing: 12) {
                 Circle().fill(T.surface).frame(width: 100, height: 100)
                 Bone(width: 180, height: 24, radius: 8)

@@ -197,20 +197,24 @@ struct InputBox: ViewModifier {
 /// Страница: без системной панели и без шапки, фон с голубым верхом. Под строкой состояния — матовая полоса,
 /// чтобы прокрученное не смешивалось с часами и батареей. Назад — свайпом от края (SwipeBack ниже)
 /// и круглой стрелкой (BackButton) в самой странице.
+/// glass: false — матовой полосы пока нет (профиль: обложка заходит под часы; полоса появляется, когда шапку прокрутили).
 struct SitePage: ViewModifier {
+    var glass = true
+
     func body(content: Content) -> some View {
         content
             .background(SiteBackground())
             .safeAreaInset(edge: .top, spacing: 0) {
                 Color.clear.frame(height: 6)
-                    .background(T.glass.opacity(0.92).background(.ultraThinMaterial).ignoresSafeArea(edges: .top))
+                    .background(T.glass.opacity(0.92).background(.ultraThinMaterial).ignoresSafeArea(edges: .top).opacity(glass ? 1 : 0))
+                    .animation(.easeOut(duration: 0.2), value: glass)
             }
             .toolbar(.hidden, for: .navigationBar)
     }
 }
 
 extension View {
-    func sitePage() -> some View { modifier(SitePage()) }
+    func sitePage(glass: Bool = true) -> some View { modifier(SitePage(glass: glass)) }
 }
 
 /// Прокрутка корневого экрана вкладки: повторное нажатие на открытую вкладку — плавно наверх.

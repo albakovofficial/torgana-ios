@@ -26,6 +26,8 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
     var verified = false
     /// Своя страница: камера на фото — в настройки профиля.
     var onAvatar: (() -> Void)? = nil
+    /// Корень вкладки «Профиль»: обложка заходит под строку состояния (как на холсте и на сайте), а не обрывается под ней.
+    var bleed = false
     @ViewBuilder let chips: () -> Chips
     @ViewBuilder let corner: () -> Corner
     @ViewBuilder let actions: () -> Actions
@@ -62,9 +64,9 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
                     T.airHero
                 }
             }
-            .clipped()
+            .padding(.top, bleed ? -AirFmt.topInset : 0)
+            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous))
         }
-        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous))
         .overlay(alignment: .top) { corner().padding(.horizontal, 16).padding(.top, 12) }
     }
 
@@ -420,6 +422,12 @@ struct AirTools: View {
 // MARK: - «На Торгане с ноября 2026»
 
 enum AirFmt {
+    /// На сколько поднять обложку шапки: строка состояния + полоса SitePage (6 pt) над прокруткой.
+    @MainActor static var topInset: CGFloat {
+        let w = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        return (w?.safeAreaInsets.top ?? 0) + 6
+    }
+
     static func since(_ ms: Double?) -> String? {
         guard let ms else { return nil }
         let f = DateFormatter()

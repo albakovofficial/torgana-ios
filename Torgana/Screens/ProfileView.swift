@@ -3,53 +3,58 @@ import SwiftUI
 // Профиль (1.100.0, дизайн «Воздух» — утверждён 16.12, как /profile сайта): шапка с обложкой (у магазина — своя),
 // карточка с тремя числами и уровнем, инструменты тарифа (свёрнуты), плитки разделов, «Мои объявления» или «Репутация».
 // Колокольчик и меню ≡ — кругами в левом верхнем углу шапки, «Поделиться» и «Изменить» — в правом.
+// Обложка заходит под строку состояния; матовая полоса под часами появляется, когда шапку прокрутили.
 struct ProfileView: View {
     @AppStorage("theme") private var theme = ""   // подпись «Оформление» меняется сразу
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @StateObject private var store = MyListingsStore()
     @State private var pub: PublicUser?
+    @State private var scrolled = false   // шапку прокрутили — под часами снова матовая полоса
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                Color.clear.frame(height: 0).id("tab-top")
-                if let me = app.me {
-                    let shop = pub?.shop
-                    AirHero(name: shop?.name ?? me.name, avatar: me.avatar, cover: shop?.cover, shop: shop != nil,
-                            verified: me.badges?.official == true || me.badges?.shop == true, onAvatar: { nav.push(.settings(.profile)) }) {
-                        if let plan = me.plan { AirPlanPill(pro: plan.id == "pro", dark: shop?.cover != nil) }
-                        else if shop?.official == true { AirPlanPill(pro: false, official: true, dark: shop?.cover != nil) }
-                    } corner: {
-                        HStack(spacing: 8) {
-                            BellButton(size: 40); MenuButton(size: 40)
-                            Spacer()
-                            ShareLink(item: API.shared.url("/u/\(me.id)"), subject: Text(me.name)) { AirCircle(icon: "square.and.arrow.up") }
-                                .accessibilityLabel("Поделиться профилем")
-                            Button { nav.push(shop != nil ? .business(.shop) : .settings(.profile)) } label: { AirCircle(icon: "pencil") }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(shop != nil ? "Изменить витрину" : "Изменить профиль")
-                        }
-                    } actions: { EmptyView() }
-                    VStack(alignment: .leading, spacing: 16) {
-                        if pub == nil && store.items.isEmpty && store.loading { SkeletonProfile() }
-                        AirInfoCard(shop: shop, nums: numbers(me), rep: shop?.official == true ? nil : (pub?.rep ?? me.rep), onLevel: { nav.profileTab = "rep" }) {
-                            if let plan = me.plan, let until = plan.until {
-                                Text("Тариф «\(plan.name ?? "Магазин")» \(plan.trial == true ? "бесплатно " : "")до \(Fmt.day(until))")
-                                    .font(.on(12.5)).foregroundStyle(T.muted).frame(maxWidth: .infinity)
+                VStack(spacing: 0) {   // без промежутка над шапкой: обложка начинается сразу под часами
+                    Color.clear.frame(height: 0).id("tab-top")
+                    if let me = app.me {
+                        let shop = pub?.shop
+                        AirHero(name: shop?.name ?? me.name, avatar: me.avatar, cover: shop?.cover, shop: shop != nil,
+                                verified: me.badges?.official == true || me.badges?.shop == true, onAvatar: { nav.push(.settings(.profile)) }, bleed: true) {
+                            if let plan = me.plan { AirPlanPill(pro: plan.id == "pro", dark: shop?.cover != nil) }
+                            else if shop?.official == true { AirPlanPill(pro: false, official: true, dark: shop?.cover != nil) }
+                        } corner: {
+                            HStack(spacing: 8) {
+                                BellButton(size: 40); MenuButton(size: 40)
+                                Spacer()
+                                ShareLink(item: API.shared.url("/u/\(me.id)"), subject: Text(me.name)) { AirCircle(icon: "square.and.arrow.up") }
+                                    .accessibilityLabel("Поделиться профилем")
+                                Button { nav.push(shop != nil ? .business(.shop) : .settings(.profile)) } label: { AirCircle(icon: "pencil") }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(shop != nil ? "Изменить витрину" : "Изменить профиль")
+                            }
+                        } actions: { EmptyView() }
+                        .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < 140 } action: { scrolled = $0 }
+                        VStack(alignment: .leading, spacing: 16) {
+                            if pub == nil && store.items.isEmpty && store.loading { SkeletonProfile() }
+                            AirInfoCard(shop: shop, nums: numbers(me), rep: shop?.official == true ? nil : (pub?.rep ?? me.rep), onLevel: { nav.profileTab = "rep" }) {
+                                if let plan = me.plan, let until = plan.until {
+                                    Text("Тариф «\(plan.name ?? "Магазин")» \(plan.trial == true ? "бесплатно " : "")до \(Fmt.day(until))")
+                                        .font(.on(12.5)).foregroundStyle(T.muted).frame(maxWidth: .infinity)
+                                }
+                            }
+                            if let plan = me.plan { AirTools(pro: plan.id == "pro") }
+                            AirNavTiles(active: nav.profileTab == "rep" ? "rep" : "listings")
+                            head(me).id("tabs")
+                            switch nav.profileTab {
+                            case "rep": MyReputationPanel()
+                            default: MyListingsSection(store: store)
                             }
                         }
-                        if let plan = me.plan { AirTools(pro: plan.id == "pro") }
-                        AirNavTiles(active: nav.profileTab == "rep" ? "rep" : "listings")
-                        head(me).id("tabs")
-                        switch nav.profileTab {
-                        case "rep": MyReputationPanel()
-                        default: MyListingsSection(store: store)
-                        }
+                        .padding(.horizontal, 20).padding(.top, 24)
                     }
-                    .padding(.horizontal, 20).padding(.top, 16)
+                    TabBarSpace()
                 }
-                TabBarSpace()
             }
             .onChange(of: nav.toTop[.profile]) { _, _ in withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { proxy.scrollTo("tab-top", anchor: .top) } }
             .onChange(of: nav.profileTab) { _, _ in withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("tabs", anchor: .top) } }
@@ -61,7 +66,7 @@ struct ProfileView: View {
             }
             #endif
         }
-        .sitePage()
+        .sitePage(glass: scrolled || app.me == nil)
         .refreshable { await app.refreshMe(); await reload() }
         .task(id: app.me?.id) { await reload() }
         .onAppear(perform: openList)

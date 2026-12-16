@@ -17,8 +17,7 @@ struct MyListingsSection: View {
             } else if let error = store.error, store.items.isEmpty {
                 LoadFailed(error: error, retry: store.load)
             } else if store.items.isEmpty {
-                EmptyState(icon: "tag", title: "Пока нет объявлений", text: "Бесплатно и за пару минут.",
-                           button: "Создать первое объявление") { nav.open(path: "/new") }
+                FirstListingCard { nav.open(path: "/new") }
             } else if store.shown.isEmpty {
                 EmptyState(icon: "tray", title: "Здесь пусто", text: store.tab.empty)
             } else {

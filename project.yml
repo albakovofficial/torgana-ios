@@ -27,6 +27,8 @@ targets:
         - TorganaUITests
     sources:
       - path: Torgana
+    dependencies:
+      - target: TorganaNotify             # фото и аватар в уведомлениях (вариант Б, 16.12)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ru.torgana.app
@@ -37,6 +39,21 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO
+  # Расширение уведомлений: скачивает фото объявления и аватар собеседника для push (сервер ставит mutable-content).
+  TorganaNotify:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: TorganaNotify
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ru.torgana.app.notify
+        PRODUCT_NAME: TorganaNotify
+        INFOPLIST_FILE: TorganaNotify/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
   # Тесты без сети: форматы, слой ошибок, разбор ответов сервера, свои адреса (TorganaTests/).
   TorganaTests:
     type: bundle.unit-test

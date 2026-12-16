@@ -20,5 +20,8 @@
 	<!-- Подтверждение возраста через Apple (Declared Age Range) — законы штатов США, Native/AgeCheck.swift. -->
 	<key>com.apple.developer.declared-age-range</key>
 	<true/>
+	<!-- Аватар собеседника в уведомлении о сообщении (INSendMessageIntent в TorganaNotify). -->
+	<key>com.apple.developer.usernotifications.communication</key>
+	<true/>
 </dict>
 </plist>

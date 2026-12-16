@@ -31,6 +31,8 @@ struct AdminQueueItem: Decodable, Identifiable {
     let checks: [AdminCheck]?
     let reports: Int?
     let updatedAt: Double?
+    /// 1.104.0: на проверке после правки — «цена 3 500 ₽ → 2 900 ₽ · фото +2 · описание».
+    let edited: String?
     let user: Author
 
     struct Author: Decodable { let id: Int; let name: String; let email: String?; let blocked: Bool? }
@@ -45,6 +47,8 @@ struct AdminListingPage: Decodable {
     let events: [Event]
     let reports: [Report]
     let next: Int?
+    /// 1.104.0: что продавец изменил с последнего решения (вкладка «Изменения»); nil — не меняли.
+    let edit: AdminEdit?
 
     struct Detail: Decodable {
         let id: Int

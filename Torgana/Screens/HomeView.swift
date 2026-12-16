@@ -26,7 +26,7 @@ struct HomeView: View {
                 }
                 Text(title).font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 22)
-                FeedView(feed: feed, seller: false).padding(.top, 14)
+                FeedView(feed: feed).padding(.top, 14)   // 16.12, карточка C: продавец и уровень — и на главной
             }
             .padding(.horizontal, 20)
             TabBarSpace()

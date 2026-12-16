@@ -153,7 +153,7 @@ final class AppState: ObservableObject {
         if unread != r.unread ?? 0 { unread = r.unread ?? 0 }
         if notices != r.notices ?? 0 { notices = r.notices ?? 0 }
         if freshFollow != r.fresh?.follow ?? 0 { freshFollow = r.fresh?.follow ?? 0 }
-        Badge.set(unread + notices)
+        Badge.set(r.badge ?? unread + notices)   // то же число, что приходит с push, иначе приложение стирало бы его
         if let lost { await Accounts.shared.lost(lost) }   // есть другие сохранённые аккаунты — сразу в следующий
     }
 
@@ -268,7 +268,7 @@ final class AppState: ObservableObject {
 }
 
 // Число на значке приложения: непрочитанные сообщения и уведомления (из профиля и от страниц сайта).
-// Push приносит своё число от сервера; приложение ставит его заново при каждом ответе /api/me — только если оно другое.
+// Push приносит число от сервера; /api/me отдаёт то же (badge) — приложение ставит его, только если оно другое.
 @MainActor
 enum Badge {
     private static var last: Int?

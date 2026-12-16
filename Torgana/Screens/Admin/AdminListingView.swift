@@ -2,7 +2,8 @@ import SwiftUI
 import AVKit
 
 // Проверка объявления (16.12, вариант B «Вкладки»): статус и №, фото с правкой, «Автопроверка» списком
-// (красное — похоже на запрещённое, жёлтое — замечания, зелёное — чисто), вкладки «Объявление / Продавец / История».
+// (красное — похоже на запрещённое, жёлтое — замечания, зелёное — чисто), вкладки «Объявление / Продавец / История»;
+// после правки продавца первая вкладка — «Изменения» (AdminChanges.swift).
 // У объявления на проверке решение — панелью внизу (✕ / «Исправить» / «Опубликовать», цвета как в очереди).
 // После решения — следующее объявление из очереди (или в очередь, если оно было последним).
 struct AdminListingView: View {
@@ -11,7 +12,8 @@ struct AdminListingView: View {
     @State private var d: AdminListingPage?
     @State private var error: String?
     @State private var ask: ReasonAsk?
-    @State private var part = 0   // 0 — объявление, 1 — продавец, 2 — история
+    @State private var part = 0   // 0 — объявление, 1 — продавец, 2 — история, 3 — изменения (1.104.0)
+    @State private var partSet = false
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -48,7 +50,11 @@ struct AdminListingView: View {
     }
 
     private func load() async {
-        do { d = try await API.shared.get("/api/admin/listings/\(id)"); error = nil }
+        do {
+            let page: AdminListingPage = try await API.shared.get("/api/admin/listings/\(id)")
+            if !partSet { part = page.edit == nil ? 0 : 3; partSet = true }   // изменённое — сразу на «Изменения»
+            d = page; error = nil
+        }
         catch { if !error.isCancellation { self.error = error.userMessage("Не получилось загрузить объявление") } }
     }
 
@@ -68,8 +74,9 @@ struct AdminListingView: View {
         top(d)
         AdminPhotoTools(listing: l) { await load() }
         autoCheck(l)
-        parts(reports: d.reports.count)
+        parts(reports: d.reports.count, edit: d.edit?.count)
         switch part {
+        case 3: if let e = d.edit { AdminChangesPanel(edit: e, seller: d.seller) }
         case 1: AdminSellerPanel(u: d.seller, ask: $ask) { await load() }
         case 2: AdminHistoryPanel(events: d.events)
         default:
@@ -103,14 +110,21 @@ struct AdminListingView: View {
         }
     }
 
-    /// Вкладки «Объявление / Продавец / История» (у объявления с жалобами — число у «Объявления»).
-    private func parts(reports: Int) -> some View {
-        HStack(spacing: 0) {
-            ForEach(Array(["Объявление" + (reports > 0 ? " · \(reports)" : ""), "Продавец", "История"].enumerated()), id: \.offset) { i, t in
+    /// Вкладки «Объявление / Продавец / История» (у объявления с жалобами — число у «Объявления»);
+    /// после правки продавца первой — «Изменения» с числом пунктов (16.12, вариант C).
+    private func parts(reports: Int, edit: Int?) -> some View {
+        let tabs: [(Int, String, Int?)] = (edit.map { [(3, "Изменения", $0)] } ?? []) + [(0, "Объявление" + (reports > 0 ? " · \(reports)" : ""), nil), (1, "Продавец", nil), (2, "История", nil)]
+        return HStack(spacing: 0) {
+            ForEach(tabs, id: \.0) { i, t, n in
                 Button { part = i; Haptic.select() } label: {
-                    Text(t).font(.on(14, .bold)).foregroundStyle(part == i ? T.text : T.muted).lineLimit(1).minimumScaleFactor(0.85)
-                        .frame(maxWidth: .infinity).frame(height: 38)
-                        .background(Capsule().fill(part == i ? T.card : .clear).shadow(color: .black.opacity(part == i ? 0.08 : 0), radius: 5, y: 2))
+                    HStack(spacing: 4) {
+                        Text(t).font(.on(edit == nil ? 14 : 12.5, .bold)).foregroundStyle(part == i ? T.text : T.muted).lineLimit(1).minimumScaleFactor(0.8)
+                        if let n {
+                            Text("\(n)").font(.on(11, .bold)).foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).background(Capsule().fill(T.accentFill))
+                        }
+                    }
+                    .frame(maxWidth: .infinity).frame(height: 38)
+                    .background(Capsule().fill(part == i ? T.card : .clear).shadow(color: .black.opacity(part == i ? 0.08 : 0), radius: 5, y: 2))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(part == i ? .isSelected : [])

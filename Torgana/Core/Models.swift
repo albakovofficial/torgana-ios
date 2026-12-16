@@ -191,6 +191,8 @@ struct MeResponse: Codable {
     let user: Me?
     let unread: Int?
     let notices: Int?
+    /// Число на иконке — сервер считает так же, как для push: чаты, поддержка, колокольчик, у модератора «Ждут решения».
+    let badge: Int?
     /// Новое, что ещё не смотрели: объявления продавцов из подписок, снижение цен в избранном.
     let fresh: Fresh?
     struct Fresh: Codable { let follow: Int?; let price: Int? }

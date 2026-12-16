@@ -16,6 +16,7 @@ struct InboxData: Decodable {
     struct Listing: Decodable {
         let id: Int; let title: String; let price: Int?; let priceUnit: String?; let city: String?; let user: Who?; let updatedAt: Double?; let photo: String?
         let reports: Int?; let flags: String?; let checks: [Check]?; let appealAt: Double?; let rejectReason: String?; let appealText: String?
+        let edited: String?   // 1.104.0: что продавец изменил после решения
         struct Check: Decodable { let text: String? }
     }
 }
@@ -75,7 +76,7 @@ struct InboxTask: Identifiable {
     /// «На проверке» (вариант B 16.12): строка AdminPendingRow вместо общей карточки.
     var pending: PendingInfo? = nil
 
-    struct PendingInfo { let id: Int; let photo: String?; let price: String; let meta: String; let flags: String?; let checks: [String] }
+    struct PendingInfo { let id: Int; let photo: String?; let price: String; let meta: String; let flags: String?; let checks: [String]; var edited: String? = nil }
 }
 
 enum InboxBuilder {
@@ -132,7 +133,7 @@ enum InboxBuilder {
             let who = [i.user?.name, i.city, adminAgo(i.updatedAt ?? 0)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
             out.append(InboxTask(kind: .pending, at: i.updatedAt ?? 0, title: i.title, meta: who, actions: [],
                                  pending: .init(id: i.id, photo: i.photo, price: i.price.map { Fmt.price($0, unit: i.priceUnit) } ?? "", meta: who,
-                                                flags: i.flags, checks: (i.checks ?? []).compactMap(\.text))))
+                                                flags: i.flags, checks: (i.checks ?? []).compactMap(\.text), edited: i.edited)))
         }
         for i in appeals.items {
             out.append(InboxTask(kind: .appeal, at: i.appealAt ?? 0, title: i.title, meta: "На исправлении: \(i.rejectReason.map { "«\($0)»" } ?? "причина не указана")",

@@ -1,60 +1,78 @@
 import SwiftUI
 
-// Главная: поиск, разделы, свежие объявления в городе (как главная сайта).
+// Главная (16.12, вариант Б «Подборки», как home.js сайта): поиск и колокольчик, вкладки «Для вас / Рядом / Новые / Даром»,
+// разделы цветными плитками, «Продайте ненужное», «Рядом с вами» и лента без строки продавца. Части — HomeParts.swift.
 struct HomeView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @Environment(\.scenePhase) private var phase
     @StateObject private var feed = Feed()
+    @StateObject private var near = Feed()
     @State private var category: String?
+    @State private var tab: HomeTab = .forYou
     @State private var cityPicker = false
-
-    private var seeAll: some View {
-        Button("Смотреть все") { nav.push(.search(query)) }
-            .font(.on(15, .semibold)).foregroundStyle(T.text).frame(height: 44)
-    }
+    @State private var nearAfterCity = false   // нажали «Рядом» без города — после выбора города открыть её
 
     var body: some View {
         TabScroll(tab: .home) {
             VStack(alignment: .leading, spacing: 0) {
                 searchBar.padding(.top, 4)
-                categories.padding(.top, 14)
-                // Не помещается в строку (крупный шрифт) — «Смотреть все» под заголовком, без обрезанных слов.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center) {
-                        Text(title).font(.on(22, .bold)).foregroundStyle(T.text).fixedSize()
-                        Spacer()
-                        seeAll.fixedSize()
-                    }
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(title).font(.on(22, .bold)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
-                        seeAll
-                    }
+                HomeTabs(tab: $tab, onNearWithoutCity: { nearAfterCity = true; cityPicker = true }, city: app.city).padding(.top, 14)
+                HomeCategories(category: $category, categories: app.config?.categories ?? []).padding(.top, 10)
+                HomeSellBanner { nav.open(path: "/new") }.padding(.top, 12)
+                if showNear {
+                    HomeNearRow(feed: near) { var q = SearchQuery(); q.city = app.city; q.sort = "new"; nav.push(.search(q)) }
+                        .padding(.top, 22)
                 }
-                .padding(.top, 16)
-                FeedView(feed: feed).padding(.top, 14)
+                Text(title).font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 22)
+                FeedView(feed: feed, seller: false).padding(.top, 14)
             }
             .padding(.horizontal, 20)
             TabBarSpace()
         }
-        .refreshable { await feed.reload(query) }
+        .refreshable { await feed.reload(query); if showNear { await near.reload(nearQuery) } }
         .task(id: query) { await feed.reload(query); app.feedReady = true }
+        .task(id: showNear ? nearQuery : nil) { if showNear { await near.reload(nearQuery) } }
         // Как на сайте: вернулись на главную (с другой вкладки, из объявления, из фона) — свежие объявления сверху.
-        // Раньше лента обновлялась только при смене города/раздела или потягиванием, и одобренное в модерации не появлялось.
         .onAppear { feed.freshen() }
         .onChange(of: phase) { _, p in if p == .active { feed.freshen() } }
+        .onChange(of: app.city) { _, c in
+            if nearAfterCity { nearAfterCity = false; if !c.isEmpty { tab = .near } }
+            if c.isEmpty && tab == .near { tab = .forYou }
+        }
         .sitePage()
-        .sheet(isPresented: $cityPicker) { OptionPicker(title: "Город", options: app.config?.cities ?? [], value: $app.city, any: "Вся Россия") }
+        .sheet(isPresented: $cityPicker, onDismiss: { nearAfterCity = false }) { OptionPicker(title: "Город", options: app.config?.cities ?? [], value: $app.city, any: "Вся Россия") }
     }
+
+    private var showNear: Bool { tab == .forYou && category == nil && !app.city.isEmpty }
 
     private var query: SearchQuery {
         var q = SearchQuery()
         q.city = app.city
         q.category = category ?? ""
+        if tab == .new || tab == .near { q.sort = "new" }
+        if tab == .free { q.max = "0" }
         return q
     }
 
-    private var title: String { app.config?.category(category)?.name ?? "Все объявления" }
+    private var nearQuery: SearchQuery {
+        var q = SearchQuery()
+        q.city = app.city
+        q.sort = "new"
+        return q
+    }
+
+    private var title: String {
+        let city = app.city.isEmpty ? "" : " · \(app.city)"
+        if let name = app.config?.category(category)?.name { return name + city }
+        switch tab {
+        case .forYou: return "Для вас"
+        case .near: return "Рядом" + city
+        case .new: return "Новые" + city
+        case .free: return "Даром" + city
+        }
+    }
 
     // Поиск — первым на экране (шапки нет, решение 7.12); справа — колокольчик, у гостя — вход.
     private var searchBar: some View {
@@ -75,22 +93,6 @@ struct HomeView: View {
                 .accessibilityLabel("Войти и меню")
             }
         }
-    }
-
-    private var categories: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Chip(title: "Все", icon: "list.bullet", on: category == nil) { Haptic.select(); category = nil }
-                ForEach(app.config?.categories ?? []) { c in
-                    Chip(title: c.name, icon: CatIcon.of(c.id), on: category == c.id) {
-                        Haptic.select()
-                        category = category == c.id ? nil : c.id
-                    }
-                }
-            }
-            .padding(.horizontal, 20)
-        }
-        .padding(.horizontal, -20)
     }
 }
 

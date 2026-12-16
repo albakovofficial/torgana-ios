@@ -1,9 +1,9 @@
 import SwiftUI
 import AVKit
 
-// Проверка объявления «от и до» (/admin/l/:id сайта на телефоне, modParts в admin-content.js): статус и №,
-// «Похоже на запрещённое» с найденными словами, автопроверка, название и описание с подсветкой, видео, фото с правкой,
-// все поля, причина исправления и апелляция, решение, продавец, жалобы, история.
+// Проверка объявления (16.12, вариант B «Вкладки»): статус и №, фото с правкой, «Автопроверка» списком
+// (красное — похоже на запрещённое, жёлтое — замечания, зелёное — чисто), вкладки «Объявление / Продавец / История».
+// У объявления на проверке решение — панелью внизу (✕ / «Исправить» / «Опубликовать», цвета как в очереди).
 // После решения — следующее объявление из очереди (или в очередь, если оно было последним).
 struct AdminListingView: View {
     let id: Int
@@ -11,6 +11,7 @@ struct AdminListingView: View {
     @State private var d: AdminListingPage?
     @State private var error: String?
     @State private var ask: ReasonAsk?
+    @State private var part = 0   // 0 — объявление, 1 — продавец, 2 — история
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -37,6 +38,10 @@ struct AdminListingView: View {
         #endif
         }
         .sitePage()
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let l = d?.listing, l.status == "pending" { AdminDecisionBar(id: l.id, ask: $ask) { await decided() } }
+        }
+        .hidesTabBar()
         .refreshable { await load() }
         .task { await load() }
         .sheet(item: $ask) { a in ReasonSheet(ask: a) { await decided() } }
@@ -61,34 +66,99 @@ struct AdminListingView: View {
         let words = l.matches.flatMap(\.words)
         let open = d.reports.filter { $0.resolvedAt == nil }.count
         top(d)
-        if !l.matches.isEmpty { matches(l) }
-        if !l.checks.isEmpty { checks(l.checks) }
-        Text(AdminHighlight.text(l.title, stems: words)).font(.on(24, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
-        if let v = l.video, let url = API.shared.media(v) {
-            VStack(alignment: .leading, spacing: 6) {
-                AdminVideo(url: url)
-                Label("Видео — проверьте так же, как фото: только этот товар, без контактов и ссылок", systemImage: "video").font(.on(13)).foregroundStyle(T.muted)
+        AdminPhotoTools(listing: l) { await load() }
+        autoCheck(l)
+        parts(reports: d.reports.count)
+        switch part {
+        case 1: AdminSellerPanel(u: d.seller, ask: $ask) { await load() }
+        case 2: AdminHistoryPanel(events: d.events)
+        default:
+            VStack(alignment: .leading, spacing: 12) {
+                Text(AdminHighlight.text(l.title, stems: words)).font(.on(20, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+                if let t = l.description, !t.isEmpty {
+                    Text(AdminHighlight.text(t, stems: words)).font(.on(15)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+                } else { Text("Описания нет").font(.on(15)).foregroundStyle(T.muted) }
+                if let v = l.video, let url = API.shared.media(v) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        AdminVideo(url: url)
+                        Label("Видео — проверьте так же, как фото: только этот товар, без контактов и ссылок", systemImage: "video").font(.on(13)).foregroundStyle(T.muted)
+                    }
+                }
+                specs(l)
+            }
+            .panel(radius: 22, padding: 16)
+            if l.status == "rejected", let r = l.rejectReason, !r.isEmpty { banner(l.rejectFinal == true ? "Отклонено насовсем:" : "Что исправить:", r, T.danger, T.dangerSoft) }
+            if l.appealAt != nil { banner("Апелляция автора:", l.appealText ?? "", T.warn, T.warnSoft) }
+            if !d.reports.isEmpty { AdminReportsPanel(items: d.reports) }
+            // Не на проверке (жалобы, апелляция, опубликованное) — решение здесь, на проверке — панелью внизу.
+            if l.status != "pending" {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Решение").font(.on(18, .heavy)).foregroundStyle(T.text)
+                    AdminActionsView(list: AdminDecision.actions(id: l.id, status: l.status, rejectFinal: l.rejectFinal, appealAt: l.appealAt, reports: open), ask: $ask) { await decided() }
+                    Text("После решения откроется следующее объявление из очереди.").font(.on(13)).foregroundStyle(T.muted)
+                }
+                .panel(radius: 22, padding: 16)
+                .id("adm-decision")
             }
         }
-        AdminPhotoTools(listing: l) { await load() }
-        section("Описание") {
-            if let t = l.description, !t.isEmpty {
-                Text(AdminHighlight.text(t, stems: words)).font(.on(15.5)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
-            } else { Text("Описания нет").font(.on(15)).foregroundStyle(T.muted) }
+    }
+
+    /// Вкладки «Объявление / Продавец / История» (у объявления с жалобами — число у «Объявления»).
+    private func parts(reports: Int) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Array(["Объявление" + (reports > 0 ? " · \(reports)" : ""), "Продавец", "История"].enumerated()), id: \.offset) { i, t in
+                Button { part = i; Haptic.select() } label: {
+                    Text(t).font(.on(14, .bold)).foregroundStyle(part == i ? T.text : T.muted).lineLimit(1).minimumScaleFactor(0.85)
+                        .frame(maxWidth: .infinity).frame(height: 38)
+                        .background(Capsule().fill(part == i ? T.card : .clear).shadow(color: .black.opacity(part == i ? 0.08 : 0), radius: 5, y: 2))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(part == i ? .isSelected : [])
+            }
         }
-        section("Все поля") { specs(l) }
-        if l.status == "rejected", let r = l.rejectReason, !r.isEmpty { banner(l.rejectFinal == true ? "Отклонено насовсем:" : "Что исправить:", r, T.danger, T.dangerSoft) }
-        if l.appealAt != nil { banner("Апелляция автора:", l.appealText ?? "", T.warn, T.warnSoft) }
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Решение").font(.on(18, .heavy)).foregroundStyle(T.text)
-            AdminActionsView(list: AdminDecision.actions(id: l.id, status: l.status, rejectFinal: l.rejectFinal, appealAt: l.appealAt, reports: open), ask: $ask) { await decided() }
-            Text("После решения откроется следующее объявление из очереди.").font(.on(13)).foregroundStyle(T.muted)
+        .padding(4)
+        .background(Capsule().fill(T.surface))
+    }
+
+    /// «Автопроверка» списком: запрещённое — красным с найденными словами, замечания — жёлтым, ничего — зелёным.
+    private func autoCheck(_ l: AdminListingPage.Detail) -> some View {
+        let text = "\(l.title) \(l.description ?? "")"
+        let bad = l.matches.count, warn = l.checks.count
+        let chip: (String, Color) = bad > 0 ? ("\(bad) \(Fmt.plural(bad, "нарушение", "нарушения", "нарушений"))", T.danger)
+            : warn > 0 ? ("\(warn) \(Fmt.plural(warn, "замечание", "замечания", "замечаний"))", AdminRisk.warn.ink) : ("Чисто", AdminRisk.ok.ink)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Автопроверка").font(.on(16, .heavy)).foregroundStyle(T.text)
+                Spacer()
+                Text(chip.0).font(.on(12.5, .bold)).foregroundStyle(chip.1).padding(.horizontal, 10).frame(height: 26).background(Capsule().fill(chip.1.opacity(0.12)))
+            }
+            .padding(.bottom, 6)
+            ForEach(l.matches, id: \.self) { m in
+                checkRow(.bad, "\(m.title): \(found(text, m.words).joined(separator: ", "))", ref: nil)
+            }
+            ForEach(l.checks, id: \.self) { c in checkRow(.warn, c.text, ref: c.ref) }
+            if bad == 0 && warn == 0 { checkRow(.ok, "Ничего не нашла: запрещённых слов, контактов и повторов нет", ref: nil) }
+            if bad > 0 {
+                HStack(spacing: 4) {
+                    Text("Слова подсвечены в тексте.").font(.on(12.5)).foregroundStyle(T.muted)
+                    Button("Правила") { nav.push(.page("rules")) }.font(.on(12.5, .bold)).buttonStyle(.plain).underline()
+                }
+                .padding(.top, 8)
+            }
         }
         .panel(radius: 22, padding: 16)
-        .id("adm-decision")
-        AdminSellerPanel(u: d.seller, ask: $ask) { await load() }
-        if !d.reports.isEmpty { AdminReportsPanel(items: d.reports) }
-        AdminHistoryPanel(events: d.events)
+    }
+
+    private func checkRow(_ r: AdminRisk, _ text: String, ref: Int?) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: r == .ok ? "checkmark" : "exclamationmark.triangle").font(.system(size: 12, weight: .bold)).foregroundStyle(r.ink)
+                .frame(width: 26, height: 26).background(Circle().fill(r.color.opacity(0.14)))
+            Text(text).font(.on(14)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+            Spacer(minLength: 0)
+            if let ref { Button("открыть") { nav.push(.admin(.listing(ref))) }.font(.on(13.5, .bold)).buttonStyle(.plain).padding(.top, 4) }
+        }
+        .padding(.vertical, 8)
+        .overlay(alignment: .top) { T.line.frame(height: 1) }
     }
 
     private func top(_ d: AdminListingPage) -> some View {
@@ -109,22 +179,6 @@ struct AdminListingView: View {
         }
     }
 
-    /// «Похоже на запрещённое»: раздел правил и найденные в тексте слова.
-    private func matches(_ l: AdminListingPage.Detail) -> some View {
-        let text = "\(l.title) \(l.description ?? "")"
-        return VStack(alignment: .leading, spacing: 6) {
-            Text("Похоже на запрещённое.").font(.on(15, .bold))
-            ForEach(l.matches, id: \.self) { m in
-                Text("\(m.title): \(found(text, m.words).joined(separator: ", "))").font(.on(14)).fixedSize(horizontal: false, vertical: true)
-            }
-            Text("Слова подсвечены в тексте ниже. Проверьте по правилам.").font(.on(13))
-            Button("Правила площадки") { nav.push(.page("rules")) }.font(.on(13, .bold)).buttonStyle(.plain).underline()
-        }
-        .foregroundStyle(T.danger)
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.dangerSoft))
-    }
-
     /// Слова из текста, совпавшие с основами (как написаны у автора), без повторов; не нашлись — сами основы.
     private func found(_ text: String, _ stems: [String]) -> [String] {
         let marked = AdminHighlight.text(text, stems: stems)
@@ -134,30 +188,6 @@ struct AdminListingView: View {
             if !out.contains(w) { out.append(w) }
         }
         return out.isEmpty ? stems : out
-    }
-
-    private func checks(_ list: [AdminCheck]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Обратите внимание — автопроверка:").font(.on(15, .bold))
-            ForEach(list, id: \.self) { c in
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: c.icon).font(.system(size: 14, weight: .semibold)).frame(width: 18).padding(.top, 2)
-                    Text(c.text).font(.on(14)).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    if let r = c.ref { Button("открыть") { nav.push(.admin(.listing(r))) }.font(.on(14, .bold)).buttonStyle(.plain) }
-                }
-            }
-        }
-        .foregroundStyle(T.warn)
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.warnSoft))
-    }
-
-    private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.on(18, .heavy)).foregroundStyle(T.text)
-            content()
-        }
     }
 
     /// Все поля — как specs сайта: раздел, характеристики, цена (у вариантов — «от» и общая), город, состояние, счётчики.

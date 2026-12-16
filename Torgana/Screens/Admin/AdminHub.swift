@@ -68,7 +68,13 @@ struct AdminHub: View {
         if list.isEmpty {
             EmptyState(icon: "checkmark.circle", title: "Всё разобрано", text: "Новые задачи появятся здесь сами.")
         } else {
-            VStack(spacing: 12) { ForEach(list) { card($0) } }
+            VStack(spacing: 12) {
+                ForEach(list) { x in
+                    if let p = x.pending {
+                        AdminPendingRow(id: p.id, title: x.title, photo: p.photo, price: p.price, meta: p.meta, flags: p.flags, checks: p.checks, ask: $ask) { await load() }
+                    } else { card(x) }
+                }
+            }
         }
     }
 

@@ -14,7 +14,7 @@ struct InboxData: Decodable {
     struct Thread: Decodable { let id: Int; let updatedAt: Double?; let user: Who?; let pro: Bool?; let lastBody: String?; let waiting: Bool? }
     struct Listings: Decodable { let items: [Listing] }
     struct Listing: Decodable {
-        let id: Int; let title: String; let price: Int?; let priceUnit: String?; let city: String?; let user: Who?; let updatedAt: Double?
+        let id: Int; let title: String; let price: Int?; let priceUnit: String?; let city: String?; let user: Who?; let updatedAt: Double?; let photo: String?
         let reports: Int?; let flags: String?; let checks: [Check]?; let appealAt: Double?; let rejectReason: String?; let appealText: String?
         struct Check: Decodable { let text: String? }
     }
@@ -72,6 +72,10 @@ struct InboxTask: Identifiable {
     var warn = false
     var note: String? = nil
     var quote: String? = nil
+    /// «На проверке» (вариант B 16.12): строка AdminPendingRow вместо общей карточки.
+    var pending: PendingInfo? = nil
+
+    struct PendingInfo { let id: Int; let photo: String?; let price: String; let meta: String; let flags: String?; let checks: [String] }
 }
 
 enum InboxBuilder {
@@ -124,12 +128,11 @@ enum InboxBuilder {
                                            InboxAction(title: "Чат", kind: .link, path: chat(x.conversationId))], flag: x.flagText, warn: true))
         }
         for i in pending.items {
-            let checks = (i.checks ?? []).compactMap(\.text).joined(separator: " · ")
-            out.append(InboxTask(kind: .pending, at: i.updatedAt ?? 0, title: i.title, meta: meta(i, nil),
-                                 actions: [InboxAction(title: "Опубликовать", kind: .accent, post: "/api/admin/listings/\(i.id)/restore", ok: "Опубликовано"),
-                                           InboxAction(title: "На исправление", ask: AdminAsk.fix(i.id)), InboxAction(title: "Отклонить", ask: AdminAsk.decline(i.id)),
-                                           InboxAction(title: "Открыть", kind: .link, path: "/admin/l/\(i.id)")],
-                                 flag: i.flags.map { "Похоже на запрещённое: \($0)" } ?? (checks.isEmpty ? nil : checks), warn: i.flags == nil))
+            // Причина и решение — в самой строке (AdminPendingRow); пустые flags («») — не «Похоже на запрещённое:».
+            let who = [i.user?.name, i.city, adminAgo(i.updatedAt ?? 0)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+            out.append(InboxTask(kind: .pending, at: i.updatedAt ?? 0, title: i.title, meta: who, actions: [],
+                                 pending: .init(id: i.id, photo: i.photo, price: i.price.map { Fmt.price($0, unit: i.priceUnit) } ?? "", meta: who,
+                                                flags: i.flags, checks: (i.checks ?? []).compactMap(\.text))))
         }
         for i in appeals.items {
             out.append(InboxTask(kind: .appeal, at: i.appealAt ?? 0, title: i.title, meta: "На исправлении: \(i.rejectReason.map { "«\($0)»" } ?? "причина не указана")",

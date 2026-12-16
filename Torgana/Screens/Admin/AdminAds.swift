@@ -15,18 +15,16 @@ struct AdminAdsView: View {
     var body: some View {
         AdminPage(title: "Деньги", icon: "creditcard.fill", tone: .gray, load: {
             async let ads: JSONValue = API.shared.get("/api/admin/ads")
-            async let starter: JSONValue = API.shared.get("/api/admin/starter")
             async let bill: JSONValue = API.shared.get("/api/admin/billing")
             async let cfg: JSONValue = API.shared.get("/api/config")
-            var o: [String: JSONValue] = try await ["ads": ads, "starter": starter, "bill": bill, "tags": cfg["billing"]?["boostTags"] ?? .array([])]
+            var o: [String: JSONValue] = try await ["ads": ads, "bill": bill, "tags": cfg["billing"]?["boostTags"] ?? .array([])]
             if user > 0 { o["target"] = (try? await API.shared.get("/api/admin/users/\(user)", as: JSONValue.self)) ?? .null }
             return .object(o)
         }) { d, ctx in
             AdminMoneyTabs(current: "ads")
-            let ads = d["ads"] ?? .null, st = d["starter"] ?? .null
+            let ads = d["ads"] ?? .null
             AdminTiles(items: [(Fmt.number(ads["promos"].arr.count), "Реклама над поиском · идёт сейчас"), (Fmt.number(ads["boosts"].arr.count), "Продвижение в ленте · идёт сейчас"),
-                               (Fmt.number(ads["plans"].arr.count), "Тарифы · идёт сейчас"),
-                               (st["on"].b ? "\(st["used"].n) / \(st["limit"].n)" : "выкл.", st["on"].b ? "Бесплатный старт · осталось мест: \(max(0, st["limit"].n - st["used"].n))" : "Бесплатный старт выключен")])
+                               (Fmt.number(ads["plans"].arr.count), "Тарифы · идёт сейчас")])
             giftPanel(d["target"], ctx)
             AdminPanel(title: "Идёт сейчас") {
                 AdminChips(items: [("promos", "Реклама над поиском · \(ads["promos"].arr.count)"), ("boosts", "Продвижение · \(ads["boosts"].arr.count)"), ("plans", "Тарифы · \(ads["plans"].arr.count)")], value: $tab)
@@ -35,7 +33,6 @@ struct AdminAdsView: View {
                 ForEach(list.indices, id: \.self) { i in svcRow(list[i], ctx) }
                 Text("Отключение не возвращает деньги — возврат оформляется в «Платежах».").font(.on(12.5)).foregroundStyle(T.muted)
             }
-            StarterForm(st: st, ctx: ctx)
             PricesForm(bill: d["bill"] ?? .null, ctx: ctx)
             Color.clear.frame(height: 0).sheet(item: $gift) { g in
                 AdminGiftSheet(kind: g, target: d["target"] ?? .null, tags: d["tags"].arr.map(\.s)) { await ctx.reload() }
@@ -247,28 +244,6 @@ struct AdminGiftSheet: View {
             Haptic.success(); AppState.shared.show(what + " — продавец получил уведомление")
             dismiss(); await done()
         } catch { if !error.isCancellation { AppState.shared.show(error.userMessage(), bad: true) } }
-    }
-}
-
-private struct StarterForm: View {
-    let ctx: AdminPageCtx
-    let used: Int
-    let limitNow: Int
-    @State private var on: Bool
-    @State private var days: String
-    @State private var limit: String
-    init(st: JSONValue, ctx: AdminPageCtx) {
-        self.ctx = ctx; used = st["used"].n; limitNow = st["limit"].n
-        _on = State(initialValue: st["on"].b); _days = State(initialValue: st["days"].s); _limit = State(initialValue: st["limit"].s)
-    }
-    var body: some View {
-        AdminPanel(title: "Бесплатный старт", sub: "Первые бизнес-аккаунты сами выбирают «Магазин» или «Магазин Про» за 0 ₽ на странице «Для бизнеса»; дальше — по обычной цене, если продлят. Один раз на аккаунт и на ИНН.",
-                   badge: (on ? "занято \(used) из \(limitNow)" : "выключено", on)) {
-            AdminToggle(title: "Бесплатный старт включён", sub: "Выключите — новые подключения прекратятся, выданные продолжат действовать", on: $on)
-            AdminField(label: "Дней бесплатно", text: $days, keyboard: .numberPad)
-            AdminField(label: "Мест", text: $limit, keyboard: .numberPad)
-            AdminSave { await ctx.act("PUT", "/api/admin/starter", ["on": .bool(on), "days": .string(days), "limit": .string(limit)], ok: "Сохранено") }
-        }
     }
 }
 

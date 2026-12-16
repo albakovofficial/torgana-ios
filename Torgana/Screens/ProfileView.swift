@@ -57,6 +57,7 @@ struct ProfileView: View {
                     TabBarSpace()
                 }
             }
+            .ignoresSafeArea(.container, edges: app.me == nil ? [] : .top)   // обложка — под часами (AirHero bleed)
             .onChange(of: nav.toTop[.profile]) { _, _ in withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { proxy.scrollTo("tab-top", anchor: .top) } }
             .onChange(of: nav.profileTab) { _, _ in withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("tabs", anchor: .top) } }
             #if DEBUG

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// 16.12, решения владельца: «Написать продавцу» — синий круг справа от имени (вариант A «Кружок»),
+// 16.12, решения владельца: описание магазина сворачивается (AirAboutText); «Написать продавцу» — синий круг справа от имени (вариант A «Кружок»),
 // меню «⋯» — стеклянная карточка с круглыми действиями сверху и красными капсулами ниже (вариант C «Капсулы»).
 
 /// Синий круг «Написать» справа от имени продавца.
@@ -77,5 +77,35 @@ struct AirCapsMenu: View {
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
+    }
+}
+
+/// Описание магазина: свёрнуто до 4 строк, «Ещё» / «Свернуть» — только когда текст не помещается (16.12, как на сайте).
+struct AirAboutText: View {
+    let text: String
+    @State private var open = false
+    @State private var full: CGFloat = 0
+    @State private var cut: CGFloat = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            para.lineLimit(open ? nil : 4)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !open { cut = $0 } }
+                .background(alignment: .topLeading) {
+                    // Полная высота текста — невидимой копией, чтобы понять, обрезан ли он.
+                    para.hidden().accessibilityHidden(true)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { full = $0 }
+                }
+            if full > cut + 2 || open {
+                Button(open ? "Свернуть" : "Ещё") { withAnimation(.easeOut(duration: 0.2)) { open.toggle() } }
+                    .font(.on(14, .bold)).foregroundStyle(T.accent)
+                    .buttonStyle(.plain)
+                    .accessibilityHint(open ? "Свернуть описание" : "Показать описание целиком")
+            }
+        }
+    }
+
+    private var para: some View {
+        Text(text).font(.on(14.5)).foregroundStyle(T.text).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
     }
 }

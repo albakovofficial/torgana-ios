@@ -26,7 +26,8 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
     var verified = false
     /// Своя страница: камера на фото — в настройки профиля.
     var onAvatar: (() -> Void)? = nil
-    /// Корень вкладки «Профиль»: обложка заходит под строку состояния (как на холсте и на сайте), а не обрывается под ней.
+    /// Обложка заходит под строку состояния (как на холсте): экран ставит прокрутке .ignoresSafeArea(edges: .top),
+    /// а шапка сама опускает углы и имя на высоту строки состояния.
     var bleed = false
     /// Справа от имени (страница продавца — синий круг «Написать», вариант A 16.12).
     var side: AnyView? = nil
@@ -38,7 +39,7 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Color.clear.frame(height: 150)
+            Color.clear.frame(height: 150 + (bleed ? AirFmt.topInset : 0))
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .center, spacing: 12) {
                     photo
@@ -67,10 +68,9 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
                     T.airHero
                 }
             }
-            .padding(.top, bleed ? -AirFmt.topInset : 0)
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous))
         }
-        .overlay(alignment: .top) { corner().padding(.horizontal, 16).padding(.top, 12) }
+        .overlay(alignment: .top) { corner().padding(.horizontal, 16).padding(.top, 12 + (bleed ? AirFmt.topInset : 0)) }
     }
 
     private var photo: some View {
@@ -196,7 +196,7 @@ struct AirInfoCard<Tail: View>: View {
     private func about(_ s: PublicShop) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(s.official == true ? "О ТОРГАНЕ" : "О МАГАЗИНЕ").font(.on(12, .bold)).tracking(0.6).foregroundStyle(T.muted)
-            if let a = s.about, !a.isEmpty { Text(a).font(.on(14.5)).foregroundStyle(T.text).lineSpacing(2).fixedSize(horizontal: false, vertical: true) }
+            if let a = s.about, !a.isEmpty { AirAboutText(text: a) }   // 16.12: длинное — свёрнуто до 4 строк
             if let a = s.address, !a.isEmpty {
                 if let url = URL(string: "https://yandex.ru/maps/?text=" + (a.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")) {
                     Link(destination: url) { meta("mappin", a, link: false) }
@@ -408,7 +408,7 @@ struct AirTools: View {
 // MARK: - «На Торгане с ноября 2026»
 
 enum AirFmt {
-    /// На сколько поднять обложку шапки: строка состояния + полоса SitePage (6 pt) над прокруткой.
+    /// Высота строки состояния + 6 pt (как полоса SitePage) — на столько шапка с bleed опускает своё содержимое.
     @MainActor static var topInset: CGFloat {
         let w = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
         return (w?.safeAreaInsets.top ?? 0) + 6

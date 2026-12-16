@@ -10,8 +10,8 @@ struct UserView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @StateObject private var feed = Feed()
-    @State private var scrolled = false
-    @State private var moreOpen = false   // меню «⋯»   // шапку прокрутили — под часами снова матовая полоса
+    @State private var scrolled = false   // шапку прокрутили — под часами снова матовая полоса
+    @State private var moreOpen = false   // меню «⋯»
     @State private var user: PublicUser?
     @State private var sections: [ShopSection] = []
     @State private var pinned: [ListingCard] = []
@@ -80,6 +80,7 @@ struct UserView: View {
                 .padding(.horizontal, 20)
                 TabBarSpace()
             }
+            .ignoresSafeArea(.container, edges: user == nil ? [] : .top)   // обложка — под часами (AirHero bleed)
             #if DEBUG
             .task {   // снимок «/u/4#bottom» — витрина магазина
                 guard UserDefaults.standard.bool(forKey: "bottom") else { return }

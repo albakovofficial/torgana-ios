@@ -53,7 +53,7 @@ struct Bone: View {
 struct SkeletonCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface).aspectRatio(1, contentMode: .fit)
+            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.surface).aspectRatio(3.0 / 4.0, contentMode: .fit)
             VStack(alignment: .leading, spacing: 7) {
                 Bone(width: 86, height: 17)
                 Bone(height: 13)

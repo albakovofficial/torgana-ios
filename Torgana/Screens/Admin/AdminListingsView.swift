@@ -28,7 +28,7 @@ struct AdminListingsView: View {
                             if i.status == "pending" && (i.reports ?? 0) == 0 && i.appealAt == nil {   // вариант B 16.12 — как в пульте
                                 AdminPendingRow(id: i.id, title: i.title, photo: i.photo, price: Fmt.price(i.price, unit: i.priceUnit),
                                                 meta: [i.user.name, i.city, adminAgo(i.updatedAt ?? 0)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
-                                                flags: i.flags, checks: (i.checks ?? []).map(\.text), ask: $ask) { await load() }
+                                                flags: i.flags, checks: (i.checks ?? []).map(\.text), edited: i.edited, ask: $ask) { await load() }
                             } else { row(i) }
                         }
                     }

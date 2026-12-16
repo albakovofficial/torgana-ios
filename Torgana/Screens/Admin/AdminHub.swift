@@ -71,7 +71,7 @@ struct AdminHub: View {
             VStack(spacing: 12) {
                 ForEach(list) { x in
                     if let p = x.pending {
-                        AdminPendingRow(id: p.id, title: x.title, photo: p.photo, price: p.price, meta: p.meta, flags: p.flags, checks: p.checks, ask: $ask) { await load() }
+                        AdminPendingRow(id: p.id, title: x.title, photo: p.photo, price: p.price, meta: p.meta, flags: p.flags, checks: p.checks, edited: p.edited, ask: $ask) { await load() }
                     } else { card(x) }
                 }
             }

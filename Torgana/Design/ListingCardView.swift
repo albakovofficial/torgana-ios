@@ -1,0 +1,104 @@
+import SwiftUI
+
+/// Карточка объявления (16.12, вариант C «Цена на фото»): фото 3:4 целиком (вертикальное заполняет карточку, остальное —
+/// на размытой подложке), цена капсулой на фото (скидка — коралловой, «Даром» — зелёной), «−N%» слева сверху;
+/// под фото — название с характеристикой, город и дата, продавец с монетой уровня и уровень капсулой (скидка — способ 1,
+/// продавец — способ 1). Старая цена при скидке — под названием, зачёркнута от руки.
+struct ListingCardView: View {
+    let item: ListingCard
+    /// Строка продавца под карточкой; на странице продавца она не нужна (все объявления — его).
+    var seller = true
+
+    var body: some View {
+        let sale = item.status == "sold" ? nil : item.sale
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .topTrailing) {
+                Color.clear
+                    .aspectRatio(3.0 / 4.0, contentMode: .fit)
+                    .overlay(FullPhoto(url: API.shared.media(item.photo)))   // фото целиком, без обрезки
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .zoomSource(item.id)     // из фото карточки «вырастает» объявление
+                    .overlay(alignment: .topLeading) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            if item.demo == true { DemoBadge() }
+                            if let s = sale { SaleBadge(pct: s.pct) }
+                            else if item.goodPrice == true { CardTag(text: "Хорошая цена", fill: T.good) }
+                        }
+                        .padding(8)
+                    }
+                    .overlay(alignment: .bottomLeading) { pricePill(sale).padding(8) }
+                    .overlay(alignment: .bottomTrailing) {
+                        if item.hasVideo == true {
+                            Image(systemName: "play.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                                .frame(width: 30, height: 30).background(Circle().fill(.black.opacity(0.55)))
+                                .padding(8).accessibilityLabel("Есть видео")
+                        }
+                    }
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .strokeBorder(item.boost?.frame == true ? T.accentFill : .clear, lineWidth: 2.5)
+                    )
+                FavButton(id: item.id, initial: item.isFav, size: 36)
+                    .padding(6)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Text([item.title, item.summary ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.on(14.5, .semibold)).foregroundStyle(T.text).lineSpacing(1.5)
+                    .lineLimit(2).multilineTextAlignment(.leading)
+                    .padding(.bottom, 3)
+                if let v = item.variants { CardVariantsRow(v: v).padding(.bottom, 3) }
+                HStack(spacing: 8) {
+                    if sale != nil, let p = item.price { OldPrice(text: Fmt.price(p), size: 13) }
+                    Text([item.metro.flatMap { $0.isEmpty ? nil : "м. \($0)" } ?? item.city, Fmt.day(item.createdAt)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.on(12.5)).foregroundStyle(T.muted).lineLimit(1)
+                }
+                // Продавец прижат к низу карточки: в ряду строки продавцов на одной линии (.card-seller, margin-top: auto).
+                Spacer(minLength: 0)
+                if seller, let s = item.seller { CardSellerView(s: s).padding(.top, 7) }
+            }
+            .padding(.horizontal, 4)
+            .padding(.top, 8)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .contentShape(Rectangle())
+    }
+
+    /// Цена на фото: тёмная капсула, со скидкой — коралловая, «Даром» — зелёная.
+    private func pricePill(_ sale: Sale?) -> some View {
+        let text = VariantText.price(sale?.price ?? item.price, unit: item.priceUnit, from: item.variants?.priceFrom == true)
+        let free = sale == nil && item.price == 0
+        return Text(text).font(.on(15, .heavy)).kerning(-0.15).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+            .padding(.horizontal, 12).frame(height: 30)
+            .background(Capsule().fill(sale != nil ? AnyShapeStyle(T.saleGradient) : free ? AnyShapeStyle(T.good) : AnyShapeStyle(Color(red: 0.086, green: 0.102, blue: 0.169).opacity(0.62))))
+            .background(Capsule().fill(.ultraThinMaterial).opacity(sale == nil && !free ? 1 : 0))
+    }
+}
+
+/// Метка на фото карточки (например, «Хорошая цена»).
+struct CardTag: View {
+    let text: String
+    let fill: Color
+    var body: some View {
+        Text(text).font(.on(12, .bold)).foregroundStyle(.white).padding(.horizontal, 9).frame(height: 24).background(Capsule().fill(fill))
+    }
+}
+
+/// Продавец в карточке (вариант 1): аватар с монетой уровня и имя (у магазина — печать), ниже — уровень капсулой в цвет монеты.
+struct CardSellerView: View {
+    let s: CardSeller
+    private static let names = ["Новичок", "Надёжный", "Опытный", "Мастер Торганы"]
+    var body: some View {
+        let lv = min(max(s.level ?? 0, 0), 3)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Avatar(name: s.name, url: s.avatar, size: 20)
+                    .overlay(alignment: .bottomTrailing) { LevelCoin(level: lv, size: 12).offset(x: 3, y: 3) }
+                Text(s.name).font(.on(12.5, .semibold)).foregroundStyle(T.text).lineLimit(1)
+                if s.shop == true { Verified(size: 13) }
+            }
+            Text(s.shop == true && lv == 0 ? "Новый магазин" : Self.names[lv]).font(.on(11.5, .bold)).foregroundStyle(LevelPill.tint(lv))
+                .padding(.horizontal, 8).frame(height: 20).background(Capsule().fill(LevelPill.tint(lv).opacity(0.12)))
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

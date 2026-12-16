@@ -32,6 +32,8 @@ struct AdminPendingRow: View {
     let meta: String
     let flags: String?
     let checks: [String]
+    /// 1.104.0: изменено продавцом после решения — «цена 3 500 ₽ → 2 900 ₽ · фото +2 · описание».
+    var edited: String? = nil
     @Binding var ask: ReasonAsk?
     var reload: @MainActor () async -> Void
     @EnvironmentObject private var nav: Nav
@@ -59,6 +61,13 @@ struct AdminPendingRow: View {
                 Text(why).font(.on(12.5, .bold)).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(risk.ink)
+            if let e = edited, !e.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Label("Изменено", systemImage: "pencil").labelStyle(TightLabel()).font(.on(12, .bold)).foregroundStyle(T.accent)
+                        .padding(.horizontal, 8).frame(height: 22).background(Capsule().fill(T.accentSoft))
+                    Text(e).font(.on(12.5)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             HStack(spacing: 8) {
                 Button("Открыть ›") { nav.push(.admin(.listing(id))) }.font(.on(13.5, .bold)).foregroundStyle(T.accent).buttonStyle(.plain)
                 Spacer(minLength: 0)

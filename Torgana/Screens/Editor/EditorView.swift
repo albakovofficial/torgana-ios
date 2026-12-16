@@ -79,7 +79,7 @@ struct EditorView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     PageHeader(title: m.stepTitle) {
-                        if m.step > 0 { m.go(m.step - 1) } else if editId != nil { dismiss() } else { nav.open(path: "/profile/listings") }
+                        if m.step > 0 { m.go(m.step - 1) } else if editId != nil { dismiss() } else { nav.leavePost() }
                     }
                     .id("top")
                     stepsBar.padding(.top, 12)

@@ -199,10 +199,12 @@ struct UserView: View {
             .accessibilityLabel("Ещё")
     }
 
+    private func writeAction(_ u: PublicUser) -> @MainActor () -> Void { { write(u) } }
+
     @ViewBuilder private var moreMenu: some View {
         if moreOpen, let u = user {
             AirCapsMenu(url: API.shared.url("/u/\(u.id)"), title: u.shop?.name ?? u.name,
-                        write: canWrite(u) ? { write(u) } : nil,
+                        write: canWrite(u) ? writeAction(u) : nil,
                         danger: app.me == nil ? [] : [
                             .init(id: "report", icon: "flag", title: "Пожаловаться") { nav.push(.support) },
                             .init(id: "block", icon: u.block == "me" ? "hand.raised.slash" : "nosign", title: u.block == "me" ? "Убрать из чёрного списка" : "В чёрный список") { confirmBlock = true }

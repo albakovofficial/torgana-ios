@@ -18,7 +18,9 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
         let name = sender?["name"] as? String ?? ""
         let personId = sender?["id"] as? String ?? name
         let avatar = (sender?["avatar"] as? String).flatMap(URL.init(string:))
+        let box = Box(content)
         Task {
+            let content = box.content
             async let photo = Self.download(image)
             async let face = Self.download(avatar)
             let (p, f) = await (photo, face)
@@ -52,6 +54,8 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
     }
 
     private struct File: Sendable { let url: URL; let data: Data }
+    /// Содержимое уведомления переходит в задачу целиком и больше нигде не используется — передать его можно.
+    private final class Box: @unchecked Sendable { let content: UNMutableNotificationContent; init(_ c: UNMutableNotificationContent) { content = c } }
 
     private static func download(_ url: URL?) async -> File? {
         guard let url else { return nil }

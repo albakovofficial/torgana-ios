@@ -10,6 +10,7 @@ struct UserView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @StateObject private var feed = Feed()
+    @State private var scrolled = false   // шапку прокрутили — под часами снова матовая полоса
     @State private var user: PublicUser?
     @State private var sections: [ShopSection] = []
     @State private var pinned: [ListingCard] = []
@@ -30,17 +31,18 @@ struct UserView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    PageHeader().padding(.bottom, 14)
                     if let u = user {
+                        // Стрелка «Назад» — на самой обложке, в левом углу (как на холсте); обложка заходит под часы.
                         AirHero(name: u.shop?.name ?? u.name, avatar: u.avatar, cover: u.shop?.cover, shop: u.shop != nil,
-                                verified: u.badges?.official == true || u.badges?.shop == true) {
+                                verified: u.badges?.official == true || u.badges?.shop == true, bleed: true) {
                             if u.demo != true { AirFollow(on: u.following == true, dark: u.shop?.cover != nil) { follow(u) } }
                         } corner: {
-                            HStack { Spacer(); more(u) }
+                            HStack { BackButton(); Spacer(); more(u) }
                         } actions: {
                             if canWrite(u) { AirWrite(title: u.shop != nil ? "Написать магазину" : "Написать продавцу") { write(u) } }
                         }
                         .padding(.horizontal, -20)   // шапка во всю ширину экрана
+                        .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < 140 } action: { scrolled = $0 }
                         if u.demo == true {
                             Label("Пример продавца — так выглядит профиль на Торгане", systemImage: "info.circle")
                                 .font(.on(13.5, .medium)).foregroundStyle(T.text2).padding(.top, 12)
@@ -68,8 +70,10 @@ struct UserView: View {
                             ads(u).padding(.top, 14)
                         }
                     } else if let error {
+                        PageHeader().padding(.bottom, 14)
                         LoadFailed(title: "Не открылось", error: error) { await load() }
                     } else {
+                        PageHeader().padding(.bottom, 14)
                         SkeletonProfile()
                     }
                 }
@@ -85,7 +89,7 @@ struct UserView: View {
             #endif
         }
         .scrollDismissesKeyboard(.interactively)
-        .sitePage()
+        .sitePage(glass: scrolled || user == nil)
         .sheet(isPresented: $confirmBlock) {
             if let u = user { BlockSheet(name: u.name, avatar: u.avatar, blocked: u.block == "me") { await toggleBlock() } }
         }

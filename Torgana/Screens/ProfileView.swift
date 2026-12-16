@@ -2,7 +2,7 @@ import SwiftUI
 
 // Профиль (1.100.0, дизайн «Воздух» — утверждён 16.12, как /profile сайта): шапка с обложкой (у магазина — своя),
 // карточка с тремя числами и уровнем, инструменты тарифа (свёрнуты), плитки разделов, «Мои объявления» или «Репутация».
-// Колокольчик и меню ≡ — кругами в левом верхнем углу шапки, «Поделиться» и «Изменить» — в правом.
+// В правом углу шапки — «Поделиться», «Изменить» и меню ≡ (16.12: колокольчика нет, разделы и инструменты тарифа — в ≡).
 // Обложка заходит под строку состояния; матовая полоса под часами появляется, когда шапку прокрутили.
 struct ProfileView: View {
     @AppStorage("theme") private var theme = ""   // подпись «Оформление» меняется сразу
@@ -25,13 +25,16 @@ struct ProfileView: View {
                             else if shop?.official == true { AirPlanPill(pro: false, official: true, dark: shop?.cover != nil) }
                         } corner: {
                             HStack(spacing: 8) {
-                                BellButton(size: 40); MenuButton(size: 40)
                                 Spacer()
                                 ShareLink(item: API.shared.url("/u/\(me.id)"), subject: Text(me.name)) { AirCircle(icon: "square.and.arrow.up") }
                                     .accessibilityLabel("Поделиться профилем")
                                 Button { nav.push(shop != nil ? .business(.shop) : .settings(.profile)) } label: { AirCircle(icon: "pencil") }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel(shop != nil ? "Изменить витрину" : "Изменить профиль")
+                                // ≡ — в правом углу (16.12): разделы, инструменты тарифа, помощь, выход — в шторке SiteMenu
+                                Button { app.menuOpen = true } label: { AirCircle(icon: "line.3.horizontal") }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Меню")
                             }
                         } actions: { EmptyView() }
                         .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < 140 } action: { scrolled = $0 }
@@ -43,8 +46,6 @@ struct ProfileView: View {
                                         .font(.on(12.5)).foregroundStyle(T.muted).frame(maxWidth: .infinity)
                                 }
                             }
-                            if let plan = me.plan { AirTools(pro: plan.id == "pro") }
-                            AirNavTiles(active: nav.profileTab == "rep" ? "rep" : "listings")
                             head(me).id("tabs")
                             switch nav.profileTab {
                             case "rep": MyReputationPanel()

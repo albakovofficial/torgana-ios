@@ -28,6 +28,8 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
     var onAvatar: (() -> Void)? = nil
     /// Корень вкладки «Профиль»: обложка заходит под строку состояния (как на холсте и на сайте), а не обрывается под ней.
     var bleed = false
+    /// Справа от имени (страница продавца — синий круг «Написать», вариант A 16.12).
+    var side: AnyView? = nil
     @ViewBuilder let chips: () -> Chips
     @ViewBuilder let corner: () -> Corner
     @ViewBuilder let actions: () -> Actions
@@ -48,6 +50,7 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
                         chips()
                     }
                     Spacer(minLength: 0)
+                    if let side { side }
                 }
                 actions()
             }
@@ -140,26 +143,6 @@ struct AirFollow: View {
     }
 }
 
-/// «Написать продавцу» — белая, слева синий кружок со значком.
-struct AirWrite: View {
-    let title: String
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: "message.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 36, height: 36).background(Circle().fill(T.grad))
-                Text(title).font(.on(16, .bold)).foregroundStyle(Color(hex: 0x161A2B)).lineLimit(1)
-            }
-            .padding(.leading, 6).padding(.trailing, 20)
-            .frame(maxWidth: .infinity).frame(height: 48)
-            .background(Capsule().fill(.white))
-            .shadow(color: Color(hex: 0x161A2B).opacity(0.14), radius: 7, y: 4)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 // MARK: - Карточка «О магазине», числа, уровень
 
 struct AirInfoCard<Tail: View>: View {
@@ -242,32 +225,34 @@ struct AirInfoCard<Tail: View>: View {
 struct AirNavTiles: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
-    var active = "listings"
+    var active = ""
+    /// Как выполнить переход: в меню ≡ (шторка) — сначала закрыть её, потом открыть (SiteMenu.then).
+    var run: @MainActor (@escaping @MainActor () -> Void) -> Void = { $0() }
 
-    private struct Item: Identifiable { let id: String; let icon: String; let tone: Tone; let title: String; let open: () -> Void }
+    private struct Item: Identifiable { let id: String; let icon: String; let tone: Tone; let title: String; let open: @MainActor () -> Void }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             cap("ПРОДАЖИ")
-            grid([Item(id: "listings", icon: "tag.fill", tone: .blue, title: "Мои объявления") { nav.profileTab = "ads" },
-                  Item(id: "deals", icon: "list.bullet", tone: .green, title: "Мои сделки") { nav.push(.myDeals) },
-                  Item(id: "rep", icon: "rosette", tone: .teal, title: "Репутация") { nav.profileTab = "rep" },
-                  Item(id: "biz", icon: BizSection.hub.icon, tone: .yellow, title: "Для бизнеса") { nav.push(.business(.hub)) }])
+            grid([Item(id: "listings", icon: "tag.fill", tone: .blue, title: "Мои объявления") { nav.open(path: "/profile"); nav.profileTab = "ads" },
+                  Item(id: "deals", icon: "list.bullet", tone: .green, title: "Мои сделки") { nav.open(path: "/profile/deals") },
+                  Item(id: "rep", icon: "rosette", tone: .teal, title: "Репутация") { nav.open(path: "/profile/reputation") },
+                  Item(id: "biz", icon: BizSection.hub.icon, tone: .yellow, title: "Для бизнеса") { nav.open(path: "/profile/business") }])
             cap("АККАУНТ")
-            grid([Item(id: "following", icon: "person.2.fill", tone: .purple, title: "Подписки") { nav.push(.following) },
-                  Item(id: "block", icon: "nosign", tone: .red, title: "Чёрный список") { nav.push(.settings(.blocks)) },
-                  Item(id: "settings", icon: "gearshape.fill", tone: .gray, title: "Настройки") { nav.push(.settings(.profile)) },
-                  Item(id: "support", icon: "headphones", tone: .blue, title: "Поддержка") { nav.push(.support) }])
+            grid([Item(id: "following", icon: "person.2.fill", tone: .purple, title: "Подписки") { nav.open(path: "/profile/following") },
+                  Item(id: "block", icon: "nosign", tone: .red, title: "Чёрный список") { nav.open(path: "/profile/settings#s-block") },
+                  Item(id: "settings", icon: "gearshape.fill", tone: .gray, title: "Настройки") { nav.open(path: "/profile/settings") },
+                  Item(id: "support", icon: "headphones", tone: .blue, title: "Поддержка") { nav.open(path: "/messages/support") }])
             VStack(spacing: 0) {
-                link("Помощь и безопасность") { nav.open(path: "/page/help") }
+                link("Помощь и безопасность") { run { nav.open(path: "/page/help") } }
                 T.line.frame(height: 1)
-                link("Правила и документы") { nav.open(path: "/page/rules") }
+                link("Правила и документы") { run { nav.open(path: "/page/rules") } }
             }
             .padding(.top, 4)
             .overlay(alignment: .top) { T.line.frame(height: 1) }
             HStack(spacing: 8) {
-                pill("Сменить аккаунт", "arrow.left.arrow.right", T.text) { app.accountsOpen = true }
-                pill("Выйти", "rectangle.portrait.and.arrow.right", T.danger) { app.askLogout = true }
+                pill("Сменить аккаунт", "arrow.left.arrow.right", T.text) { run { app.accountsOpen = true } }
+                pill("Выйти", "rectangle.portrait.and.arrow.right", T.danger) { run { app.askLogout = true } }
             }
         }
         .padding(12)
@@ -283,7 +268,7 @@ struct AirNavTiles: View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
             ForEach(items) { t in
                 let on = t.id == active
-                Button { Haptic.select(); t.open() } label: {
+                Button { Haptic.select(); run(t.open) } label: {
                     HStack(spacing: 10) {
                         ToneTile(icon: t.icon, tone: t.tone, size: 36)
                         Text(t.title).font(.on(14, .bold)).foregroundStyle(on ? T.accent : T.text).lineLimit(2).minimumScaleFactor(0.85)
@@ -330,20 +315,21 @@ struct AirNavTiles: View {
 
 struct AirTools: View {
     let pro: Bool
+    var run: @MainActor (@escaping @MainActor () -> Void) -> Void = { $0() }
     @EnvironmentObject private var nav: Nav
     @AppStorage("toolsOpen") private var open = false
 
-    private struct Tool: Identifiable { let id: String; let icon: String; let tone: Tone; let title: String; let sub: String; let go: Route }
+    private struct Tool: Identifiable { let id: String; let icon: String; let tone: Tone; let title: String; let sub: String; let path: String }
     private var proTools: [Tool] {
-        [Tool(id: "staff", icon: "person.2.fill", tone: .purple, title: "Сотрудники", sub: "до 3 в чатах", go: .business(.staff)),
-         Tool(id: "auto", icon: "moon.fill", tone: .teal, title: "Автоответ", sub: "когда магазин закрыт", go: .business(.replies)),
-         Tool(id: "path", icon: "chart.line.uptrend.xyaxis", tone: .blue, title: "Путь покупателя", sub: "просмотры → сделки", go: .business(.stats)),
-         Tool(id: "pins", icon: "pin.fill", tone: .green, title: "Закреплённые", sub: "до 3 на витрине", go: .business(.shop))]
+        [Tool(id: "staff", icon: "person.2.fill", tone: .purple, title: "Сотрудники", sub: "до 3 в чатах", path: "/profile/business/staff"),
+         Tool(id: "auto", icon: "moon.fill", tone: .teal, title: "Автоответ", sub: "когда магазин закрыт", path: "/profile/business/replies"),
+         Tool(id: "path", icon: "chart.line.uptrend.xyaxis", tone: .blue, title: "Путь покупателя", sub: "просмотры → сделки", path: "/profile/business/stats"),
+         Tool(id: "pins", icon: "pin.fill", tone: .green, title: "Закреплённые", sub: "до 3 на витрине", path: "/profile/business/shop")]
     }
     private var shopTools: [Tool] {
-        [Tool(id: "stats", icon: "chart.line.uptrend.xyaxis", tone: .green, title: "Статистика", sub: "и выгрузка в Excel", go: .business(.stats)),
-         Tool(id: "replies", icon: "text.bubble.fill", tone: .purple, title: "Шаблоны ответов", sub: "до 30 в чатах", go: .business(.replies)),
-         Tool(id: "sale", icon: "percent", tone: .red, title: "Скидки на товары", sub: "на любой товар и срок", go: .business(.hub))]
+        [Tool(id: "stats", icon: "chart.line.uptrend.xyaxis", tone: .green, title: "Статистика", sub: "и выгрузка в Excel", path: "/profile/business/stats"),
+         Tool(id: "replies", icon: "text.bubble.fill", tone: .purple, title: "Шаблоны ответов", sub: "до 30 в чатах", path: "/profile/business/replies"),
+         Tool(id: "sale", icon: "percent", tone: .red, title: "Скидки на товары", sub: "на любой товар и срок", path: "/profile/business")]
     }
 
     var body: some View {
@@ -369,7 +355,7 @@ struct AirTools: View {
             if open {
                 VStack(alignment: .leading, spacing: 10) {
                     if pro {
-                        Button { nav.push(.business(.hub)) } label: {
+                        Button { run { nav.open(path: "/profile/business") } } label: {
                             HStack(spacing: 12) {
                                 ToneTile(icon: "wallet.pass.fill", tone: .yellow, size: 34)
                                 VStack(alignment: .leading, spacing: 1) {
@@ -400,7 +386,7 @@ struct AirTools: View {
     private func rows(_ list: [Tool]) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(list.enumerated()), id: \.element.id) { i, t in
-                Button { nav.push(t.go) } label: {
+                Button { run { nav.open(path: t.path) } } label: {
                     HStack(spacing: 12) {
                         ToneTile(icon: t.icon, tone: t.tone, size: 34)
                         VStack(alignment: .leading, spacing: 1) {

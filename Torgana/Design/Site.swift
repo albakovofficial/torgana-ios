@@ -46,23 +46,6 @@ struct BellButton: View {
     }
 }
 
-/// Меню ≡ (SiteMenu: подписки, бизнес, настройки, помощь, выход) — круг в углу своего профиля.
-struct MenuButton: View {
-    @EnvironmentObject private var app: AppState
-    var size: CGFloat = 50
-
-    var body: some View {
-        Button { app.menuOpen = true } label: {
-            Image(systemName: "line.3.horizontal").font(.system(size: 18, weight: .semibold)).foregroundStyle(T.text)
-                .frame(width: size, height: size)
-                .background(Circle().fill(T.card))
-                .overlay(Circle().strokeBorder(T.line, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Меню")
-    }
-}
-
 /// Число в кружке (непрочитанное): 18 точек, 11/700, синий с белой обводкой — как .badge сайта.
 struct CountBadge: View {
     let n: Int

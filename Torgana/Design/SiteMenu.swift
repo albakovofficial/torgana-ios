@@ -1,24 +1,12 @@
 import SwiftUI
 
-/// Меню из шапки (на сайте — выезжающая панель): разделы профиля, помощь, вход и выход.
+/// Меню ≡ (из правого угла профиля; на сайте — выезжающая панель): инструменты тарифа, разделы профиля, помощь, выход.
+/// Гостю — вход, «Начать» и помощь.
 struct SiteMenu: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @Environment(\.dismiss) private var dismiss
     @State private var admin: AdminStats?
-
-    // 1.66.0, вариант A «Плитки» (выбор владельца 27.11): всё из бывшего «Ещё» профиля. Без повторов —
-    // «Сообщения» во вкладке снизу, «Репутация» во вкладке профиля, «Выйти» — один раз.
-    private struct TileItem: Identifiable { let id: String; let icon: String; let tone: Tone; let title: String; let sub: String; let path: String }
-    private var tiles: [TileItem] {
-        [TileItem(id: "following", icon: "person.2.fill", tone: .purple, title: "Подписки",
-                  sub: app.freshFollow > 0 ? "\(app.freshFollow) \(Fmt.plural(app.freshFollow, "новое", "новых", "новых"))" : "Продавцы и новинки", path: "/profile/following"),
-         TileItem(id: "notify", icon: SettingsSection.notify.icon, tone: SettingsSection.notify.tone, title: "Уведомления", sub: "Push и письма", path: "/profile/settings#sn"),
-         TileItem(id: "biz", icon: BizSection.hub.icon, tone: BizSection.hub.tone, title: "Для бизнеса", sub: "Витрина, статистика", path: "/profile/business"),
-         TileItem(id: "profile", icon: SettingsSection.profile.icon, tone: SettingsSection.profile.tone, title: "Профиль", sub: "Фото, имя, вход", path: "/profile/settings#sf"),
-         TileItem(id: "look", icon: SettingsSection.look.icon, tone: SettingsSection.look.tone, title: "Оформление", sub: SettingsSection.look.sub, path: "/profile/settings#s-look"),
-         TileItem(id: "blocks", icon: SettingsSection.blocks.icon, tone: SettingsSection.blocks.tone, title: "Чёрный список", sub: "Кому нельзя писать", path: "/profile/settings#s-block")]
-    }
 
     var body: some View {
         ScrollView {
@@ -39,39 +27,21 @@ struct SiteMenu: View {
                     }
                     .buttonStyle(.plain)
                     if me.isAdmin == true { moderation }
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                        ForEach(tiles) { t in
-                            Button { go(t.path) } label: {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    ToneTile(icon: t.icon, tone: t.tone, size: 36)
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(t.title).font(.on(15, .bold)).foregroundStyle(T.text).lineLimit(1)
-                                        Text(t.sub).font(.on(12.5)).foregroundStyle(T.muted).lineLimit(1)
-                                    }
-                                }
-                                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-                                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
+                    // 16.12: то же, что было в профиле, — инструменты тарифа (со стрелкой), разделы, помощь, выход.
+                    if let plan = me.plan { AirTools(pro: plan.id == "pro", run: then) }
+                    AirNavTiles(run: then)
                 } else {
                     guest
                 }
-                if app.me == nil { cap("ПОМОЩЬ") }
-                VStack(spacing: 0) {
-                    helpRow("headphones", .blue, "Поддержка", "Отвечают люди, а не боты", "/messages/support")
-                    helpRow("checkmark.shield.fill", .green, "Помощь и безопасность", "Как не попасться мошенникам", "/page/help", line: true)
-                    helpRow("doc.text.fill", .gray, "Правила и документы", "Условия, конфиденциальность", "/page/rules", line: true)
-                }
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
-                if app.me != nil {
-                    HStack(spacing: 8) {
-                        pill("Сменить аккаунт", "arrow.left.arrow.right", T.text) { then { app.accountsOpen = true } }
-                        pill("Выйти", "rectangle.portrait.and.arrow.right", T.danger) { then { app.askLogout = true } }
+                if app.me == nil {
+                    cap("ПОМОЩЬ")
+                    VStack(spacing: 0) {
+                        helpRow("headphones", .blue, "Поддержка", "Отвечают люди, а не боты", "/messages/support")
+                        helpRow("checkmark.shield.fill", .green, "Помощь и безопасность", "Как не попасться мошенникам", "/page/help", line: true)
+                        helpRow("doc.text.fill", .gray, "Правила и документы", "Условия, конфиденциальность", "/page/rules", line: true)
                     }
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
                 }
                 Text("Торгана \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
                     .font(.on(12)).foregroundStyle(T.faint).frame(maxWidth: .infinity).padding(.top, 4)
@@ -174,16 +144,6 @@ struct SiteMenu: View {
     private func then(_ open: @escaping @MainActor () -> Void) {
         dismiss()
         Task { @MainActor in try? await Task.sleep(nanoseconds: 450_000_000); open() }
-    }
-
-    private func pill(_ title: String, _ icon: String, _ color: Color, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: icon).font(.on(14.5, .semibold)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.85)
-                .frame(maxWidth: .infinity).frame(height: 48)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.card))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(T.line, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
     }
 }
 

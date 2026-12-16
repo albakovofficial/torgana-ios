@@ -10,7 +10,8 @@ struct UserView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @StateObject private var feed = Feed()
-    @State private var scrolled = false   // шапку прокрутили — под часами снова матовая полоса
+    @State private var scrolled = false
+    @State private var moreOpen = false   // меню «⋯»   // шапку прокрутили — под часами снова матовая полоса
     @State private var user: PublicUser?
     @State private var sections: [ShopSection] = []
     @State private var pinned: [ListingCard] = []
@@ -34,13 +35,12 @@ struct UserView: View {
                     if let u = user {
                         // Стрелка «Назад» — на самой обложке, в левом углу (как на холсте); обложка заходит под часы.
                         AirHero(name: u.shop?.name ?? u.name, avatar: u.avatar, cover: u.shop?.cover, shop: u.shop != nil,
-                                verified: u.badges?.official == true || u.badges?.shop == true, bleed: true) {
+                                verified: u.badges?.official == true || u.badges?.shop == true, bleed: true,
+                                side: canWrite(u) ? AnyView(AirWriteCircle(label: u.shop != nil ? "Написать магазину" : "Написать продавцу") { write(u) }) : nil) {
                             if u.demo != true { AirFollow(on: u.following == true, dark: u.shop?.cover != nil) { follow(u) } }
                         } corner: {
                             HStack { BackButton(); Spacer(); more(u) }
-                        } actions: {
-                            if canWrite(u) { AirWrite(title: u.shop != nil ? "Написать магазину" : "Написать продавцу") { write(u) } }
-                        }
+                        } actions: { EmptyView() }
                         .padding(.horizontal, -20)   // шапка во всю ширину экрана
                         .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < 140 } action: { scrolled = $0 }
                         if u.demo == true {
@@ -90,6 +90,7 @@ struct UserView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .sitePage(glass: scrolled || user == nil)
+        .overlay { moreMenu }
         .sheet(isPresented: $confirmBlock) {
             if let u = user { BlockSheet(name: u.name, avatar: u.avatar, blocked: u.block == "me") { await toggleBlock() } }
         }
@@ -191,21 +192,22 @@ struct UserView: View {
         Task { if let r = await app.follow(u.id, !(u.following ?? false)) { user?.following = r.following; if let n = r.followers { user?.followers = n } } }
     }
 
-    /// «⋯»: поделиться, скопировать ссылку; после черты — пожаловаться и чёрный список (как меню сайта).
+    /// «⋯» — открывает меню-карточку (вариант C «Капсулы», 16.12): поделиться, ссылка, написать; красным — пожаловаться и чёрный список.
     private func more(_ u: PublicUser) -> some View {
-        let url = API.shared.url("/u/\(u.id)")
-        return Menu {
-            ShareLink(item: url, subject: Text(u.shop?.name ?? u.name)) { Label("Поделиться", systemImage: "square.and.arrow.up") }
-            Button { UIPasteboard.general.url = url; app.show("Ссылка скопирована") } label: { Label("Скопировать ссылку", systemImage: "link") }
-            if app.me != nil {
-                Divider()
-                Button(role: .destructive) { nav.push(.support) } label: { Label("Пожаловаться", systemImage: "flag") }
-                Button(role: .destructive) { confirmBlock = true } label: {
-                    Label(u.block == "me" ? "Убрать из чёрного списка" : "В чёрный список", systemImage: u.block == "me" ? "hand.raised.slash" : "nosign")
-                }
-            }
-        } label: { AirCircle(icon: "ellipsis") }
-        .accessibilityLabel("Ещё")
+        Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { moreOpen = true }; Haptic.select() } label: { AirCircle(icon: "ellipsis") }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Ещё")
+    }
+
+    @ViewBuilder private var moreMenu: some View {
+        if moreOpen, let u = user {
+            AirCapsMenu(url: API.shared.url("/u/\(u.id)"), title: u.shop?.name ?? u.name,
+                        write: canWrite(u) ? { write(u) } : nil,
+                        danger: app.me == nil ? [] : [
+                            .init(id: "report", icon: "flag", title: "Пожаловаться") { nav.push(.support) },
+                            .init(id: "block", icon: u.block == "me" ? "hand.raised.slash" : "nosign", title: u.block == "me" ? "Убрать из чёрного списка" : "В чёрный список") { confirmBlock = true }
+                        ]) { withAnimation(.easeOut(duration: 0.2)) { moreOpen = false } }
+        }
     }
 
     /// Переписка всегда об объявлении: одно — сразу в чат, несколько — выбрать (как writePicker сайта).

@@ -70,11 +70,16 @@ struct ListingView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    BackButton().padding(.top, 10)
+                    HStack(spacing: 10) { BackButton(); Spacer(minLength: 0); priceButtons(d.listing) }.padding(.top, 10)
                     blocks(d).padding(.top, 14)
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 18)
+                if buyer(d.listing) { Color.clear.frame(height: 80) }   // место под капсулу «Написать»
                 TabBarSpace()
+            }
+            .background(ListingBackdrop())   // светло-серый фон, чтобы белые карточки читались
+            .overlay(alignment: .bottom) {   // 1.110.0 (вариант B): цена · своя цена · «Написать» — над нижним меню
+                if buyer(d.listing) { ListingDock(price: d.listing.price == nil && d.listing.variants == nil ? "Цена договорная" : priceText(d.listing), note: dockNote(d.listing), offer: offerable(d.listing), writing: writing, onOffer: askOffer, onWrite: { write(d.listing) }).padding(.horizontal, 12).padding(.bottom, 80) }
             }
             #if DEBUG
             .task {   // снимок «/l/5#bottom» — блок продавца, «/l/9#variants» — выбор цвета и размера
@@ -89,21 +94,31 @@ struct ListingView: View {
 
     @ViewBuilder private func blocks(_ d: ListingResponse) -> some View {
         let l = d.listing
+        // 1.110.0 — вариант B «Витрина» (холст 17.12, утверждено): фото без рамки, цена и название по центру,
+        // главное — одной лентой, «Описание» и «Ещё о товаре» — белыми карточками, одна строка про безопасность.
+        let specs = l.specs?.filter({ !PartCard.keys.contains($0.key ?? "") }) ?? []
         VStack(alignment: .leading, spacing: 0) {
             photos(l)
-            panel(l).padding(.top, 28)
+            ListingHead(l: l, price: priceText(l), was: l.status == "sold" ? nil : l.sale.flatMap { _ in wasText(l) }, sale: l.status == "sold" ? nil : l.sale,
+                        tags: dealTags(l).map { ($0.icon, $0.text) }, place: placeText(l), editPrice: draft.map { d in { d.edit(.price) } })
+                .padding(.top, 18)
+            if let v = l.variants { variantPicker(l, v).padding(.top, 18).id("variants") }
             if draft == nil, l.status != nil && l.status != "active" { statusNote(l).padding(.top, 16) }
-            if let pc = PartCard(l) { pc.padding(.top, 28) }   // 1.107.0: номер детали и «Подходит» у запчастей
-            if let specs = l.specs?.filter({ !PartCard.keys.contains($0.key ?? "") }), !specs.isEmpty { specsBlock(l, specs).padding(.top, 36) }
-            if let text = l.description, !text.isEmpty {
-                section("Описание", edit: .text) { Text(text).font(.on(18)).foregroundStyle(T.text).lineSpacing(6).textSelection(.enabled) }
-                    .padding(.top, 36)
-            }
-            if let s = d.seller { seller(s, own: l.isOwner == true).padding(.top, 36).id("seller") }
+            if draft == nil && !buyer(l) { actions(l).padding(.top, 18) }
+            if !specs.isEmpty { SpecRibbon(specs: Array(specs.prefix(3))).padding(.top, 18) }
+            if let pc = PartCard(l) { pc.padding(.top, 16) }   // 1.107.0: номер детали и «Подходит» у запчастей
+            if let text = l.description, !text.isEmpty { DescCard(text: text, edit: draft.map { d in { d.edit(.text) } }).padding(.top, 14) }
+            if specs.count > 3 { MoreSpecs(path: specPath(l), specs: Array(specs.dropFirst(3))).padding(.top, 14) }
+            if let s = d.seller { seller(s, own: l.isOwner == true).padding(.top, 14).id("seller") }
             if draft == nil {
-                fraud.padding(.top, 16)
+                SafetyLine().padding(.top, 16)
+                if buyer(l) && app.me != nil {
+                    Button { report = true } label: { Label("Пожаловаться на объявление", systemImage: "flag") }
+                        .font(.on(13.5, .semibold)).foregroundStyle(T.muted).buttonStyle(.plain)
+                        .frame(maxWidth: .infinity).padding(.top, 12)
+                }
                 if let similar = d.similar, !similar.isEmpty {
-                    section("Похожие объявления") { ListingGrid(items: similar) }.padding(.top, 36)
+                    section("Похожие") { ListingGrid(items: similar) }.padding(.top, 30)
                 }
             }
         }
@@ -173,85 +188,8 @@ struct ListingView: View {
                 }
             }
             .background(T.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-    }
-
-    // Карточка объявления (решение 7.12, вариант 1 «Цена — главное»): цена первой и крупно, рядом сердце и «Поделиться»;
-    // торг, доставка и обмен — плашками; название, город и время одной строкой, просмотры и избранное — мелко;
-    // кнопки в ряд: «Своя цена» (мягкая) и «Написать» (главная); «Пожаловаться» — тихой ссылкой внизу.
-    // Без цены — «Цена договорная» и одна кнопка «Спросить цену»: предлагать свою цену не к чему (как на сайте).
-    private func panel(_ l: Listing) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            priceRow(l)
-            let tags = dealTags(l)
-            if !tags.isEmpty {
-                FlowLayout(spacing: 6) {
-                    ForEach(tags, id: \.text) { t in
-                        HStack(spacing: 6) {
-                            Image(systemName: t.icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(T.muted)
-                            Text(t.text).font(.on(13.5, .semibold)).foregroundStyle(T.text2)
-                        }
-                        .padding(.horizontal, 11).frame(height: 32)
-                        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(T.surface))
-                    }
-                }
-                .padding(.top, 10)
-            }
-            Text(l.title).font(.on(21, .bold)).foregroundStyle(T.text).lineSpacing(1).fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 14)
-            let place = [l.metro?.name.map { "м. \($0)" }, l.city].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
-            Text([place, Fmt.dayTime(l.createdAt)].filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(.on(14)).foregroundStyle(T.muted).lineLimit(1).padding(.top, 6)
-            if draft == nil {
-                HStack(spacing: 14) {
-                    Label("\(l.views ?? 0) \(Fmt.plural(l.views ?? 0, "просмотр", "просмотра", "просмотров"))", systemImage: "eye")
-                    Label("\(l.favCount ?? 0) в избранном", systemImage: "heart")
-                }
-                .font(.on(13)).foregroundStyle(T.muted).labelStyle(MetaLabel()).padding(.top, 6)
-            }
-            if let v = l.variants { variantPicker(l, v).padding(.top, 20).id("variants") }
-            if draft == nil {
-                actions(l).padding(.top, 20)
-                if l.demo != true && l.isOwner != true {
-                    note.padding(.top, 16)
-                    if app.me != nil && l.status == "active" {
-                        Button { report = true } label: { Label("Пожаловаться на объявление", systemImage: "flag") }
-                            .font(.on(13.5, .semibold)).foregroundStyle(T.muted).buttonStyle(.plain)
-                            .frame(maxWidth: .infinity).padding(.top, 14)
-                    }
-                }
-            }
-        }
-        .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 20)
-        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(T.card).shadow(color: Color(hex: 0x101010).opacity(0.06), radius: 14, y: 12))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(T.line, lineWidth: 1))
-    }
-
-    // Цена (или «Цена договорная»); справа — сердце (коралл) и «Поделиться». 1.95.0: со скидкой магазина цена
-    // коралловая, старая под ней зачёркнута «от руки», «−N%» — справа напротив (выбор владельца 14.12).
-    private func priceRow(_ l: Listing) -> some View {
-        let sale = l.status == "sold" ? nil : l.sale
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    if l.price == nil && l.variants == nil {
-                        Text("Цена договорная").font(.on(26, .heavy)).foregroundStyle(T.text).kerning(-0.5)
-                        Text("Продавец назовёт её в чате").font(.on(13.5)).foregroundStyle(T.muted)
-                    } else {
-                        Text(priceText(l)).font(.on(34, .heavy)).foregroundStyle(sale == nil ? T.text : T.sale).kerning(-1).minimumScaleFactor(0.6).lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 0)
-                priceButtons(l)
-            }
-            if let sale, let was = wasText(l) {
-                HStack(alignment: .center) {
-                    OldPrice(text: was, size: 17)
-                    Spacer(minLength: 8)
-                    SaleChip(sale: sale)
-                }
-            }
-        }
+            .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+            .shadow(color: Color(hex: 0x1F5AF0).opacity(0.18), radius: 22, y: 18)   // 1.110.0: фото «на подиуме», без рамки
     }
 
     @ViewBuilder private func priceButtons(_ l: Listing) -> some View {
@@ -285,45 +223,28 @@ struct ListingView: View {
         return t
     }
 
-    // Кнопки: автору — свои; примеру — подсказка; покупателю — «Своя цена» и «Написать» в ряд (без цены — «Спросить цену»).
+    // Кнопки: автору — свои; примеру — подсказка. Покупателю — плавающая капсула над нижним меню (ListingDock).
     @ViewBuilder private func actions(_ l: Listing) -> some View {
         if l.isOwner == true {
             OwnerActions(l: l) { await load() }
         } else if l.demo == true {
             demoNote
-        } else if l.status == "active" {
-            let offerable = l.bargain == true && l.price != nil
-            HStack(spacing: 8) {
-                if offerable {
-                    Button { if app.me == nil { app.requireLogin() } else { offer = true } } label: {
-                        Label("Своя цена", systemImage: "tag")
-                    }
-                    .buttonStyle(TButton(kind: .tint, height: 54, full: false))   // по ширине подписи, остальное — «Написать»
-                }
-                Button { Task { writing = true; await app.openChat(listingId: l.id, draft: wish(l)); writing = false } } label: {
-                    HStack(spacing: 8) {
-                        if writing { ProgressView().tint(.white) } else { Image(systemName: "message") }
-                        Text(l.price == nil && l.variants == nil ? "Спросить цену" : offerable ? "Написать" : "Написать продавцу")
-                    }
-                }
-                .buttonStyle(TButton(kind: .accent, height: 54))
-                .disabled(writing)
-            }
         }
     }
 
-    // «Общайтесь в чате Торганы» — голубой плиткой со щитом.
-    private var note: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "checkmark.shield").font(.system(size: 18)).foregroundStyle(T.accent)
-            (Text("Общайтесь в чате Торганы").font(.on(13.5, .bold)).foregroundColor(T.text)
-             + Text(" — переписка сохранится, а мы сможем помочь при споре.").font(.on(13.5)).foregroundColor(T.text2))
-                .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.horizontal, 14).padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.accentSoft.opacity(0.6)))
+    // MARK: вариант B — кто видит капсулу, текст под ценой, место и раздел
+    private func buyer(_ l: Listing) -> Bool { draft == nil && l.isOwner != true && l.demo != true && l.status == "active" }
+    private func offerable(_ l: Listing) -> Bool { l.bargain == true && l.price != nil }
+    private func dockNote(_ l: Listing) -> String? { offerable(l) ? "торг уместен" : l.delivery == true ? "доставка по России" : nil }
+    private func placeText(_ l: Listing) -> String {
+        let place = [l.metro?.name.map { "м. \($0)" }, l.city].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        return [place, Fmt.dayTime(l.createdAt)].filter { !$0.isEmpty }.joined(separator: ", ")
     }
+    private func specPath(_ l: Listing) -> String {
+        [app.config?.category(l.category)?.name, app.config?.subs(l.category).first { $0.id == l.subcategory }?.name].compactMap { $0 }.joined(separator: ", ").lowercased()
+    }
+    private func askOffer() { if app.me == nil { app.requireLogin() } else { offer = true } }
+    private func write(_ l: Listing) { Task { writing = true; await app.openChat(listingId: l.id, draft: wish(l)); writing = false } }
 
     // MARK: варианты — цвета и размеры (сайт 1.70.0)
 
@@ -395,40 +316,6 @@ struct ListingView: View {
         }
     }
 
-    // Характеристики: раздел › подраздел, первые четыре — плитками 2×2, остальные — строками.
-    private func specsBlock(_ l: Listing, _ specs: [Spec]) -> some View {
-        let tiles = Array(specs.prefix(4))
-        let rest = Array(specs.dropFirst(4))
-        let path = [app.config?.category(l.category)?.name, app.config?.subs(l.category).first { $0.id == l.subcategory }?.name].compactMap { $0 }
-        return section("Характеристики") {
-            if !path.isEmpty { Text(path.joined(separator: " › ")).font(.on(15)).foregroundStyle(T.muted).padding(.top, -6) }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(Array(tiles.enumerated()), id: \.offset) { _, s in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(s.label ?? "").font(.on(14)).foregroundStyle(T.muted).lineLimit(1)
-                        Text(s.value ?? "").font(.on(18, .bold)).foregroundStyle(T.text).lineLimit(2).minimumScaleFactor(0.8)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface))
-                }
-            }
-            if !rest.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(Array(rest.enumerated()), id: \.offset) { _, s in
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(s.label ?? "").font(.on(16)).foregroundStyle(T.muted)
-                            Spacer(minLength: 12)
-                            Text(s.value ?? "").font(.on(16, .semibold)).foregroundStyle(T.text).multilineTextAlignment(.trailing)
-                        }
-                        .padding(.vertical, 15)
-                        .overlay(alignment: .bottom) { T.line.frame(height: 1) }
-                    }
-                }
-            }
-        }
-    }
-
     // Продавец (решение 26.11, «A1»): серая плашка — аватар с монетой уровня, имя, уровень; под чертой — сделки,
     // скорость ответа, «без жалоб» (только то, что есть). Покупателю — «Все объявления» и колокольчик подписки.
     private func seller(_ s: Seller, own: Bool) -> some View {
@@ -473,7 +360,7 @@ struct ListingView: View {
             if draft == nil && !own {
                 HStack(spacing: 8) {
                     Button("Все объявления · \(s.activeCount ?? 0)") { nav.push(.user(s.id)) }
-                        .buttonStyle(TButton(kind: .line, height: 44))
+                        .buttonStyle(TButton(kind: .soft, height: 44))
                     Button { Task { if let r = await app.follow(s.id, !(data?.seller?.following ?? false)) { data?.seller?.following = r.following; if let n = r.followers { data?.seller?.followers = n } } } } label: {
                         RoundIcon(icon: s.following == true ? "bell.fill" : "bell", size: 44, fill: T.accentSoft, tint: T.accent)
                     }
@@ -483,16 +370,8 @@ struct ListingView: View {
                 .padding(.top, 14)
             }
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.surface))
+        .padding(18)
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card))   // 1.110.0: белая карточка на светло-сером фоне
     }
 
-    private var fraud: some View {
-        (Text("Мы никогда не просим ").font(.on(15, .bold)).foregroundColor(T.text)
-         + Text("переходить в мессенджеры, называть код из СМС или платить по ссылке. Если вас об этом просят — это мошенники.").font(.on(15)).foregroundColor(T.text2))
-            .lineSpacing(3)
-            .padding(.horizontal, 22).padding(.vertical, 20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.surface))
-    }
 }

@@ -68,9 +68,11 @@ struct AdminHub: View {
         if list.isEmpty {
             EmptyState(icon: "checkmark.circle", title: "Всё разобрано", text: "Новые задачи появятся здесь сами.")
         } else {
+            let batches = AdminBatch.of(list.compactMap { $0.pending }.filter { $0.uid > 0 }.map { (id: $0.id, uid: $0.uid, name: $0.author) })
             VStack(spacing: 12) {
                 ForEach(list) { x in
                     if let p = x.pending {
+                        if let b = batches[p.id] { AdminBatchCard(batch: b, ask: $ask) }   // 1.106.0: пачка от одного автора
                         AdminPendingRow(id: p.id, title: x.title, photo: p.photo, price: p.price, meta: p.meta, flags: p.flags, checks: p.checks, edited: p.edited, ask: $ask) { await load() }
                     } else { card(x) }
                 }

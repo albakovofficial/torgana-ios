@@ -4,7 +4,7 @@ import SwiftUI
 // в поддержку, рассылки, жалобы, подозрительные сделки, проверка, апелляции, бизнес. Данные — те же запросы.
 
 struct InboxData: Decodable {
-    struct Who: Decodable { let name: String? }
+    struct Who: Decodable { let name: String?; var id: Int? = nil }
     struct Chats: Decodable { let cases: [Case] }
     struct Case: Decodable { let id: Int; let kind: String?; let status: String?; let at: Double?; let listing: String?; let author: Who?; let target: Who?; let conversationId: Int?; let reason: String? }
     struct Rep: Decodable { let issues: [Issue]; let deals: [Deal] }
@@ -76,7 +76,7 @@ struct InboxTask: Identifiable {
     /// «На проверке» (вариант B 16.12): строка AdminPendingRow вместо общей карточки.
     var pending: PendingInfo? = nil
 
-    struct PendingInfo { let id: Int; let photo: String?; let price: String; let meta: String; let flags: String?; let checks: [String]; var edited: String? = nil }
+    struct PendingInfo { let id: Int; let photo: String?; let price: String; let meta: String; let flags: String?; let checks: [String]; var edited: String? = nil; var uid = 0; var author = "" }
 }
 
 enum InboxBuilder {
@@ -133,7 +133,7 @@ enum InboxBuilder {
             let who = [i.user?.name, i.city, adminAgo(i.updatedAt ?? 0)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
             out.append(InboxTask(kind: .pending, at: i.updatedAt ?? 0, title: i.title, meta: who, actions: [],
                                  pending: .init(id: i.id, photo: i.photo, price: i.price.map { Fmt.price($0, unit: i.priceUnit) } ?? "", meta: who,
-                                                flags: i.flags, checks: (i.checks ?? []).compactMap(\.text), edited: i.edited)))
+                                                flags: i.flags, checks: (i.checks ?? []).compactMap(\.text), edited: i.edited, uid: i.user?.id ?? 0, author: i.user?.name ?? "")))
         }
         for i in appeals.items {
             out.append(InboxTask(kind: .appeal, at: i.appealAt ?? 0, title: i.title, meta: "На исправлении: \(i.rejectReason.map { "«\($0)»" } ?? "причина не указана")",

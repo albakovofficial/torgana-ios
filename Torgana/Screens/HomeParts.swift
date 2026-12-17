@@ -66,13 +66,18 @@ struct HomeCategories: View {
         if open { grid } else { row }
     }
 
+    // Выбранный раздел всегда виден в ряду: после выбора в сетке ряд прокручивается к нему.
     private var row: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 4) {
-                tile(nil, "Все", "square.grid.2x2.fill", .blue, size: 52)
-                ForEach(categories) { c in tile(c.id, c.name, CatIcon.of(c.id), CatTone.of(c.id), size: 52) }
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 4) {
+                    tile(nil, "Все", "square.grid.2x2.fill", .blue, size: 52).id("all")
+                    ForEach(categories) { c in tile(c.id, c.name, CatIcon.of(c.id), CatTone.of(c.id), size: 52).id(c.id) }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 6)
             }
-            .padding(.horizontal, 16).padding(.vertical, 6)
+            .onAppear { proxy.scrollTo(category ?? "all", anchor: .center) }
+            .onChange(of: category) { _, c in withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(c ?? "all", anchor: .center) } }
         }
         .padding(.horizontal, -20)
     }
@@ -82,7 +87,7 @@ struct HomeCategories: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Все категории").font(.on(17, .heavy)).foregroundStyle(T.text)
                 Spacer()
-                Text(Fmt.plural(categories.count, "раздел", "раздела", "разделов")).font(.on(12.5)).foregroundStyle(T.muted)
+                Text("\(categories.count) " + Fmt.plural(categories.count, "раздел", "раздела", "разделов")).font(.on(12.5)).foregroundStyle(T.muted)
             }
             .padding(.horizontal, 4)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4, alignment: .top), count: 4), spacing: 14) {
@@ -100,16 +105,17 @@ struct HomeCategories: View {
         }
         .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 14)
         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card).shadow(color: Color(hex: 0x1F5AF0).opacity(0.08), radius: 17, y: 10))
-        .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))   // пустое место в карточке — ничего не открывает
+        .transition(.opacity)
     }
 
-    private func toggle(_ v: Bool) { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { open = v } }
+    private func toggle(_ v: Bool) { withAnimation(.smooth(duration: 0.32)) { open = v } }
 
     private func tile(_ id: String?, _ name: String, _ icon: String, _ tone: Tone, size: CGFloat) -> some View {
         let on = category == id && !(open && id == nil)
         return Button {
             Haptic.select()
-            category = id
+            if category != id { category = id }   // тот же раздел — ленту не перезагружать
             toggle(id == nil)   // «Все» — раскрыть все разделы, раздел — выбрать и свернуть
         } label: {
             VStack(spacing: 7) {
@@ -153,6 +159,8 @@ struct HomeSellBanner: View {
                 }
             )
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            // Круг-украшение выступает вверх за карточку — без этого нажатие над баннером (у «Свернуть») открывало подачу.
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
         .buttonStyle(CardPress())
     }

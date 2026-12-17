@@ -1,0 +1,170 @@
+import SwiftUI
+
+// 1.110.0: страница объявления — вариант B «Витрина» (холст 17.12, утверждено; сайт — .lb в listing.js).
+
+/// Цена, название, место и время, плашки «Доставка / Торг» — по центру под фото.
+struct ListingHead: View {
+    let l: Listing
+    let price: String
+    let was: String?
+    let sale: Sale?
+    let tags: [(String, String)]
+    let place: String
+    var editPrice: (() -> Void)? = nil
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if l.price == nil && l.variants == nil {
+                Text("Цена договорная").font(.on(30, .heavy)).foregroundStyle(T.text).kerning(-0.8)
+            } else {
+                Text(price).font(.on(40, .heavy)).foregroundStyle(sale == nil ? T.text : T.sale).kerning(-1.6).minimumScaleFactor(0.6).lineLimit(1)
+            }
+            if let sale, let was { HStack(spacing: 10) { OldPrice(text: was, size: 17); SaleChip(sale: sale) } }
+            if let editPrice { Button("Изменить цену", action: editPrice).font(.on(14, .semibold)).foregroundStyle(T.accent).buttonStyle(.plain) }
+            Text(l.title).font(.on(19, .medium)).foregroundStyle(T.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Text(place).font(.on(13.5)).foregroundStyle(T.muted).multilineTextAlignment(.center)
+            if !tags.isEmpty {
+                FlowLayout(spacing: 8) {
+                    ForEach(tags, id: \.1) { t in
+                        HStack(spacing: 6) {
+                            Image(systemName: t.0).font(.system(size: 13, weight: .semibold))
+                            Text(t.1).font(.on(13.5, .semibold))
+                        }
+                        .foregroundStyle(t.1 == "Торг уместен" ? T.good : T.text2)
+                        .padding(.horizontal, 12).frame(height: 32)
+                        .background(Capsule().fill(T.card))
+                    }
+                }
+                .padding(.top, 4)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Главные характеристики одной белой лентой: значение крупно, подпись мелко.
+struct SpecRibbon: View {
+    let specs: [Spec]
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(specs.enumerated()), id: \.offset) { i, s in
+                VStack(spacing: 3) {
+                    Text(s.value ?? "").font(.on(16.5, .bold)).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.75)
+                    Text((s.label ?? "").lowercased()).font(.on(12)).foregroundStyle(T.muted).lineLimit(1)
+                }
+                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .leading) { if i > 0 { T.line.frame(width: 1, height: 30) } }
+            }
+        }
+        .padding(.vertical, 16)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.card))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// «Описание» белой карточкой; длинное — свёрнуто до 4 строк, «Развернуть».
+struct DescCard: View {
+    let text: String
+    var edit: (() -> Void)? = nil
+    @State private var open = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Описание").font(.on(20, .bold)).foregroundStyle(T.text)
+                Spacer()
+                if let edit { Button("Изменить", action: edit).font(.on(15, .semibold)).foregroundStyle(T.accent).buttonStyle(.plain) }
+            }
+            Text(text).font(.on(16)).foregroundStyle(T.text).lineSpacing(5).lineLimit(open ? nil : 4).textSelection(.enabled)
+            if text.count > 160 {
+                Button { withAnimation(.snappy) { open.toggle() } } label: {
+                    HStack(spacing: 4) { Text(open ? "Свернуть" : "Развернуть"); Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 12, weight: .bold)) }
+                }
+                .font(.on(15, .semibold)).foregroundStyle(T.accent).buttonStyle(.plain)
+            }
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card))
+    }
+}
+
+/// «Ещё о товаре»: остальные характеристики строками; рядом — раздел.
+struct MoreSpecs: View {
+    let path: String
+    let specs: [Spec]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Ещё о товаре").font(.on(20, .bold)).foregroundStyle(T.text)
+                if !path.isEmpty { Text(path).font(.on(13)).foregroundStyle(T.muted).lineLimit(1) }
+            }
+            .padding(.bottom, 4)
+            ForEach(Array(specs.enumerated()), id: \.offset) { i, s in
+                HStack(alignment: .firstTextBaseline) {
+                    Text(s.label ?? "").font(.on(15)).foregroundStyle(T.muted)
+                    Spacer(minLength: 12)
+                    Text(s.value ?? "").font(.on(15, .semibold)).foregroundStyle(T.text).multilineTextAlignment(.trailing)
+                }
+                .padding(.vertical, 13)
+                .overlay(alignment: .top) { if i > 0 { T.line.frame(height: 1) } }
+            }
+        }
+        .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 6)
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card))
+    }
+}
+
+/// Одна строка про безопасность вместо двух плашек.
+struct SafetyLine: View {
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "checkmark.shield").font(.system(size: 16, weight: .semibold)).foregroundStyle(T.accent)
+            Text("Переписывайтесь в чате Торганы. Не переходите в мессенджеры, не называйте коды из СМС и не платите по ссылке.")
+                .font(.on(13)).foregroundStyle(T.muted).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 6)
+    }
+}
+
+/// Плавающая капсула над нижним меню: цена, «Своя цена» (если торг уместен) и «Написать».
+struct ListingDock: View {
+    let price: String
+    let note: String?
+    let offer: Bool
+    let writing: Bool
+    let onOffer: () -> Void
+    let onWrite: () -> Void
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(price).font(.on(20, .heavy)).foregroundStyle(T.text).kerning(-0.6).lineLimit(1).minimumScaleFactor(0.7)
+                if let note { Text(note).font(.on(12, .semibold)).foregroundStyle(T.good) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if offer {
+                Button(action: onOffer) { RoundIcon(icon: "tag", size: 52, fill: T.accentSoft, tint: T.accent) }
+                    .buttonStyle(.plain).accessibilityLabel("Предложить свою цену")
+            }
+            Button(action: onWrite) {
+                HStack(spacing: 8) {
+                    if writing { ProgressView().tint(.white) } else { Image(systemName: "message") }
+                    Text("Написать")
+                }
+            }
+            .buttonStyle(TButton(kind: .accent, height: 52, full: false))
+            .disabled(writing)
+        }
+        .padding(.leading, 20).padding(.trailing, 7)
+        .frame(height: 66)
+        .background(Capsule().fill(.ultraThinMaterial).overlay(Capsule().fill(T.card.opacity(0.72))))
+        .shadow(color: Color(hex: 0x121522).opacity(0.12), radius: 17, y: 12)
+    }
+}
+
+/// Фон страницы: голубоватый сверху, ниже — светло-серый (в тёмной теме — обычный фон).
+struct ListingBackdrop: View {
+    var body: some View {
+        LinearGradient(colors: [Color.dyn(0xE9F0FF, 0x111726), Color.dyn(0xF5F7FC, 0x0F121B)], startPoint: .top, endPoint: .init(x: 0.5, y: 0.45))
+            .ignoresSafeArea()
+    }
+}

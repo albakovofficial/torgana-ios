@@ -41,6 +41,9 @@ struct ListingCardView: View {
                 FavButton(id: item.id, initial: item.isFav, size: 36)
                     .padding(6)
             }
+            // Фото — первым: без этого в ряду одинаковой высоты VStack отдавал место пустому промежутку над продавцом,
+            // а фото ужималось по высоте и становилось уже колонки — карточки «съезжали» влево (скриншот 17.12).
+            .layoutPriority(1)
             VStack(alignment: .leading, spacing: 0) {
                 Text([item.title, item.summary ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.on(14.5, .semibold)).foregroundStyle(T.text).lineSpacing(1.5)

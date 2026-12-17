@@ -114,7 +114,7 @@ struct AdminDecisionBar: View {
                     .frame(width: 50, height: 50).background(Circle().fill(AdminDecisionTone.reject.bg))
             }
             .buttonStyle(.plain).accessibilityLabel("Отклонить")
-            pill("Исправить", "pencil", AdminDecisionTone.fix) { ask = AdminAsk.fix(id) }
+            pill("Исправить", "pencil", AdminDecisionTone.fix, fixed: true) { ask = AdminAsk.fix(id) }
             pill("Опубликовать", "checkmark", AdminDecisionTone.publish) {
                 busy = true
                 Task { await AdminAct.post("/api/admin/listings/\(id)/restore", ok: "Опубликовано") { await done() }; busy = false }
@@ -126,13 +126,16 @@ struct AdminDecisionBar: View {
         .overlay(alignment: .top) { T.line.frame(height: 1) }
     }
 
-    private func pill(_ title: String, _ icon: String, _ tone: (fg: Color, bg: Color), _ action: @escaping () -> Void) -> some View {
+    /// fixed — по ширине текста (видео и скриншот 17.12: «Исправить» сплющивалась в полоску), остальное место — «Опубликовать».
+    private func pill(_ title: String, _ icon: String, _ tone: (fg: Color, bg: Color), fixed: Bool = false, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: icon).font(.on(15.5, .bold)).foregroundStyle(tone.fg).labelStyle(TightLabel())
-                .lineLimit(1).minimumScaleFactor(0.85)
-                .frame(maxWidth: .infinity).frame(height: 50).background(Capsule().fill(tone.bg))
+                .lineLimit(1).fixedSize()
+                .padding(.horizontal, 18)
+                .frame(maxWidth: fixed ? nil : .infinity).frame(height: 50).background(Capsule().fill(tone.bg))
         }
         .buttonStyle(.plain)
+        .fixedSize(horizontal: fixed, vertical: false)
     }
 }
 

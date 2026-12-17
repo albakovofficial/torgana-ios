@@ -183,7 +183,7 @@ struct FiltersSheet: View {
                 }
                 if let sub = app.config?.subs(draft.category).first(where: { $0.id == draft.sub }), let fields = sub.fields, !fields.isEmpty {
                     Section("Характеристики") {
-                        ForEach(fields.filter { $0.type == "select" || $0.type == "number" }, id: \.key) { f in
+                        ForEach(fields.filter { ($0.type == "select" || $0.type == "number") && $0.nofilter != true }, id: \.key) { f in
                             if f.type == "select" {
                                 Picker(f.label, selection: attr("a_\(f.key)")) {
                                     Text("Любой").tag("")

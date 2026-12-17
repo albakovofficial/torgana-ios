@@ -25,6 +25,9 @@ struct FieldDef: Codable, Hashable {
     let fixed: Bool?
     /// Поле, из которого собирается название объявления (сайт 1.71.0: своего названия нет ни в одном разделе).
     let title: Bool?
+    /// 1.107.0: не показывать в фильтрах поиска (годы «с — по» у запчастей); номер детали — латиница и цифры.
+    var nofilter: Bool? = nil
+    var code: Bool? = nil
 }
 
 extension FieldDef: Identifiable { var id: String { key } }
@@ -259,19 +262,22 @@ struct ListingsPage: Codable {
 struct ItemsPage: Codable { let items: [ListingCard] }
 
 struct Spec: Codable, Hashable {
+    /// Ключ характеристики (у запчастей «oem» и «fits» — отдельной карточкой, 1.107.0).
+    var key: String?
     let label: String?
     let value: String?
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
+        key = try? c.decode(String.self, forKey: .key)
         label = try? c.decode(String.self, forKey: .label)
         if let s = try? c.decode(String.self, forKey: .value) { value = s }
         else if let n = try? c.decode(Double.self, forKey: .value) { value = n == n.rounded() ? String(Int(n)) : String(n) }
         else if let b = try? c.decode(Bool.self, forKey: .value) { value = b ? "Да" : "Нет" }
         else { value = nil }
     }
-    private enum K: String, CodingKey { case label, value }
+    private enum K: String, CodingKey { case key, label, value }
     /// Превью при подаче: строки характеристик собираем сами, как describe() сервера.
-    init(label: String, value: String) { self.label = label; self.value = value }
+    init(label: String, value: String, key: String? = nil) { self.key = key; self.label = label; self.value = value }
 }
 
 struct Station: Codable, Hashable { let name: String?; let line: String?; let color: String? }

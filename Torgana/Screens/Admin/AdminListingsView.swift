@@ -24,8 +24,10 @@ struct AdminListingsView: View {
                     if items.isEmpty {
                         EmptyState(icon: "tray", title: tab.empty.0, text: tab.empty.1)
                     } else {
+                        let batches = AdminBatch.of(items.filter { $0.status == "pending" && ($0.reports ?? 0) == 0 && $0.appealAt == nil }.map { (id: $0.id, uid: $0.user.id, name: $0.user.name) })
                         ForEach(items) { i in
                             if i.status == "pending" && (i.reports ?? 0) == 0 && i.appealAt == nil {   // вариант B 16.12 — как в пульте
+                                if let b = batches[i.id] { AdminBatchCard(batch: b, ask: $ask) }   // 1.106.0: пачка от одного автора
                                 AdminPendingRow(id: i.id, title: i.title, photo: i.photo, price: Fmt.price(i.price, unit: i.priceUnit),
                                                 meta: [i.user.name, i.city, adminAgo(i.updatedAt ?? 0)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
                                                 flags: i.flags, checks: (i.checks ?? []).map(\.text), edited: i.edited, ask: $ask) { await load() }

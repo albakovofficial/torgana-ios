@@ -10,12 +10,18 @@ enum Uploader {
     static func upload(_ image: UIImage) async throws -> String { try await uploadPhoto(image).file }
 
     /// То же, с адресом загруженного (для превью без повторной загрузки — черновик объявления).
-    static func uploadPhoto(_ image: UIImage) async throws -> UploadResult {
+    /// camera — фото объявления: есть ли в снимке данные камеры; тогда отправляем и отпечаток с долей белого по краям
+    /// (подсказки модератору о повторах и фото из интернета, как сайт).
+    static func uploadPhoto(_ image: UIImage, camera: Bool?? = nil) async throws -> UploadResult {
         let small = image.resized(maxSide: 1600)
         guard let jpeg = small.jpegData(compressionQuality: 0.82) else { throw APIError(status: 0, message: "Не удалось прочитать фото") }
         let thumb = image.resized(maxSide: 480).jpegData(compressionQuality: 0.75)
         var body = ["data": "data:image/jpeg;base64," + jpeg.base64EncodedString()]
         if let thumb { body["thumb"] = "data:image/jpeg;base64," + thumb.base64EncodedString() }
+        if let camera {
+            if let c = camera { body["cam"] = c ? "1" : "0" }
+            if let m = PhotoMeta.of(small) { body["hash"] = m.hash; body["white"] = String(format: "%.2f", m.white) }
+        }
         return try await API.shared.post("/api/uploads", body)
     }
 

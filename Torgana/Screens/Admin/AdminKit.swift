@@ -168,7 +168,7 @@ extension View {
 
 /// Готовые окна модерации — те же тексты и причины, что у сайта (admin.js).
 enum AdminAsk {
-    static let fixReasons = ["Контакты или QR-код на фото", "Контакты или ссылки в тексте", "Фото не соответствует описанию", "Неверный раздел",
+    static let fixReasons = ["Нужны свои фото товара, не из интернета", "Укажите цену", "Контакты или QR-код на фото", "Контакты или ссылки в тексте", "Фото не соответствует описанию", "Неверный раздел",
                              "Неполное описание", "Неверная цена", "Повторное объявление", "Запрещённый товар или услуга"]
     static let declineReasons = ["Запрещённый товар или услуга", "Мошенничество", "Чужие фото или подделка", "Повторное объявление", "Не товар и не услуга"]
     static let blockReasons = ["Мошенничество", "Продажа запрещённого", "Спам и повторные объявления", "Чужие фото и подделки", "Оскорбления"]
@@ -180,6 +180,15 @@ enum AdminAsk {
     static func decline(_ id: Int) -> ReasonAsk {
         ReasonAsk(title: "Отклонить объявление", hint: "Объявление снимется насовсем: автор не сможет его исправить или снова опубликовать — только удалить. Причину он увидит в уведомлении.",
                   url: "/api/admin/listings/\(id)/reject", ok: "Отклонить", reasons: declineReasons, minText: 3, placeholder: "Причина — увидит автор", extra: ["final": .bool(true)])
+    }
+    /// 1.106.0: пачка от одного автора — все его объявления на проверке одним решением.
+    static func batchFix(_ uid: Int, _ n: Int) -> ReasonAsk {
+        ReasonAsk(title: "На исправление — все \(n)", hint: "Все объявления автора на проверке скроются с показа. Он получит уведомление с причиной и сможет исправить каждое.",
+                  url: "/api/admin/users/\(uid)/pending", ok: "Отправить все", reasons: fixReasons, minText: 3, placeholder: "Что исправить — увидит автор", danger: false, extra: ["final": .bool(false)])
+    }
+    static func batchDecline(_ uid: Int, _ n: Int) -> ReasonAsk {
+        ReasonAsk(title: "Отклонить все \(n)", hint: "Все объявления автора на проверке снимутся насовсем: исправить или снова опубликовать их будет нельзя.",
+                  url: "/api/admin/users/\(uid)/pending", ok: "Отклонить все", reasons: declineReasons, minText: 3, placeholder: "Причина — увидит автор", extra: ["final": .bool(true)])
     }
     static func dismissReports(_ id: Int) -> ReasonAsk {
         ReasonAsk(title: "Закрыть жалобы", hint: "Объявление останется опубликованным. Комментарий видят только модераторы.", url: "/api/admin/listings/\(id)/reports/dismiss",

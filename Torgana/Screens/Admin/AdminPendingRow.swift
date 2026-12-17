@@ -119,8 +119,7 @@ struct AdminDecisionBar: View {
                 busy = true
                 Task { await AdminAct.post("/api/admin/listings/\(id)/restore", ok: "Опубликовано") { await done() }; busy = false }
             }
-            .layoutPriority(1)
-            .disabled(busy)
+            .disabled(busy)   // без layoutPriority: «Опубликовать» забирала всю ширину и сплющивала «Исправить» в полоску (видео 17.12)
         }
         .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
         .background(.ultraThinMaterial)

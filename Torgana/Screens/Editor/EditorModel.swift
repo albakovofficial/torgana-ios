@@ -49,6 +49,8 @@ final class EditorModel: ObservableObject {
         var url: URL?
         var file: String?
         var failed = false
+        /// Есть ли в снимке данные камеры (марка или модель); nil — неизвестно.
+        var camera: Bool?
     }
 
     init(editId: Int?) { self.editId = editId }
@@ -95,6 +97,17 @@ final class EditorModel: ObservableObject {
         if let e = variantsProblem { return e }
         if photos.count > photoLimit { return "Без вариантов — до \(photoLimit) фото: уберите лишние" }
         if city.isEmpty { return "Укажите город" }
+        return rulesProblem
+    }
+
+    /// 1.106.0: требования к объявлению с сервера (как на сайте): цена — кроме «Работы» и «Услуг», описание, сколько фото.
+    var rules: AppConfig.ListingRules? { app.config?.listingRules.flatMap { $0.on ? $0 : nil } }
+    var loose: Bool { rules?.loose.contains(category) ?? true }
+    private var rulesProblem: String? {
+        guard let r = rules else { return nil }
+        if !loose && !variants.on && price.filter(\.isNumber).isEmpty { return "Укажите цену. Отдаёте бесплатно — поставьте 0 ₽" }
+        if text.split(whereSeparator: \.isWhitespace).joined(separator: " ").count < r.minDesc { return "Опишите подробнее — хотя бы \(r.minDesc) символов: состояние, комплектация, почему продаёте" }
+        if !loose && photos.count < r.minPhotos { return "Добавьте хотя бы \(r.minPhotos) фото — свои, при дневном свете: общий вид, детали, недостатки" }
         return nil
     }
 
@@ -184,7 +197,8 @@ final class EditorModel: ObservableObject {
     func add(_ items: [PhotosPickerItem]) async {
         for item in items {
             guard let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) else { continue }
-            let p = EditorPhoto(image: img)
+            var p = EditorPhoto(image: img)
+            p.camera = PhotoMeta.camera(data)   // подсказка модератору «похоже на фото из интернета» (1.106.0)
             photos.append(p)
             await upload(p)
         }
@@ -194,7 +208,7 @@ final class EditorModel: ObservableObject {
     private func upload(_ p: EditorPhoto) async {
         guard let img = p.image else { return }
         do {
-            let r = try await Uploader.uploadPhoto(img)
+            let r = try await Uploader.uploadPhoto(img, camera: p.camera)
             if let i = photos.firstIndex(where: { $0.id == p.id }) { photos[i].file = r.file; photos[i].url = API.shared.media(r.url) }
         } catch {
             if let i = photos.firstIndex(where: { $0.id == p.id }) { photos[i].failed = true }

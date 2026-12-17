@@ -30,8 +30,19 @@ struct EditorPhotosStep: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridW = $0 }
-            Text(m.photos.isEmpty ? "до \(m.photoLimit) фото · первое — обложка" : "\(m.photos.count) из \(m.photoLimit) · обложку можно сменить долгим нажатием")
+            Text(m.photos.isEmpty ? (m.rules.map { "от \($0.minPhotos) до \(m.photoLimit) фото · первое — обложка" } ?? "до \(m.photoLimit) фото · первое — обложка") : "\(m.photos.count) из \(m.photoLimit) · обложку можно сменить долгим нажатием")
                 .font(.on(13)).foregroundStyle(T.muted).multilineTextAlignment(.center)
+            // 1.106.0: подсказка — свои фото (модератор видит, если похоже на фото из интернета).
+            if m.rules != nil {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "camera.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(T.accent).padding(.top, 2)
+                    (Text("Свои фото при дневном свете").font(.on(13.5, .bold)) + Text(" — общий вид, детали, недостатки. С ними продают быстрее, а фото из интернета модератор может не пропустить.").font(.on(13.5)))
+                        .foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.accentSoft))
+            }
         }
     }
 
@@ -128,7 +139,7 @@ struct EditorWhatStep: View {
             if m.variantAxis != nil { EditorVariantsBox(m: m).id("variants") }
             // Своего названия нет (сайт 1.71.0) — оно собирается из характеристик выше.
             if !m.category.isEmpty { EditorTitleCard(m: m).id("title") }
-            EditorBox("Цена") {
+            EditorBox(m.rules != nil && !m.loose ? "Цена · обязательно, 0 ₽ — даром" : "Цена") {
                 HStack {
                     TextField("0", text: $m.price).keyboardType(.numberPad).font(.on(24, .heavy))
                     Text("₽").font(.on(24, .heavy)).foregroundStyle(T.muted)
@@ -137,7 +148,7 @@ struct EditorWhatStep: View {
             .id("price")
             let units = app.config?.priceUnits ?? []
             if units.count > 1 { Seg(items: units.map { ($0, $0.isEmpty ? "за всё" : "за \($0)") }, value: $m.priceUnit) }
-            EditorBox("Описание") {
+            EditorBox(m.rules.map { "Описание · от \($0.minDesc) символов" } ?? "Описание") {
                 TextField("Состояние, комплектация, особенности", text: $m.text, axis: .vertical).lineLimit(3...14).font(.on(15))
             }
             .id("text")

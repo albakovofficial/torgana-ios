@@ -60,7 +60,11 @@ struct AppConfig: Codable {
     let listingRules: ListingRules?
 
     struct Operator: Codable { let name: String?; let inn: String?; let ogrnip: String? }
-    struct ListingRules: Codable { let on: Bool; let loose: [String]; let minDesc: Int; let minPhotos: Int }
+    struct ListingRules: Codable {
+        let on: Bool; let loose: [String]; let minDesc: Int; let minPhotos: Int
+        /// 1.108.0: категории, где состояние «новое / б/у» обязательно.
+        let condCats: [String]?
+    }
 
     enum CodingKeys: String, CodingKey {
         case categories, cities, priceUnits, subcategories, supportEmail, mail, supportFaq, listingRules
@@ -122,6 +126,9 @@ struct Badges: Codable, Hashable {
     /// «ИП проверен» / «Компания проверена» и галочка бренда (товарный знак).
     let biz: BizBadge?
     let tm: TmBadge?
+    /// Галочка рядом с именем — только официальный аккаунт и проверенный модератором бренд (как nameSeal сайта).
+    /// Тариф «Магазин» галочку не даёт: у магазина — значок витрины (1.108.0).
+    var sealed: Bool { official == true || tm != nil }
 }
 struct BizBadge: Codable, Hashable { let kind: String?; let name: String? }
 struct TmBadge: Codable, Hashable { let number: String?; let name: String?; let until: Double? }
@@ -243,6 +250,8 @@ struct ListingCard: Codable, Identifiable, Hashable {
     let createdAt: Double?
     var isFav: Bool?
     let goodPrice: Bool?
+    /// 1.108.0: цену снизили на столько ₽ (метка «−N ₽» неделю, без зачёркивания).
+    let drop: Int?
     let delivery: Bool?
     let hasVideo: Bool?
     let status: String?

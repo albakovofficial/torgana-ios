@@ -103,8 +103,11 @@ final class EditorModel: ObservableObject {
     /// 1.106.0: требования к объявлению с сервера (как на сайте): цена — кроме «Работы» и «Услуг», описание, сколько фото.
     var rules: AppConfig.ListingRules? { app.config?.listingRules.flatMap { $0.on ? $0 : nil } }
     var loose: Bool { rules?.loose.contains(category) ?? true }
+    /// 1.108.0: у товаров состояние обязательно.
+    var condNeed: Bool { rules?.condCats?.contains(category) == true }
     private var rulesProblem: String? {
         guard let r = rules else { return nil }
+        if condNeed && condition.isEmpty { return "Укажите состояние: новое или б/у" }
         if !loose && !variants.on && price.filter(\.isNumber).isEmpty { return "Укажите цену. Отдаёте бесплатно — поставьте 0 ₽" }
         if text.split(whereSeparator: \.isWhitespace).joined(separator: " ").count < r.minDesc { return "Опишите подробнее — хотя бы \(r.minDesc) символов: состояние, комплектация, почему продаёте" }
         if !loose && photos.count < r.minPhotos { return "Добавьте хотя бы \(r.minPhotos) фото — свои, при дневном свете: общий вид, детали, недостатки" }

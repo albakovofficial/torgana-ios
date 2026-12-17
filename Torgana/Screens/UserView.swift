@@ -35,7 +35,7 @@ struct UserView: View {
                     if let u = user {
                         // Стрелка «Назад» — на самой обложке, в левом углу (как на холсте); обложка заходит под часы.
                         AirHero(name: u.shop?.name ?? u.name, avatar: u.avatar, cover: u.shop?.cover, shop: u.shop != nil,
-                                verified: u.badges?.official == true || u.badges?.shop == true, bleed: true,
+                                verified: u.badges?.sealed == true, bleed: true,
                                 side: canWrite(u) ? AnyView(AirWriteCircle(label: u.shop != nil ? "Написать магазину" : "Написать продавцу") { write(u) }) : nil) {
                             if u.demo != true { AirFollow(on: u.following == true, dark: u.shop?.cover != nil) { follow(u) } }
                         } corner: {

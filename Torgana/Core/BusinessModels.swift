@@ -19,8 +19,10 @@ struct BizHub: Decodable {
     let budget: BizBudget?
     let tools: BizTools?
     let invites: [StaffInvite]
+    /// 1.108.0: витрина на проверке у модератора — черновик, статус, причина возврата.
+    let review: ShopReview?
 
-    private enum K: String, CodingKey { case plan, prices, biz, shop, pinned, promotions, payments, auto, budget, tools, invites }
+    private enum K: String, CodingKey { case plan, prices, biz, shop, pinned, promotions, payments, auto, budget, tools, invites, review }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
@@ -35,7 +37,14 @@ struct BizHub: Decodable {
         budget = c.lenient(BizBudget.self, forKey: .budget)
         tools = c.lenient(BizTools.self, forKey: .tools)
         invites = c.lossy(StaffInvite.self, forKey: .invites)
+        review = c.lenient(ShopReview.self, forKey: .review)
     }
+}
+/// Витрина на проверке (сайт 1.108.0, lib/shop-review.js): pending — у модератора, rejected — вернули с причиной.
+struct ShopReview: Decodable {
+    let status: String
+    let note: String?
+    let draft: ShopInfo
 }
 /// Автопродление: сумма со скидкой, способ («Карта *4417»), когда спишем (конец срока).
 struct BizAuto: Decodable { let on: Bool; let plan: String?; let months: Int?; let amount: Int?; let method: String?; let next: Double? }

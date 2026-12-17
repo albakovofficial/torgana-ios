@@ -131,6 +131,7 @@ struct EditorWhatStep: View {
     @Binding var listField: FieldDef?
     @Binding var cityPicker: Bool
     @EnvironmentObject private var app: AppState
+    @State private var hint: PriceHint?   // 1.108.0: шкала похожих под ценой
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -148,12 +149,25 @@ struct EditorWhatStep: View {
             .id("price")
             let units = app.config?.priceUnits ?? []
             if units.count > 1 { Seg(items: units.map { ($0, $0.isEmpty ? "за всё" : "за \($0)") }, value: $m.priceUnit) }
+            if let hint, hint.hint != nil, !m.variants.on {
+                EditorPriceHintView(h: hint, price: Int(m.price.filter(\.isNumber))) { m.price = String($0) }
+            }
             EditorBox(m.rules.map { "Описание · от \($0.minDesc) символов" } ?? "Описание") {
                 TextField("Состояние, комплектация, особенности", text: $m.text, axis: .vertical).lineLimit(3...14).font(.on(15))
             }
             .id("text")
+            if m.condNeed {   // 1.108.0: у товаров состояние обязательно
+                EditorBox("Состояние · обязательно") {
+                    HStack(spacing: 8) {
+                        Chip(title: "Новое", on: m.condition == "new") { m.condition = "new" }
+                        Chip(title: "Б/у", on: m.condition == "used") { m.condition = "used" }
+                    }
+                    .padding(.top, 4)
+                }
+                .id("condition")
+            }
             FlowLayout(spacing: 8) {
-                if !m.category.isEmpty {
+                if !m.category.isEmpty && !m.condNeed {
                     Chip(title: "Новое", on: m.condition == "new") { m.condition = m.condition == "new" ? "" : "new" }
                     Chip(title: "Б/у", on: m.condition == "used") { m.condition = m.condition == "used" ? "" : "used" }
                 }
@@ -165,6 +179,16 @@ struct EditorWhatStep: View {
         .onAppear { m.titleChanged() }
         .onChange(of: m.attrs) { m.titleChanged() }
         .onChange(of: m.sub) { m.titleChanged() }
+        .task(id: "\(m.category)|\(m.autoName)|\(m.priceUnit)") { await loadHint() }
+    }
+
+    /// Цена похожих — по категории и названию из характеристик, с задержкой (как fetchHintSoon сайта).
+    private func loadHint() async {
+        guard !m.category.isEmpty, m.autoName.count >= 3 else { hint = nil; return }
+        try? await Task.sleep(nanoseconds: 600_000_000)
+        guard !Task.isCancelled else { return }
+        let r = try? await API.shared.get("/api/price-hint", query: ["category": m.category, "title": m.autoName, "unit": m.priceUnit], as: PriceHint.self)
+        if !Task.isCancelled { hint = r?.hint == nil ? nil : r }
     }
 
     private var categoryPicker: some View {

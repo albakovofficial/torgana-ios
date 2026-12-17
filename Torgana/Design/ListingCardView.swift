@@ -22,6 +22,7 @@ struct ListingCardView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             if item.demo == true { DemoBadge() }
                             if let s = sale { SaleBadge(pct: s.pct) }
+                            else if let d = item.drop, d > 0 { CardTag(text: "−\(Fmt.price(d))", fill: T.good, icon: "arrow.down") }   // 1.108.0
                             else if item.goodPrice == true { CardTag(text: "Хорошая цена", fill: T.good) }
                         }
                         .padding(8)
@@ -81,8 +82,13 @@ struct ListingCardView: View {
 struct CardTag: View {
     let text: String
     let fill: Color
+    var icon: String? = nil
     var body: some View {
-        Text(text).font(.on(12, .bold)).foregroundStyle(.white).padding(.horizontal, 9).frame(height: 24).background(Capsule().fill(fill))
+        HStack(spacing: 3) {
+            if let icon { Image(systemName: icon).font(.system(size: 10.5, weight: .heavy)) }
+            Text(text).font(.on(12, .bold))
+        }
+        .foregroundStyle(.white).padding(.horizontal, 9).frame(height: 24).background(Capsule().fill(fill))
     }
 }
 

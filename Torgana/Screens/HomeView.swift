@@ -19,6 +19,7 @@ struct HomeView: View {
                 searchBar.padding(.top, 4)
                 HomeTabs(tab: $tab, onNearWithoutCity: { nearAfterCity = true; cityPicker = true }, city: app.city).padding(.top, 14)
                 HomeCategories(category: $category, categories: app.config?.categories ?? []).padding(.top, 10)
+                    .zIndex(1)   // поверх баннера: нажатия рядом с плитками достаются плиткам
                 HomeSellBanner { nav.open(path: "/new") }.padding(.top, 12)
                 if showNear {
                     HomeNearRow(feed: near) { var q = SearchQuery(); q.city = app.city; q.sort = "new"; nav.push(.search(q)) }
@@ -131,9 +132,13 @@ final class Feed: ObservableObject {
         done = false
         retried = false
         error = nil
-        if items.isEmpty { loading = true } else { refreshing = true }
+        // Приглушить старое — только если новое не пришло за 0,3 с: быстрый ответ без мелькания (видео владельца 17.12).
+        let g = gen
+        if items.isEmpty { loading = true } else {
+            Task { try? await Task.sleep(for: .milliseconds(300)); if g == gen && loading { refreshing = true } }
+        }
         await load(reset: true, gen: gen)
-        refreshing = false
+        if g == gen { refreshing = false }
     }
 
     func retry() { Task { await reload(query) } }

@@ -93,7 +93,8 @@ struct ListingView: View {
             photos(l)
             panel(l).padding(.top, 28)
             if draft == nil, l.status != nil && l.status != "active" { statusNote(l).padding(.top, 16) }
-            if let specs = l.specs, !specs.isEmpty { specsBlock(l, specs).padding(.top, 36) }
+            if let pc = PartCard(l) { pc.padding(.top, 28) }   // 1.107.0: номер детали и «Подходит» у запчастей
+            if let specs = l.specs?.filter({ !PartCard.keys.contains($0.key ?? "") }), !specs.isEmpty { specsBlock(l, specs).padding(.top, 36) }
             if let text = l.description, !text.isEmpty {
                 section("Описание", edit: .text) { Text(text).font(.on(18)).foregroundStyle(T.text).lineSpacing(6).textSelection(.enabled) }
                     .padding(.top, 36)

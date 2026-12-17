@@ -17,6 +17,7 @@ struct BrandView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Для владельцев товарного знака из реестра Роспатента. Галочка стоит рядом с именем везде на Торгане.")
                 .font(.on(14)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+            if d?.trademark?.live != true { CompanyVerifyView() }   // 1.109.0: почта на домене компании и домен — до заявки
             if let d {
                 if d.trademark?.live == true { live(d) }
                 else if d.trademark?.status == "pending" { pending(d) }

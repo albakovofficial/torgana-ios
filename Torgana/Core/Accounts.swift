@@ -40,7 +40,7 @@ final class Accounts: ObservableObject {
     func remember(_ me: Me) {
         guard let c = CookieSync.shared.current else { return }
         let a = Saved(id: me.id, name: me.name, avatar: me.avatar, email: me.email,
-                      verified: me.badges?.official == true || me.badges?.shop == true || me.badges?.tm != nil, sid: c.value, exp: c.expires)
+                      verified: me.badges?.sealed == true, sid: c.value, exp: c.expires)
         if let i = list.firstIndex(where: { $0.id == me.id }) {
             if list[i] != a { list[i] = a; save() }
         } else {

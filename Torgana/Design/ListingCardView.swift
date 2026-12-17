@@ -103,7 +103,7 @@ struct CardSellerView: View {
                 Avatar(name: s.name, url: s.avatar, size: 20)
                     .overlay(alignment: .bottomTrailing) { LevelCoin(level: lv, size: 12).offset(x: 3, y: 3) }
                 Text(s.name).font(.on(12.5, .semibold)).foregroundStyle(T.text).lineLimit(1)
-                if s.shop == true { Verified(size: 13) }
+                if s.shop == true { Image(systemName: "storefront").font(.system(size: 11, weight: .semibold)).foregroundStyle(T.muted).accessibilityLabel("Магазин") }   // 1.108.0: галочку даёт только модератор
             }
             Text(s.shop == true && lv == 0 ? "Новый магазин" : Self.names[lv]).font(.on(11.5, .bold)).foregroundStyle(LevelPill.tint(lv))
                 .padding(.horizontal, 8).frame(height: 20).background(Capsule().fill(LevelPill.tint(lv).opacity(0.12)))

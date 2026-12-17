@@ -20,7 +20,7 @@ struct ProfileView: View {
                     if let me = app.me {
                         let shop = pub?.shop
                         AirHero(name: shop?.name ?? me.name, avatar: me.avatar, cover: shop?.cover, shop: shop != nil,
-                                verified: me.badges?.official == true || me.badges?.shop == true, onAvatar: { nav.push(.settings(.profile)) }, bleed: true) {
+                                verified: me.badges?.sealed == true, onAvatar: { nav.push(.settings(.profile)) }, bleed: true) {
                             if let plan = me.plan { AirPlanPill(pro: plan.id == "pro", dark: shop?.cover != nil) }
                             else if shop?.official == true { AirPlanPill(pro: false, official: true, dark: shop?.cover != nil) }
                         } corner: {

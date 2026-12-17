@@ -18,10 +18,13 @@ struct ShopEditView: View {
     @State private var saving = false
     @State private var filled = false
 
-    private var coverURL: URL? { newCover == "" ? nil : API.shared.media(h.shop.cover) }
+    /// 1.108.0: в форме — черновик на проверке, если он есть (покупатели видят прежнюю витрину).
+    private var src: ShopInfo { h.review?.draft ?? h.shop }
+    private var coverURL: URL? { newCover == "" ? nil : API.shared.media(src.cover) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
+            if let r = h.review { reviewNote(r) }
             cover
             LabeledField(label: "О магазине", hint: "Видят покупатели на вашей странице, под именем.") {
                 TextField("Что продаёте, гарантия, доставка, самовывоз", text: $about, axis: .vertical).lineLimit(4...12).modifier(InputBox(multiline: true))
@@ -52,7 +55,7 @@ struct ShopEditView: View {
         .onAppear {
             guard !filled else { return }
             filled = true
-            about = h.shop.about ?? ""; address = h.shop.address ?? ""; hours = h.shop.hours ?? ""; site = h.shop.site ?? ""; delivery = h.shop.delivery ?? ""
+            about = src.about ?? ""; address = src.address ?? ""; hours = src.hours ?? ""; site = src.site ?? ""; delivery = src.delivery ?? ""
         }
         .onChange(of: photo) { _, item in if let item { Task { await upload(item) } } }
     }
@@ -101,13 +104,28 @@ struct ShopEditView: View {
         var body: [String: JSONValue] = ["about": .string(about), "address": .string(address), "hours": .string(hours), "site": .string(site), "delivery": .string(delivery)]
         if let newCover { body["cover"] = .string(newCover) }
         do {
-            let _: JSONValue = try await API.shared.send("PUT", "/api/my/shop", body: body)
+            let r: JSONValue = try await API.shared.send("PUT", "/api/my/shop", body: body)
             newCover = nil; coverImage = nil
             await BizStore.shared.load()
             await app.refreshMe()
             Haptic.success()
-            app.show("Витрина сохранена")
+            let pending = r["review"]?["status"]?.string == "pending"
+            app.show(pending ? "Отправили на проверку — покупатели увидят после одобрения" : "Витрина сохранена")
         } catch { app.fail(error, "Не получилось сохранить") }
+    }
+
+    /// Плашка статуса проверки над формой (как на сайте).
+    private func reviewNote(_ r: ShopReview) -> some View {
+        let pending = r.status == "pending"
+        return HStack(alignment: .top, spacing: 10) {
+            Image(systemName: pending ? "clock" : "exclamationmark.triangle").font(.system(size: 16, weight: .semibold))
+            (Text(pending ? "Изменения на проверке у модератора. " : "Модератор вернул витрину на исправление. ").font(.on(14, .bold))
+             + Text(pending ? "Покупатели видят прежнюю витрину — новая появится сразу после одобрения." : "\(r.note ?? "") Исправьте и сохраните — витрина снова уйдёт на проверку.").font(.on(14)))
+                .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(pending ? T.warn : T.danger)
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(pending ? T.warnSoft : T.dangerSoft))
     }
 
     private func unpin(_ id: Int) async {

@@ -448,7 +448,7 @@ struct ListingView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 6) {
                             Text(s.name).font(.on(17, .heavy)).foregroundStyle(T.text).lineLimit(1)
-                            if s.badges?.official == true || s.badges?.shop == true { Verified(size: 16) }
+                            if s.badges?.sealed == true { Verified(size: 16) }
                         }
                         if let name = r?.levelName { Text(name).font(.on(14, .bold)).foregroundStyle(LevelPill.tint(r?.level ?? 0)) }
                     }

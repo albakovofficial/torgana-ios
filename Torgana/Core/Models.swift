@@ -126,6 +126,9 @@ struct Badges: Codable, Hashable {
     /// «ИП проверен» / «Компания проверена» и галочка бренда (товарный знак).
     let biz: BizBadge?
     let tm: TmBadge?
+    /// Галочка рядом с именем — только официальный аккаунт и проверенный модератором бренд (как nameSeal сайта).
+    /// Тариф «Магазин» галочку не даёт: у магазина — значок витрины (1.108.0).
+    var sealed: Bool { official == true || tm != nil }
 }
 struct BizBadge: Codable, Hashable { let kind: String?; let name: String? }
 struct TmBadge: Codable, Hashable { let number: String?; let name: String?; let until: Double? }

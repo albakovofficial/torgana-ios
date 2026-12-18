@@ -55,82 +55,78 @@ enum CatTone {
     }
 }
 
-/// Разделы цветными плитками; nil — «Все». «Все» раскрывает все разделы сеткой по 4 прямо на главной
-/// (17.12, вариант B «Раскрыть на месте»); выбрали раздел или «Свернуть» — снова ряд.
+/// 18.12 «На полке»: разделы серыми плитками с объёмной картинкой (Cat-<id> в Assets, свои 3D-рендеры) — предмет стоит
+/// на плитке и выглядывает за её верх, название снизу. Свёрнуто: 7 разделов и «Все» сеткой 4×2; «Все» раскрывает остальные.
 struct HomeCategories: View {
     @Binding var category: String?
     let categories: [Category]
     @State private var open = false
+    private static let first = 7
+    private static let short = ["realty": "Жильё", "electronics": "Техника", "personal": "Вещи", "home": "Для дома",
+                                "hobby": "Хобби", "collectibles": "Коллекции", "business": "Бизнес"]
 
     var body: some View {
-        if open { grid } else { row }
-    }
-
-    // Выбранный раздел всегда виден в ряду: после выбора в сетке ряд прокручивается к нему.
-    private var row: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 4) {
-                    tile(nil, "Все", "square.grid.2x2.fill", .blue, size: 52).id("all")
-                    ForEach(categories) { c in tile(c.id, c.name, CatIcon.of(c.id), CatTone.of(c.id), size: 52).id(c.id) }
-                }
-                .padding(.horizontal, 16).padding(.vertical, 6)
-            }
-            .onAppear { proxy.scrollTo(category ?? "all", anchor: .center) }
-            .onChange(of: category) { _, c in withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(c ?? "all", anchor: .center) } }
+        let shown = open ? categories : Array(categories.prefix(Self.first))
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .bottom), count: 4), spacing: 4) {
+            ForEach(shown) { c in shelf(c.id, Self.short[c.id] ?? c.name, full: c.name) }
+            if open { fold } else { shelf(nil, "Все", full: "Все разделы") }
         }
-        .padding(.horizontal, -20)
-    }
-
-    private var grid: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Все категории").font(.on(17, .heavy)).foregroundStyle(T.text)
-                Spacer()
-                Text("\(categories.count) " + Fmt.plural(categories.count, "раздел", "раздела", "разделов")).font(.on(12.5)).foregroundStyle(T.muted)
-            }
-            .padding(.horizontal, 4)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4, alignment: .top), count: 4), spacing: 14) {
-                ForEach(categories) { c in tile(c.id, c.name, CatIcon.of(c.id), CatTone.of(c.id), size: 54) }
-                Button { toggle(false) } label: {
-                    VStack(spacing: 7) {
-                        Image(systemName: "chevron.up").font(.system(size: 20, weight: .bold)).foregroundStyle(T.accent)
-                            .frame(width: 54, height: 54).background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(T.accentSoft))
-                        Text("Свернуть").font(.on(11.5, .bold)).foregroundStyle(T.accent)
-                    }
-                    .padding(.top, 4)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 14)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card).shadow(color: Color(hex: 0x1F5AF0).opacity(0.08), radius: 17, y: 10))
-        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))   // пустое место в карточке — ничего не открывает
-        .transition(.opacity)
+        .onAppear { if let c = category, (categories.firstIndex { $0.id == c } ?? 0) >= Self.first { open = true } }
     }
 
     private func toggle(_ v: Bool) { withAnimation(.smooth(duration: 0.32)) { open = v } }
 
-    private func tile(_ id: String?, _ name: String, _ icon: String, _ tone: Tone, size: CGFloat) -> some View {
-        let on = category == id && !(open && id == nil)
+    private func shelf(_ id: String?, _ name: String, full: String) -> some View {
+        let on = id != nil && category == id
         return Button {
             Haptic.select()
             if category != id { category = id }   // тот же раздел — ленту не перезагружать
-            toggle(id == nil)   // «Все» — раскрыть все разделы, раздел — выбрать и свернуть
+            toggle(id == nil)   // «Все» — раскрыть остальные разделы, раздел — выбрать и свернуть
         } label: {
-            VStack(spacing: 7) {
-                ToneTile(icon: icon, tone: tone, size: size)
-                    .shadow(color: Color(hex: 0x1F5AF0).opacity(0.16), radius: 7, y: 6)
-                    .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(T.accent.opacity(on ? 0.35 : 0), lineWidth: 3).padding(-5))
-                Text(name).font(.on(11.5, .semibold)).foregroundStyle(on ? T.accent : T.text)
-                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+            tileBody(on: on) {
+                VStack(spacing: 4) {
+                    pic(id).frame(height: 66, alignment: .bottom)
+                    Text(name).font(.on(12.5, .semibold)).foregroundStyle(on ? T.accent : T.text).lineLimit(1).minimumScaleFactor(0.8)
+                }
             }
-            .frame(minWidth: open ? 0 : 72, maxWidth: open ? .infinity : 96)
-            .padding(.top, 4)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(full)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityHint(id == nil ? "Показать все разделы" : "")
+    }
+
+    private var fold: some View {
+        Button { Haptic.select(); toggle(false) } label: {
+            tileBody(on: false) {
+                VStack(spacing: 10) {
+                    Image(systemName: "chevron.up").font(.system(size: 22, weight: .bold)).foregroundStyle(T.accent)
+                    Text("Свернуть").font(.on(12.5, .bold)).foregroundStyle(T.accent)
+                }
+                .padding(.bottom, 4)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Серая плитка высотой 78, над ней 22 — место, куда выглядывает картинка.
+    private func tileBody(on: Bool, @ViewBuilder _ content: () -> some View) -> some View {
+        ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface).frame(height: 78)
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.accent, lineWidth: on ? 2 : 0))
+            content().padding(.horizontal, 4).padding(.bottom, 8)
+        }
+        .frame(height: 100, alignment: .bottom)
+        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    @ViewBuilder private func pic(_ id: String?) -> some View {
+        let name = "Cat-\(id ?? "all")"
+        if UIImage(named: name) != nil {
+            Image(name).resizable().scaledToFit().padding(.horizontal, 4)
+        } else {   // раздел без картинки — прежний значок плиткой
+            ToneTile(icon: id.map(CatIcon.of) ?? "square.grid.2x2.fill", tone: id.map(CatTone.of) ?? .blue, size: 50)
+        }
     }
 }
 

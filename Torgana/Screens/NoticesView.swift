@@ -10,6 +10,11 @@ struct NoticesView: View {
     @State private var items: [Notice] = []
     @State private var loading = true
     @State private var error: String?
+    // 1.3: капсулы «Мои | Торгана» — новости Торганы отдельно от уведомлений (NewsPane.swift)
+    @State private var showNews = false
+    @State private var news: [NewsItem] = []
+    @State private var freshNews = false
+    @State private var unreadAtOpen = 0
 
     private var fresh: [Notice] { items.filter { $0.read != true } }
     private var seen: [Notice] { items.filter { $0.read == true } }
@@ -19,7 +24,10 @@ struct NoticesView: View {
             VStack(alignment: .leading, spacing: 0) {
                 PageCover(title: "Уведомления", sub: fresh.isEmpty ? "Модерация, цены в избранном, новое в подписках"
                           : "\(fresh.count) \(Fmt.plural(fresh.count, "новое", "новых", "новых"))", icon: "bell.fill", tone: .red)
-                if loading && items.isEmpty {
+                NoticeCaps(news: $showNews, unread: unreadAtOpen, freshNews: freshNews).padding(.top, 16)
+                if showNews {
+                    NewsPane(items: news).padding(.top, 14)
+                } else if loading && items.isEmpty {
                     SkeletonRows(count: 5, image: 44).padding(.top, 16)
                 } else if let error, items.isEmpty {
                     LoadFailed(error: error, retry: load).padding(.top, 16)
@@ -41,8 +49,11 @@ struct NoticesView: View {
         }
         .sitePage()
         .refreshable { await load() }
+        .onChange(of: showNews) { _, on in if on && freshNews { freshNews = false; Task { _ = try? await API.shared.post("/api/news/seen", [String: Int](), as: JSONValue.self) } } }
         .task {
             await load()
+            unreadAtOpen = fresh.count
+            await loadNews()
             // Открыли список — всё прочитано (на экране новые остаются обведёнными до следующего открытия).
             _ = try? await API.shared.post("/api/notices/read", [String: Int](), as: JSONValue.self)
             await app.refreshMe()
@@ -59,6 +70,11 @@ struct NoticesView: View {
     private func listingId(_ n: Notice) -> Int? {
         guard n.kind == "price" || n.icon == "price", let u = n.url, u.hasPrefix("/l/") else { return nil }
         return Int(u.dropFirst(3).prefix { $0.isNumber })
+    }
+
+    private func loadNews() async {
+        guard let r = try? await API.shared.get("/api/news") as NewsList else { return }
+        news = r.items; freshNews = (r.fresh ?? 0) > 0
     }
 
     private func load() async {

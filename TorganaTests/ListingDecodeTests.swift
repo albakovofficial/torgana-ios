@@ -9,7 +9,7 @@ final class ListingDecodeTests: XCTestCase {
         {"listing":{"id":75,"title":"Ремонт станков","description":"Выезд","category":"services","price":800000,"priceUnit":"шт",
           "sale":null,"city":"Москва","condition":"","delivery":false,"bargain":1,"exchange":"0","status":"active","views":1,"favCount":0,
           "publishAt":null,"expiresAt":null,"subcategory":"repair","attrs":{"where":"Выезд к клиенту"},
-          "specs":[{"key":"where","label":"Где","value":"Выезд к клиенту"}],"variants":null,"metro":null,"district":"","video":null,
+          "specs":[{"key":"where","label":"Где","value":"Выезд к клиенту"}],"variants":null,"metro":null,"district":"","video":"/uploads/432b4046a20d085687472fa38e91f1c8.mp4",
           "createdAt":1797518397855,"updatedAt":1797518397855,"photos":["/uploads/a.jpg"],"isFav":false,"isOwner":false,"demo":false,
           "rejectReason":"","rejectFinal":\(rejectFinal),"flags":"","vin":"","vinMasked":""},
          "seller":{"id":42,"name":"Станкоремонт","avatar":null,"activeCount":1,"demo":false,
@@ -27,6 +27,7 @@ final class ListingDecodeTests: XCTestCase {
             XCTAssertEqual(r.listing.bargain, true)
             XCTAssertEqual(r.listing.exchange, false)
             XCTAssertEqual(r.seller?.badges?.shop, true)
+            XCTAssertEqual(r.listing.video, "/uploads/432b4046a20d085687472fa38e91f1c8.mp4", "видео объявления — первым слайдом")
         }
     }
 }

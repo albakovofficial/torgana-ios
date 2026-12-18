@@ -22,6 +22,8 @@ struct ListingView: View {
     @State private var error: String?
     @State private var page = 0
     @State private var gallery = false
+    /// Фото на весь экран: номер среди фото (видео в галерее — страница 0, если оно есть).
+    @State private var photoPage = 0
     @State private var report = false
     @State private var offer = false
     @State private var writing = false
@@ -41,7 +43,7 @@ struct ListingView: View {
         .sitePage()
         .task { if data == nil { await load() } }
         .refreshable { await load() }
-        .fullScreenCover(isPresented: $gallery) { if let d = data { Gallery(photos: d.listing.photos ?? [], page: $page) } }
+        .fullScreenCover(isPresented: $gallery) { if let d = data { Gallery(photos: d.listing.photos ?? [], page: $photoPage) } }
         .sheet(isPresented: $report) { ReportSheet(listingId: id) }
         .sheet(isPresented: $offer) {
             if let l = data?.listing {
@@ -131,16 +133,25 @@ struct ListingView: View {
         }
     }
 
+    /// Видео — первым слайдом (сайт 1.113.0), дальше фото. В черновике подачи видео не показываем.
+    private func videoURL(_ l: Listing) -> URL? { draft == nil ? API.shared.media(l.video) : nil }
+
     private func photos(_ l: Listing) -> some View {
         let list = l.photos ?? []
+        let video = videoURL(l)
+        let shift = video == nil ? 0 : 1
+        let total = list.count + shift
         return Color.clear
             .aspectRatio(4 / 3, contentMode: .fit)
             .overlay {
-                if list.isEmpty {
+                if total == 0 {
                     T.surface.overlay(Image(systemName: "photo").font(.system(size: 40)).foregroundStyle(T.faint))
                         .onTapGesture { draft?.edit(.photos) }
                 } else {
                     TabView(selection: $page) {
+                        if let video {
+                            InlineVideo(url: video, active: page == 0).tag(0)
+                        }
                         ForEach(Array(list.enumerated()), id: \.offset) { i, p in
                             Group {
                                 // Фото целиком (как на сайте): по краям — оно же, размытое, а не обрезка.
@@ -152,13 +163,13 @@ struct ListingView: View {
                             }
                             .clipped()
                             .contentShape(Rectangle())
-                            .onTapGesture { if let draft { draft.edit(.photos) } else { gallery = true } }
+                            .onTapGesture { if let draft { draft.edit(.photos) } else { photoPage = i; gallery = true } }
                             // VoiceOver: фото — кнопка «Фото 2 из 5», двойное касание открывает на весь экран.
                             .accessibilityElement()
                             .accessibilityLabel("Фото \(i + 1) из \(list.count)")
                             .accessibilityAddTraits(.isButton)
                             .accessibilityHint(draft == nil ? "Открыть на весь экран" : "Изменить фото")
-                            .tag(i)
+                            .tag(i + shift)
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
@@ -166,8 +177,8 @@ struct ListingView: View {
                 }
             }
             .overlay(alignment: .bottom) {
-                if list.count > 1 {
-                    Text("\(page + 1) из \(list.count)")
+                if total > 1 {
+                    Text("\(page + 1) из \(total)")
                         .font(.on(13, .semibold)).foregroundStyle(T.text).monospacedDigit()
                         .accessibilityHidden(true)   // номер фото VoiceOver читает у самого фото
                         .contentTransition(.numericText())
@@ -258,7 +269,7 @@ struct ListingView: View {
     private func variantPicker(_ l: Listing, _ v: ListingVariants) -> some View {
         let vars = Binding(get: { data?.listing.variants ?? v }, set: { data?.listing.variants = $0 })   // в превью подачи data нет
         return VariantPicker(listingId: l.id, owner: draft == nil && l.isOwner == true, variants: vars, pick: $pick) { src in
-            if let i = l.photos?.firstIndex(of: src) { withAnimation(.snappy) { page = i } }
+            if let i = l.photos?.firstIndex(of: src) { withAnimation(.snappy) { page = i + (videoURL(l) == nil ? 0 : 1) } }
         }
     }
 

@@ -328,6 +328,8 @@ struct Listing: Codable, Identifiable, Hashable {
     let expiresAt: Double?
     /// Цвета со своими фото и размеры (сайт 1.70.0); автор меняет наличие — поэтому var.
     var variants: ListingVariants?
+    /// Видео (до минуты, адрес /uploads/…): на странице объявления — первым слайдом, играет само без звука (ListingVideo.swift).
+    var video: String? = nil
 
     /// Снято само: прошло 30 дней публикации.
     var expired: Bool { status == "archived" && (expiresAt ?? .infinity) <= Date().timeIntervalSince1970 * 1000 }

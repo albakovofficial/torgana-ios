@@ -30,6 +30,7 @@ struct EditorPhotosStep: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridW = $0 }
+            EditorVideoBox(m: m)   // 1.3: видео в объявлении
             Text(m.photos.isEmpty ? (m.rules.map { "от \($0.minPhotos) до \(m.photoLimit) фото · первое — обложка" } ?? "до \(m.photoLimit) фото · первое — обложка") : "\(m.photos.count) из \(m.photoLimit) · обложку можно сменить долгим нажатием")
                 .font(.on(13)).foregroundStyle(T.muted).multilineTextAlignment(.center)
             // 1.106.0: подсказка — свои фото (модератор видит, если похоже на фото из интернета).

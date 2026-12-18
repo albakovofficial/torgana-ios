@@ -61,6 +61,12 @@ final class EditorModel: ObservableObject {
     var stepTitle: String { [editId == nil ? "Новое объявление" : "Редактирование", "Что продаёте", "Всё верно?"][step] }
     /// Фото ещё грузятся — отправлять нельзя.
     var uploading: Bool { photos.contains { $0.file == nil && !$0.failed } }
+    /// Видео ещё грузится (EditorVideo.swift).
+    var videoUploading: Bool { video.map { $0.file == nil && !$0.failed } ?? false }
+    @Published var video: EditorVideo?
+    /// Видео меняли — только тогда шлём поле video (без поля сервер оставит прежнее видео объявления).
+    var videoTouched = false
+    var videoTask: Task<Void, Never>?
 
     // MARK: шаги
 
@@ -90,6 +96,8 @@ final class EditorModel: ObservableObject {
     private func problem(upTo to: Int) -> String? {
         if uploading { return "Подождите, фото ещё загружаются" }
         if photos.contains(where: \.failed) { return "Фото не загрузилось — нажмите на него, чтобы повторить, или удалите" }
+        if videoUploading { return "Подождите, видео ещё загружается" }
+        if video?.failed == true { return "Видео не загрузилось — уберите его или выберите заново" }
         guard to >= 2 else { return nil }
         if category.isEmpty { return "Выберите категорию" }
         if !subs.isEmpty && sub.isEmpty { return "Выберите раздел" }
@@ -270,6 +278,7 @@ final class EditorModel: ObservableObject {
             exchange = l.exchange ?? false
             for (k, v) in l.attrs ?? [:] { if let x = Self.attrText(v) { attrs[k] = x } }
             photos = (l.photos ?? []).map { EditorPhoto(image: nil, url: API.shared.media($0), file: ($0 as NSString).lastPathComponent) }
+            if let v = l.video { loadVideo(v) }
         } else if let d = EditorDrafts.load(), draft.photos.isEmpty && category.isEmpty {
             restore(d)   // приложение выгружали посреди подачи — продолжить с того же места
         }
@@ -277,7 +286,7 @@ final class EditorModel: ObservableObject {
     }
 
     func submit() async {
-        if let e = problem(upTo: 2) { stepError = e; step = e == "Подождите, фото ещё загружаются" ? 0 : 1; return }
+        if let e = problem(upTo: 2) { stepError = e; step = e.contains("загружа") || e.contains("Видео") ? 0 : 1; return }
         busy = true
         defer { busy = false }
         await loadAutoName()
@@ -294,6 +303,8 @@ final class EditorModel: ObservableObject {
         // Варианты — только когда раздел их знает: настройки сервера могли устареть (приложение открыто давно),
         // и тогда пустые варианты стёрли бы настоящие. Без поля сервер оставляет варианты как были.
         if variantAxis != nil { body["variants"] = variantsJSON }
+        // Видео: новое объявление — если загружено; правка — только если меняли ('' — убрать).
+        if editId == nil { if let f = video?.file { body["video"] = .string(f) } } else if videoTouched { body["video"] = .string(video?.file ?? "") }
         do {
             if let id = editId {
                 _ = try await API.shared.send("PATCH", "/api/listings/\(id)", body: body) as JSONValue
@@ -348,6 +359,7 @@ final class EditorModel: ObservableObject {
         if editId == nil { EditorDrafts.clear() }
         waitingNet = false
         photos = []; category = ""; sub = ""; attrs = [:]; variants = VariantDraft(); text = ""; price = ""; priceUnit = ""; condition = ""
+        videoTask?.cancel(); video = nil; videoTouched = false
         autoName = ""; autoCut = []; autoError = nil
         delivery = false; bargain = true; exchange = false; done = nil; stepError = nil; step = 0
     }

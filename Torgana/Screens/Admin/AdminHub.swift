@@ -122,7 +122,7 @@ struct AdminHub: View {
             Divider().overlay(T.line).padding(.leading, 66)
             row("Люди", "поиск, блокировка, сделки, чаты, поддержка", "person.2.fill", .blue) { nav.push(.admin(.users(.all))) }
             Divider().overlay(T.line).padding(.leading, 66)
-            row("Статистика", "сводка и откуда приходят", "chart.bar.fill", .blue) { nav.push(.admin(.stats("dash"))) }
+            row("Статистика", "сводка, посещаемость, откуда приходят", "chart.bar.fill", .blue) { nav.push(.admin(.stats("dash"))) }
             Divider().overlay(T.line).padding(.leading, 66)
             row("Настройки", "деньги, журнал, почта, приложение", "gearshape.fill", .gray) { nav.push(.admin(.settings)) }
         }

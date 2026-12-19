@@ -334,9 +334,10 @@ struct ChatView: View {
             }
             .frame(maxWidth: .infinity, alignment: m.mine ? .trailing : .leading)
         } else {
-            HStack {
-                if m.mine { Spacer(minLength: 56) }
-                VStack(alignment: .trailing, spacing: 4) {
+            VStack(alignment: .trailing, spacing: 4) {
+                // Время — сбоку от пузыря, на уровне нижней строки (владелец 18.12): у своих слева, у чужих справа.
+                HStack(alignment: .bottom, spacing: 6) {
+                    if m.mine { Spacer(minLength: 8); stamp(m) }
                     bubbleBody(m, first: first, last: last)
                     .contentShape(bubbleShape(m.mine, first: first, last: last))
                     .onTapGesture { if m.sendState == .failed { chat.retry(m) } }
@@ -356,18 +357,37 @@ struct ChatView: View {
                         bubbleBody(m, first: true, last: true).frame(maxWidth: 320)
                     }
                     .modifier(SwipeToReply(enabled: kind != .support && m.sendState == nil) { chat.replyTo = m; focused = true })
-                    if m.sendState == .failed {
-                        Label("Не отправлено · нажмите, чтобы повторить", systemImage: "exclamationmark.circle.fill")
-                            .font(.on(12, .semibold)).foregroundStyle(T.danger).labelStyle(TightLabel())
-                    }
+                    if !m.mine { stamp(m); Spacer(minLength: 20) }
                 }
-                if !m.mine { Spacer(minLength: 56) }
+                if m.sendState == .failed {
+                    Label("Не отправлено · нажмите, чтобы повторить", systemImage: "exclamationmark.circle.fill")
+                        .font(.on(12, .semibold)).foregroundStyle(T.danger).labelStyle(TightLabel())
+                }
             }
         }
     }
 
+    /// Время рядом с пузырём: «изм.» у поправленного; у своих — часы (отправляется), знак ошибки или галочки.
+    private func stamp(_ m: Message) -> some View {
+        HStack(spacing: 4) {
+            Text((m.editedAt != nil ? "изм. · " : "") + Fmt.time(m.createdAt)).font(.on(11)).monospacedDigit().foregroundStyle(T.muted)
+                .accessibilityLabel((m.editedAt != nil ? "изменено, " : "") + Fmt.time(m.createdAt))
+            if m.sendState == .sending || m.sendState == .waiting {
+                Image(systemName: "clock").font(.system(size: 10, weight: .semibold)).foregroundStyle(T.muted)
+                    .accessibilityLabel(m.sendState == .waiting ? "Ждёт сети" : "Отправляется")
+            } else if m.sendState == .failed {
+                Image(systemName: "exclamationmark.circle.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(T.danger)
+                    .accessibilityLabel("Не отправлено")
+            } else if m.mine && kind != .support {
+                Ticks(read: m.id <= chat.readUpTo)
+            }
+        }
+        .lineLimit(1).fixedSize().layoutPriority(1)
+        .padding(.bottom, 5)
+    }
+
     private func bubbleBody(_ m: Message, first: Bool, last: Bool) -> some View {
-        BubbleStack {
+        BubbleStack(lastTrailing: m.by != nil) {
             if let r = m.reply {
                 HStack(spacing: 8) {
                     Capsule().fill(m.mine ? Color.white.opacity(0.85) : T.accent).frame(width: 3)
@@ -393,23 +413,11 @@ struct ChatView: View {
             if let b = m.body, !b.isEmpty {
                 MessageText(text: b, links: m.links, mine: m.mine) { leaving = LeaveLink(url: $0) }
             }
-            HStack(spacing: 4) {
-                Text((m.editedAt != nil ? "изменено · " : "") + Fmt.time(m.createdAt)).font(.on(11)).foregroundStyle(m.mine ? Color.white.opacity(0.75) : T.faint)
-                if m.sendState == .sending || m.sendState == .waiting {
-                    Image(systemName: "clock").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.white.opacity(0.75))
-                        .accessibilityLabel(m.sendState == .waiting ? "Ждёт сети" : "Отправляется")
-                } else if m.sendState == .failed {
-                    Image(systemName: "exclamationmark.circle.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
-                        .accessibilityLabel("Не отправлено")
-                } else if m.mine && kind != .support {
-                    Ticks(read: m.id <= chat.readUpTo, tint: Color.white.opacity(m.id <= chat.readUpTo ? 0.95 : 0.7))
-                }
-            }
             if let by = m.by {   // 1.1: кто из сотрудников ответил — видно только магазину
                 Label("Ответ: \(by) · видно только магазину", systemImage: "person.2.fill").font(.on(11)).foregroundStyle(Color.white.opacity(0.8))
             }
         }
-        .padding(.horizontal, 13).padding(.top, 9).padding(.bottom, 7)
+        .padding(.horizontal, 13).padding(.vertical, 9)
         .background(bubbleShape(m.mine, first: first, last: last).fill(m.mine ? AnyShapeStyle(T.grad) : AnyShapeStyle(T.surface)))
         .opacity(m.sendState == .failed ? 0.75 : 1)
     }

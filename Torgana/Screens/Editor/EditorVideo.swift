@@ -13,6 +13,9 @@ struct EditorVideo: Equatable {
     var progress: Double = 0
     var failed = false
     var seconds: Double?
+    /// Правка объявления: видео уже на сервере, но он его ещё готовит ("processing") или не смог ("failed") —
+    /// адреса и файла нет, показываем это словами. Само поле video при этом не шлём, пока видео не заменят или не уберут.
+    var server: String?
 }
 
 extension EditorModel {
@@ -58,13 +61,22 @@ extension EditorModel {
         }
     }
 
-    /// Правка объявления: видео уже на сервере — показать кадр из него.
-    func loadVideo(_ path: String) {
-        let url = API.shared.media(path)
-        video = EditorVideo(url: url, file: (path as NSString).lastPathComponent, progress: 1)
-        guard let url else { return }
+    /// Правка объявления: видео уже на сервере — показать его обложку. У обработанного видео адрес — плейлист HLS
+    /// (кадр из него AVAssetImageGenerator не достаёт), обложку отдаёт сервер (videoInfo.poster); у необработанного
+    /// файла — кадр из него, как раньше.
+    func loadVideo(_ path: String?, info: VideoInfo?) {
+        guard let path, let url = API.shared.media(path) else {
+            // Адреса нет: сервер ещё готовит видео или не смог — показываем это, а не «Добавить видео».
+            if let state = info?.state, state == "processing" || state == "failed" {
+                video = EditorVideo(progress: 1, seconds: info?.duration, server: state)
+            }
+            return
+        }
+        video = EditorVideo(url: url, file: (path as NSString).lastPathComponent, progress: 1, seconds: info?.duration)
+        let cover = API.shared.media(info?.poster)
         Task { [weak self] in
-            let poster = await VideoFrame.poster(url)
+            let poster: UIImage?
+            if let cover { poster = await ImageCache.shared.load(cover, px: 600) } else { poster = await VideoFrame.poster(url) }
             if self?.video?.url == url { self?.video?.poster = poster }
         }
     }
@@ -86,7 +98,10 @@ struct EditorVideoBox: View {
             if let v = m.video {
                 ZStack {
                     if let img = v.poster { Image(uiImage: img).resizable().scaledToFill() } else { T.surface }
-                    if v.file == nil && !v.failed {
+                    if let state = v.server {
+                        Image(systemName: state == "failed" ? "exclamationmark.triangle.fill" : "clock.fill").foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(state == "failed" ? T.danger.opacity(0.6) : Color.black.opacity(0.35))
+                    } else if v.file == nil && !v.failed {
                         ProgressView(value: max(0.02, v.progress)).progressViewStyle(.circular).tint(.white)
                             .frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.35))
                     } else if v.failed {
@@ -101,7 +116,7 @@ struct EditorVideoBox: View {
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Видео").font(.on(15.5, .bold)).foregroundStyle(T.text)
-                    Text(status(v)).font(.on(13)).foregroundStyle(v.failed ? T.danger : T.muted)
+                    Text(status(v)).font(.on(13)).foregroundStyle(v.failed || v.server == "failed" ? T.danger : T.muted)
                 }
                 Spacer(minLength: 8)
                 Button("Убрать", role: .destructive) { m.removeVideo() }
@@ -134,6 +149,8 @@ struct EditorVideoBox: View {
     }
 
     private func status(_ v: EditorVideo) -> String {
+        if v.server == "processing" { return "Обрабатывается — скоро появится" }
+        if v.server == "failed" { return "Не обработалось — загрузите заново" }
         if v.failed { return "Не загрузилось — выберите заново" }
         if v.file == nil { return "Загружается · \(Int(v.progress * 100))%" }
         if let s = v.seconds { return "Готово · \(Fmt.duration(s))" }

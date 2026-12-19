@@ -24,6 +24,8 @@ struct ListingView: View {
     @State private var gallery = false
     /// Фото на весь экран: номер среди фото (видео в галерее — страница 0, если оно есть).
     @State private var photoPage = 0
+    /// Кнопки плеера на слайде с видео видны — счётчик «1 из 5» под ними прячем (он стоит на месте ползунка).
+    @State private var videoBar = false
     @State private var report = false
     @State private var offer = false
     @State private var writing = false
@@ -81,7 +83,7 @@ struct ListingView: View {
             }
             .background(ListingBackdrop())   // светло-серый фон, чтобы белые карточки читались
             .overlay(alignment: .bottom) {   // 1.110.0 (вариант B): цена · своя цена · «Написать» — над нижним меню
-                if buyer(d.listing) { ListingDock(price: d.listing.price == nil && d.listing.variants == nil ? "Цена договорная" : priceText(d.listing), note: dockNote(d.listing), offer: offerable(d.listing), writing: writing, onOffer: askOffer, onWrite: { write(d.listing) }).padding(.horizontal, 12).padding(.bottom, 80) }
+                if buyer(d.listing) { ListingDock(price: d.listing.price == nil && d.listing.variants == nil ? "Цена договорная" : priceText(d.listing, unit: false), unit: d.listing.price == nil && d.listing.variants == nil ? nil : d.listing.priceUnit, note: dockNote(d.listing), offer: offerable(d.listing), writing: writing, onOffer: askOffer, onWrite: { write(d.listing) }).padding(.horizontal, 12).padding(.bottom, 80) }
             }
             #if DEBUG
             .task {   // снимок «/l/5#bottom» — блок продавца, «/l/9#variants» — выбор цвета и размера
@@ -133,14 +135,30 @@ struct ListingView: View {
         }
     }
 
+    /// Что на первом слайде: видео или — только автору — «видео обрабатывается».
+    private enum VideoSlide { case play(URL), note(failed: Bool) }
+
     /// Видео — первым слайдом (сайт 1.113.0), дальше фото. В черновике подачи видео не показываем.
-    private func videoURL(_ l: Listing) -> URL? { draft == nil ? API.shared.media(l.video) : nil }
+    /// Пока сервер готовит видео, адреса нет (video == nil): покупателю слайда нет, автору — пометка.
+    private func videoSlide(_ l: Listing) -> VideoSlide? {
+        guard draft == nil else { return nil }
+        if let url = API.shared.media(l.video) { return .play(url) }
+        guard l.isOwner == true else { return nil }
+        switch l.videoInfo?.state {
+        case "processing": return .note(failed: false)
+        case "failed": return .note(failed: true)
+        default: return nil
+        }
+    }
 
     private func photos(_ l: Listing) -> some View {
         let list = l.photos ?? []
-        let video = videoURL(l)
-        let shift = video == nil ? 0 : 1
+        let slide = videoSlide(l)
+        let shift = slide == nil ? 0 : 1
         let total = list.count + shift
+        // Обложка видео, пока оно не началось: кадр с сервера, а нет его — первое фото.
+        let cover = API.shared.media(l.videoInfo?.poster ?? list.first)
+        let playerBar: Bool = { if case .play? = slide { return videoBar && page == 0 } else { return false } }()
         return Color.clear
             .aspectRatio(4 / 3, contentMode: .fit)
             .overlay {
@@ -149,8 +167,12 @@ struct ListingView: View {
                         .onTapGesture { draft?.edit(.photos) }
                 } else {
                     TabView(selection: $page) {
-                        if let video {
-                            InlineVideo(url: video, active: page == 0).tag(0)
+                        if case .play(let url)? = slide {
+                            // .id: адрес сменился (видео обработалось или заменено) — плеер создаётся заново.
+                            InlineVideo(url: url, info: l.videoInfo, poster: cover, active: page == 0, labeled: l.demo != true, bar: $videoBar)
+                                .id(url).tag(0)
+                        } else if case .note(let failed)? = slide {
+                            VideoNote(failed: failed).tag(0)
                         }
                         ForEach(Array(list.enumerated()), id: \.offset) { i, p in
                             Group {
@@ -186,6 +208,8 @@ struct ListingView: View {
                         .padding(.horizontal, 12).frame(height: 28)
                         .background(Capsule().fill(T.card.opacity(0.92)))
                         .padding(.bottom, 12)
+                        .opacity(playerBar ? 0 : 1)
+                        .animation(.easeOut(duration: 0.2), value: playerBar)
                 }
             }
             .overlay(alignment: .topLeading) { if l.demo == true { DemoBadge(big: true) } }
@@ -260,16 +284,17 @@ struct ListingView: View {
     // MARK: варианты — цвета и размеры (сайт 1.70.0)
 
     /// Цена в панели: выбран размер — его цена, иначе самая низкая в наличии у цвета, «от …», если цены разные.
-    private func priceText(_ l: Listing) -> String {
-        guard let v = l.variants else { return Fmt.price(l.status == "sold" ? l.price : (l.sale?.price ?? l.price), unit: l.priceUnit) }   // 1.95.0: со скидкой магазина
+    private func priceText(_ l: Listing, unit: Bool = true) -> String {
+        let u = unit ? l.priceUnit : nil   // в капсуле «Написать» единица — отдельной строкой
+        guard let v = l.variants else { return Fmt.price(l.status == "sold" ? l.price : (l.sale?.price ?? l.price), unit: u) }   // 1.95.0: со скидкой магазина
         let p = v.price(item: pick.item, size: pick.size)
-        return VariantText.price(p.value, unit: l.priceUnit, from: p.from)
+        return VariantText.price(p.value, unit: u, from: p.from)
     }
 
     private func variantPicker(_ l: Listing, _ v: ListingVariants) -> some View {
         let vars = Binding(get: { data?.listing.variants ?? v }, set: { data?.listing.variants = $0 })   // в превью подачи data нет
         return VariantPicker(listingId: l.id, owner: draft == nil && l.isOwner == true, variants: vars, pick: $pick) { src in
-            if let i = l.photos?.firstIndex(of: src) { withAnimation(.snappy) { page = i + (videoURL(l) == nil ? 0 : 1) } }
+            if let i = l.photos?.firstIndex(of: src) { withAnimation(.snappy) { page = i + (videoSlide(l) == nil ? 0 : 1) } }
         }
     }
 

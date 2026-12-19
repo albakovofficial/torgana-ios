@@ -62,7 +62,7 @@ final class EditorModel: ObservableObject {
     /// Фото ещё грузятся — отправлять нельзя.
     var uploading: Bool { photos.contains { $0.file == nil && !$0.failed } }
     /// Видео ещё грузится (EditorVideo.swift).
-    var videoUploading: Bool { video.map { $0.file == nil && !$0.failed } ?? false }
+    var videoUploading: Bool { video.map { $0.file == nil && !$0.failed && $0.server == nil } ?? false }
     @Published var video: EditorVideo?
     /// Видео меняли — только тогда шлём поле video (без поля сервер оставит прежнее видео объявления).
     var videoTouched = false
@@ -278,7 +278,7 @@ final class EditorModel: ObservableObject {
             exchange = l.exchange ?? false
             for (k, v) in l.attrs ?? [:] { if let x = Self.attrText(v) { attrs[k] = x } }
             photos = (l.photos ?? []).map { EditorPhoto(image: nil, url: API.shared.media($0), file: ($0 as NSString).lastPathComponent) }
-            if let v = l.video { loadVideo(v) }
+            loadVideo(l.video, info: l.videoInfo)
         } else if let d = EditorDrafts.load(), draft.photos.isEmpty && category.isEmpty {
             restore(d)   // приложение выгружали посреди подачи — продолжить с того же места
         }

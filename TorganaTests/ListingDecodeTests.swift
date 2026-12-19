@@ -28,6 +28,65 @@ final class ListingDecodeTests: XCTestCase {
             XCTAssertEqual(r.listing.exchange, false)
             XCTAssertEqual(r.seller?.badges?.shop, true)
             XCTAssertEqual(r.listing.video, "/uploads/432b4046a20d085687472fa38e91f1c8.mp4", "видео объявления — первым слайдом")
+            XCTAssertNil(r.listing.videoInfo, "старый сервер videoInfo не присылает")
         }
+    }
+
+    // Видео после обработки на сервере: video — общий плейлист HLS, videoInfo — качества, обложка, длительность.
+    private func response(video: String) -> String {
+        response(rejectFinal: "false").replacingOccurrences(of: "\"video\":\"/uploads/432b4046a20d085687472fa38e91f1c8.mp4\"", with: video)
+    }
+
+    func testVideoInfoReady() throws {
+        let json = response(video: """
+        "video":"/uploads/hls/ab12/master.m3u8","videoInfo":{"state":"ready","duration":27.4,"width":964,"height":1532,"poster":"/uploads/hls/ab12/poster.jpg",
+          "qualities":[{"height":360,"url":"/uploads/hls/ab12/360.m3u8","bitrate":790000},{"height":720,"url":"/uploads/hls/ab12/720.m3u8","bitrate":2400000},
+                       {"height":964,"url":"/uploads/hls/ab12/964.m3u8","bitrate":3900000}]}
+        """)
+        let l = try JSONDecoder().decode(ListingResponse.self, from: Data(json.utf8)).listing
+        XCTAssertEqual(l.video, "/uploads/hls/ab12/master.m3u8")
+        XCTAssertEqual(l.videoInfo?.state, "ready")
+        XCTAssertEqual(l.videoInfo?.duration, 27.4)
+        XCTAssertEqual(l.videoInfo?.width, 964)
+        XCTAssertEqual(l.videoInfo?.height, 1532)
+        XCTAssertEqual(l.videoInfo?.poster, "/uploads/hls/ab12/poster.jpg")
+        XCTAssertEqual(l.videoInfo?.qualities.map(\.height), [360, 720, 964])
+        XCTAssertEqual(l.videoInfo?.qualities.last?.bitrate, 3900000)
+    }
+
+    func testVideoInfoNeverBreaksPage() throws {
+        // Видео ещё обрабатывается: адреса нет, состояние есть.
+        var l = try JSONDecoder().decode(ListingResponse.self, from: Data(response(video: "\"video\":null,\"videoInfo\":{\"state\":\"processing\"}").utf8)).listing
+        XCTAssertNil(l.video)
+        XCTAssertEqual(l.videoInfo?.state, "processing")
+        XCTAssertEqual(l.videoInfo?.qualities, [])
+        // Видео нет.
+        l = try JSONDecoder().decode(ListingResponse.self, from: Data(response(video: "\"video\":null,\"videoInfo\":null").utf8)).listing
+        XCTAssertNil(l.videoInfo)
+        // Блок не того вида и поля не тех типов: страница открывается, непонятное пропущено.
+        l = try JSONDecoder().decode(ListingResponse.self, from: Data(response(video: "\"video\":\"/uploads/a.mp4\",\"videoInfo\":\"oops\"").utf8)).listing
+        XCTAssertEqual(l.video, "/uploads/a.mp4")
+        XCTAssertNil(l.videoInfo?.state)
+        l = try JSONDecoder().decode(ListingResponse.self, from: Data(response(video: """
+        "video":"/uploads/a.mp4","videoInfo":{"state":"raw","duration":"долго","width":null,"poster":7,"qualities":[{"height":"hd"},{"height":720,"bitrate":"много"},{"height":360}]}
+        """).utf8)).listing
+        XCTAssertEqual(l.videoInfo?.state, "raw")
+        XCTAssertNil(l.videoInfo?.duration)
+        XCTAssertNil(l.videoInfo?.poster)
+        XCTAssertEqual(l.videoInfo?.qualities.map(\.height), [360], "записи с непонятными полями пропущены")
+    }
+
+    // Выбранное качество плеер держит потолком по размеру кадра: «720p» у вертикального видео 964×1532 — это 720×1144.
+    func testQualityCap() {
+        let frame = CGSize(width: 964, height: 1532)
+        let cap = ListingPlayer.cap(720, frame: frame)
+        XCTAssertTrue(cap.width >= 720 && cap.height >= 1144, "само качество под потолок проходит")
+        XCTAssertTrue(cap.width < 964 && cap.height < 1532, "следующее — нет")
+        let wide = ListingPlayer.cap(360, frame: CGSize(width: 1920, height: 1080))
+        XCTAssertTrue(wide.width >= 640 && wide.height >= 360 && wide.height < 720)
+        let list = [VideoQuality(height: 360), VideoQuality(height: 720), VideoQuality(height: 964)]
+        XCTAssertEqual(ListingPlayer.nearest(CGSize(width: 720, height: 1144), in: list), 720)
+        XCTAssertEqual(ListingPlayer.nearest(CGSize(width: 1532, height: 964), in: list), 964)
+        XCTAssertNil(ListingPlayer.nearest(.zero, in: list), "размер кадра ещё неизвестен")
     }
 }

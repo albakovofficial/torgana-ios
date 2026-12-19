@@ -83,7 +83,7 @@ struct ListingView: View {
             }
             .background(ListingBackdrop())   // светло-серый фон, чтобы белые карточки читались
             .overlay(alignment: .bottom) {   // 1.110.0 (вариант B): цена · своя цена · «Написать» — над нижним меню
-                if buyer(d.listing) { ListingDock(price: d.listing.price == nil && d.listing.variants == nil ? "Цена договорная" : priceText(d.listing), note: dockNote(d.listing), offer: offerable(d.listing), writing: writing, onOffer: askOffer, onWrite: { write(d.listing) }).padding(.horizontal, 12).padding(.bottom, 80) }
+                if buyer(d.listing) { ListingDock(price: d.listing.price == nil && d.listing.variants == nil ? "Цена договорная" : priceText(d.listing, unit: false), unit: d.listing.price == nil && d.listing.variants == nil ? nil : d.listing.priceUnit, note: dockNote(d.listing), offer: offerable(d.listing), writing: writing, onOffer: askOffer, onWrite: { write(d.listing) }).padding(.horizontal, 12).padding(.bottom, 80) }
             }
             #if DEBUG
             .task {   // снимок «/l/5#bottom» — блок продавца, «/l/9#variants» — выбор цвета и размера
@@ -284,10 +284,11 @@ struct ListingView: View {
     // MARK: варианты — цвета и размеры (сайт 1.70.0)
 
     /// Цена в панели: выбран размер — его цена, иначе самая низкая в наличии у цвета, «от …», если цены разные.
-    private func priceText(_ l: Listing) -> String {
-        guard let v = l.variants else { return Fmt.price(l.status == "sold" ? l.price : (l.sale?.price ?? l.price), unit: l.priceUnit) }   // 1.95.0: со скидкой магазина
+    private func priceText(_ l: Listing, unit: Bool = true) -> String {
+        let u = unit ? l.priceUnit : nil   // в капсуле «Написать» единица — отдельной строкой
+        guard let v = l.variants else { return Fmt.price(l.status == "sold" ? l.price : (l.sale?.price ?? l.price), unit: u) }   // 1.95.0: со скидкой магазина
         let p = v.price(item: pick.item, size: pick.size)
-        return VariantText.price(p.value, unit: l.priceUnit, from: p.from)
+        return VariantText.price(p.value, unit: u, from: p.from)
     }
 
     private func variantPicker(_ l: Listing, _ v: ListingVariants) -> some View {

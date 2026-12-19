@@ -127,20 +127,46 @@ struct SafetyLine: View {
 }
 
 /// Плавающая капсула над нижним меню: цена, «Своя цена» (если торг уместен) и «Написать».
+/// Владелец 19.12: цена с единицей («800 000 ₽ / сутки») обрезалась и упиралась в кнопку. Единица — второй строкой
+/// («за сутки»); а если и сама цена не помещается, «Написать» сжимается до иконки.
 struct ListingDock: View {
     let price: String
+    /// «мес», «сутки», «час»… — в цену не входит, пишется под ней.
+    var unit: String? = nil
     let note: String?
     let offer: Bool
     let writing: Bool
     let onOffer: () -> Void
     let onWrite: () -> Void
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row(compact: false)
+            row(compact: true)
+        }
+        .padding(.leading, 20).padding(.trailing, 7)
+        .frame(height: 66)
+        .background(Capsule().fill(.ultraThinMaterial).overlay(Capsule().fill(T.card.opacity(0.72))))
+        .shadow(color: Color(hex: 0x121522).opacity(0.12), radius: 17, y: 12)
+    }
+
+    private var unitNote: String? {
+        guard let unit, !unit.isEmpty else { return nil }
+        switch unit {
+        case "мес": return "за месяц"
+        case "шт": return "за штуку"
+        default: return "за \(unit)"
+        }
+    }
+
+    private func row(compact: Bool) -> some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(price).font(.on(20, .heavy)).foregroundStyle(T.text).kerning(-0.6).lineLimit(1).minimumScaleFactor(0.7)
-                if let note { Text(note).font(.on(12, .semibold)).foregroundStyle(T.good) }
+                Text(price).font(.on(20, .heavy)).foregroundStyle(T.text).kerning(-0.6).lineLimit(1).minimumScaleFactor(compact ? 0.7 : 1)
+                if let unitNote { Text(unitNote).font(.on(12, .semibold)).foregroundStyle(T.muted).lineLimit(1) }
+                else if let note { Text(note).font(.on(12, .semibold)).foregroundStyle(T.good).lineLimit(1) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
             if offer {
                 Button(action: onOffer) { RoundIcon(icon: "tag", size: 52, fill: T.accentSoft, tint: T.accent) }
                     .buttonStyle(.plain).accessibilityLabel("Предложить свою цену")
@@ -148,16 +174,13 @@ struct ListingDock: View {
             Button(action: onWrite) {
                 HStack(spacing: 8) {
                     if writing { ProgressView().tint(.white) } else { Image(systemName: "message") }
-                    Text("Написать")
+                    if !compact { Text("Написать") }
                 }
             }
             .buttonStyle(TButton(kind: .accent, height: 52, full: false))
+            .accessibilityLabel("Написать")
             .disabled(writing)
         }
-        .padding(.leading, 20).padding(.trailing, 7)
-        .frame(height: 66)
-        .background(Capsule().fill(.ultraThinMaterial).overlay(Capsule().fill(T.card.opacity(0.72))))
-        .shadow(color: Color(hex: 0x121522).opacity(0.12), radius: 17, y: 12)
     }
 }
 

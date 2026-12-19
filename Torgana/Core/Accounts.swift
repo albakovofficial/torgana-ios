@@ -117,6 +117,7 @@ final class Accounts: ObservableObject {
             req.setValue("tg_sid=\(a.sid)", forHTTPHeaderField: "Cookie")
             req.setValue("application/json", forHTTPHeaderField: "Accept")
             req.setValue("TorganaApp/\(WebController.appVersion) (iOS; native)", forHTTPHeaderField: "User-Agent")
+            req.setValue("1", forHTTPHeaderField: "X-Torgana-Peek")   // проверка значка, а не заход: в посещаемости не считается
             guard let (data, resp) = try? await Self.session.data(for: req), let r = try? JSONDecoder().decode(R.self, from: data) else { continue }
             if r.user == nil { forget(a.id); continue }   // вышли, удалили профиль или вход истёк
             unread[a.id] = (r.unread ?? 0) + (r.notices ?? 0)

@@ -330,9 +330,46 @@ struct Listing: Codable, Identifiable, Hashable {
     var variants: ListingVariants?
     /// Видео (до минуты, адрес /uploads/…): на странице объявления — первым слайдом, играет само без звука (ListingVideo.swift).
     var video: String? = nil
+    /// Что сервер сделал с видео: поток с несколькими качествами, обложка, «ещё обрабатывается». Нет видео — nil.
+    /// Когда видео готово, video — адрес общего плейлиста (/uploads/hls/…/master.m3u8), пока готовится — nil.
+    var videoInfo: VideoInfo? = nil
 
     /// Снято само: прошло 30 дней публикации.
     var expired: Bool { status == "archived" && (expiresAt ?? .infinity) <= Date().timeIntervalSince1970 * 1000 }
+}
+
+/// Видео объявления после обработки на сервере. Читаем терпимо: непонятное поле — nil, а сам блок не того вида —
+/// пустой; страница объявления из-за видео не падает («Не удалось прочитать ответ сервера»).
+struct VideoInfo: Codable, Hashable {
+    /// ready — поток HLS с несколькими качествами; processing — сервер ещё готовит; failed — не получилось;
+    /// raw — исходный файл как есть (на сервере нет перекодирования).
+    var state: String?
+    var duration: Double?
+    /// Размер кадра старшего качества (у вертикального видео ширина меньше высоты).
+    var width: Int?
+    var height: Int?
+    /// Кадр-обложка: показываем, пока видео не началось.
+    var poster: String?
+    /// Качества по возрастанию; пусто, пока видео не готово.
+    var qualities: [VideoQuality] = []
+
+    init(from decoder: Decoder) throws {
+        guard let c = try? decoder.container(keyedBy: CodingKeys.self) else { return }
+        state = try? c.decode(String.self, forKey: .state)
+        duration = try? c.decode(Double.self, forKey: .duration)
+        width = try? c.decode(Int.self, forKey: .width)
+        height = try? c.decode(Int.self, forKey: .height)
+        poster = try? c.decode(String.self, forKey: .poster)
+        qualities = c.lossy(VideoQuality.self, forKey: .qualities)
+    }
+}
+
+struct VideoQuality: Codable, Hashable {
+    /// Меньшая сторона кадра — 360, 720, 1080 (у вертикального видео это ширина); так качество и называется: «720p».
+    let height: Int
+    var url: String? = nil
+    /// Пиковый поток, бит/с — то же число, что BANDWIDTH в общем плейлисте.
+    var bitrate: Int? = nil
 }
 
 struct Seller: Codable, Hashable {
@@ -391,7 +428,17 @@ struct ConvItem: Codable, Identifiable, Hashable {
 /// Магазин, в чатах которого человек — сотрудник (1.72.0).
 struct ShopRef: Codable, Hashable { let id: Int; let name: String }
 
-struct ConvList: Codable { let items: [ConvItem] }
+/// Строка «Поддержка Торганы» в списке сообщений — как обычный чат: последнее сообщение, время, непрочитанные ответы.
+/// lastMine, как в переписках: 0 — последнее от поддержки, 1 — моё отправлено, 2 — моё прочитано.
+struct SupportSummary: Codable, Hashable {
+    let lastBody: String?
+    let updatedAt: Double?
+    let lastMine: Int?
+    let unread: Int?
+}
+
+/// support — nil, пока в поддержке нет ни одного сообщения (и на сервере до этой версии).
+struct ConvList: Codable { let items: [ConvItem]; let support: SupportSummary? }
 
 struct Quote: Codable, Hashable {
     let id: Int

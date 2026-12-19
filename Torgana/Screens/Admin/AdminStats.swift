@@ -1,18 +1,19 @@
 import SwiftUI
 
-// Модерация → «Статистика» (renderDashboard, renderFunnel, renderSourcesAdmin сайта): время проверки, опубликовано,
-// люди; 30 дней столбиками; модераторы за 7 дней; воронка продавцов; «Откуда приходят» и ссылка с меткой.
+// Модерация → «Статистика» (renderDashboard, renderFunnel, renderAudienceAdmin, renderSourcesAdmin сайта): время проверки,
+// опубликовано, люди; 30 дней столбиками; модераторы за 7 дней; воронка продавцов; «Посещаемость»; «Откуда приходят».
 struct AdminStatsView: View {
     var tab = "dash"
     @EnvironmentObject private var nav: Nav
+    static let tabs = [("dash", "Сводка", 0), ("audience", "Посещаемость", 0), ("sources", "Откуда приходят", 0)]
 
     var body: some View {
-        if tab == "sources" { AdminSourcesView() } else { dash }
+        if tab == "sources" { AdminSourcesView() } else if tab == "audience" { AdminAudienceView() } else { dash }
     }
 
     private var dash: some View {
         AdminPage(title: "Статистика", icon: "chart.bar.fill", load: { try await API.shared.get("/api/admin/dashboard") }) { d, _ in
-            AdminTabs(items: [("dash", "Сводка", 0), ("sources", "Откуда приходят", 0)], current: "dash") { _ in nav.replaceTop(.admin(.stats("sources"))) }
+            AdminTabs(items: Self.tabs, current: "dash") { k in nav.replaceTop(.admin(.stats(k))) }
             Text(Self.today).font(.on(14)).foregroundStyle(T.muted)
             let speed = d["speed"], tot = d["totals"], today = d["today"]
             tile("\(AdminText.dur(speed?["median"].double))", "время проверки",
@@ -160,6 +161,152 @@ struct AdminFunnel: View {
     private func load() async { f = try? await API.shared.get("/api/admin/funnel", query: ["days": days]) }
 }
 
+/// «Посещаемость» (lib/audience.js сайта): сколько людей заходит за день на сайт и в приложение. Человек считается
+/// один раз за день; вошедшие — по аккаунту, гости — по обезличенной метке на сутки, поэтому неделя и месяц — только аккаунты.
+struct AdminAudienceView: View {
+    @EnvironmentObject private var nav: Nav
+    @State private var days = "30"
+    @State private var key = 0
+    private static let months = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"]
+    private static let weekdays = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"]
+
+    var body: some View {
+        AdminPage(title: "Статистика", icon: "chart.bar.fill", load: { try await API.shared.get("/api/admin/audience", query: ["days": days]) }) { d, _ in
+            AdminTabs(items: AdminStatsView.tabs, current: "audience") { k in nav.replaceTop(.admin(.stats(k))) }
+            AdminChips(items: [("7", "7 дней"), ("30", "30 дней"), ("90", "90 дней")], value: $days) { key += 1 }
+            let s = d["summary"]
+            let since = d["since"].s
+            let rows = Array(d["daily"].arr.reversed())
+            Text(since == s["today"]["day"].s ? "учёт начался сегодня" : "учёт с \(Self.dayName(since))").font(.on(14)).foregroundStyle(T.muted)
+            AdminTiles(items: tiles(d, since))
+            AdminAudienceBars(days: d["daily"].arr)
+            AdminPanel(title: "Возвращаются ли новые", sub: "Из тех, кто зарегистрировался за последние 30 дней: сколько снова открыли сайт или приложение на следующий день после регистрации и ровно через неделю.") {
+                AdminTiles(items: [Self.back(s["retention"]["d1"], "зашли на следующий день"), Self.back(s["retention"]["d7"], "зашли на седьмой день")])
+            }
+            VStack(spacing: 0) {
+                ForEach(rows.indices, id: \.self) { i in
+                    if i > 0 { Divider().overlay(T.line) }
+                    row(rows[i], first: i == 0, tracked: rows[i]["day"].s >= since)
+                }
+            }
+            .panel(radius: 22, padding: 0)
+            AdminPanel(title: "Как мы считаем") {
+                note("Человек считается один раз за день, сколько бы раз он ни открывал сайт или приложение. Сутки — по московскому времени.")
+                note("Вошедшие — по аккаунту. Гости — по обезличенной метке: адреса не храним, метка живёт одни сутки, поэтому завтра тот же гость посчитается заново. Сложить гостей за несколько дней в «разных людей» нельзя — и «за 7 дней», «за 30 дней» показаны только по аккаунтам.")
+                note("Сайт и приложение: кто за день заходил и там и там, попадает в оба числа, а во «все» — один раз.")
+                note("Модераторов, заблокированных, примеры продавцов и поисковых роботов не считаем. Сообщения — без автоответов и переписки с поддержкой.")
+            }
+        }
+        .id(key)
+    }
+
+    private func tiles(_ d: JSONValue, _ since: String) -> [(String, String)] {
+        let s = d["summary"], today = s["today"], yest = s["yesterday"]
+        let period = d["days"].n
+        var out: [(String, String)] = []
+        out.append((Fmt.number(today["all"].n), "зашли сегодня: вошедших \(Fmt.number(today["users"].n)), гостей \(Fmt.number(today["guests"].n))"))
+        if yest["day"].s < since { out.append(("—", "вчера учёта ещё не было")) }
+        else { out.append((Fmt.number(yest["all"].n), "вчера: вошедших \(Fmt.number(yest["users"].n)), гостей \(Fmt.number(yest["guests"].n))")) }
+        out.append((Self.avg(s["avg7"].double), s["avg7"].present ? "в среднем за день — за 7 полных дней" : "в среднем за день — появится завтра"))
+        let share = s["appShare"].present ? "\(s["appShare"].n)%" : "—"
+        out.append((share, "заходов из приложения за \(period) \(Fmt.plural(period, "день", "дня", "дней"))"))
+        out.append((Fmt.number(s["wau"].n), "разных аккаунтов за 7 дней, без гостей"))
+        out.append((Fmt.number(s["mau"].n), "разных аккаунтов за 30 дней, без гостей"))
+        return out
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.on(13)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func row(_ r: JSONValue, first: Bool, tracked: Bool) -> some View {
+        let day = r["day"].s
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(first ? "Сегодня" : Self.dayName(day)).font(.on(15, .bold)).foregroundStyle(T.text)
+                Text(Self.weekday(day)).font(.on(12.5)).foregroundStyle(T.muted)
+                Spacer()
+                Text(tracked ? Fmt.number(r["all"].n) : "—").font(.on(16, .heavy)).foregroundStyle(T.text)
+            }
+            Text(tracked ? "вошедших \(Fmt.number(r["users"].n)) · гостей \(Fmt.number(r["guests"].n)) · сайт \(Fmt.number(r["site"].n)) · приложение \(Fmt.number(r["app"].n))" : "учёта заходов ещё не было")
+                .font(.on(12.5)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)
+            Text("регистраций \(Fmt.number(r["signups"].n)) · объявлений \(Fmt.number(r["listings"].n)) · сообщений \(Fmt.number(r["messages"].n)) · диалогов \(Fmt.number(r["chats"].n))")
+                .font(.on(12.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+    }
+
+    private static func avg(_ v: Double?) -> String {
+        guard let v else { return "—" }
+        return v == v.rounded() ? Fmt.number(Int(v)) : String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",")
+    }
+
+    private static func back(_ r: JSONValue?, _ when: String) -> (String, String) {
+        let cohort = r["cohort"].n
+        return (r["pct"].present ? "\(r["pct"].n)%" : "—", cohort > 0 ? "\(when): \(Fmt.number(r["back"].n)) из \(Fmt.number(cohort)) новых" : "\(when): пока рано — данные копятся")
+    }
+
+    /// «2026-12-18» → «18 дек»
+    static func dayName(_ day: String) -> String {
+        let p = day.split(separator: "-")
+        guard p.count == 3, let m = Int(p[1]), let dd = Int(p[2]) else { return day }
+        return "\(dd) \(months[max(0, min(11, m - 1))])"
+    }
+
+    private static func weekday(_ day: String) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(secondsFromGMT: 0); f.dateFormat = "yyyy-MM-dd"
+        guard let date = f.date(from: day) else { return "" }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        return weekdays[max(0, min(6, cal.component(.weekday, from: date) - 1))]
+    }
+}
+
+/// «Люди по дням»: все, вошедшие, гости, сайт, приложение — столбиками, нажатый — с цифрой.
+struct AdminAudienceBars: View {
+    let days: [JSONValue]
+    @State private var key = "all"
+    @State private var picked: Int?
+    private static let charts = [("all", "Все"), ("users", "Вошедшие"), ("guests", "Гости"), ("site", "Сайт"), ("app", "Приложение")]
+
+    var body: some View {
+        let vals = days.map { $0[key].n }
+        let maxV = max(1, vals.max() ?? 1)
+        let dense = vals.count > 45
+        AdminPanel(title: "Люди по дням") {
+            AdminChips(items: Self.charts, value: $key) { picked = nil }
+            HStack(alignment: .bottom, spacing: dense ? 1 : 3) {
+                ForEach(vals.indices, id: \.self) { i in
+                    RoundedRectangle(cornerRadius: dense ? 1.5 : 3, style: .continuous)
+                        .fill(picked == i ? T.accentFill : T.accent.opacity(0.45))
+                        .frame(height: max(2, CGFloat(vals[i]) / CGFloat(maxV) * 140))
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                        .onTapGesture { picked = picked == i ? nil : i; Haptic.select() }
+                }
+            }
+            .frame(height: 140, alignment: .bottom)
+            HStack {
+                Text(day(0)).font(.on(12)).foregroundStyle(T.muted)
+                Spacer()
+                if let p = picked, vals.indices.contains(p) { Text("\(day(p)): \(vals[p])").font(.on(13, .bold)).foregroundStyle(T.text) }
+                else { Text("максимум за день: \(maxV)").font(.on(12)).foregroundStyle(T.muted) }
+                Spacer()
+                Text("сегодня").font(.on(12)).foregroundStyle(T.muted)
+            }
+            if key == "all", let p = picked, days.indices.contains(p) {
+                Text("вошедших \(days[p]["users"].n) · гостей \(days[p]["guests"].n)").font(.on(12.5)).foregroundStyle(T.muted).frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private func day(_ i: Int) -> String {
+        guard days.indices.contains(i) else { return "" }
+        return AdminAudienceView.dayName(days[i]["day"].s)
+    }
+}
+
 /// «Откуда приходят»: заходы, регистрации, продавцы по источникам; ссылка с меткой для постов и рекламы.
 struct AdminSourcesView: View {
     @EnvironmentObject private var nav: Nav
@@ -172,7 +319,7 @@ struct AdminSourcesView: View {
 
     var body: some View {
         AdminPage(title: "Статистика", icon: "chart.bar.fill", load: { try await API.shared.get("/api/admin/sources", query: ["days": days]) }) { d, _ in
-            AdminTabs(items: [("dash", "Сводка", 0), ("sources", "Откуда приходят", 0)], current: "sources") { _ in nav.replaceTop(.admin(.stats("dash"))) }
+            AdminTabs(items: AdminStatsView.tabs, current: "sources") { k in nav.replaceTop(.admin(.stats(k))) }
             AdminChips(items: [("7", "7 дней"), ("30", "30 дней"), ("90", "90 дней"), ("365", "Год")], value: $days) { key += 1 }
             let t = d["total"]
             AdminTiles(items: [(Fmt.number(t?["visits"].n ?? 0), "заходов"), (Fmt.number(t?["signups"].n ?? 0), "регистраций"),

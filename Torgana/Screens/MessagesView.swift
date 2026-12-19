@@ -6,6 +6,7 @@ struct MessagesView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @State private var items: [ConvItem] = []
+    @State private var support: SupportSummary?   // строка поддержки: последнее сообщение, время, непрочитанные
     @State private var loading = true
     @State private var error: String?
     @State private var query = ""
@@ -23,8 +24,10 @@ struct MessagesView: View {
                     .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 12)
                 search
                 filters
-                NavigationLink(value: Route.support) { supportRow }.buttonStyle(.plain)
-                    .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 14)   // отдельная карточка, дальше — переписки людей
+                if filter != .unread || supportUnread > 0 {   // в «Новых» поддержка — только с непрочитанным
+                    NavigationLink(value: Route.support) { supportRow }.buttonStyle(.plain)
+                        .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 14)   // отдельная карточка, дальше — переписки людей
+                }
                 list
             }
             TabBarSpace()
@@ -61,7 +64,7 @@ struct MessagesView: View {
     private var filters: some View {
         HStack(spacing: 2) {
             chip(.all, "Все")
-            chip(.unread, "Новые", count: items.filter { ($0.unread ?? 0) > 0 }.count)
+            chip(.unread, "Новые", count: items.filter { ($0.unread ?? 0) > 0 }.count + (supportUnread > 0 ? 1 : 0))
             chip(.buy, "Покупаю")
             chip(.sell, "Продаю")
         }
@@ -90,18 +93,41 @@ struct MessagesView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
+    private var supportUnread: Int { support?.unread ?? 0 }
+
     // Поддержка: закреплена первой — отдельная карточка с мягким фирменным фоном, знак Торганы 56, галочка у названия.
+    // Как обычный чат: время и последнее сообщение, справа число непрочитанных ответов (нет новых — булавка).
+    // Сообщений ещё нет — «Отвечают люди, а не боты».
     private var supportRow: some View {
-        HStack(spacing: 12) {
+        let unread = supportUnread > 0
+        return HStack(spacing: 12) {
             Image("SupportAvatar").resizable().frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
                     Text("Поддержка Торганы").font(.on(16, .bold)).foregroundStyle(T.text).lineLimit(1)
                     Verified(size: 18)
                     Spacer(minLength: 6)
-                    Image(systemName: "pin.fill").font(.system(size: 12)).foregroundStyle(T.accent).rotationEffect(.degrees(45))
+                    if let s = support {
+                        Text(Fmt.chatTime(s.updatedAt)).font(.on(13, unread ? .semibold : .regular)).foregroundStyle(unread ? T.accent : T.faint)
+                            .lineLimit(1).fixedSize()
+                    }
                 }
-                Text("Отвечают люди, а не боты").font(.on(15)).foregroundStyle(T.muted).lineLimit(1)
+                HStack(spacing: 6) {
+                    if let s = support {
+                        if let mine = s.lastMine, mine > 0 { Ticks(read: mine == 2) }
+                        Text(s.lastBody ?? "").font(.on(15, unread ? .medium : .regular)).foregroundStyle(unread ? T.text : T.muted).lineLimit(1)
+                    } else {
+                        Text("Отвечают люди, а не боты").font(.on(15)).foregroundStyle(T.muted).lineLimit(1)
+                    }
+                    Spacer(minLength: 6)
+                    if unread {
+                        Text("\(supportUnread)").font(.on(12, .bold)).foregroundStyle(.white)
+                            .padding(.horizontal, 7).frame(minWidth: 22, minHeight: 22)
+                            .background(Capsule().fill(T.accentFill))
+                    } else {
+                        Image(systemName: "pin.fill").font(.system(size: 12)).foregroundStyle(T.accent).rotationEffect(.degrees(45))
+                    }
+                }
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
@@ -120,7 +146,7 @@ struct MessagesView: View {
                 EmptyState(icon: "bubble.left.and.bubble.right", title: "Пока нет переписок", text: "Напишите продавцу из объявления — переписка появится здесь.",
                            button: "Смотреть объявления") { nav.open(path: "/") }
                     .padding(.horizontal, 16).padding(.top, 12)
-            } else {
+            } else if !(filter == .unread && supportUnread > 0 && query.isEmpty) {   // новое — только от поддержки, она показана выше
                 Text(emptyText).font(.on(15)).foregroundStyle(T.muted).padding(.horizontal, 20).padding(.vertical, 24)
             }
         } else {
@@ -179,6 +205,7 @@ struct MessagesView: View {
         do {
             let r: ConvList = try await API.shared.get("/api/conversations")
             if r.items != items { withAnimation(.easeOut(duration: 0.2)) { items = r.items } }
+            if r.support != support { support = r.support }
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "swipe"), swiped == nil { swiped = r.items.first?.id }   // снимок: открытая «Удалить»
             #endif

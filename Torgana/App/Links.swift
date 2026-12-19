@@ -122,7 +122,7 @@ enum SiteLink: Equatable {
             case "rep": return .push(.admin(.rep))
             case "chats": return .push(.admin(Int(q["c"] ?? "").map { .chat($0) } ?? .chats))
             case "support": return .push(.admin(Int(q["t"] ?? "").map { .supportThread($0) } ?? .support))
-            case "dash", "sources": return .push(.admin(.stats(q["status"] ?? "dash")))
+            case "dash", "audience", "sources": return .push(.admin(.stats(q["status"] ?? "dash")))
             case "payments", "billing": return .push(.admin(.money(q["status"] ?? "payments")))
             case "ads": return .push(.admin(.money(q["u"].map { "ads:\($0)" } ?? "ads")))
             case "settings": return .push(.admin(.settings))

@@ -80,9 +80,11 @@ extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
 
-/// Пузырь по ширине содержимого (а не на всю ширину): строки — слева, последняя строка (время) — справа.
+/// Пузырь по ширине содержимого (а не на всю ширину): строки — слева. Время стоит снаружи, сбоку от пузыря (ChatView);
+/// lastTrailing — последняя строка справа (подпись «Ответ: … · видно только магазину»).
 struct BubbleStack: Layout {
     var spacing: CGFloat = 5
+    var lastTrailing = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
@@ -95,7 +97,7 @@ struct BubbleStack: Layout {
         var y = bounds.minY
         for (i, view) in subviews.enumerated() {
             let size = view.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
-            let x = i == subviews.count - 1 ? bounds.maxX - size.width : bounds.minX
+            let x = lastTrailing && i == subviews.count - 1 ? bounds.maxX - size.width : bounds.minX
             view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: size.width, height: size.height))
             y += size.height + spacing
         }

@@ -1,100 +1,70 @@
 import SwiftUI
-import AVKit
 
 // 1.3 (сайт 1.113.0): видео в объявлении — первым слайдом галереи. Владелец 18.12: «авто воспроизведение только когда откроют
 // публикацию»: в ленте видео не играет, на странице объявления запускается само — без звука, по кругу, пока видно это видео.
-// Нажатие — на весь экран со звуком и управлением (VideoScreen из переписки).
+// Кнопки — свои (VideoPlayerView.swift): пауза, перемотка, звук, качество, «на весь экран». Полный экран — тот же плеер,
+// а не второй: видео продолжается с того же места.
 
 struct InlineVideo: View {
-    let url: URL
+    let poster: URL?
     /// Видео сейчас на экране (первая страница галереи) — играет; ушли на фото — пауза.
     let active: Bool
-    @State private var player: AVQueuePlayer?
-    @State private var looper: AVPlayerLooper?
-    @State private var muted = true
+    /// Метка «Видео» в углу (у примера объявления на этом месте «Пример»).
+    let labeled: Bool
+    /// Кнопки плеера видны — страница прячет счётчик «1 из 5», он стоит на месте ползунка.
+    @Binding var bar: Bool
+    @StateObject private var model: ListingPlayer
     @State private var full = false
+    /// Слой слайда показывает видео; пока открыт полный экран — нет (видео показывает его слой).
+    @State private var attached = true
     @State private var visible = false
     @Environment(\.scenePhase) private var phase
 
+    init(url: URL, info: VideoInfo?, poster: URL?, active: Bool, labeled: Bool = true, bar: Binding<Bool>) {
+        self.poster = poster
+        self.active = active
+        self.labeled = labeled
+        _bar = bar
+        _model = StateObject(wrappedValue: ListingPlayer(url: url, info: info))
+    }
+
     var body: some View {
-        ZStack {
-            T.surface
-            if let player { PlayerLayer(player: player).allowsHitTesting(false) }
+        VideoStage(model: model, poster: poster, attached: attached, labeled: labeled, bar: $bar) {
+            attached = false
+            full = true
         }
-        .overlay(alignment: .bottomTrailing) {
-            Button { toggleSound() } label: {
-                Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 40, height: 40).background(Circle().fill(.black.opacity(0.45)))
-            }
-            .buttonStyle(.plain)
-            .padding(12)
-            .accessibilityLabel(muted ? "Включить звук" : "Выключить звук")
-        }
-        .overlay(alignment: .topLeading) {
-            Label("Видео", systemImage: "play.fill").font(.on(12.5, .bold)).foregroundStyle(.white)
-                .padding(.horizontal, 10).frame(height: 28).background(Capsule().fill(.black.opacity(0.45))).padding(12)
-                .accessibilityHidden(true)
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { full = true }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Видео объявления")
-        .accessibilityHint("Открыть на весь экран")
-        .onAppear { visible = true; prepare(); sync() }
+        .onAppear { visible = true; sync() }
         .onDisappear { visible = false; sync() }
         .onChange(of: active) { _, _ in sync() }
         .onChange(of: phase) { _, _ in sync() }
         .onChange(of: full) { _, _ in sync() }
-        .fullScreenCover(isPresented: $full) { VideoScreen(url: url) }
+        // Слой слайда возвращаем, когда полный экран уже закрылся: видео не пропадает посреди сворачивания.
+        .fullScreenCover(isPresented: $full, onDismiss: { attached = true }) { VideoFullScreen(model: model, poster: poster) }
     }
 
-    private func prepare() {
-        guard player == nil else { return }
-        let p = AVQueuePlayer()
-        p.isMuted = true
-        p.preventsDisplaySleepDuringVideoPlayback = false
-        looper = AVPlayerLooper(player: p, templateItem: AVPlayerItem(url: url))
-        player = p
-    }
-
-    /// Играет, только когда объявление открыто, видео на экране, приложение активно и не открыт полноэкранный просмотр.
+    /// Играет, только когда объявление открыто, видео на экране (или развёрнуто на весь экран) и приложение активно.
     private func sync() {
-        guard let player else { return }
-        if visible && active && phase == .active && !full {
-            if muted { try? AVAudioSession.sharedInstance().setCategory(.ambient) }   // без звука — не прерывать музыку
-            player.play()
-        } else {
-            player.pause()
-        }
-    }
-
-    private func toggleSound() {
-        Haptic.select()
-        muted.toggle()
-        if !muted { try? AVAudioSession.sharedInstance().setCategory(.playback) }
-        player?.isMuted = muted
-        if !muted { player?.play() }
+        model.setAllowed(phase == .active && (full || (visible && active)))
     }
 }
 
-/// Слой AVPlayer: видео целиком (вертикальное — с полями), без системных кнопок.
-private struct PlayerLayer: UIViewRepresentable {
-    let player: AVPlayer
+/// Слайд вместо видео — только автору, пока сервер готовит видео (или не смог): видно, что оно не потерялось.
+struct VideoNote: View {
+    let failed: Bool
 
-    func makeUIView(context: Context) -> PlayerView {
-        let v = PlayerView()
-        v.playerLayer.player = player
-        v.playerLayer.videoGravity = .resizeAspect
-        return v
-    }
-
-    func updateUIView(_ v: PlayerView, context: Context) {
-        if v.playerLayer.player !== player { v.playerLayer.player = player }
-    }
-
-    final class PlayerView: UIView {
-        override class var layerClass: AnyClass { AVPlayerLayer.self }
-        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: failed ? "exclamationmark.triangle" : "clock.arrow.circlepath")
+                .font(.system(size: 28, weight: .medium)).foregroundStyle(failed ? T.danger : T.accent)
+            Text(failed ? "Видео не удалось обработать" : "Видео обрабатывается").font(.on(16, .bold)).foregroundStyle(T.text)
+            Text(failed ? "Загрузите его заново в редактировании объявления" : "Появится в объявлении, когда будет готово")
+                .font(.on(13.5)).foregroundStyle(T.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 24).padding(.bottom, 44)   // снизу — место под счётчик «1 из 5»
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(T.surface)
+        .accessibilityElement(children: .combine)
     }
 }

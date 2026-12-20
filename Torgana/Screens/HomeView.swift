@@ -239,19 +239,47 @@ struct OptionPicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var q = ""
 
+    // 21.12, мягкий стиль: своя шапка с мягкой кнопкой, вдавленный поиск, список в приподнятой панели.
     var body: some View {
-        NavigationStack {
-            List {
-                if q.isEmpty, let any { row(any, value: "") }
-                ForEach(filtered, id: \.self) { row($0, value: $0) }
+        VStack(spacing: 0) {
+            SoftSheetHeader(title: title, left: ("Закрыть", { dismiss() }))
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(T.muted)
+                TextField(title, text: $q).font(.on(16)).autocorrectionDisabled().submitLabel(.search)
+                if !q.isEmpty {
+                    Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }
+                        .buttonStyle(.plain).accessibilityLabel("Очистить")
+                }
             }
-            .listStyle(.plain)
-            .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always), prompt: title)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } } }
+            .modifier(InputBox())
+            .padding(.horizontal, 16).padding(.bottom, 12)
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    let rows = allRows
+                    ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
+                        if i > 0 { SoftDivider() }
+                        row(r.0, value: r.1)
+                    }
+                    if rows.isEmpty {
+                        Text("Ничего не нашлось").font(.on(15)).foregroundStyle(T.muted).padding(.vertical, 18)
+                    }
+                }
+                .padding(.horizontal, 16).panel(radius: 22, padding: 0)
+                .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 30)
+            }
+            .scrollDismissesKeyboard(.interactively)
         }
+        .background(T.bg.ignoresSafeArea())
+        .presentationBackground(T.bg)
         .presentationDragIndicator(.visible)
+    }
+
+    /// «Вся Россия» (без выбора) — первой, пока не ищут; дальше города.
+    private var allRows: [(String, String)] {
+        var r: [(String, String)] = []
+        if q.isEmpty, let any { r.append((any, "")) }
+        r += filtered.map { ($0, $0) }
+        return r
     }
 
     private var filtered: [String] {
@@ -267,10 +295,11 @@ struct OptionPicker: View {
             dismiss()
         } label: {
             HStack {
-                Text(title).font(.on(17)).foregroundStyle(T.text)
+                Text(title).font(.on(16.5, self.value == value ? .semibold : .regular)).foregroundStyle(T.text)
                 Spacer()
                 if self.value == value { Image(systemName: "checkmark").foregroundStyle(T.accent).font(.system(size: 15, weight: .bold)) }
             }
+            .padding(.vertical, 14)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

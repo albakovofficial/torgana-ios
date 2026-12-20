@@ -156,66 +156,95 @@ struct FiltersSheet: View {
         _draft = State(initialValue: query.wrappedValue)
     }
 
+    // 21.12, мягкий стиль (владелец: «сделай фильтры нашим дизайном»): шапка с мягкими кнопками, панели из тёплого
+    // материала, вдавленные поля цены и мягкие переключатели вместо системной формы.
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Раздел") {
-                    Picker("Раздел", selection: $draft.category) {
-                        Text("Все разделы").tag("")
-                        ForEach(app.config?.categories ?? []) { Text($0.name).tag($0.id) }
-                    }
-                    .onChange(of: draft.category) { _, _ in draft.sub = ""; draft.attrs = [:] }
-                    let subs = app.config?.subs(draft.category) ?? []
-                    if !subs.isEmpty {
-                        Picker("Подраздел", selection: $draft.sub) {
-                            Text("Все").tag("")
-                            ForEach(subs) { Text($0.name).tag($0.id) }
+        let cats = app.config?.categories ?? []
+        let subs = app.config?.subs(draft.category) ?? []
+        VStack(spacing: 0) {
+            SoftSheetHeader(title: "Фильтры", left: ("Сбросить", reset), right: ("Показать", { query = draft; dismiss() }))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    SoftSectionTitle(text: "Раздел")
+                    VStack(spacing: 0) {
+                        SoftMenuRow(label: "Раздел", value: cats.first { $0.id == draft.category }?.name ?? "Все разделы") {
+                            Picker("Раздел", selection: $draft.category) {
+                                Text("Все разделы").tag("")
+                                ForEach(cats) { Text($0.name).tag($0.id) }
+                            }
                         }
-                        .onChange(of: draft.sub) { _, _ in draft.attrs = [:] }
-                    }
-                }
-                Section("Цена, ₽") {
-                    HStack {
-                        TextField("от", text: $draft.min).keyboardType(.numberPad)
-                        Divider()
-                        TextField("до", text: $draft.max).keyboardType(.numberPad)
-                    }
-                }
-                if let sub = app.config?.subs(draft.category).first(where: { $0.id == draft.sub }), let fields = sub.fields, !fields.isEmpty {
-                    Section("Характеристики") {
-                        ForEach(fields.filter { ($0.type == "select" || $0.type == "number") && $0.nofilter != true }, id: \.key) { f in
-                            if f.type == "select" {
-                                Picker(f.label, selection: attr("a_\(f.key)")) {
-                                    Text("Любой").tag("")
-                                    ForEach(f.options ?? [], id: \.self) { Text($0).tag($0) }
-                                }
-                            } else {
-                                HStack {
-                                    Text(f.label + (f.unit.map { ", \($0)" } ?? "")).foregroundStyle(T.text)
-                                    Spacer()
-                                    TextField("от", text: attr("a_\(f.key)_min")).keyboardType(.decimalPad).frame(width: 70)
-                                    TextField("до", text: attr("a_\(f.key)_max")).keyboardType(.decimalPad).frame(width: 70)
+                        if !subs.isEmpty {
+                            SoftDivider()
+                            SoftMenuRow(label: "Подраздел", value: subs.first { $0.id == draft.sub }?.name ?? "Все") {
+                                Picker("Подраздел", selection: $draft.sub) {
+                                    Text("Все").tag("")
+                                    ForEach(subs) { Text($0.name).tag($0.id) }
                                 }
                             }
                         }
                     }
+                    .padding(.horizontal, 16).panel(radius: 22, padding: 0)
+                    .onChange(of: draft.category) { _, _ in draft.sub = ""; draft.attrs = [:] }
+                    .onChange(of: draft.sub) { _, _ in draft.attrs = [:] }
+
+                    SoftSectionTitle(text: "Цена, ₽")
+                    HStack(spacing: 10) {
+                        TextField("от", text: $draft.min).keyboardType(.numberPad).modifier(InputBox())
+                        TextField("до", text: $draft.max).keyboardType(.numberPad).modifier(InputBox())
+                    }
+
+                    if let sub = subs.first(where: { $0.id == draft.sub }), let fields = sub.fields,
+                       case let shown = fields.filter({ ($0.type == "select" || $0.type == "number") && $0.nofilter != true }), !shown.isEmpty {
+                        SoftSectionTitle(text: "Характеристики")
+                        VStack(spacing: 0) {
+                            ForEach(Array(shown.enumerated()), id: \.element.key) { i, f in
+                                if i > 0 { SoftDivider() }
+                                if f.type == "select" {
+                                    SoftMenuRow(label: f.label, value: draft.attrs["a_\(f.key)"].flatMap { $0.isEmpty ? nil : $0 } ?? "Любой") {
+                                        Picker(f.label, selection: attr("a_\(f.key)")) {
+                                            Text("Любой").tag("")
+                                            ForEach(f.options ?? [], id: \.self) { Text($0).tag($0) }
+                                        }
+                                    }
+                                } else {
+                                    HStack(spacing: 8) {
+                                        Text(f.label + (f.unit.map { ", \($0)" } ?? "")).font(.on(16)).foregroundStyle(T.text)
+                                        Spacer(minLength: 8)
+                                        TextField("от", text: attr("a_\(f.key)_min")).keyboardType(.decimalPad).frame(width: 64).modifier(InputBox())
+                                        TextField("до", text: attr("a_\(f.key)_max")).keyboardType(.decimalPad).frame(width: 64).modifier(InputBox())
+                                    }
+                                    .padding(.vertical, 8)
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 16).panel(radius: 22, padding: 0)
+                    }
+
+                    SoftSectionTitle(text: "Дополнительно")
+                    VStack(spacing: 0) {
+                        toggle("С доставкой", $draft.delivery)
+                        SoftDivider()
+                        toggle("Торг уместен", $draft.bargain)
+                        SoftDivider()
+                        toggle("Возможен обмен", $draft.exchange)
+                        SoftDivider()
+                        toggle("Надёжные продавцы", $draft.trusted)
+                    }
+                    .padding(.horizontal, 16).panel(radius: 22, padding: 0)
                 }
-                Section {
-                    Toggle("С доставкой", isOn: $draft.delivery)
-                    Toggle("Торг уместен", isOn: $draft.bargain)
-                    Toggle("Возможен обмен", isOn: $draft.exchange)
-                    Toggle("Надёжные продавцы", isOn: $draft.trusted)
-                }
+                .padding(.horizontal, 16).padding(.bottom, 30)
             }
-            .font(.on(16))
-            .tint(T.accent)
-            .navigationTitle("Фильтры")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Сбросить") { reset() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Показать") { query = draft; dismiss() }.fontWeight(.semibold) }
-            }
+            .scrollDismissesKeyboard(.interactively)
         }
+        .background(T.bg.ignoresSafeArea())
+        .presentationBackground(T.bg)
+        .presentationDragIndicator(.visible)
+    }
+
+    private func toggle(_ title: String, _ on: Binding<Bool>) -> some View {
+        Toggle(isOn: on) { Text(title).font(.on(16)).foregroundStyle(T.text) }
+            .toggleStyle(SoftToggle())
+            .padding(.vertical, 11)
     }
 
     private func attr(_ key: String) -> Binding<String> {

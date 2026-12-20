@@ -51,18 +51,19 @@ enum T {
     // 20.12 «чётко»: шапки страниц — ровный тёплый материал, без голубой и тёмно-синей подложки (никаких синих отсветов).
     static let gradSoft = LinearGradient(colors: [Color.dyn(0xF1EFEB, 0x2A2C31), Color.dyn(0xE8E4DE, 0x242529)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
-    // Тени мягкого материала: тёмная — снизу справа, светлая — сверху слева.
+    // Тени мягкого материала: тёмная — снизу (чуть вправо), светлая — сверху. 21.12: почти без сдвига вбок — иначе левая
+    // карточка ленты казалась светлее правой (слева от неё белый отсвет, справа от правой — тёмная тень).
     static let shDark = Color.dyn(0xBEB8AE, 0x0B0C0E)
     static let shLight = Color.dyn(0xFFFFFF, 0x34363D)
     /// Тонкий край приподнятых панелей: в светлой теме почти не виден, в тёмной — отделяет карточку от фона.
     static let edge = Color.dyn(0x000000, 0xFFFFFF).opacity(0.05)
     /// Приподнятая поверхность (карточки, панели, круглые кнопки).
     static var raised: some ShapeStyle {
-        card.shadow(.drop(color: shDark, radius: 9, x: 6, y: 6)).shadow(.drop(color: shLight, radius: 9, x: -6, y: -6))
+        card.shadow(.drop(color: shDark, radius: 10, x: 2, y: 7)).shadow(.drop(color: shLight, radius: 9, x: -2, y: -5))
     }
     /// Слегка приподнятая (плашки, мелкие кнопки, карточки ленты).
     static var raisedSm: some ShapeStyle {
-        card.shadow(.drop(color: shDark, radius: 5, x: 3, y: 3)).shadow(.drop(color: shLight, radius: 5, x: -3, y: -3))
+        card.shadow(.drop(color: shDark, radius: 6, x: 1, y: 4)).shadow(.drop(color: shLight, radius: 5, x: -1, y: -3))
     }
     /// Вдавленная поверхность (поля ввода, выбранные плашки, дорожки переключателей, рамка фото).
     static var sunken: some ShapeStyle {

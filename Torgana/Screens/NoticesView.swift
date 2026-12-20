@@ -124,7 +124,8 @@ private struct NoticeCard: View {
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(unread ? T.accent : .clear, lineWidth: 1.5))
+        // 21.12: новое — не синей рамкой, а коралловой точкой в углу (мягче, рамка «кричала» на всю карточку)
+        .overlay(alignment: .topTrailing) { if unread { Circle().fill(T.hot).frame(width: 9, height: 9).padding(14).accessibilityLabel("Новое") } }
         .accessibilityElement(children: .contain)
         .accessibilityHint(unread ? "Новое" : "")
     }

@@ -79,29 +79,32 @@ struct NoticeCaps: View {
     let freshNews: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
+        // Мягкий стиль (21.12): вдавленная дорожка, выбранная вкладка — приподнятая светлая капсула, как на главной.
+        HStack(spacing: 0) {
             cap("Мои", on: !news) { news = false } badge: {
                 if unread > 0 {
-                    Text("\(unread)").font(.on(12, .heavy)).foregroundStyle(news ? T.accent : .white)
+                    Text("\(unread)").font(.on(12, .heavy)).foregroundStyle(.white)
                         .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20)
-                        .background(Capsule().fill(news ? T.accentSoft : Color.white.opacity(0.2)))
+                        .background(Capsule().fill(T.hot))
                 }
             }
             cap("Торгана", on: news) { news = true } badge: {
                 if freshNews { Circle().fill(T.brandSmile).frame(width: 8, height: 8) }
             }
-            Spacer(minLength: 0)
         }
+        .padding(4)
+        .background(Capsule().fill(T.sunken))
     }
 
     private func cap(_ t: String, on: Bool, _ tap: @escaping () -> Void, @ViewBuilder badge: () -> some View) -> some View {
         Button { Haptic.select(); withAnimation(.smooth(duration: 0.2)) { tap() } } label: {
             HStack(spacing: 7) {
-                Text(t).font(.on(14.5, .bold)).foregroundStyle(on ? Color(uiColor: .systemBackground) : T.text)
+                Text(t).font(.on(14.5, on ? .bold : .semibold)).foregroundStyle(on ? T.text : T.muted)
                 badge()
             }
-            .padding(.horizontal, 16).frame(height: 38)
-            .background(Capsule().fill(on ? T.text : T.surface))
+            .frame(maxWidth: .infinity).frame(height: 40)
+            .background(Capsule().fill(T.raisedSm).opacity(on ? 1 : 0))
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])

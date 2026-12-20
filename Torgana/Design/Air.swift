@@ -8,8 +8,9 @@ import SwiftUI
 
 extension T {
     /// Мягкий градиент шапки без обложки — как .air-hero сайта.
-    static let airHero = LinearGradient(colors: [Color.dyn(0xDFE2EE, 0x22263A), Color.dyn(0xE9E5DF, 0x26241F), Color.dyn(0xEFDFD9, 0x2E2220)],
-                                        startPoint: .topLeading, endPoint: .bottomTrailing)
+    // 21.12 «чётко»: шапка профиля — ровный тёплый материал, без сиреневого и рыжего отсвета
+    static let airHero = LinearGradient(colors: [Color.dyn(0xE6E3DE, 0x26282D), Color.dyn(0xECEAE6, 0x1E1F23)],
+                                        startPoint: .top, endPoint: .bottom)
     /// Коралловая «Подписаться» — второй цвет логотипа.
     static let coral = LinearGradient(colors: [Color(hex: 0xEC6A55), Color(hex: 0xE5533D)], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let gold = LinearGradient(colors: [Color(hex: 0xFFF6E2), Color(hex: 0xFFEBD0)], startPoint: .topLeading, endPoint: .bottomTrailing)

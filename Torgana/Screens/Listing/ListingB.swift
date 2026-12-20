@@ -49,7 +49,8 @@ struct SpecRibbon: View {
         HStack(spacing: 0) {
             ForEach(Array(specs.enumerated()), id: \.offset) { i, s in
                 VStack(spacing: 3) {
-                    Text(s.value ?? "").font(.on(16.5, .bold)).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(s.value ?? "").font(.on(16.5, .bold)).foregroundStyle(T.text).multilineTextAlignment(.center)
+                        .lineLimit(2).minimumScaleFactor(0.8)   // 21.12: длинное («Провод высоковольтный 1533695») — в две строки, не «…»
                     Text((s.label ?? "").lowercased()).font(.on(12)).foregroundStyle(T.muted).lineLimit(1)
                 }
                 .padding(.horizontal, 6)
@@ -143,8 +144,8 @@ struct ListingDock: View {
             row(compact: false)
             row(compact: true)
         }
-        .padding(.leading, 20).padding(.trailing, 7)
-        .frame(height: 66)
+        .padding(.leading, 20).padding(.trailing, 8)
+        .frame(height: 68)
         .background(Capsule().fill(T.raised))   // мягкий стиль: капсула из того же материала
     }
 
@@ -173,7 +174,7 @@ struct ListingDock: View {
             Button(action: onWrite) {
                 HStack(spacing: 8) {
                     if writing { ProgressView().tint(.white) } else { Image(systemName: "message") }
-                    if !compact { Text("Написать") }
+                    if !compact { Text("Написать").lineLimit(1).fixedSize() }   // 21.12: не «Напис…» — не влезает, станет значком
                 }
             }
             .buttonStyle(TButton(kind: .accent, height: 52, full: false))

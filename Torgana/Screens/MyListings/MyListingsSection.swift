@@ -44,8 +44,8 @@ struct MyListingsSection: View {
                             }
                             .foregroundStyle(on ? .white : T.text2)
                             .padding(.horizontal, 16).frame(height: 40)
-                            .background(Capsule().fill(on ? AnyShapeStyle(T.grad) : AnyShapeStyle(T.card)))
-                            .overlay(Capsule().strokeBorder(on ? .clear : T.line, lineWidth: 1))
+                            // 21.12, мягкий стиль: невыбранные — приподнятые без обводки, выбранная — кобальт
+                            .background(Capsule().fill(on ? AnyShapeStyle(T.accentRaised) : AnyShapeStyle(T.raisedSm)))
                             .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
@@ -54,9 +54,9 @@ struct MyListingsSection: View {
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 20).padding(.vertical, 8)   // место для мягких теней
             }
-            .padding(.horizontal, -20)
+            .padding(.horizontal, -20).padding(.vertical, -8)
             .onChange(of: store.tab, initial: true) { _, t in withAnimation { proxy.scrollTo(t, anchor: .center) } }
         }
     }

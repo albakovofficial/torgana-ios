@@ -192,23 +192,20 @@ struct EditorWhatStep: View {
         if !Task.isCancelled { hint = r?.hint == nil ? nil : r }
     }
 
+    private static let short = ["home": "Дом и дача", "collectibles": "Коллекции"]
+
     private var categoryPicker: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Категория").font(.on(13, .semibold)).foregroundStyle(T.muted)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+            // 20.12, вариант Б владельца: разделы «На полке», как на главной; длинные названия короче.
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .bottom), count: 3), spacing: 2) {
                 ForEach(app.config?.categories ?? []) { c in
-                    let on = m.category == c.id
                     Button { m.pick(category: c.id) } label: {
-                        HStack(spacing: 10) {
-                            CatIcon.badge(c.id, size: 32)
-                            Text(c.name).font(.on(14, .semibold)).foregroundStyle(T.text).lineLimit(2).multilineTextAlignment(.leading)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.horizontal, 12).frame(height: 54)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(on ? T.accentSoft : T.card))
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? T.accent : T.line, lineWidth: on ? 1.5 : 1))
+                        ShelfTile(id: c.id, name: Self.short[c.id] ?? c.name, on: m.category == c.id, mark: .ink, tile: 84)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(c.name)
+                    .accessibilityAddTraits(m.category == c.id ? .isSelected : [])
                 }
             }
             if !m.subs.isEmpty {

@@ -86,11 +86,15 @@ struct RepWhy: View {
                                  "deals": ("Сделки", "Обе стороны подтвердили, товар продан"), "praise": ("Комплименты", "Оставили покупатели после сделок"),
                                  "age": ("На Торгане от 2 месяцев", ""), "clean": ("Подтверждённых жалоб нет", "Последние 3 месяца")]
     private static let replies = ["Отвечает в течение дня", "Отвечает за 1–3 часа", "Отвечает в течение часа"]
+    private static func whyTitle(_ level: String?) -> String {
+        guard let level else { return "Что нужно для уровня «Надёжный»" }
+        return "Из чего уровень «\(level)»"
+    }
 
     var body: some View {
         if let r = rep, let why = r.why, !why.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Text(r.levelName.map { "Из чего уровень «\($0)»" } ?? "Что нужно для уровня «Надёжный»").font(.on(18, .heavy)).foregroundStyle(T.text)
+                Text(Self.whyTitle(r.levelName)).font(.on(18, .heavy)).foregroundStyle(T.text)
                 Text("Всё по фактам за 12 месяцев — так же для всех продавцов").font(.on(13.5)).foregroundStyle(T.muted).padding(.top, 3).padding(.bottom, 6)
                 ForEach(Array(why.enumerated()), id: \.offset) { i, t in
                     row(r, t).overlay(alignment: .bottom) { if i < why.count - 1 { T.line.frame(height: 1) } }

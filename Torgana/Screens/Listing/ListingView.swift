@@ -46,6 +46,10 @@ struct ListingView: View {
         .task { if data == nil { await load() } }
         .refreshable { await load() }
         .fullScreenCover(isPresented: $gallery) { if let d = data { Gallery(photos: d.listing.photos ?? [], page: $photoPage) } }
+        // Закрыли просмотр на весь экран — галерея на странице встаёт на то фото, которое смотрели.
+        .onChange(of: gallery) { _, open in
+            if !open, let l = data?.listing { page = photoPage + (videoSlide(l) == nil ? 0 : 1) }
+        }
         .sheet(isPresented: $report) { ReportSheet(listingId: id) }
         .sheet(isPresented: $offer) {
             if let l = data?.listing {

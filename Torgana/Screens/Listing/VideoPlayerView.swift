@@ -70,6 +70,9 @@ final class ListingPlayer: ObservableObject {
             .store(in: &bag)
     }
 
+    /// Сейчас звучит видео со звуком (держим .playback) — при паузе или уходе отдаём звук обратно.
+    private var soundOn = false
+
     /// Играет ли сейчас (по замыслу): видно, не на паузе и открылось.
     var playing: Bool { allowed && !paused && !failed }
 
@@ -85,11 +88,21 @@ final class ListingPlayer: ObservableObject {
     }
 
     private func apply() {
+        let session = AVAudioSession.sharedInstance()
         if playing {
-            if muted { try? AVAudioSession.sharedInstance().setCategory(.ambient) }   // без звука — не прерывать музыку
+            // Без звука — .ambient (музыка не прерывается), со звуком — .playback (звучит и при беззвучном режиме).
+            try? session.setCategory(muted ? .ambient : .playback)
             player.play()
+            if !muted { soundOn = true }
         } else {
             player.pause()
+            // Звук был включён, а видео ушло с экрана или встало на паузу — отдать звук обратно: музыка, которую
+            // слушал человек, продолжится сама (иначе приложение так и держало .playback).
+            if soundOn {
+                soundOn = false
+                try? session.setCategory(.ambient)
+                try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            }
         }
     }
 
@@ -102,7 +115,6 @@ final class ListingPlayer: ObservableObject {
     func toggleSound() {
         Haptic.select()
         muted.toggle()
-        if !muted { try? AVAudioSession.sharedInstance().setCategory(.playback) }
         player.isMuted = muted
         apply()
     }

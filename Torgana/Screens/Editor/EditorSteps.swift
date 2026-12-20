@@ -76,7 +76,7 @@ struct EditorPhotosStep: View {
                 picker {
                     Image(systemName: "plus").font(.system(size: 18, weight: .medium)).foregroundStyle(T.faint)
                         .frame(width: size, height: size)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.card))
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.raised))
                         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(T.line2, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
                 }
             } else { Color.clear.frame(width: size, height: size) }
@@ -299,8 +299,7 @@ private struct EditorBox<C: View>: View {
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.raised))
     }
 }
 
@@ -318,8 +317,7 @@ struct EditorSendStep: View {
                 toggleRow("Обмен", "arrow.left.arrow.right", $m.exchange)
                 toggleRow("Доставка", "truck.box", $m.delivery, last: true)
             }
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.card))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.raised))
             Button { nav.push(.page("rules")) } label: {
                 (Text("Проверка модератором — обычно пара часов. Публикуя, вы принимаете ") + Text("правила").foregroundColor(T.accent))
                     .font(.on(12.5)).foregroundStyle(T.muted).multilineTextAlignment(.center)

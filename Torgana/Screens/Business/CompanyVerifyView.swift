@@ -41,7 +41,7 @@ struct CompanyVerifyView: View {
             } else { ProgressView().frame(maxWidth: .infinity) }
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.card))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
         .task { await load() }
         .task(id: c?.step) {   // ждём запись в домене: сами, без кнопки
             guard c?.step == "domain" else { return }
@@ -99,7 +99,7 @@ struct CompanyVerifyView: View {
                 Button { UIPasteboard.general.string = c.record; Haptic.tap(); app.show("Скопировано") } label: { Image(systemName: "doc.on.doc").font(.system(size: 16, weight: .semibold)) }
                     .foregroundStyle(T.accent).buttonStyle(.plain).accessibilityLabel("Скопировать запись")
             }
-            .padding(12).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+            .padding(12).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.sunken))
             Text("Добавьте TXT-запись для \(c.domain ?? "") у регистратора (REG.RU, Timeweb, Beget…). Обычно появляется за 5–30 минут — проверяем сами, нажимать ничего не нужно.")
                 .font(.on(13)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
         }
@@ -108,7 +108,7 @@ struct CompanyVerifyView: View {
     private func fact(ok: Bool, icon: String, title: String, text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon).font(.system(size: 15, weight: .bold)).foregroundStyle(ok ? T.good : T.warn)
-                .frame(width: 34, height: 34).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(T.card))
+                .frame(width: 34, height: 34).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(T.raised))
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.on(14.5, .bold)).foregroundStyle(ok ? T.good : T.warn)
                 Text(text).font(.on(13)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)

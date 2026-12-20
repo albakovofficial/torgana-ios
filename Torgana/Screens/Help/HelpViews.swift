@@ -43,7 +43,7 @@ struct HelpHubView: View {
                         }
                     }
                     .padding(.horizontal, 16).frame(height: 52)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.card).shadow(color: Color(hex: 0x161A2B).opacity(0.06), radius: 5, y: 3))
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.raised).shadow(color: Color(hex: 0x1C1B19).opacity(0.06), radius: 5, y: 3))
                 }
                 if !topics.isEmpty {
                     PairGrid(items: topics) { TopicTile(topic: $0) }.padding(.top, 18)
@@ -84,7 +84,7 @@ struct HelpHubView: View {
                 Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.faint)
             }
             .padding(.horizontal, 16).frame(minHeight: 56)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
         }
         .buttonStyle(.plain)
     }
@@ -140,7 +140,7 @@ struct HelpTopicView: View {
                         Button { nav.push(.search(SearchQuery(params: ["q": s]))) } label: {
                             Label(s, systemImage: "magnifyingglass").labelStyle(TightLabel())
                                 .font(.on(15)).foregroundStyle(T.text)
-                                .padding(.horizontal, 16).frame(minHeight: 42).background(Capsule().fill(T.card))
+                                .padding(.horizontal, 16).frame(minHeight: 42).background(Capsule().fill(T.raised))
                         }
                         .buttonStyle(.plain)
                     }
@@ -214,8 +214,8 @@ struct TopicTile: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: small ? 20 : 22, style: .continuous).fill(T.card)
-                .shadow(color: Color(hex: 0x161A2B).opacity(0.06), radius: 7, y: 2))
+            .background(RoundedRectangle(cornerRadius: small ? 20 : 22, style: .continuous).fill(T.raised)
+                .shadow(color: Color(hex: 0x1C1B19).opacity(0.06), radius: 7, y: 2))
             .overlay(RoundedRectangle(cornerRadius: small ? 20 : 22, style: .continuous).strokeBorder(T.line, lineWidth: 1))
         }
         .buttonStyle(.plain)
@@ -266,8 +266,7 @@ struct AskSupportCard: View {
                 Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(T.faint)
             }
             .padding(.horizontal, 18).padding(.vertical, 16)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.card))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.raised))
         }
         .buttonStyle(.plain)
     }

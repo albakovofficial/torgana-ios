@@ -33,8 +33,7 @@ struct AdminUsersView: View {
                                 Button { nav.push(.admin(.user(u.id))) } label: { AdminUserRowView(u: u) }.buttonStyle(.plain)
                             }
                         }
-                        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.card))
-                        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+                        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
                         if let page, items.count < page.total {
                             Button { Task { await loadMore() } } label: { if more { ProgressView() } else { Text("Показать ещё") } }
                                 .buttonStyle(TButton(kind: .soft)).disabled(more)
@@ -66,7 +65,7 @@ struct AdminUsersView: View {
             }
         }
         .padding(.horizontal, 16).frame(height: 50)
-        .background(Capsule().fill(T.card))
+        .background(Capsule().fill(T.raised))
         .overlay(Capsule().strokeBorder(focused ? T.accent : T.line, lineWidth: focused ? 1.5 : 1))
     }
 

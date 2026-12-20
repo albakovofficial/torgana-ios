@@ -57,7 +57,7 @@ struct MessagesView: View {
             }
         }
         .padding(.horizontal, 14).frame(height: 44)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.sunken))
         .padding(.horizontal, 16).padding(.bottom, 10)
     }
 
@@ -69,8 +69,8 @@ struct MessagesView: View {
             chip(.sell, "Продаю")
         }
         .padding(4)
-        .background(Capsule().fill(T.card))
-        .shadow(color: Color(hex: 0x1F5AF0).opacity(0.07), radius: 8, y: 3)
+        .background(Capsule().fill(T.raised))
+        .shadow(color: Color(hex: 0x8A8378).opacity(0.07), radius: 8, y: 3)
         .padding(.horizontal, 16).padding(.bottom, 10)
     }
 
@@ -254,7 +254,7 @@ struct ConvRow: View {
                         .font(.on(14)).foregroundStyle(T.text2).lineLimit(1)
                     if let gone {
                         Text(gone).font(.on(11, .bold)).foregroundStyle(T.muted)
-                            .padding(.horizontal, 6).frame(height: 18).background(RoundedRectangle(cornerRadius: 6).fill(T.surface))
+                            .padding(.horizontal, 6).frame(height: 18).background(RoundedRectangle(cornerRadius: 6).fill(T.sunken))
                     }
                 }
                 HStack(spacing: 6) {

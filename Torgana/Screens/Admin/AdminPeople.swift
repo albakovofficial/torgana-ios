@@ -253,7 +253,7 @@ struct AdminChatView: View {
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.surface))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.sunken))
         .padding(.horizontal, 12).padding(.top, 6)
     }
 
@@ -276,7 +276,7 @@ struct AdminChatView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.card))
+        .padding(10).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.raised))
     }
 
     @ViewBuilder private func bubble(_ m: JSONValue, _ d: JSONValue) -> some View {
@@ -334,7 +334,7 @@ struct AdminComposer: View {
         HStack(alignment: .bottom, spacing: 8) {
             TextField(placeholder, text: $text, axis: .vertical).lineLimit(1...6).focused($focused)
                 .font(.on(16)).padding(.horizontal, 16).padding(.vertical, 12)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.surface))
+                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.sunken))
             Button { Task { await send() } } label: {
                 Group { if sending { ProgressView().tint(.white) } else { Image(systemName: "arrow.up").font(.system(size: 18, weight: .bold)) } }
                     .foregroundStyle(.white).frame(width: 46, height: 46).background(Circle().fill(T.grad))

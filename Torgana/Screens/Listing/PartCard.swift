@@ -26,7 +26,7 @@ struct PartCard: View {
                 row(icon: "number", tint: T.accent, bg: T.accentSoft, caption: "Номер детали", value: oem, mono: true) {
                     Button { UIPasteboard.general.string = oem; Haptic.success(); app.show("Номер детали скопирован") } label: {
                         Label("Скопировать", systemImage: "doc.on.doc").font(.on(13, .bold)).labelStyle(TightLabel()).foregroundStyle(T.text)
-                            .padding(.horizontal, 12).frame(height: 36).background(Capsule().fill(T.surface))
+                            .padding(.horizontal, 12).frame(height: 36).background(Capsule().fill(T.sunken))
                     }
                     .buttonStyle(.plain)
                 }
@@ -45,7 +45,7 @@ struct PartCard: View {
             }
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card).shadow(color: Color(hex: 0x1F5AF0).opacity(0.08), radius: 12, y: 6))
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised).shadow(color: Color(hex: 0x8A8378).opacity(0.08), radius: 12, y: 6))
     }
 
     private func row<A: View>(icon: String, tint: Color, bg: Color, caption: String, value: String, mono: Bool, @ViewBuilder _ accessory: () -> A) -> some View {

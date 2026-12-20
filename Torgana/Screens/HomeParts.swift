@@ -28,7 +28,7 @@ struct HomeTabs: View {
                         Text(t.title).font(.on(14.5, .bold)).foregroundStyle(on ? T.bg : T.text)
                             .padding(.horizontal, 16).frame(height: 38)
                             .background(Capsule().fill(on ? T.text : T.card))
-                            .shadow(color: Color(hex: 0x1F5AF0).opacity(on ? 0 : 0.07), radius: 9, y: 4)
+                            .shadow(color: Color(hex: 0x8A8378).opacity(on ? 0 : 0.07), radius: 9, y: 4)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(on ? .isSelected : [])
@@ -90,7 +90,7 @@ struct HomeCategories: View {
                 Image(systemName: "chevron.down").font(.system(size: 12, weight: .heavy)).rotationEffect(.degrees(open ? 180 : 0))
             }
             .foregroundStyle(T.text).padding(.leading, 14).padding(.trailing, 12).frame(height: 36)
-            .background(Capsule().fill(T.surface))
+            .background(Capsule().fill(T.sunken))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(open ? "Свернуть разделы" : "Показать все разделы")

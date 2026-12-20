@@ -49,7 +49,7 @@ struct EditorTitleCard: View {
             Image(systemName: "sparkles")
                 .font(.system(size: 16, weight: .semibold)).foregroundStyle(T.accent)
                 .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.card))
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.raised))
             VStack(alignment: .leading, spacing: 4) {
                 Text("Название объявления".uppercased()).font(.on(12, .bold)).kerning(0.5).foregroundStyle(T.accent)
                 if m.autoName.isEmpty {

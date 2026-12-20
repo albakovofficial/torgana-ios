@@ -86,8 +86,7 @@ struct AdminUserView: View {
             AdminUserActions(d: d) { act($0, d) }
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raised))
     }
 
     private func facts(_ d: AdminUserData) -> [(String, String)] {
@@ -155,7 +154,7 @@ struct AdminUserView: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(4).background(Capsule().fill(T.surface))
+        .padding(4).background(Capsule().fill(T.sunken))
     }
 
     @ViewBuilder private func panes(_ d: AdminUserData) -> some View {

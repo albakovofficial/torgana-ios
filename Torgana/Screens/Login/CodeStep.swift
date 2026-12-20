@@ -206,7 +206,7 @@ private struct EmailChip: LabelStyle {
             configuration.title.lineLimit(1).truncationMode(.middle)
         }
         .padding(.horizontal, 12).padding(.vertical, 7)
-        .background(Capsule().fill(T.surface))
+        .background(Capsule().fill(T.sunken))
     }
 }
 

@@ -221,14 +221,14 @@ struct ListingView: View {
                 if let draft {
                     Button { draft.edit(.photos) } label: {
                         Label("Фото", systemImage: "pencil").font(.on(13, .semibold)).foregroundStyle(T.accent)
-                            .padding(.horizontal, 12).frame(height: 32).background(Capsule().fill(T.card))
+                            .padding(.horizontal, 12).frame(height: 32).background(Capsule().fill(T.raised))
                     }
                     .buttonStyle(.plain).padding(12)
                 }
             }
             .background(T.surface)
             .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
-            .shadow(color: Color(hex: 0x1F5AF0).opacity(0.18), radius: 22, y: 18)   // 1.110.0: фото «на подиуме», без рамки
+            .shadow(color: Color(hex: 0x8A8378).opacity(0.18), radius: 22, y: 18)   // 1.110.0: фото «на подиуме», без рамки
     }
 
     @ViewBuilder private func priceButtons(_ l: Listing) -> some View {
@@ -370,7 +370,7 @@ struct ListingView: View {
                 HStack(spacing: 12) {
                     Avatar(name: s.name, url: s.avatar, size: 52)
                         .overlay(alignment: .bottomTrailing) {
-                            if let lvl = r?.level { LevelCoin(level: lvl, size: 22).background(Circle().fill(T.surface).padding(-2)).offset(x: 3, y: 3) }
+                            if let lvl = r?.level { LevelCoin(level: lvl, size: 22).background(Circle().fill(T.sunken).padding(-2)).offset(x: 3, y: 3) }
                         }
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 6) {
@@ -411,7 +411,7 @@ struct ListingView: View {
             }
         }
         .padding(18)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card))   // 1.110.0: белая карточка на светло-сером фоне
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raised))   // 1.110.0: белая карточка на светло-сером фоне
     }
 
 }

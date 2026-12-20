@@ -37,7 +37,7 @@ struct RiskCard: View {
                     }
                     .foregroundStyle(T.accent)
                     .padding(.horizontal, 13).frame(height: 36)
-                    .background(Capsule().fill(T.card))
+                    .background(Capsule().fill(T.raised))
                     .overlay(Capsule().strokeBorder(T.line))
                 }
                 .buttonStyle(.plain)
@@ -221,7 +221,7 @@ struct ChatClosedBar: View {
             Text(text).font(.on(12.5)).foregroundStyle(T.muted).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity).padding(14)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.surface))
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.sunken))
         .padding(.horizontal, 12).padding(.vertical, 8)
     }
 }

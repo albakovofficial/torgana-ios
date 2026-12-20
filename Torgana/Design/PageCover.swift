@@ -23,7 +23,7 @@ enum Tone: String {
 
     private var stops: (UInt32, UInt32) {
         switch self {
-        case .blue: (0x4A85FF, 0x2F6BFF)
+        case .blue: (0x3654D6, 0x2A47C9)
         case .red: (0xF06A5D, 0xD23F33)
         case .purple: (0x9A8CF2, 0x6A55DE)
         case .yellow: (0xF6C453, 0xE08A1E)

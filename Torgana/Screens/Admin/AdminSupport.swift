@@ -56,7 +56,7 @@ struct AdminSupportView: View {
             if !query.isEmpty { Button { query = ""; key += 1 } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(.plain) }
         }
         .padding(.horizontal, 16).frame(height: 50)
-        .background(Capsule().fill(T.card)).overlay(Capsule().strokeBorder(T.line, lineWidth: 1))
+        .background(Capsule().fill(T.raised))
     }
 
     private func row(_ x: JSONValue) -> some View {
@@ -128,7 +128,7 @@ struct AdminSupportThread: View {
                         ForEach(Self.quick.indices, id: \.self) { i in
                             Button(Self.quick[i].0) { text = Self.quick[i].1(String((user["name"].s).split(separator: " ").first ?? "")) }
                                 .font(.on(13.5, .semibold)).foregroundStyle(T.text).padding(.horizontal, 12).frame(height: 32)
-                                .background(Capsule().fill(T.surface)).buttonStyle(.plain)
+                                .background(Capsule().fill(T.sunken)).buttonStyle(.plain)
                         }
                     }
                     .padding(.horizontal, 12)
@@ -265,7 +265,7 @@ struct AdminWhoSheet: View {
                                 Text(status(l)).font(.on(13)).foregroundStyle(T.muted)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading).padding(12)
-                            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+                            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.sunken))
                         }
                         .buttonStyle(.plain)
                     }

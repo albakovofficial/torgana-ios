@@ -79,7 +79,7 @@ struct StatTrack: View {
 
     var body: some View {
         GeometryReader { g in
-            Capsule().fill(T.surface)
+            Capsule().fill(T.sunken)
                 .overlay(alignment: .leading) {
                     Capsule().fill(dark ? T.ink : T.accentFill)
                         .frame(width: g.size.width * min(1, max(0, fraction)))

@@ -157,7 +157,7 @@ struct AdminUserTrust: View {
                 Text(u.blocked == true ? "Открыть" : "Подарить или отключить").font(.on(13, .semibold)).foregroundStyle(T.text).multilineTextAlignment(.trailing)
             }
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.sunken))
         }
         .buttonStyle(PressStyle())
     }
@@ -194,7 +194,7 @@ struct TrademarkSheet: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.surface))
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.sunken))
                 DatePicker("Действует до (по реестру)", selection: $until, displayedComponents: .date)
                     .font(.on(14.5)).environment(\.locale, Locale(identifier: "ru_RU"))
                 Button { Task { await send(checks.map(\.key)) } } label: { if busy { ProgressView().tint(.white) } else { Text("Выдать галочку") } }

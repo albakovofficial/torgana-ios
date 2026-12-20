@@ -16,7 +16,7 @@ struct ListingCardView: View {
                 Color.clear
                     .aspectRatio(3.0 / 4.0, contentMode: .fit)
                     .overlay(FullPhoto(url: API.shared.media(item.photo)))   // фото целиком, без обрезки
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
                     .zoomSource(item.id)     // из фото карточки «вырастает» объявление
                     .overlay(alignment: .topLeading) {
                         VStack(alignment: .leading, spacing: 5) {
@@ -36,11 +36,14 @@ struct ListingCardView: View {
                         }
                     }
                     .overlay(
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        RoundedRectangle(cornerRadius: 17, style: .continuous)
                             .strokeBorder(item.boost?.frame == true ? T.accentFill : .clear, lineWidth: 2.5)
                     )
-                FavButton(id: item.id, initial: item.isFav, size: 36)
-                    .padding(6)
+                    // Мягкий стиль: фото лежит во вдавленной рамке.
+                    .padding(5)
+                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.sunken))
+                FavButton(id: item.id, initial: item.isFav, size: 34, shadow: true)
+                    .padding(10)
             }
             // Фото — первым: без этого в ряду одинаковой высоты VStack отдавал место пустому промежутку над продавцом,
             // а фото ужималось по высоте и становилось уже колонки — карточки «съезжали» влево (скриншот 17.12).
@@ -60,10 +63,14 @@ struct ListingCardView: View {
                 Spacer(minLength: 0)
                 if seller, let s = item.seller { CardSellerView(s: s).padding(.top, 7) }
             }
-            .padding(.horizontal, 4)
-            .padding(.top, 8)
+            .padding(.horizontal, 6)
+            .padding(.top, 9)
+            .padding(.bottom, 6)
         }
+        .padding(7)
         .frame(maxHeight: .infinity, alignment: .top)
+        // Карточка — слегка приподнятая мягкая поверхность (в ленте тени тоньше, чтобы главными были фото).
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raisedSm))
         .contentShape(Rectangle())
     }
 
@@ -73,7 +80,7 @@ struct ListingCardView: View {
         let free = sale == nil && item.price == 0
         return Text(text).font(.on(15, .heavy)).kerning(-0.15).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
             .padding(.horizontal, 12).frame(height: 30)
-            .background(Capsule().fill(sale != nil ? AnyShapeStyle(T.saleGradient) : free ? AnyShapeStyle(T.good) : AnyShapeStyle(Color(red: 0.086, green: 0.102, blue: 0.169).opacity(0.62))))
+            .background(Capsule().fill(sale != nil ? AnyShapeStyle(T.saleGradient) : free ? AnyShapeStyle(T.good) : AnyShapeStyle(Color(hex: 0x1C1B19).opacity(0.6))))
             .background(Capsule().fill(.ultraThinMaterial).opacity(sale == nil && !free ? 1 : 0))
     }
 }

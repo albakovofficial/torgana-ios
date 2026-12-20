@@ -38,8 +38,7 @@ struct AdminListingRow: View {
             Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.faint)
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.raised))
     }
 
     private var tone: Color {
@@ -87,8 +86,7 @@ struct AdminUserReports: View {
                 .font(.on(12.5)).foregroundStyle(T.muted)
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.raised))
         .opacity(r.resolvedAt != nil ? 0.6 : 1)
     }
 }
@@ -109,8 +107,7 @@ struct AdminLogList: View {
                     row(e)
                 }
             }
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
         }
     }
 

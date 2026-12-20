@@ -218,7 +218,7 @@ struct FavButton: View {
     @EnvironmentObject private var app: AppState
     @State private var pulse = 0
 
-    static let heart = LinearGradient(colors: [Color(hex: 0xFF7A6E), Color(hex: 0xFF5A4E)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let heart = LinearGradient(colors: [Color(hex: 0xEC6A55), Color(hex: 0xE5533D)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
     var body: some View {
         let on = app.isFav(id, initial)
@@ -233,7 +233,7 @@ struct FavButton: View {
                 .symbolEffect(.bounce, value: pulse)
                 .frame(width: size, height: size)
                 .background(Circle().fill(fill))
-                .shadow(color: .black.opacity(shadow ? 0.06 : 0), radius: 5, y: 2)
+                .shadow(color: T.shDark.opacity(shadow ? 0.9 : 0), radius: 4, x: 2, y: 2)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -317,7 +317,7 @@ struct ListingGrid: View {
     }
 }
 
-// MARK: - Плашка-фильтр (.cat-pill сайта): 38 точек, 13.5/600; выбранная — синяя с тонкой синей обводкой.
+// MARK: - Плашка-фильтр: 38 точек, 13.5/600; обычная — приподнятая, выбранная — вдавленная с синим текстом.
 struct Chip: View {
     let title: String
     var icon: String? = nil
@@ -333,8 +333,7 @@ struct Chip: View {
             .padding(.leading, icon == nil ? 14 : 11).padding(.trailing, 14)
             .frame(height: 38)
             .foregroundStyle(on ? T.accent : T.text)
-            .background(Capsule().fill(on ? T.accentFill.opacity(0.10) : T.surface))
-            .overlay(Capsule().strokeBorder(on ? T.accent : .clear, lineWidth: 1))
+            .background { if on { Capsule().fill(T.sunken) } else { Capsule().fill(T.raisedSm) } }
         }
         .buttonStyle(.plain)
     }
@@ -354,7 +353,7 @@ struct EmptyState: View {
         VStack(spacing: 10) {
             Glyph(name: icon, size: 30, weight: .medium).foregroundStyle(T.accent)
                 .frame(width: 84, height: 84)
-                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card).shadow(color: Color.black.opacity(0.07), radius: 12, y: 8))
+                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raised).shadow(color: Color.black.opacity(0.07), radius: 12, y: 8))
                 .scaleEffect(shown ? 1 : 0.86)
                 .padding(.bottom, 6)
             Text(title).font(.on(22, .bold)).foregroundStyle(T.text).multilineTextAlignment(.center)
@@ -365,7 +364,7 @@ struct EmptyState: View {
         }
         .padding(.horizontal, 24).padding(.vertical, 48)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(T.surface))
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(T.sunken))
         .opacity(shown ? 1 : 0)
         .onAppear { withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { shown = true } }
     }
@@ -410,7 +409,7 @@ struct ToastHost: ViewModifier {
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 20).padding(.vertical, 14)
-                    .background(Capsule().fill(t.bad ? Color(hex: 0xA8322A) : Color(hex: 0x161A2B)))
+                    .background(Capsule().fill(t.bad ? Color(hex: 0xA8322A) : Color(hex: 0x1C1B19)))
                     .padding(.horizontal, 24)
                     .padding(.bottom, 110)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -481,7 +480,7 @@ struct BlockSheet: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.sunken))
             .padding(.horizontal, 20).padding(.top, 18)
             Spacer(minLength: 16)
             VStack(spacing: 8) {

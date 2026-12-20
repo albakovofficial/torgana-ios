@@ -32,7 +32,7 @@ struct ListingHead: View {
                         }
                         .foregroundStyle(t.1 == "Торг уместен" ? T.good : T.text2)
                         .padding(.horizontal, 12).frame(height: 32)
-                        .background(Capsule().fill(T.card))
+                        .background(Capsule().fill(T.raised))
                     }
                 }
                 .padding(.top, 4)
@@ -58,7 +58,7 @@ struct SpecRibbon: View {
             }
         }
         .padding(.vertical, 16)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.card))
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.raised))
         .accessibilityElement(children: .combine)
     }
 }
@@ -84,7 +84,7 @@ struct DescCard: View {
             }
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card))
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raised))
     }
 }
 
@@ -110,7 +110,7 @@ struct MoreSpecs: View {
             }
         }
         .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 6)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card))
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raised))
     }
 }
 

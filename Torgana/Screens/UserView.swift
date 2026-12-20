@@ -59,7 +59,7 @@ struct UserView: View {
                             Spacer()
                             if tab == "rep" {
                                 Button { tab = "ads" } label: { Label("К объявлениям", systemImage: "chevron.left").font(.on(14, .bold)) }
-                                    .foregroundStyle(T.text).padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(T.surface)).buttonStyle(.plain)
+                                    .foregroundStyle(T.text).padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(T.sunken)).buttonStyle(.plain)
                             }
                         }
                         .padding(.top, 20)
@@ -141,7 +141,7 @@ struct UserView: View {
                     if !q.isEmpty { Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(.plain) }
                 }
                 .padding(.horizontal, 14).frame(height: 44)
-                .background(Capsule().fill(T.surface))
+                .background(Capsule().fill(T.sunken))
                 Menu {
                     Picker("Порядок", selection: $sort) {
                         Text("Сначала новые").tag("")
@@ -172,7 +172,7 @@ struct UserView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "nosign").font(.system(size: 16, weight: .semibold)).foregroundStyle(T.danger)
-                    .frame(width: 36, height: 36).background(Circle().fill(T.card))
+                    .frame(width: 36, height: 36).background(Circle().fill(T.raised))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Вы заблокировали \(u.name)").font(.on(14.5, .bold)).foregroundStyle(T.text)
                     Text("Он не может писать вам, его объявлений нет в вашей ленте и поиске.").font(.on(13)).foregroundStyle(T.text2)
@@ -182,7 +182,7 @@ struct UserView: View {
             }
             Button("Разблокировать") { confirmBlock = true }
                 .font(.on(14, .semibold)).foregroundStyle(T.text)
-                .padding(.horizontal, 16).frame(height: 36).background(Capsule().fill(T.card))
+                .padding(.horizontal, 16).frame(height: 36).background(Capsule().fill(T.raised))
                 .buttonStyle(.plain)
         }
         .padding(14)

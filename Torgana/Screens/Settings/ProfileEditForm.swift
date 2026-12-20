@@ -25,7 +25,7 @@ struct ProfileEditForm: View {
                         .overlay { if me.busy { ProgressView().tint(.white).frame(width: 112, height: 112).background(Circle().fill(.black.opacity(0.35))) } }
                         .overlay(alignment: .bottomTrailing) {
                             Image(systemName: "camera.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(T.text)
-                                .frame(width: 36, height: 36).background(Circle().fill(T.card)).shadow(color: Color(hex: 0x161A2B).opacity(0.18), radius: 6, y: 3)
+                                .frame(width: 36, height: 36).background(Circle().fill(T.raised)).shadow(color: Color(hex: 0x1C1B19).opacity(0.18), radius: 6, y: 3)
                         }
                 }
                 .accessibilityLabel(app.me?.avatar == nil ? "Добавить фото" : "Сменить фото")
@@ -38,7 +38,7 @@ struct ProfileEditForm: View {
                     if app.me?.avatar != nil {
                         Button { Task { await removePhoto() } } label: {
                             Label("Убрать", systemImage: "trash").font(.on(14.5, .semibold)).foregroundStyle(T.text2)
-                                .padding(.horizontal, 15).frame(height: 38).background(Capsule().fill(T.surface))
+                                .padding(.horizontal, 15).frame(height: 38).background(Capsule().fill(T.sunken))
                         }
                         .buttonStyle(.plain)
                     }
@@ -51,8 +51,7 @@ struct ProfileEditForm: View {
                     T.line.opacity(0.6).frame(height: 1).padding(.leading, 16)
                     field("Телефон") { TextField("+7 900 000-00-00", text: $phone).keyboardType(.phonePad).textContentType(.telephoneNumber) }
                 }
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
                 phoneNote.padding(.top, 8)
                 Button { Task { await save() } } label: { if saving { ProgressView().tint(.white) } else { Text("Сохранить") } }
                     .buttonStyle(TButton(kind: .accent, height: 50))

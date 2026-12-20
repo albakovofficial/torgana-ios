@@ -53,8 +53,7 @@ struct LoginView: View {
                 HStack {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(T.text)
-                            .frame(width: 40, height: 40).background(Circle().fill(T.card))
-                            .overlay(Circle().strokeBorder(T.line, lineWidth: 1))
+                            .frame(width: 40, height: 40).background(Circle().fill(T.raised))
                     }
                     .accessibilityLabel("Закрыть")
                     Spacer()

@@ -114,7 +114,7 @@ struct SearchView: View {
                         }
                         .font(.on(14, .semibold)).foregroundStyle(T.text)
                         .frame(maxWidth: .infinity).frame(height: 40)
-                        .background(Capsule().fill(T.surface))
+                        .background(Capsule().fill(T.sunken))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Сортировка: \(SortOption.of(query.sort).title)")

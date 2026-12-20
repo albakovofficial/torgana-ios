@@ -43,7 +43,7 @@ struct OfferCard: View {
         .frame(width: 256, alignment: .leading)
         .background(
             UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: mine ? 20 : 6, bottomTrailingRadius: mine ? 6 : 20, topTrailingRadius: 20, style: .continuous)
-                .fill(T.card)
+                .fill(T.raised)
         )
         .overlay(
             UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: mine ? 20 : 6, bottomTrailingRadius: mine ? 6 : 20, topTrailingRadius: 20, style: .continuous)
@@ -107,7 +107,7 @@ struct PriceSheet: View {
                     Text("₽").font(.on(28, .bold)).foregroundStyle(T.muted)
                 }
                 .padding(.horizontal, 18).frame(height: 64)
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface))
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.sunken))
                 if let error { Text(error).font(.on(14)).foregroundStyle(T.danger) }
                 Button {
                     Task {

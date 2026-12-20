@@ -130,7 +130,7 @@ struct AdminFunnel: View {
                         }
                         GeometryReader { g in
                             ZStack(alignment: .leading) {
-                                Capsule().fill(T.surface)
+                                Capsule().fill(T.sunken)
                                 Capsule().fill(i == worst ? T.danger : T.accentFill)
                                     .frame(width: max(steps[i]["n"].n > 0 ? 6 : 0, g.size.width * CGFloat(steps[i]["n"].n) / CGFloat(maxN)))
                                 Text(Fmt.number(steps[i]["n"].n)).font(.on(12, .bold)).foregroundStyle(T.text).padding(.leading, 8)

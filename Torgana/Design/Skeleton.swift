@@ -5,7 +5,7 @@ import SwiftUI
 
 extension T {
     /// Светлая полоса перелива (--c-f8f8f6 сайта).
-    static let shine = Color.dyn(0xF8F8F6, 0x272D3E)
+    static let shine = Color.dyn(0xF4F2EE, 0x2A2C31)
 }
 
 /// Перелив поверх формы: светлая полоса проходит слева направо. С «Уменьшить движение» — без анимации.

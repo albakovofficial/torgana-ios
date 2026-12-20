@@ -139,8 +139,7 @@ struct EditorVideoBox: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.raised))
         .onChange(of: item) { _, it in
             guard let it else { return }
             m.addVideo(it)

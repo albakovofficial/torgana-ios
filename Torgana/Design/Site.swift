@@ -7,10 +7,10 @@ import UIKit
 // Размеры — из сайта на ширине iPhone (393 px): 1 px сайта = 1 точка экрана.
 
 extension T {
-    static let pageTop = Color.dyn(0xEDF2FF, 0x141A2C)
-    static let glass = Color.dyn(0xFFFFFF, 0x0F121B)
-    static let line2 = Color.dyn(0xCFCFCA, 0x3B4258)
-    /// Переход страницы: голубоватый сверху → фон.
+    static let pageTop = Color.dyn(0xECEAE6, 0x1E1F23)   // мягкий стиль: фон ровный, без голубого верха
+    static let glass = Color.dyn(0xECEAE6, 0x1E1F23)
+    static let line2 = Color.dyn(0xCFCAC2, 0x3A3C42)
+    /// Переход страницы (в мягком стиле — ровный фон).
     static let page = LinearGradient(stops: [.init(color: pageTop, location: 0), .init(color: bg, location: 1)], startPoint: .top, endPoint: .bottom)
 }
 
@@ -36,8 +36,7 @@ struct BellButton: View {
         Button { nav.push(.notices) } label: {
             Image(systemName: "bell").font(.system(size: 19, weight: .medium)).foregroundStyle(T.text)
                 .frame(width: size, height: size)
-                .background(Circle().fill(T.card))
-                .overlay(Circle().strokeBorder(T.line, lineWidth: 1))
+                .background(Circle().fill(T.raised))
                 .overlay(alignment: .topTrailing) { CountBadge(n: app.notices).offset(x: 2, y: -2) }
         }
         .buttonStyle(.plain)
@@ -92,7 +91,7 @@ struct SearchCapsule: View {
                     Text(city.isEmpty ? "Вся Россия" : city).font(.on(13.5, .semibold)).foregroundStyle(T.text).lineLimit(1)
                 }
                 .padding(.horizontal, 12).frame(height: 36)
-                .background(Capsule().fill(T.surface))
+                .background(Capsule().fill(T.raisedSm))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Город: \(city.isEmpty ? "Вся Россия" : city)")
@@ -105,10 +104,8 @@ struct SearchCapsule: View {
             .accessibilityLabel("Найти")
         }
         .padding(.leading, 16).padding(.trailing, 7)
-        .frame(height: 50)
-        .background(Capsule().fill(T.card))
-        .overlay(Capsule().strokeBorder(T.line, lineWidth: 1))
-        .shadow(color: Color(hex: 0x101010).opacity(0.04), radius: 1, y: 1)
+        .frame(height: 52)
+        .background(Capsule().fill(T.sunken))
     }
 
     @ViewBuilder private func field(_ text: Binding<String>) -> some View {
@@ -125,7 +122,7 @@ struct SoftPill<Label: View>: View {
         Button(action: action) {
             label().font(.on(14, .semibold)).foregroundStyle(T.text)
                 .padding(.horizontal, 12).frame(height: 40)
-                .background(Capsule().fill(T.surface))
+                .background(Capsule().fill(T.raisedSm))
         }
         .buttonStyle(.plain)
     }
@@ -152,14 +149,14 @@ struct Seg: View {
                         }
                     }
                         .frame(maxWidth: .infinity).frame(height: 40)
-                        .background(Capsule().fill(on ? T.card : .clear).shadow(color: Color(hex: 0x101010).opacity(on ? 0.08 : 0), radius: 5, y: 2))
+                        .background(Capsule().fill(T.raisedSm).opacity(on ? 1 : 0))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(4)
-        .background(Capsule().fill(T.surface))
+        .background(Capsule().fill(T.sunken))
     }
 }
 
@@ -172,8 +169,7 @@ struct InputBox: ViewModifier {
             .padding(.horizontal, 16)
             .padding(.vertical, multiline ? 14 : 0)
             .frame(minHeight: 52)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.card))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.sunken))
     }
 }
 
@@ -227,9 +223,8 @@ struct BackButton: View {
         Button { if let action { action() } else { dismiss() } } label: {
             Image(systemName: "chevron.left").font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
                 .frame(width: 40, height: 40)
-                .background(Circle().fill(T.card))
-                .overlay(Circle().strokeBorder(T.line, lineWidth: 1))
-                .shadow(color: Color(hex: 0x161A2B).opacity(0.08), radius: 7, y: 3)
+                .background(Circle().fill(T.raised))
+                .shadow(color: Color(hex: 0x1C1B19).opacity(0.08), radius: 7, y: 3)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Назад")

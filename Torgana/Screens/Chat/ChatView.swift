@@ -105,7 +105,7 @@ struct ChatView: View {
                         } label: {
                             Image(systemName: "chevron.down").font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
                                 .frame(width: 42, height: 42)
-                                .background(Circle().fill(T.card).shadow(color: Color(hex: 0x161A2B).opacity(0.18), radius: 10, y: 4))
+                                .background(Circle().fill(T.raised).shadow(color: Color(hex: 0x1C1B19).opacity(0.18), radius: 10, y: 4))
                                 .overlay(Circle().strokeBorder(T.line, lineWidth: 1))
                                 .overlay(alignment: .top) { CountBadge(n: unseen).offset(y: -8) }
                         }
@@ -320,7 +320,7 @@ struct ChatView: View {
                 if l.status != "deleted" { Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(T.faint) }
             }
             .padding(8).padding(.trailing, 6)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.card))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.raised))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -518,7 +518,7 @@ struct ChatView: View {
                         .lineLimit(1...5)
                         .focused($focused)
                         .padding(.horizontal, 16).padding(.vertical, 11)
-                        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.surface))
+                        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.sunken))
                     Button { send() } label: {
                         Image(systemName: chat.editing != nil ? "checkmark" : "arrow.up").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
                             .contentTransition(.symbolEffect(.replace))
@@ -541,14 +541,14 @@ struct ChatView: View {
     // MARK: плитки над «+» (вариант B): значок с градиентом, название, подсказка
     private var attachMenu: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-            attachTile("photo.on.rectangle.angled", [0x4A85FF, 0x2F6BFF], "Фото", "до 10 сразу") { photoPicker = true }
+            attachTile("photo.on.rectangle.angled", [0x3654D6, 0x2A47C9], "Фото", "до 10 сразу") { photoPicker = true }
             attachTile("video.fill", [0x7B7FF0, 0x5B3DF5], "Видео", "до минуты, покажите товар в деле") { videoPicker = true }
             attachTile("doc.fill", [0x5BA7E6, 0x2D78C4], "Файл", "PDF, Word, Excel, ZIP до 10 МБ") { fileImporter = true }
             if chat.canOffer { attachTile("tag.fill", [0xF6C453, 0xE08A1E], "Своя цена", "продавец ответит в чате") { offerSheet = true } }
         }
         .padding(10)
         .frame(width: 300)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card))
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raised))
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(T.line))
         .shadow(color: Color(hex: 0x141E50).opacity(0.22), radius: 25, y: 16)
     }
@@ -568,7 +568,7 @@ struct ChatView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading)
             .padding(12)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)

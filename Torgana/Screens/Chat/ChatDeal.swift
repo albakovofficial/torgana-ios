@@ -119,7 +119,7 @@ struct DealBar: View {
     }
     private func slim<C: View>(@ViewBuilder _ c: () -> C) -> some View {
         HStack(spacing: 10, content: c).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.surface))
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.sunken))
     }
 }
 
@@ -166,13 +166,13 @@ private struct IssueSheet: View {
                             Image(systemName: reason == r ? "largecircle.fill.circle" : "circle").foregroundStyle(reason == r ? T.accent : T.faint)
                         }
                         .padding(.horizontal, 14).frame(height: 46)
-                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.sunken))
                     }
                     .buttonStyle(.plain)
                 }
             }
             TextField("Подробности — по желанию", text: $text, axis: .vertical).lineLimit(3...5)
-                .font(.on(15)).padding(12).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+                .font(.on(15)).padding(12).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.sunken))
             Button("Отправить модератору") {
                 busy = true
                 Task { if await send(reason, String(text.prefix(500))) { AppState.shared.show("Отправлено модератору"); dismiss() }; busy = false }

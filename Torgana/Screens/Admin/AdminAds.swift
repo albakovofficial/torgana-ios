@@ -147,7 +147,7 @@ private struct AdminGiftFind: View {
                 TextField("Email, имя или № пользователя", text: $q).font(.on(16)).submitLabel(.search)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().onSubmit { Task { await find() } }
             }
-            .padding(.horizontal, 16).frame(height: 50).background(Capsule().fill(T.surface))
+            .padding(.horizontal, 16).frame(height: 50).background(Capsule().fill(T.sunken))
             if let found {
                 if found.isEmpty { Text("Никого не нашли.").font(.on(14)).foregroundStyle(T.muted) }
                 ForEach(found.prefix(8)) { u in

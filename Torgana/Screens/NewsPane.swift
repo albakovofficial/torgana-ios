@@ -67,7 +67,7 @@ private struct NewsCard: View {
         }
         .background(T.card)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: Color(hex: 0x1F5AF0).opacity(0.08), radius: 15, y: 10)
+        .shadow(color: Color(hex: 0x8A8378).opacity(0.08), radius: 15, y: 10)
         .accessibilityElement(children: .combine)
     }
 }

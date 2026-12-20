@@ -58,7 +58,7 @@ struct VerifiedView: View {
     private func row(_ n: Int, icon: String, title: String, sub: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(T.text2)
-                .frame(width: 36, height: 36).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(T.card))
+                .frame(width: 36, height: 36).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(T.raised))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.on(14.5, .bold)).foregroundStyle(T.text)
                 Text(sub).font(.on(12.5)).foregroundStyle(T.muted).lineLimit(2)
@@ -70,7 +70,7 @@ struct VerifiedView: View {
                 .animation(.spring(response: 0.35, dampingFraction: 0.5).delay(0.7 + 0.15 * Double(n)), value: shown)
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.surface))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.sunken))
         .modifier(Appear(on: shown, delay: 0.35 + 0.15 * Double(n)))
         .accessibilityElement(children: .combine)
     }

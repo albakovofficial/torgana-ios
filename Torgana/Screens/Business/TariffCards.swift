@@ -84,7 +84,7 @@ struct TariffSwitch: View {
         }
         .padding(.horizontal, 10).padding(.vertical, 9)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.sunken))
         .accessibilityElement(children: .combine)
     }
 
@@ -132,8 +132,7 @@ struct TariffSwitch: View {
             if active == key { manage }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(T.raised))
         .shadow(color: Color(hex: 0x101318).opacity(0.06), radius: 15, y: 10)
     }
 
@@ -197,7 +196,7 @@ struct TariffSwitch: View {
                     .animation(.timingCurve(0.3, 0.8, 0.3, 1, duration: 0.34), value: key)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
     }
 
     // Подложка под карточкой: условия оплаты; на «Магазине» — место для стопки и подпись.
@@ -209,7 +208,7 @@ struct TariffSwitch: View {
                 .padding(.horizontal, 16).padding(.vertical, 14).frame(maxWidth: .infinity)
                 .id(note).transition(.opacity)
         }
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface))
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.sunken))
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("tf")).minY } action: { y in
             footTop = y
             if !moving { gap = footTop - proBottom }

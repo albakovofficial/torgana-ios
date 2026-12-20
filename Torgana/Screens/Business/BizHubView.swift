@@ -58,7 +58,7 @@ struct BizHubView: View {
                 }
             }
             GeometryReader { g in
-                Capsule().fill(T.surface).overlay(alignment: .leading) {
+                Capsule().fill(T.sunken).overlay(alignment: .leading) {
                     Capsule().fill(Tone.yellow.gradient).frame(width: g.size.width * CGFloat(b.left) / CGFloat(max(1, b.total)))
                 }
             }
@@ -73,8 +73,7 @@ struct BizHubView: View {
             Text("Потратить бюджет можно на сайте torgana.ru, когда продвигаете объявление").font(.on(12)).foregroundStyle(T.muted)
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
     }
 
     // 1.1: сотрудники и быстрые ответы — плитками.
@@ -182,8 +181,7 @@ struct BizHubView: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.card))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
             .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(CardPress())
@@ -218,7 +216,7 @@ struct BizHubView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
     }
 
     // Чек-лист запуска: тариф, обложка и описание, проверка ИП; галочка — по желанию.
@@ -246,7 +244,7 @@ struct BizHubView: View {
             }
             .padding(.horizontal, 16).padding(.top, 14)
             GeometryReader { g in
-                Capsule().fill(T.surface).overlay(alignment: .leading) { Capsule().fill(T.accent).frame(width: g.size.width * CGFloat(done) / CGFloat(steps.count)) }
+                Capsule().fill(T.sunken).overlay(alignment: .leading) { Capsule().fill(T.accent).frame(width: g.size.width * CGFloat(done) / CGFloat(steps.count)) }
             }
             .frame(height: 6).padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
             ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
@@ -272,8 +270,7 @@ struct BizHubView: View {
             }
         }
         .padding(.bottom, 4)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
     }
 
     /// Строка раздела: значок, цвет и название — из BizSection (те же, что в шапке раздела).
@@ -294,8 +291,7 @@ struct BizHubView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
         }
         .buttonStyle(.plain)
     }

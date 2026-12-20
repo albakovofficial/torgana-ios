@@ -86,7 +86,7 @@ struct MyDealsView: View {
                 if !note.isEmpty {
                     Text(LocalizedStringKey(note)).font(.on(13)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 11).padding(.vertical, 9).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.surface))
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.sunken))
                         .padding(.top, 4)
                 }
             }

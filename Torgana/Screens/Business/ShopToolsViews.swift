@@ -39,7 +39,7 @@ struct StaffView: View {
     private func counter(_ l: StaffList) -> some View {
         HStack(spacing: 10) {
             GeometryReader { g in
-                Capsule().fill(T.surface).overlay(alignment: .leading) {
+                Capsule().fill(T.sunken).overlay(alignment: .leading) {
                     Capsule().fill(Tone.green.gradient).frame(width: g.size.width * CGFloat(l.items.filter { $0.status == "active" }.count) / CGFloat(max(1, l.max)))
                 }
             }

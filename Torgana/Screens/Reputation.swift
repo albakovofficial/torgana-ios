@@ -44,14 +44,13 @@ struct RepCard: View {
                 FlowLayout(spacing: 6) {
                     ForEach(marks, id: \.self) { m in
                         Label(Self.marks[m] ?? m, systemImage: "checkmark").font(.on(12.5, .semibold)).foregroundStyle(T.text2)
-                            .padding(.horizontal, 10).padding(.vertical, 6).background(Capsule().fill(T.surface))
+                            .padding(.horizontal, 10).padding(.vertical, 6).background(Capsule().fill(T.sunken))
                     }
                 }
             }
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
     }
 
     private func fact(_ value: String, _ label: String, bad: Bool = false) -> some View {
@@ -61,7 +60,7 @@ struct RepCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12).padding(.vertical, 9)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.sunken))
     }
 }
 
@@ -112,8 +111,7 @@ struct RepWhy: View {
                 }
             }
             .padding(18)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.card))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
         }
     }
 
@@ -153,7 +151,7 @@ struct RepHowLink: View {
                 Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.faint)
             }
             .padding(.horizontal, 16).frame(minHeight: 52)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.sunken))
         }
         .buttonStyle(.plain)
     }
@@ -221,7 +219,7 @@ struct ChatRepSheet: View {
                             : "Не называйте коды из СМС и не переходите по ссылкам «для получения оплаты».", systemImage: "shield.fill")
                     .font(.on(13.5)).foregroundStyle(T.text2)
                     .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.sunken))
                 Button(action: openProfile) {
                     HStack(spacing: 4) {
                         Text("Профиль и все объявления").font(.on(15.5, .semibold))

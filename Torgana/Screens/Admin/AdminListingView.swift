@@ -131,7 +131,7 @@ struct AdminListingView: View {
             }
         }
         .padding(4)
-        .background(Capsule().fill(T.surface))
+        .background(Capsule().fill(T.sunken))
     }
 
     /// «Автопроверка» списком: запрещённое — красным с найденными словами, замечания — жёлтым, ничего — зелёным.
@@ -229,8 +229,7 @@ struct AdminListingView: View {
             }
         }
         .padding(.horizontal, 14)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.raised))
     }
 
     /// «Чёрный: S, M (нет), XL — 13 900 ₽ · Белый: M» — своя цена только если не общая (listingVariantsText сайта).

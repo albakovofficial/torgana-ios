@@ -123,7 +123,7 @@ private struct NoticeCard: View {
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.card))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(unread ? T.accent : T.line, lineWidth: unread ? 1.5 : 1))
         .accessibilityElement(children: .contain)
         .accessibilityHint(unread ? "Новое" : "")
@@ -134,7 +134,7 @@ private struct NoticeCard: View {
         if let url = API.shared.media(n.photo) {
             RemoteImage(url: url).frame(width: 56, height: 56)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.surface))
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.sunken))
                 .overlay(alignment: .bottomTrailing) { glyph(size: 11).frame(width: 22, height: 22).background(Circle().fill(tint)).overlay(Circle().strokeBorder(T.card, lineWidth: 2)).offset(x: 4, y: 4) }
                 .accessibilityHidden(true)
         } else {

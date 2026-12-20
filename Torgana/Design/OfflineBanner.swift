@@ -19,7 +19,7 @@ struct OfflineBanner: View {
                         .font(.on(13, .semibold)).foregroundStyle(T.text2).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 .padding(.horizontal, 14).frame(height: 30)
-                .background(Capsule().fill(T.card).shadow(color: Color(hex: 0x101010).opacity(0.08), radius: 8, y: 3))
+                .background(Capsule().fill(T.raised).shadow(color: Color(hex: 0x101010).opacity(0.08), radius: 8, y: 3))
                 .overlay(Capsule().strokeBorder(T.line, lineWidth: 1))
                 .padding(.vertical, 4)
                 .frame(maxWidth: .infinity)

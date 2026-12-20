@@ -34,7 +34,7 @@ struct SaleSheet: View {
                         Text("Своя").font(.on(15, .bold))
                         TextField("%", text: $own).keyboardType(.numberPad).multilineTextAlignment(.center)
                             .font(.on(14, .semibold)).frame(width: 44, height: 28)
-                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(T.card))
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(T.raised))
                             .onChange(of: own) { _, v in if let n = Int(v.filter(\.isNumber)), (1...90).contains(n) { pct = n } }
                     }
                     .foregroundStyle(!own.isEmpty ? .white : T.text)
@@ -76,7 +76,7 @@ struct SaleSheet: View {
     private func row<C: View>(@ViewBuilder _ c: () -> C) -> some View {
         HStack(spacing: 8) { c() }
             .padding(.horizontal, 14).frame(minHeight: 50)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.surface))
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.sunken))
     }
 
     private func save(on: Bool) async {

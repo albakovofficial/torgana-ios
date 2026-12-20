@@ -75,13 +75,13 @@ struct ShopEditView: View {
             HStack(spacing: 8) {
                 if coverURL != nil || coverImage != nil {
                     Button { newCover = ""; coverImage = nil } label: {
-                        Image(systemName: "trash").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.danger).frame(width: 34, height: 34).background(Circle().fill(T.card))
+                        Image(systemName: "trash").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.danger).frame(width: 34, height: 34).background(Circle().fill(T.raised))
                     }
                     .buttonStyle(.plain).accessibilityLabel("Убрать обложку")
                 }
                 PhotosPicker(selection: $photo, matching: .images) {
                     Label("Обложка", systemImage: "camera").font(.on(13, .semibold)).foregroundStyle(T.text)
-                        .padding(.horizontal, 12).frame(height: 34).background(Capsule().fill(T.card))
+                        .padding(.horizontal, 12).frame(height: 34).background(Capsule().fill(T.raised))
                 }
             }
             .padding(10)

@@ -28,8 +28,7 @@ struct MyReputationPanel: View {
                         Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.faint)
                     }
                     .padding(.horizontal, 16).padding(.vertical, 12)
-                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
                 }
                 .buttonStyle(.plain)
                 if !d.against.isEmpty || !d.mine.isEmpty { issues(d) }
@@ -77,8 +76,7 @@ struct MyReputationPanel: View {
                     .overlay(alignment: .top) { T.line.opacity(0.6).frame(height: 1).padding(.leading, 50) }
                 }
             }
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
         } else {
             HStack(spacing: 12) {
                 LevelCoin(level: 3, size: 36)

@@ -10,7 +10,7 @@ struct AuthCard<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) { content() }
             .padding(.horizontal, 20).padding(.vertical, 24)
-            .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card)
+            .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raised)
                 .shadow(color: Color(hex: 0x101318).opacity(0.05), radius: 20, y: 10))   // 1.4: без рамки, мягкая тень (вариант 1 владельца)
     }
 }
@@ -61,7 +61,7 @@ struct AuthCTAStyle: ButtonStyle {
             .font(.on(16.5, .bold)).foregroundStyle(enabled ? Color.white : T.muted)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(enabled ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x4A77FF), Color(hex: 0x2A55F0)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(T.surface2)))
+                .fill(enabled ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x3654D6), Color(hex: 0x2A47C9)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(T.surface2)))
             .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.white.opacity(enabled ? 0.18 : 0), lineWidth: 1))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
@@ -132,7 +132,7 @@ struct MorphButton: View {
 
     private var fill: AnyShapeStyle {
         if phase == .ok { return AnyShapeStyle(T.good) }
-        if enabled || phase != .idle { return AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x4A77FF), Color(hex: 0x2A55F0)], startPoint: .top, endPoint: .bottom)) }
+        if enabled || phase != .idle { return AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x3654D6), Color(hex: 0x2A47C9)], startPoint: .top, endPoint: .bottom)) }
         return AnyShapeStyle(T.surface2)
     }
 }

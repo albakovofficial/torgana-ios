@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Нижнее меню (1.83.0, холст «Торгана — меню и код из письма», версия 3; на сайте — navbar.js):
-// открытый раздел — синий шарик над стеклянной панелью со светлой кромкой, под ним плавный вырез. 14 декабря — движение
+// открытый раздел — синий шарик над мягкой приподнятой панелью (20.12, раньше — стекло), под ним плавный вырез. 14 декабря — движение
 // по видео владельца, сверено кадр в кадр: значок в шарике сразу гаснет, пустой шарик с вырезом за 0,1–0,2 с мягко
 // (без перелёта) едет к новой вкладке, по прибытии в нём «распускается» новый значок с лёгким перелётом.
 // Число непрочитанных — у «Сообщений»; у вошедшего вместо значка «Профиля» — аватарка.
@@ -32,14 +32,9 @@ struct TabBar: View {
             let sel = items.firstIndex { $0.tab == (at ?? nav.tab) } ?? 0
             let x = center(sel)
             ZStack(alignment: .topLeading) {
-                // Матовое стекло (выбор владельца 14.12: матовая, совсем чуть-чуть прозрачная): сильно размывает то,
-                // что под панелью, и почти закрывает его светлым тоном (на сайте — --bn-fill .8, blur 34).
+                // Мягкий стиль (20.12): панель из того же материала, что и экран, — приподнята двумя тенями.
                 NotchBar(x: x)
-                    .fill(.thickMaterial)
-                    .overlay(NotchBar(x: x).fill(Color.dyn(0xF6F7FB, 0x222735).opacity(0.72)))
-                    .overlay(NotchBar(x: x).stroke(Color.dyn(0x101318, 0x000000).opacity(0.1), lineWidth: 1))
-                    .overlay(NotchBar(x: x, inset: 1.5).stroke(Color.white.opacity(scheme == .dark ? 0.34 : 0.85), lineWidth: 1.5))
-                    .shadow(color: Color.black.opacity(0.15), radius: 16, y: 10)
+                    .fill(T.raised)
                     .frame(height: Self.barHeight)
                     .offset(y: 26)
                 ForEach(Array(items.enumerated()), id: \.offset) { i, item in
@@ -78,7 +73,6 @@ struct TabBar: View {
         .onChange(of: nav.tab) { old, new in move(from: old, to: new) }
     }
 
-    @Environment(\.colorScheme) private var scheme
 
     /// Переход: значок гаснет сразу, шарик едет (длительность по расстоянию, как на сайте), значок распускается в конце.
     private func move(from old: Tab, to new: Tab) {
@@ -105,18 +99,17 @@ struct TabBar: View {
         }
     }
 
-    // Шарик: ровный синий с тонким светлым кольцом и мягкой тенью; значок появляется по прибытии.
+    // Шарик: кобальтовый с тонким светлым кольцом и мягкой тенью; значок появляется по прибытии.
     private func bubble(_ item: Item) -> some View {
         ZStack {
-            Circle().fill(LinearGradient(colors: [Color(hex: 0x3E6BFF), Color(hex: 0x2A55F0)], startPoint: .top, endPoint: .bottom))
-            Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1.5)
+            Circle().fill(T.accentRaised)
+            Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 1.5)
             glyph(item, size: 21, weight: .semibold)
                 .foregroundStyle(.white)
                 .scaleEffect(iconShown ? 1 : 0.45)
                 .opacity(iconShown ? 1 : 0)
         }
         .frame(width: 52, height: 52)
-        .shadow(color: Color.black.opacity(0.16), radius: 5, y: 4)
     }
 }
 

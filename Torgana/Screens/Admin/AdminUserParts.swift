@@ -25,7 +25,7 @@ struct AdminUserActions: View {
                     Text(supportNote).font(.on(13, .semibold)).foregroundStyle(d.support?.waiting == true ? T.accent : T.muted).lineLimit(1)
                 }
                 .padding(.leading, 12).padding(.trailing, 16).frame(minHeight: 60)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
             }
             .buttonStyle(PressStyle())
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -75,7 +75,7 @@ struct AdminUserActions: View {
                 }
             }
             .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
         }
         .buttonStyle(PressStyle())
     }
@@ -167,8 +167,7 @@ struct AdminTrustCard<Content: View>: View {
             content()
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
     }
 }
 

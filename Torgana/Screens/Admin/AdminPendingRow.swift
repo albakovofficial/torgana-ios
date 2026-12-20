@@ -82,12 +82,12 @@ struct AdminPendingRow: View {
         }
         .padding(.leading, 14).padding(.trailing, 12).padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.card))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
         .overlay(alignment: .leading) {
             UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 22, style: .continuous).fill(risk.color).frame(width: 4)
         }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: Color(hex: 0x1F5AF0).opacity(0.07), radius: 12, y: 6)
+        .shadow(color: Color(hex: 0x8A8378).opacity(0.07), radius: 12, y: 6)
     }
 
     private func circle(_ icon: String, _ tone: (fg: Color, bg: Color), _ label: String, _ action: @escaping () -> Void) -> some View {
@@ -186,9 +186,9 @@ struct AdminBatchCard: View {
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.card))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
         .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 22).fill(Color(red: 0.91, green: 0.64, blue: 0.09)).frame(width: 4) }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: Color(hex: 0x1F5AF0).opacity(0.08), radius: 17, y: 10)
+        .shadow(color: Color(hex: 0x8A8378).opacity(0.08), radius: 17, y: 10)
     }
 }

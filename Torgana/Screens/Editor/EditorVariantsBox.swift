@@ -46,7 +46,7 @@ struct EditorVariantsBox: View {
         }
         .tint(T.accentFill)
         .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.card))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.raised))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(m.variantsOn ? T.accent : T.line, lineWidth: m.variantsOn ? 1.5 : 1))
     }
 
@@ -85,13 +85,12 @@ private struct ItemCard: View {
             }
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
     }
 
     private var header: some View {
         HStack(spacing: 10) {
-            if item.color.isEmpty { Circle().fill(T.surface).frame(width: 24, height: 24) } else { Swatch(color: item.color, size: 24) }
+            if item.color.isEmpty { Circle().fill(T.sunken).frame(width: 24, height: 24) } else { Swatch(color: item.color, size: 24) }
             Text(item.color.isEmpty ? "Цвет" : item.color).font(.on(16, .bold)).foregroundStyle(T.text)
             if !many { Text("по желанию, если он один").font(.on(12.5)).foregroundStyle(T.muted) }
             Spacer(minLength: 0)
@@ -133,7 +132,7 @@ private struct ItemCard: View {
             Label("Добавьте фото на шаге «Фото» — здесь отметите, какие из них этого цвета", systemImage: "camera")
                 .font(.on(13)).foregroundStyle(T.muted)
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.sunken))
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -199,7 +198,7 @@ private struct ItemCard: View {
                         Text("₽").font(.on(14)).foregroundStyle(T.muted)
                     }
                     .padding(.horizontal, 12).frame(height: 40)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.card))
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.raised))
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("Цена \(m.axisCaption(s.v))")
                     // Остаток на складе: по желанию; 0 — нет в наличии.
@@ -209,7 +208,7 @@ private struct ItemCard: View {
                         Text("шт.").font(.on(14)).foregroundStyle(T.muted)
                     }
                     .padding(.horizontal, 10).frame(width: 76, height: 40)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.card))
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.raised))
                     .disabled(s.out).opacity(s.out ? 0.5 : 1)
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("Сколько на складе: \(m.axisCaption(s.v))")
@@ -221,7 +220,7 @@ private struct ItemCard: View {
                     .accessibilityLabel("\(m.axisCaption(s.v)) в наличии")
                 }
                 .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 6)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.sunken))
             }
             Text("Пустая цена — общая из поля «Цена». «шт.» — сколько на складе, по желанию: 0 — нет в наличии, когда останется мало, покупатели увидят «осталось 2 шт.». Выключено — размер зачёркнут.")
                 .font(.on(12)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)

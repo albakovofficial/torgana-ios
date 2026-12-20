@@ -130,7 +130,11 @@ struct SearchView: View {
         .sitePage()
         .refreshable { await feed.reload(query) }
         .task(id: query) { await feed.reload(query) }
-        .onAppear { if query.focus { focused = true; query.focus = false } }
+        .onAppear {
+            if query.focus { focused = true; query.focus = false }
+            // снимки CI: «-sheet filters|city» — экран поиска с открытой шторкой
+            switch UserDefaults.standard.string(forKey: "sheet") { case "filters": filters = true; case "city": cityPicker = true; default: break }
+        }
         .sheet(isPresented: $filters) { FiltersSheet(query: $query) }
         .sheet(isPresented: $cityPicker) { OptionPicker(title: "Город", options: app.config?.cities ?? [], value: $query.city, any: "Вся Россия") }
         .sheet(isPresented: $sortOpen) { SortSheet(sort: $query.sort) }

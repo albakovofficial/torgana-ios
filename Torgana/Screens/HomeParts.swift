@@ -17,26 +17,27 @@ struct HomeTabs: View {
     var city: String
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(HomeTab.allCases, id: \.self) { t in
-                    let on = tab == t
-                    Button {
-                        Haptic.select()
-                        if t == .near && city.isEmpty { onNearWithoutCity?() } else { tab = t }
-                    } label: {
-                        Text(t.title).font(.on(14.5, .bold)).foregroundStyle(on ? T.bg : T.text)
-                            .padding(.horizontal, 16).frame(height: 38)
-                            .background(Capsule().fill(on ? T.text : T.card))
-                            .shadow(color: Color(hex: 0x8A8378).opacity(on ? 0 : 0.07), radius: 9, y: 4)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(on ? .isSelected : [])
+        // Мягкий стиль: вдавленная дорожка, выбранная вкладка — приподнята.
+        HStack(spacing: 4) {
+            ForEach(HomeTab.allCases, id: \.self) { t in
+                let on = tab == t
+                Button {
+                    Haptic.select()
+                    if t == .near && city.isEmpty { onNearWithoutCity?() } else { tab = t }
+                } label: {
+                    Text(t.title).font(.on(14, on ? .bold : .semibold)).foregroundStyle(on ? T.text : T.muted)
+                        .lineLimit(1).minimumScaleFactor(0.85)
+                        .frame(maxWidth: .infinity).frame(height: 38)
+                        .background(Capsule().fill(T.raisedSm).opacity(on ? 1 : 0))
+                        .contentShape(Capsule())
                 }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
-            .padding(.horizontal, 20).padding(.vertical, 4)
         }
-        .padding(.horizontal, -20)
+        .padding(4)
+        .background(Capsule().fill(T.sunken))
+        .animation(.smooth(duration: 0.25), value: tab)
     }
 }
 
@@ -119,23 +120,16 @@ struct HomeSellBanner: View {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Продайте ненужное").font(.on(18, .heavy))
-                    Text("Бесплатно и за пару минут").font(.on(13.5)).opacity(0.85)
+                    Text("Бесплатно и за пару минут").font(.on(13.5)).foregroundStyle(T.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Label("Разместить", systemImage: "plus").font(.on(14.5, .heavy)).foregroundStyle(T.accent)
+                Label("Разместить", systemImage: "plus").font(.on(14.5, .heavy)).foregroundStyle(.white)
                     .labelStyle(TightLabel())
-                    .padding(.horizontal, 16).frame(height: 42).background(Capsule().fill(.white))
+                    .padding(.horizontal, 16).frame(height: 42).background(Capsule().fill(T.accentRaised))
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(T.text)
             .padding(16)
-            .background(
-                ZStack(alignment: .topTrailing) {
-                    T.grad
-                    Circle().fill(.white.opacity(0.1)).frame(width: 170, height: 170).offset(x: 30, y: -50)
-                }
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            // Круг-украшение выступает вверх за карточку — без этого нажатие над баннером (у «Свернуть») открывало подачу.
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.raised))
             .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
         .buttonStyle(CardPress())

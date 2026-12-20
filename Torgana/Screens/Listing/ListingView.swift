@@ -205,12 +205,13 @@ struct ListingView: View {
             .overlay(alignment: .bottom) {
                 if total > 1 {
                     Text("\(page + 1) из \(total)")
-                        .font(.on(13, .semibold)).foregroundStyle(T.text).monospacedDigit()
+                        .font(.on(13, .semibold)).monospacedDigit()
                         .accessibilityHidden(true)   // номер фото VoiceOver читает у самого фото
                         .contentTransition(.numericText())
                         .animation(.snappy, value: page)
                         .padding(.horizontal, 12).frame(height: 28)
-                        .background(Capsule().fill(T.card.opacity(0.92)))
+                        .foregroundStyle(.white)
+                        .background(Capsule().fill(Color(hex: 0x1C1B19).opacity(0.58)))
                         .padding(.bottom, 12)
                         .opacity(playerBar ? 0 : 1)
                         .animation(.easeOut(duration: 0.2), value: playerBar)
@@ -227,15 +228,17 @@ struct ListingView: View {
                 }
             }
             .background(T.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
-            .shadow(color: Color(hex: 0x8A8378).opacity(0.18), radius: 22, y: 18)   // 1.110.0: фото «на подиуме», без рамки
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            // Мягкий стиль: фото во вдавленной рамке.
+            .padding(7)
+            .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(T.sunken))
     }
 
     @ViewBuilder private func priceButtons(_ l: Listing) -> some View {
         HStack(spacing: 8) {
             editLink(.price)
             if draft == nil {
-                if l.isOwner != true { FavButton(id: l.id, initial: l.isFav, size: 44, fill: T.hot.opacity(0.12)) }
+                if l.isOwner != true { FavButton(id: l.id, initial: l.isFav, size: 44, shadow: true) }
                 ShareLink(item: API.shared.url("/l/\(l.id)"), subject: Text(l.title), message: Text("\(l.title) — \(VariantText.price(l.price, unit: l.priceUnit, from: l.variants?.priceFrom == true))")) {
                     RoundIcon(icon: "square.and.arrow.up")
                 }

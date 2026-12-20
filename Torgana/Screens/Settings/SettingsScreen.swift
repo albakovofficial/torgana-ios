@@ -151,8 +151,7 @@ private struct NotifySettings: View {
                 do { try await patchMe([key: .bool(on)]) } catch { app.fail(error) }
             }
         })) { Text(label).font(.on(14, .medium)).foregroundStyle(T.text2) }
-        .toggleStyle(.switch)
-        .tint(T.accentFill)
+        .toggleStyle(SoftToggle())
         .fixedSize()
     }
 }

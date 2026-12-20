@@ -158,6 +158,32 @@ extension View {
     func panel(radius: CGFloat = T.rCard, padding: CGFloat = 18) -> some View { modifier(Panel(radius: radius, padding: padding)) }
 }
 
+/// Переключатель мягкого стиля: вдавленная дорожка, приподнятый бегунок; включён — дорожка кобальтовая.
+/// Для VoiceOver остаётся обычным переключателем (accessibilityRepresentation).
+struct SoftToggle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let on = configuration.isOn
+        return Button {
+            Haptic.select()
+            withAnimation(.snappy(duration: 0.22)) { configuration.isOn.toggle() }
+        } label: {
+            HStack(spacing: 10) {
+                configuration.label
+                Spacer(minLength: 0)
+                ZStack(alignment: on ? .trailing : .leading) {
+                    if on { Capsule().fill(T.accentFill.shadow(.inner(color: .black.opacity(0.25), radius: 3, x: 2, y: 2))) }
+                    else { Capsule().fill(T.sunken) }
+                    Circle().fill(T.raisedSm).frame(width: 24, height: 24).padding(3)
+                }
+                .frame(width: 52, height: 30)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+    }
+}
+
 enum Fmt {
     // Форматтеры создаются один раз: создание дорогое, а цены и даты рисуются в каждой карточке и каждом пузыре.
     // NumberFormatter и DateFormatter потокобезопасны (Sendable), настройки после создания не меняются.

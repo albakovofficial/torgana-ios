@@ -232,8 +232,7 @@ struct FavButton: View {
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce, value: pulse)
                 .frame(width: size, height: size)
-                .background(Circle().fill(fill))
-                .shadow(color: T.shDark.opacity(shadow ? 0.9 : 0), radius: 4, x: 2, y: 2)
+                .background(Circle().fill(fill.shadow(.drop(color: T.shDark.opacity(shadow ? 1 : 0), radius: 5, x: 3, y: 3)).shadow(.drop(color: T.shLight.opacity(shadow ? 1 : 0), radius: 5, x: -3, y: -3))))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

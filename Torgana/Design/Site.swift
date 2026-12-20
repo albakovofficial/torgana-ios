@@ -251,14 +251,15 @@ struct PageHeader: View {
 struct RoundIcon: View {
     let icon: String
     var size: CGFloat = 44
-    var fill: Color = T.surface
+    var fill: Color = T.card
     var tint: Color = T.text
     var body: some View {
         Image(systemName: icon)
             .font(.system(size: size * 0.4, weight: .medium))
             .foregroundStyle(tint)
             .frame(width: size, height: size)
-            .background(Circle().fill(fill))
+            // Мягкий стиль: круглая кнопка приподнята.
+            .background(Circle().fill(fill.shadow(.drop(color: T.shDark, radius: 5, x: 3, y: 3)).shadow(.drop(color: T.shLight, radius: 5, x: -3, y: -3))))
     }
 }
 

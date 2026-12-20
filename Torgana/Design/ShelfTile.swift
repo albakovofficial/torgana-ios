@@ -13,10 +13,14 @@ struct ShelfTile: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(on && mark == .ink ? T.card : T.surface).frame(height: tile)
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(mark == .ink ? T.text : T.accent, lineWidth: on ? 2 : 0))
+            // Мягкий стиль: плитка приподнята, выбранная — вдавлена (при подаче — с тёмной рамкой).
+            Group {
+                if on { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.sunken) }
+                else { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raisedSm) }
+            }
+            .frame(height: tile)
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(T.text, lineWidth: on && mark == .ink ? 2 : 0))
             VStack(spacing: 4) {
                 pic.frame(height: tile - 12, alignment: .bottom)
                 Text(name).font(.on(12.5, mark == .ink ? .bold : .semibold))

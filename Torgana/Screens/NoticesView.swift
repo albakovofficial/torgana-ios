@@ -124,7 +124,7 @@ private struct NoticeCard: View {
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(unread ? T.accent : T.line, lineWidth: unread ? 1.5 : 1))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(unread ? T.accent : .clear, lineWidth: 1.5))
         .accessibilityElement(children: .contain)
         .accessibilityHint(unread ? "Новое" : "")
     }

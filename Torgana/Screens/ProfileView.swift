@@ -83,10 +83,10 @@ struct ProfileView: View {
             Spacer()
             if nav.profileTab == "rep" {
                 Button { nav.profileTab = "ads" } label: { Label("К объявлениям", systemImage: "chevron.left").font(.on(14, .bold)) }
-                    .foregroundStyle(T.text).padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(T.sunken)).buttonStyle(.plain)
+                    .foregroundStyle(T.text).padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(T.raisedSm)).buttonStyle(.plain)
             } else if !store.items.isEmpty || store.loading {   // пока пусто — кнопка только в карточке «Ваше первое объявление»
                 Button { nav.open(path: "/new") } label: { Label("Разместить", systemImage: "plus").font(.on(14, .bold)) }
-                    .foregroundStyle(T.accent).padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(T.accentSoft)).buttonStyle(.plain)
+                    .foregroundStyle(T.accent).padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(T.raisedSm)).buttonStyle(.plain)
             }
         }
         .padding(.top, 4)

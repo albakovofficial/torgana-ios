@@ -145,8 +145,7 @@ struct ListingDock: View {
         }
         .padding(.leading, 20).padding(.trailing, 7)
         .frame(height: 66)
-        .background(Capsule().fill(.ultraThinMaterial).overlay(Capsule().fill(T.card.opacity(0.72))))
-        .shadow(color: Color(hex: 0x121522).opacity(0.12), radius: 17, y: 12)
+        .background(Capsule().fill(T.raised))   // мягкий стиль: капсула из того же материала
     }
 
     private var unitNote: String? {
@@ -187,7 +186,6 @@ struct ListingDock: View {
 /// Фон страницы: голубоватый сверху, ниже — светло-серый (в тёмной теме — обычный фон).
 struct ListingBackdrop: View {
     var body: some View {
-        LinearGradient(colors: [Color.dyn(0xE9F0FF, 0x111726), Color.dyn(0xF5F7FC, 0x0F121B)], startPoint: .top, endPoint: .init(x: 0.5, y: 0.45))
-            .ignoresSafeArea()
+        T.bg.ignoresSafeArea()   // мягкий стиль: ровный тёплый фон
     }
 }

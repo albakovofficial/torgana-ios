@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Главная (16.12, вариант Б «Подборки», как home.js сайта): поиск и колокольчик, вкладки «Для вас / Рядом / Новые / Даром»,
+// Главная (16.12, вариант Б «Подборки»; 20.12 — мягкий стиль: знак и колокольчик сверху, вдавленный поиск), вкладки «Для вас / Рядом / Новые / Даром»,
 // разделы цветными плитками, «Продайте ненужное», «Рядом с вами» и лента без строки продавца. Части — HomeParts.swift.
 struct HomeView: View {
     @EnvironmentObject private var app: AppState
@@ -16,7 +16,8 @@ struct HomeView: View {
     var body: some View {
         TabScroll(tab: .home) {
             VStack(alignment: .leading, spacing: 0) {
-                searchBar.padding(.top, 4)
+                header.padding(.top, 2)
+                searchBar.padding(.top, 14)
                 HomeTabs(tab: $tab, onNearWithoutCity: { nearAfterCity = true; cityPicker = true }, city: app.city).padding(.top, 14)
                 HomeCategories(category: $category, categories: app.config?.categories ?? []).padding(.top, 10)
                     .zIndex(1)   // поверх баннера: нажатия рядом с плитками достаются плиткам
@@ -89,25 +90,30 @@ struct HomeView: View {
         }
     }
 
-    // Поиск — первым на экране (шапки нет, решение 7.12); справа — колокольчик, у гостя — вход.
-    private var searchBar: some View {
+    // Мягкий стиль (20.12): сверху знак «торгана» и колокольчик (у гостя — вход), ниже — вдавленный поиск во всю ширину.
+    private var header: some View {
         HStack(spacing: 10) {
-            SearchCapsule(city: app.city, onField: {
-                var q = query
-                q.focus = true
-                nav.push(.search(q))
-            }, onCity: { cityPicker = true }, onGo: { nav.push(.search(query)) })
+            BrandWordmark(size: 28)
+            Spacer(minLength: 8)
             if app.me != nil {
-                BellButton()
+                BellButton(size: 48)
             } else {
                 Button { app.menuOpen = true } label: {
                     Image(systemName: "person").font(.system(size: 18, weight: .semibold)).foregroundStyle(T.accent)
-                        .frame(width: 50, height: 50).background(Circle().fill(T.accentSoft))
+                        .frame(width: 48, height: 48).background(Circle().fill(T.raisedSm))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Войти и меню")
             }
         }
+    }
+
+    private var searchBar: some View {
+        SearchCapsule(city: app.city, onField: {
+            var q = query
+            q.focus = true
+            nav.push(.search(q))
+        }, onCity: { cityPicker = true }, onGo: { nav.push(.search(query)) })
     }
 }
 

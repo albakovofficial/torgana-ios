@@ -105,8 +105,7 @@ struct ChatView: View {
                         } label: {
                             Image(systemName: "chevron.down").font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
                                 .frame(width: 42, height: 42)
-                                .background(Circle().fill(T.raised).shadow(color: Color(hex: 0x1C1B19).opacity(0.18), radius: 10, y: 4))
-                                .overlay(Circle().strokeBorder(T.line, lineWidth: 1))
+                                .background(Circle().fill(T.raised))
                                 .overlay(alignment: .top) { CountBadge(n: unseen).offset(y: -8) }
                         }
                         .buttonStyle(.plain)
@@ -418,7 +417,7 @@ struct ChatView: View {
             }
         }
         .padding(.horizontal, 13).padding(.vertical, 9)
-        .background(bubbleShape(m.mine, first: first, last: last).fill(m.mine ? AnyShapeStyle(T.grad) : AnyShapeStyle(T.surface)))
+        .background(bubbleShape(m.mine, first: first, last: last).fill(m.mine ? AnyShapeStyle(T.accentRaised) : AnyShapeStyle(T.raisedSm)))
         .opacity(m.sendState == .failed ? 0.75 : 1)
     }
 
@@ -523,7 +522,7 @@ struct ChatView: View {
                         Image(systemName: chat.editing != nil ? "checkmark" : "arrow.up").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
                             .contentTransition(.symbolEffect(.replace))
                             .frame(width: 44, height: 44)
-                            .background(Circle().fill(T.grad))
+                            .background(Circle().fill(T.accentRaised))
                             .opacity(canSend ? 1 : 0.4)
                             .scaleEffect(canSend ? 1 : 0.9)
                             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: canSend)

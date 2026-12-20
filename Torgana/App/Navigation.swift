@@ -176,6 +176,7 @@ struct MainView: View {
         }
         .environment(\.zoomSpace, zoom)
         .tint(T.accent)
+        .toggleStyle(SoftToggle())
         .opacity(nav.tab == tab ? 1 : 0)
         // Открытая вкладка — всегда сверху: экран, открытый поверх другой вкладки (уведомления с главной),
         // не просвечивает в чужой вкладке (видео владельца 16.12).

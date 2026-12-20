@@ -216,7 +216,7 @@ private struct ItemCard: View {
                         Text(s.out ? "Нет" : "Есть")
                     }
                     .labelsHidden()
-                    .toggleStyle(.switch).tint(T.accentFill).fixedSize()
+                    .toggleStyle(SoftToggle()).fixedSize()
                     .accessibilityLabel("\(m.axisCaption(s.v)) в наличии")
                 }
                 .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 6)

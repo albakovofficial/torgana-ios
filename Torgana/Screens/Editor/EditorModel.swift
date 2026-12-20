@@ -118,7 +118,7 @@ final class EditorModel: ObservableObject {
         if condNeed && condition.isEmpty { return "Укажите состояние: новое или б/у" }
         if !loose && !variants.on && price.filter(\.isNumber).isEmpty { return "Укажите цену. Отдаёте бесплатно — поставьте 0 ₽" }
         if text.split(whereSeparator: \.isWhitespace).joined(separator: " ").count < r.minDesc { return "Опишите подробнее — хотя бы \(r.minDesc) символов: состояние, комплектация, почему продаёте" }
-        if !loose && photos.count < r.minPhotos { return "Добавьте хотя бы \(r.minPhotos) фото — свои, при дневном свете: общий вид, детали, недостатки" }
+        if !loose && photos.count < r.minPhotos { return "Добавьте хотя бы \(r.minPhotos) фото — свои и качественные: чёткие, светлые, товар целиком и детали" }
         return nil
     }
 

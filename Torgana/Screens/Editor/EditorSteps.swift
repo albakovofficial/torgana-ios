@@ -37,7 +37,7 @@ struct EditorPhotosStep: View {
             if m.rules != nil {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "camera.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(T.accent).padding(.top, 2)
-                    (Text("Свои фото при дневном свете").font(.on(13.5, .bold)) + Text(" — общий вид, детали, недостатки. С ними продают быстрее, а фото из интернета модератор может не пропустить.").font(.on(13.5)))
+                    (Text("Качественные фото").font(.on(13.5, .bold)) + Text(" — чёткие и светлые, лучше при дневном свете: товар целиком, детали, недостатки. Тёмные, размытые и чужие фото модератор не пропустит.").font(.on(13.5)))
                         .foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 12)

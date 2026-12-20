@@ -13,7 +13,7 @@ const config = JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8')
 const seller = { id: 2, name: 'Анна Смирнова', avatar: null, level: 2, shop: false };
 const me = { id: 1, name: 'Иван Тестов', email: 'ivan@example.com', avatar: null, isAdmin: true, phone: '', emailVerified: true,
   pushMessages: true, pushSearches: true, pushPrices: false, pushModeration: true, pushDeals: true, pushMoney: true, notifyMessages: true, notifyDigest: false, notifyModeration: true, createdAt: now - 20 * 24 * H,
-  rep: { level: 1, levelName: 'Проверенный', deals: 3 }, badges: { official: false, shop: false, first: { no: 7, form: 'm', own: '' } }, deactivatedAt: null,
+  rep: { level: 1, levelName: 'Проверенный', deals: 3 }, badges: { official: false, shop: false }, deactivatedAt: null,
   oauth: ['apple', 'yandex'], phoneVia: 'yandex', shop: { plan: 'pro', official: false, pins: [1], name: 'Иван Тестов' } };
 // Объявления — с объёмными фото примеров сайта (1.67.0, demo/photos в репозитории сайта): снимки годятся для App Store.
 // Названия — как их собирает сайт из характеристик (1.71.0).
@@ -38,7 +38,7 @@ const listing = (c) => ({
     isOwner: false, specs: SPECS[c.id] || [{ label: 'Состояние', value: 'Б/у, отличное' }],
     rejectReason: '' },
   seller: { id: 2, name: 'Анна Смирнова', avatar: null, activeCount: 6, rep: { level: 2, levelName: 'Опытный', deals: 34 },
-    badges: { official: false, shop: false, first: { no: 3, form: 'f' } }, followers: 12, following: false },
+    badges: { official: false, shop: false }, followers: 12, following: false },
   similar: items.filter((x) => x.id !== c.id).slice(0, 4)
 });
 const conv = (id, it, name, other, lastBody, unread, hoursAgo, role, lastMine, status = 'active') => ({ id, listingId: it.id, title: it.title, price: it.price, priceUnit: it.priceUnit,

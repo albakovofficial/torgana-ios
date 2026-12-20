@@ -15,8 +15,8 @@ struct RepCard: View {
             HStack(spacing: 12) {
                 LevelCoin(level: r?.level ?? 0, size: 46)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(r?.levelName ?? "Новичок").font(.on(18, .heavy)).foregroundStyle(T.text)
-                    Text(r?.newbie == false ? "за 12 месяцев" : "сделок пока мало").font(.on(13)).foregroundStyle(T.muted)
+                    Text(r?.levelName ?? "Уровня пока нет").font(.on(18, .heavy)).foregroundStyle(T.text)
+                    Text(r?.newbie == false ? "за 12 месяцев" : "появится после первых сделок").font(.on(13)).foregroundStyle(T.muted)
                 }
                 Spacer(minLength: 0)
                 if r?.buyer == true {
@@ -86,11 +86,15 @@ struct RepWhy: View {
                                  "deals": ("Сделки", "Обе стороны подтвердили, товар продан"), "praise": ("Комплименты", "Оставили покупатели после сделок"),
                                  "age": ("На Торгане от 2 месяцев", ""), "clean": ("Подтверждённых жалоб нет", "Последние 3 месяца")]
     private static let replies = ["Отвечает в течение дня", "Отвечает за 1–3 часа", "Отвечает в течение часа"]
+    private static func whyTitle(_ level: String?) -> String {
+        guard let level else { return "Что нужно для уровня «Надёжный»" }
+        return "Из чего уровень «\(level)»"
+    }
 
     var body: some View {
         if let r = rep, let why = r.why, !why.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Из чего уровень «\(r.levelName ?? "")»").font(.on(18, .heavy)).foregroundStyle(T.text)
+                Text(Self.whyTitle(r.levelName)).font(.on(18, .heavy)).foregroundStyle(T.text)
                 Text("Всё по фактам за 12 месяцев — так же для всех продавцов").font(.on(13.5)).foregroundStyle(T.muted).padding(.top, 3).padding(.bottom, 6)
                 ForEach(Array(why.enumerated()), id: \.offset) { i, t in
                     row(r, t).overlay(alignment: .bottom) { if i < why.count - 1 { T.line.frame(height: 1) } }
@@ -159,8 +163,7 @@ struct RepHowLink: View {
 struct RepHow: View {
     let level: Int
 
-    private static let steps = [("Новичок", "с первого дня"),
-                                ("Надёжный", "фото профиля · 5 сделок · 3 комплимента · ответ в течение дня"),
+    private static let steps = [("Надёжный", "фото профиля · 5 сделок · 3 комплимента · ответ в течение дня"),
                                 ("Опытный", "30 сделок · 15 комплиментов · ответ за 1–3 ч · 2 месяца на Торгане"),
                                 ("Мастер Торганы", "100 сделок · 50 комплиментов · ответ за час · 3 месяца без жалоб")]
 
@@ -169,9 +172,9 @@ struct RepHow: View {
             SettingsGroup(title: "Уровни") {
                 ForEach(Array(Self.steps.enumerated()), id: \.offset) { i, s in
                     HStack(alignment: .top, spacing: 12) {
-                        LevelCoin(level: i, size: 30)
+                        LevelCoin(level: i + 1, size: 30)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(s.0).font(.on(15, .bold)).foregroundStyle(i == level ? T.accent : T.text)
+                            Text(s.0).font(.on(15, .bold)).foregroundStyle(i + 1 == level ? T.accent : T.text)
                             Text(s.1).font(.on(12.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 0)

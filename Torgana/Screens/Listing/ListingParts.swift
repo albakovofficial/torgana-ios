@@ -12,22 +12,8 @@ struct MetaLabel: LabelStyle {
     }
 }
 
-/// Уровень продавца и медаль «Один из первых» — плашками: у каждого уровня своя объёмная монета
-/// (Новичок — бронза с листком, Надёжный — изумруд со щитом, Опытный — золото со звездой, Мастер Торганы — бриллиант с короной).
-struct RepLine: View {
-    let rep: Rep?
-    let medal: FirstMedal?
-    var body: some View {
-        FlowLayout(spacing: 6) {
-            if let lvl = rep?.levelName { LevelPill(level: rep?.level ?? 0, name: lvl) }
-            if medal?.no != nil {
-                Pill(icon: "rosette", text: medal?.form == "f" ? "Одна из первых" : "Один из первых",
-                     tint: .white, fill: AnyShapeStyle(T.grad), iconFill: AnyShapeStyle(Color.white.opacity(0.22)))
-            }
-        }
-    }
-}
-
+/// Уровень продавца плашкой: у каждого уровня своя объёмная монета (Надёжный — изумруд со щитом, Опытный — золото со звездой,
+/// Мастер Торганы — бриллиант с короной). «Новичка» не показываем (20.12).
 struct LevelPill: View {
     let level: Int
     let name: String

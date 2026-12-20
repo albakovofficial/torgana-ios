@@ -55,78 +55,58 @@ enum CatTone {
     }
 }
 
-/// 18.12 «На полке»: разделы серыми плитками с объёмной картинкой (Cat-<id> в Assets, свои 3D-рендеры) — предмет стоит
-/// на плитке и выглядывает за её верх, название снизу. Свёрнуто: 7 разделов и «Все» сеткой 4×2; «Все» раскрывает остальные.
+/// 18.12 «На полке»: разделы серыми плитками с объёмной картинкой (`ShelfTile`). 20.12 (владелец): над ними «Все разделы»,
+/// справа «Ещё N ⌄» — раскрывает остальные на месте, «Свернуть ⌃» — обратно; видно 8 разделов, плитки «Все» нет.
 struct HomeCategories: View {
     @Binding var category: String?
     let categories: [Category]
     @State private var open = false
-    private static let first = 7
+    private static let first = 8
     private static let short = ["realty": "Жильё", "electronics": "Техника", "personal": "Вещи", "home": "Для дома",
                                 "hobby": "Хобби", "collectibles": "Коллекции", "business": "Бизнес"]
 
     var body: some View {
         let shown = open ? categories : Array(categories.prefix(Self.first))
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .bottom), count: 4), spacing: 4) {
-            ForEach(shown) { c in shelf(c.id, Self.short[c.id] ?? c.name, full: c.name) }
-            if open { fold } else { shelf(nil, "Все", full: "Все разделы") }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Все разделы").font(.on(19, .heavy)).foregroundStyle(T.text)
+                Spacer(minLength: 8)
+                if categories.count > Self.first { moreButton }
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .bottom), count: 4), spacing: 4) {
+                ForEach(shown) { c in shelf(c) }
+            }
         }
         .onAppear { if let c = category, (categories.firstIndex { $0.id == c } ?? 0) >= Self.first { open = true } }
     }
 
-    private func toggle(_ v: Bool) { withAnimation(.smooth(duration: 0.32)) { open = v } }
+    private var moreButton: some View {
+        Button {
+            Haptic.select()
+            withAnimation(.smooth(duration: 0.32)) { open.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                Text(open ? "Свернуть" : "Ещё \(categories.count - Self.first)").font(.on(14, .bold))
+                Image(systemName: "chevron.down").font(.system(size: 12, weight: .heavy)).rotationEffect(.degrees(open ? 180 : 0))
+            }
+            .foregroundStyle(T.text).padding(.leading, 14).padding(.trailing, 12).frame(height: 36)
+            .background(Capsule().fill(T.surface))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(open ? "Свернуть разделы" : "Показать все разделы")
+    }
 
-    private func shelf(_ id: String?, _ name: String, full: String) -> some View {
-        let on = id != nil && category == id
+    private func shelf(_ c: Category) -> some View {
+        let on = category == c.id
         return Button {
             Haptic.select()
-            if category != id { category = id }   // тот же раздел — ленту не перезагружать
-            toggle(id == nil)   // «Все» — раскрыть остальные разделы, раздел — выбрать и свернуть
+            if category != c.id { category = c.id }   // тот же раздел — ленту не перезагружать
         } label: {
-            tileBody(on: on) {
-                VStack(spacing: 4) {
-                    pic(id).frame(height: 66, alignment: .bottom)
-                    Text(name).font(.on(12.5, .semibold)).foregroundStyle(on ? T.accent : T.text).lineLimit(1).minimumScaleFactor(0.8)
-                }
-            }
+            ShelfTile(id: c.id, name: Self.short[c.id] ?? c.name, on: on)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(full)
+        .accessibilityLabel(c.name)
         .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityHint(id == nil ? "Показать все разделы" : "")
-    }
-
-    private var fold: some View {
-        Button { Haptic.select(); toggle(false) } label: {
-            tileBody(on: false) {
-                VStack(spacing: 10) {
-                    Image(systemName: "chevron.up").font(.system(size: 22, weight: .bold)).foregroundStyle(T.accent)
-                    Text("Свернуть").font(.on(12.5, .bold)).foregroundStyle(T.accent)
-                }
-                .padding(.bottom, 4)
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    /// Серая плитка высотой 78, над ней 22 — место, куда выглядывает картинка.
-    private func tileBody(on: Bool, @ViewBuilder _ content: () -> some View) -> some View {
-        ZStack(alignment: .bottom) {
-            RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface).frame(height: 78)
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.accent, lineWidth: on ? 2 : 0))
-            content().padding(.horizontal, 4).padding(.bottom, 8)
-        }
-        .frame(height: 100, alignment: .bottom)
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-
-    @ViewBuilder private func pic(_ id: String?) -> some View {
-        let name = "Cat-\(id ?? "all")"
-        if UIImage(named: name) != nil {
-            Image(name).resizable().scaledToFit().padding(.horizontal, 4)
-        } else {   // раздел без картинки — прежний значок плиткой
-            ToneTile(icon: id.map(CatIcon.of) ?? "square.grid.2x2.fill", tone: id.map(CatTone.of) ?? .blue, size: 50)
-        }
     }
 }
 

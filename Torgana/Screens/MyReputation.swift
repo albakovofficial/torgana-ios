@@ -172,7 +172,7 @@ struct RepIssue: Decodable, Identifiable {
     let canReply: Bool?
 }
 
-/// Уровень сброшен за накрутку — видит только сам продавец (покупатели видят просто «Новичок»).
+/// Уровень сброшен за накрутку — видит только сам продавец (покупатели уровень не видят).
 private struct ResetBanner: View {
     let reset: MyRep.Reset
     @EnvironmentObject private var nav: Nav
@@ -189,7 +189,7 @@ private struct ResetBanner: View {
             }
             Text(reset.note + (reset.dropped > 0 ? " Модератор не засчитал \(reset.dropped) \(Fmt.plural(reset.dropped, "сделку", "сделки", "сделок")), а уровень полгода не растёт." : " Уровень полгода не растёт."))
                 .font(.on(14.5)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
-            Label("Видите только вы — покупатели видят просто «Новичок»", systemImage: "eye").font(.on(13.5)).foregroundStyle(T.text2)
+            Label("Видите только вы — покупатели уровень не видят", systemImage: "eye").font(.on(13.5)).foregroundStyle(T.text2)
             HStack(spacing: 10) {
                 Button("Какие сделки") { nav.push(.myDeals) }.buttonStyle(TButton(kind: .soft, height: 44))
                 Button("Не согласен") { nav.push(.support) }.buttonStyle(TButton(kind: .soft, height: 44))

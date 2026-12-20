@@ -83,7 +83,6 @@ struct ProfileEditForm: View {
                     SettingsRow(icon: SettingsSection.password.icon, color: SettingsSection.password.tone.color, title: "Пароль и вход", sub: app.me.map(PasswordSettings.summary) ?? "", last: true) { nav.push(.settings(.password)) }
                 }
             }
-            if let f = app.me?.badges?.first { medal(f) }
             // Профиль владельца площадки удалить нельзя (как на сайте).
             if app.me?.isOwner != true {
                 group("Удаление профиля") {
@@ -132,32 +131,6 @@ struct ProfileEditForm: View {
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(fill))
-    }
-
-    // Медаль «Один из первых»: номер и подпись — «Один из первых» или «Одна из первых».
-    private func medal(_ f: FirstMedal) -> some View {
-        group("Медаль") {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
-                    Image(systemName: "rosette").font(.system(size: 22, weight: .semibold)).foregroundStyle(.white)
-                        .frame(width: 46, height: 46).background(Circle().fill(Tone.yellow.gradient))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Медаль № \(f.no ?? 0)").font(.on(16, .bold)).foregroundStyle(T.text)
-                        Text("Вы в первой тысяче продавцов Торганы — медаль видна в профиле и в ваших объявлениях.")
-                            .font(.on(13)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                Text("Как её подписать").font(.on(13, .semibold)).foregroundStyle(T.text2)
-                Seg(items: [("m", "Один из первых"), ("f", "Одна из первых")], value: Binding(get: { f.form ?? "m" }, set: { v in
-                    guard v != f.form else { return }
-                    Task {
-                        do { try await patchMe(["medalForm": .string(v)]); app.show("Подпись медали: «\(v == "f" ? "Одна из первых" : "Один из первых")»") }
-                        catch { app.fail(error) }
-                    }
-                }))
-            }
-            .panel(radius: 20, padding: 14)
-        }
     }
 
     private struct VerifyTarget: Identifiable { let email: String; var id: String { email } }

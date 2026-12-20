@@ -65,7 +65,7 @@ struct AdminUserView: View {
                         Button { nav.push(.user(u.id)) } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "rosette").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.accent)
-                                Text(r.levelName ?? "Новичок").font(.on(14, .bold)).foregroundStyle(T.text)
+                                Text(r.levelName ?? "Без уровня").font(.on(14, .bold)).foregroundStyle(T.text)
                             }
                         }
                         .buttonStyle(.plain)
@@ -120,7 +120,7 @@ struct AdminUserView: View {
                 }
             } else {
                 ask = ReasonAsk(title: "Сбросить репутацию до «Новичка»?",
-                                hint: "На 6 месяцев уровень не растёт. Сначала не засчитайте накрученные сделки в разделе «Репутация» — их число попадёт в пояснение. Пояснение увидит продавец; покупатели увидят просто «Новичок».",
+                                hint: "На 6 месяцев уровень не растёт. Сначала не засчитайте накрученные сделки в разделе «Репутация» — их число попадёт в пояснение. Пояснение увидит продавец; покупатели уровень не увидят.",
                                 url: "/api/admin/users/\(u.id)/rep-reset", ok: "Сбросить",
                                 reasons: ["Сделки со своих аккаунтов", "Сделки с аккаунтами из одной сети", "Встречные сделки ради уровня"], placeholder: "Что нашли — для продавца")
             }

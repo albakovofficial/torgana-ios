@@ -116,13 +116,11 @@ struct PublicShop: Codable, Hashable {
     let site: String?
 }
 
-struct FirstMedal: Codable, Hashable { let no: Int?; let form: String?; let own: String? }
 
 struct Badges: Codable, Hashable {
     let phone: Bool?
     let shop: Bool?
     let official: Bool?
-    let first: FirstMedal?
     /// «ИП проверен» / «Компания проверена» и галочка бренда (товарный знак).
     let biz: BizBadge?
     let tm: TmBadge?

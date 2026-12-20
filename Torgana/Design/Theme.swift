@@ -48,7 +48,8 @@ enum T {
     static let msgOut = Color.dyn(0xDCE1F3, 0x252D52)
 
     static let grad = LinearGradient(colors: [Color(hex: 0x3654D6), Color(hex: 0x2A47C9)], startPoint: .top, endPoint: .bottom)
-    static let gradSoft = LinearGradient(colors: [Color.dyn(0xE3E5F0, 0x1F2540), Color.dyn(0xF1E4DE, 0x33221F)], startPoint: .leading, endPoint: .trailing)
+    // 20.12 «чётко»: шапки страниц — ровный тёплый материал, без голубой и тёмно-синей подложки (никаких синих отсветов).
+    static let gradSoft = LinearGradient(colors: [Color.dyn(0xF1EFEB, 0x2A2C31), Color.dyn(0xE8E4DE, 0x242529)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
     // Тени мягкого материала: тёмная — снизу справа, светлая — сверху слева.
     static let shDark = Color.dyn(0xBEB8AE, 0x0B0C0E)

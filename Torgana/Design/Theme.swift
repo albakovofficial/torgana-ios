@@ -24,14 +24,14 @@ enum T {
     // Всё сделано из одного тёплого материала: приподнятое — двумя тенями (тёмной снизу справа, светлой сверху слева),
     // вдавленное — внутренними тенями. Синий — глубокий кобальт без градиентов, коралловый — только акценты.
     static let bg = Color.dyn(0xECEAE6, 0x1E1F23)
-    static let card = Color.dyn(0xEFEDE9, 0x232428)
+    static let card = Color.dyn(0xF1EFEB, 0x282A2F)   // 20.12 «чётко»: в тёмной теме карточка заметно светлее фона
     static let surface = Color.dyn(0xE4E1DB, 0x1A1B1F)
     static let surface2 = Color.dyn(0xDAD6CF, 0x16171A)
-    static let line = Color.dyn(0xDDD9D2, 0x2E3035)
+    static let line = Color.dyn(0xD6D1C9, 0x34363D)
     static let text = Color.dyn(0x1C1B19, 0xF2F0EC)
     static let text2 = Color.dyn(0x3E3B37, 0xD0CCC5)
-    static let muted = Color.dyn(0x66625C, 0xA9A59E)
-    static let faint = Color.dyn(0x9A958D, 0x726F69)
+    static let muted = Color.dyn(0x5A5650, 0xB3AFA8)   // контраст с фоном ≥ 6:1
+    static let faint = Color.dyn(0x837E75, 0x8A867F)   // подсказки в полях: ≥ 3,5:1
     static let accent = Color.dyn(0x2A47C9, 0x9AACFF)
     static let accentFill = Color.dyn(0x2A47C9, 0x3D5BE0)   // заливки с белым текстом
     static let accentSoft = Color.dyn(0xDFE3F3, 0x222944)
@@ -51,8 +51,10 @@ enum T {
     static let gradSoft = LinearGradient(colors: [Color.dyn(0xE3E5F0, 0x1F2540), Color.dyn(0xF1E4DE, 0x33221F)], startPoint: .leading, endPoint: .trailing)
 
     // Тени мягкого материала: тёмная — снизу справа, светлая — сверху слева.
-    static let shDark = Color.dyn(0xC6C1B8, 0x0F1013)
-    static let shLight = Color.dyn(0xFFFFFF, 0x2C2E34)
+    static let shDark = Color.dyn(0xBEB8AE, 0x0B0C0E)
+    static let shLight = Color.dyn(0xFFFFFF, 0x34363D)
+    /// Тонкий край приподнятых панелей: в светлой теме почти не виден, в тёмной — отделяет карточку от фона.
+    static let edge = Color.dyn(0x000000, 0xFFFFFF).opacity(0.05)
     /// Приподнятая поверхность (карточки, панели, круглые кнопки).
     static var raised: some ShapeStyle {
         card.shadow(.drop(color: shDark, radius: 9, x: 6, y: 6)).shadow(.drop(color: shLight, radius: 9, x: -6, y: -6))
@@ -151,6 +153,7 @@ struct Panel: ViewModifier {
         content
             .padding(padding)
             .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(T.raised))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(T.edge, lineWidth: 1))
     }
 }
 

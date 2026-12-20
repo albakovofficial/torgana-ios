@@ -62,7 +62,7 @@ const msgs = [
 const notices = [
   { id: 3, kind: 'price', title: 'Подешевело в избранном', body: '«iPhone 15 Pro · 256 ГБ» — 89 990 ₽ вместо 95 000 ₽', url: '/l/2', icon: 'price', tone: '', at: now - 3 * H, read: false, photo: '' },
   { id: 2, kind: 'moderation', title: 'Объявление опубликовано', body: '«Горный велосипед Merida Big Nine · 27,5″»', url: '/l/1', icon: 'check', tone: 'ok', at: now - 26 * H, read: false, photo: '' },
-  { id: 1, kind: 'moderation', title: 'Медаль «Один из первых» — ваша!', body: 'Ваш номер — 7. Вы в первой тысяче продавцов Торганы', url: '/u/1', icon: 'medal', tone: 'ok', at: now - 50 * H, read: true, photo: '' }
+  { id: 1, kind: 'moderation', title: 'Объявление одобрено', body: '«Пальто из шерсти, прямой крой» — уже в ленте', url: '/l/9', icon: 'check', tone: 'ok', at: now - 50 * H, read: true, photo: '' }
 ];
 
 // 1.70.0: пальто с цветами и размерами — /l/9 (покупатель), /l/10 (то же, автор: «Нет в наличии»). В ленте — третьим.

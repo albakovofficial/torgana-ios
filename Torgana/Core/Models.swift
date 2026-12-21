@@ -75,28 +75,26 @@ struct AppConfig: Codable {
     func subs(_ category: String?) -> [Subcategory] { subcategories?[category ?? ""] ?? [] }
 }
 
-struct Rep: Codable, Hashable {
-    let level: Int?             // 21.12: уровней больше нет — всегда 0 (старые поля сервер ещё присылает)
+/// Цифры продавца (factsOf сервера, lib/trades.js): сделки, скорость ответа, жалобы за год, оценка и частые метки
+/// из отзывов. 21.12: уровней репутации больше нет. Ключ в ответах API — «rep» (так его читают и старые приложения).
+struct SellerFacts: Codable, Hashable {
     let deals: Int?
     let total: Int?
-    let newbie: Bool?
-    // На странице продавца (repOf сервера): надёжный покупатель, жалобы за год, скорость ответа, частые метки из отзывов.
-    let buyer: Bool?
     let complaints: Int?
-    let reply: RepReply?
-    let tags: [RepTag]?
+    let reply: ReplySpeed?
+    let tags: [TagCount]?
     let regulars: Int?
     /// 21.12: оценка по отзывам (Reviews.swift): средняя — с трёх отзывов.
     let rating: Rating?
 }
 
-struct RepReply: Codable, Hashable { let time: String? }
+struct ReplySpeed: Codable, Hashable { let time: String? }
 
-extension Rep {
+extension SellerFacts {
     /// Скорость ответа словами: «за час», «в течение дня».
     var replyText: String? { reply?.time.flatMap { ["hour": "за час", "hours": "за 1–3 ч", "day": "в течение дня", "days": "за 1–2 дня"][$0] } }
 }
-struct RepTag: Codable, Hashable { let tag: String; let n: Int }
+struct TagCount: Codable, Hashable { let tag: String; let n: Int }
 
 /// Магазин (тариф для бизнеса): название, обложка, описание; official — официальный аккаунт Торганы.
 struct PublicShop: Codable, Hashable {
@@ -132,7 +130,7 @@ struct Me: Codable, Hashable {
     let email: String?
     let avatar: String?
     let isAdmin: Bool?
-    let rep: Rep?
+    let rep: SellerFacts?
     let badges: Badges?
     let deactivatedAt: Double?
     let phone: String?
@@ -374,7 +372,7 @@ struct Seller: Codable, Hashable {
     /// 1.100.0 «Воздух»: «продано» в карточке продавца и «На Торгане с …».
     var soldCount: Int? = nil
     var joinedAt: Double? = nil
-    let rep: Rep?
+    let rep: SellerFacts?
     let badges: Badges?
     var followers: Int?
     var following: Bool?
@@ -395,7 +393,7 @@ struct Person: Codable, Hashable {
     let id: Int
     let name: String
     let avatar: String?
-    let rep: Rep?
+    let rep: SellerFacts?
     /// Значки собеседника в переписке (печать у имени официального аккаунта и бренда).
     let badges: Badges?
 }
@@ -604,7 +602,7 @@ struct PublicUser: Codable, Hashable {
     /// 1.100.0 «Воздух»: «продано» в карточке продавца и «На Торгане с …».
     var soldCount: Int? = nil
     var joinedAt: Double? = nil
-    let rep: Rep?
+    let rep: SellerFacts?
     let badges: Badges?
     var followers: Int?
     var following: Bool?

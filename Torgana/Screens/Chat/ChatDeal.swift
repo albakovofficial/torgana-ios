@@ -11,8 +11,6 @@ struct DealState: Codable, Hashable {
     let other: Bool?            // вторая сторона уже подтвердила
     let confirmed: Bool?
     let ready: Bool?            // переписка достаточная, чтобы спрашивать
-    let praised: Bool?          // старые «комплименты» — больше не показываем (21.12)
-    let tags: [String]?
     /// 21.12: покупателю после сделки — «Оцените продавца» (ReviewFormSheet).
     let review: ReviewState?
     let reasons: [String]?

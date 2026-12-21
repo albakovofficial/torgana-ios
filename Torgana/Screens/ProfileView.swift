@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Профиль (1.100.0, дизайн «Воздух» — утверждён 16.12, как /profile сайта): шапка с обложкой (у магазина — своя),
-// карточка с тремя числами и уровнем, инструменты тарифа (свёрнуты), плитки разделов, «Мои объявления» или «Репутация».
+// карточка с тремя числами и оценкой по отзывам, инструменты тарифа (свёрнуты), плитки разделов, «Мои объявления» или «Репутация».
 // В правом углу шапки — «Поделиться», «Изменить» и меню ≡ (16.12: колокольчика нет, разделы и инструменты тарифа — в ≡).
 // Обложка заходит под строку состояния; матовая полоса под часами появляется, когда шапку прокрутили.
 struct ProfileView: View {
@@ -40,7 +40,7 @@ struct ProfileView: View {
                         .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < 140 } action: { scrolled = $0 }
                         VStack(alignment: .leading, spacing: 16) {
                             if pub == nil && store.items.isEmpty && store.loading { SkeletonProfile() }
-                            AirInfoCard(shop: shop, nums: numbers(me), rep: shop?.official == true ? nil : (pub?.rep ?? me.rep), onLevel: { nav.profileTab = "rep" }) {
+                            AirInfoCard(shop: shop, nums: numbers(me), rep: shop?.official == true ? nil : (pub?.rep ?? me.rep), onReviews: { nav.profileTab = "reviews" }) {
                                 if let plan = me.plan, let until = plan.until {
                                     Text("Тариф «\(plan.name ?? "Магазин")» \(plan.trial == true ? "бесплатно " : "")до \(Fmt.day(until))")
                                         .font(.on(12.5)).foregroundStyle(T.muted).frame(maxWidth: .infinity)
@@ -48,7 +48,7 @@ struct ProfileView: View {
                             }
                             head(me).id("tabs")
                             switch nav.profileTab {
-                            case "rep": MyReputationPanel()
+                            case "reviews": MyTradesPanel()
                             default: MyListingsSection(store: store)
                             }
                         }
@@ -79,9 +79,9 @@ struct ProfileView: View {
     // «Мои объявления» и «+ Разместить»; на вкладке «Отзывы и сделки» — «‹ К объявлениям».
     private func head(_ me: Me) -> some View {
         HStack(spacing: 10) {
-            Text(nav.profileTab == "rep" ? "Отзывы и сделки" : "Мои объявления").font(.on(22, .heavy)).foregroundStyle(T.text)
+            Text(nav.profileTab == "reviews" ? "Отзывы и сделки" : "Мои объявления").font(.on(22, .heavy)).foregroundStyle(T.text)
             Spacer()
-            if nav.profileTab == "rep" {
+            if nav.profileTab == "reviews" {
                 Button { nav.profileTab = "ads" } label: { Label("К объявлениям", systemImage: "chevron.left").font(.on(14, .bold)) }
                     .foregroundStyle(T.text).padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(T.raisedSm)).buttonStyle(.plain)
             } else if !store.items.isEmpty || store.loading {   // пока пусто — кнопка только в карточке «Ваше первое объявление»
@@ -98,10 +98,10 @@ struct ProfileView: View {
     }
 
     /// Открыли профиль из push или по ссылке — сразу на нужной вкладке. Вкладка хранится в Nav: после загрузки профиля
-    /// экраны собираются заново (.id(app.session)), и выбранная в самом экране «Репутация» терялась.
+    /// экраны собираются заново (.id(app.session)), и выбранная в самом экране «Отзывы и сделки» терялась.
     private func openList() {
         guard let t = nav.profileList, app.me != nil else { return }
-        if t == "rep" { nav.profileTab = "rep" } else if let s = MyStatus(rawValue: t) { nav.profileTab = "ads"; store.tab = s }
+        if t == "reviews" || t == "rep" { nav.profileTab = "reviews" } else if let s = MyStatus(rawValue: t) { nav.profileTab = "ads"; store.tab = s }
         nav.profileList = nil
     }
 

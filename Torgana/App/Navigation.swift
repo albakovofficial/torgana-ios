@@ -20,9 +20,9 @@ final class Nav: ObservableObject {
     @Published var editorDock = false
     /// Нажали на открытую вкладку, уже стоя в её начале, — прокрутить её экран наверх (как в iPhone).
     @Published var toTop: [Tab: Int] = [:]
-    /// Что открыть в профиле по ссылке: статус своих объявлений («/profile?status=sold») или «rep» — репутацию.
+    /// Что открыть в профиле по ссылке: статус своих объявлений («/profile?status=sold») или «reviews» — «Отзывы и сделки».
     @Published var profileList: String?
-    /// Вкладка профиля «Объявления» / «Репутация» — здесь, а не в экране: он пересобирается при смене аккаунта.
+    /// Вкладка профиля «Объявления» / «Отзывы и сделки» — здесь, а не в экране: он пересобирается при смене аккаунта.
     @Published var profileTab = "ads"
     var barVisible: Bool { barHidden <= 0 && !(tab == .post && editorDock) }
 
@@ -220,7 +220,7 @@ struct RouteView: View {
             case .user(let id): AdminUserView(id: id)
             case .listings(let t): AdminListingsView(initial: t)
             case .listing(let id): AdminListingView(id: id)
-            case .rep: AdminRepView()
+            case .trades: AdminTradesView()
             case .chats: AdminChatsView()
             case .chat(let id): AdminChatView(id: id)
             case .support: AdminSupportView()

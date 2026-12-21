@@ -77,8 +77,9 @@ struct AdminUser: Decodable {
     let deletedAt: Double?
     let isAdmin: Bool?
     let isOwner: Bool?
-    let rep: Rep?
-    let repReset: RepReset?
+    let rep: SellerFacts?
+    /// 21.12: оценка скрыта за накрутку — до когда и за что.
+    let fraud: Fraud?
     let phoneVerified: Bool?
     let business: Business?
     let trademark: Trademark?
@@ -86,7 +87,7 @@ struct AdminUser: Decodable {
     let plan: Plan?
     let shop: Shop?
 
-    struct RepReset: Decodable { let until: Double; let note: String? }
+    struct Fraud: Decodable { let until: Double; let note: String? }
     struct Business: Decodable { let status: String; let kind: String?; let name: String; let inn: String; let ogrn: String?; let note: String?; let at: Double? }
     struct Trademark: Decodable { let status: String; let number: String; let name: String; let until: Double?; let note: String?; let live: Bool? }
     struct TmReview: Decodable {

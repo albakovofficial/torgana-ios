@@ -29,7 +29,7 @@ struct ChatView: View {
     @State private var videoItem: PhotosPickerItem?
     @State private var fileImporter = false
     @State private var attachOpen = false          // плитки «Фото, Видео, Файл, Своя цена» над «+»
-    @State private var repOpen = false             // карточка репутации собеседника (нажали на имя)
+    @State private var personOpen = false             // карточка собеседника: оценка, отзывы (нажали на имя)
     @State private var viewer: PhotoViewer.Start?  // фото из переписки на весь экран
     @State private var atBottom = true             // видно самое новое (низ переписки)
     @State private var unseen = 0                  // новых пришло, пока читали выше, — число на кнопке «вниз»
@@ -174,10 +174,10 @@ struct ChatView: View {
         .sheet(item: $counterFor) { o in
             PriceSheet(title: "Своя цена", hint: "Покупатель предложил \(Fmt.price(o.price))") { price in await chat.act(o, "counter", price: price) }
         }
-        .sheet(isPresented: $repOpen) {
+        .sheet(isPresented: $personOpen) {
             if let o = chat.data?.other {
-                ChatRepSheet(person: o, buyer: chat.data?.conversation?.role != "seller", openProfile: { repOpen = false; nav.push(.user(o.id)) },
-                             openReviews: { repOpen = false; UserView.reviewsFor = o.id; nav.push(.user(o.id)) })
+                ChatPersonSheet(person: o, buyer: chat.data?.conversation?.role != "seller", openProfile: { personOpen = false; nav.push(.user(o.id)) },
+                             openReviews: { personOpen = false; UserView.reviewsFor = o.id; nav.push(.user(o.id)) })
             }
         }
         .fullScreenCover(item: $viewer) { PhotoViewer(start: $0) }
@@ -244,7 +244,7 @@ struct ChatView: View {
                     Image("SupportAvatar").resizable().frame(width: 44, height: 44)
                 } else {
                     let o = chat.data?.other
-                    Button { if o != nil { repOpen = true } } label: {
+                    Button { if o != nil { personOpen = true } } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 4) {
                                 Text(o?.name ?? "Переписка").font(.on(19, .heavy)).foregroundStyle(T.text).lineLimit(1)

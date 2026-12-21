@@ -90,7 +90,7 @@ final class ChatModel: ObservableObject {
         }
     }
 
-    /// Сделка: deal (да/нет), praise (метки), issue (жалоба модератору). Ответ — новое состояние сделки.
+    /// Сделка: deal (да/нет), issue (жалоба модератору); отзыв — ReviewFormSheet. Ответ — новое состояние сделки.
     func dealAction(_ what: String, _ body: [String: JSONValue]) async -> Bool {
         guard let id = convId else { return false }
         do {

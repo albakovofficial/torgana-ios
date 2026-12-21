@@ -26,7 +26,7 @@ struct AdminPeopleTabs: View {
                           ("support", "Поддержка", counts["support"] ?? 0), ("biz", "Бизнес", counts["biz"] ?? 0)], current: current) { k in
             if let local, ["users", "biz"].contains(k), ["users", "biz"].contains(current) { local(k); return }
             switch k {
-            case "rep": nav.replaceTop(.admin(.rep))
+            case "rep": nav.replaceTop(.admin(.trades))
             case "chats": nav.replaceTop(.admin(.chats))
             case "support": nav.replaceTop(.admin(.support))
             case "biz": nav.replaceTop(.admin(.users(.biz)))
@@ -39,11 +39,11 @@ struct AdminPeopleTabs: View {
 
 // MARK: - Сделки и отзывы (21.12: отзывы о продавце и ответы продавцов — до публикации)
 
-struct AdminRepView: View {
+struct AdminTradesView: View {
     @EnvironmentObject private var nav: Nav
 
     var body: some View {
-        AdminPage(title: "Сделки и отзывы", icon: "person.2.fill", load: { try await API.shared.get("/api/admin/reputation") }) { d, ctx in
+        AdminPage(title: "Сделки и отзывы", icon: "person.2.fill", load: { try await API.shared.get("/api/admin/trades") }) { d, ctx in
             AdminPeopleTabs(current: "rep")
             AdminPanel(title: "Отзывы и ответы на проверке · \(d["reviews"].arr.count)", sub: "Опубликуйте или отклоните с причиной — её увидит автор.") {
                 if d["reviews"].arr.isEmpty { Text("Всё проверено.").font(.on(14)).foregroundStyle(T.muted) }

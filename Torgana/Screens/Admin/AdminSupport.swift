@@ -63,7 +63,7 @@ struct AdminSupportView: View {
         let late = x["waiting"].b && AdminSupportText.now - (x["waitSince"].double ?? AdminSupportText.now) >= 3_600_000
         let chip = x["waiting"].b ? "ждёт \(AdminSupportText.ago(x["waitSince"].double))" : x["closed"].b ? "закрыто" : "отвечено"
         let tone: Color = x["waiting"].b ? (late ? T.danger : T.warn) : x["closed"].b ? T.muted : T.good
-        let meta = x["waiting"].b ? [x["level"].s, x["biz"].s, AdminSupportText.ads(x["listings"].n)].filter { !$0.isEmpty }.joined(separator: " · ")
+        let meta = x["waiting"].b ? [x["rating"].s, x["biz"].s, AdminSupportText.ads(x["listings"].n)].filter { !$0.isEmpty }.joined(separator: " · ")
             : x["closed"].b ? "закрыто · \(Fmt.day(x["updatedAt"].double))" : "\(Fmt.day(x["updatedAt"].double)) · закроется само через \(AdminSupportText.dur((x["closesAt"].double ?? 0) - AdminSupportText.now))"
         return Button { nav.push(.admin(.supportThread(x["id"].n))) } label: {
             HStack(alignment: .top, spacing: 12) {
@@ -244,7 +244,7 @@ struct AdminWhoSheet: View {
                     }
                 }
                 FlowLayout(spacing: 6) {
-                    if !u["level"].s.isEmpty { chip("\(u["level"].s)\(u["deals"].n > 0 ? " · \(u["deals"].n) \(Fmt.plural(u["deals"].n, "сделка", "сделки", "сделок"))" : "")", T.good) }
+                    if !u["rating"].s.isEmpty { chip("\(u["rating"].s)\(u["deals"].n > 0 ? " · \(u["deals"].n) \(Fmt.plural(u["deals"].n, "сделка", "сделки", "сделок"))" : "")", T.good) }
                     chip("Телефон \(u["phoneVerified"].b ? "подтверждён" : "не подтверждён")", u["phoneVerified"].b ? T.good : T.text2)
                     chip(u["plan"].s.isEmpty ? "Без тарифа" : u["plan"].s, u["plan"].s.isEmpty ? T.text2 : T.hot)
                     if !u["biz"].s.isEmpty { chip(u["biz"].s, T.good) }

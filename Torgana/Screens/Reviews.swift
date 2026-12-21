@@ -11,7 +11,7 @@ struct ReviewSummary: Decodable {
     let avg: Double?
     let n: Int
     let dist: [Int]          // сколько отзывов на 1…5 звёзд
-    let tags: [RepTag]
+    let tags: [TagCount]
     let withText: Int
     let low: Int
 }
@@ -100,7 +100,7 @@ struct RatingLine: View {
 /// Сводка продавца: оценка крупно, звёзды, «12 отзывов · 31 сделка», частые метки, подтверждённые жалобы.
 /// onAll — кнопка «Отзывы о продавце» (объявление, карточка собеседника).
 struct RatingCard: View {
-    let rep: Rep?
+    let rep: SellerFacts?
     var onAll: (() -> Void)? = nil
 
     var body: some View {
@@ -143,7 +143,7 @@ struct RatingCard: View {
 
 /// Частые метки с числом: «Всё как на фото 9».
 struct TagCounts: View {
-    let tags: [RepTag]
+    let tags: [TagCount]
     var body: some View {
         FlowLayout(spacing: 7) {
             ForEach(tags, id: \.tag) { t in
@@ -199,7 +199,7 @@ struct ReviewsPanel: View {
                 if more {
                     Button("Показать ещё") { Task { await load(append: true) } }.buttonStyle(TButton(kind: .soft, height: 46))
                 }
-                RepHowLink()
+                ReviewsHowLink()
             } else if let error {
                 LoadFailed(error: error) { await load() }
             } else {

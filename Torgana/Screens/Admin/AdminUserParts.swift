@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Что делать с пользователем — родитель решает (окна и запросы живут в AdminUserView).
 enum AdminUserAction {
-    case write, profile, removePhoto, repReset, block, deactivate, restore, erase
+    case write, profile, removePhoto, fraud, block, deactivate, restore, erase
 }
 
 struct AdminUserActions: View {
@@ -52,8 +52,8 @@ struct AdminUserActions: View {
         var t = [Tile(action: .profile, icon: "eye.fill", tone: .teal, title: "Публичный профиль", sub: "как видят другие")]
         if u.avatar != nil { t.append(Tile(action: .removePhoto, icon: "photo.fill", tone: .purple, title: "Убрать фото", sub: "аватар нарушает правила")) }
         if can {
-            t.append(Tile(action: .repReset, icon: "exclamationmark.triangle.fill", tone: .yellow, title: u.repReset == nil ? "Накрутка" : "Снять сброс",
-                          sub: u.repReset == nil ? "скрыть оценку" : "вернуть оценку"))
+            t.append(Tile(action: .fraud, icon: "exclamationmark.triangle.fill", tone: .yellow, title: u.fraud == nil ? "Накрутка" : "Снять сброс",
+                          sub: u.fraud == nil ? "скрыть оценку" : "вернуть оценку"))
             t.append(u.blocked == true
                      ? Tile(action: .block, icon: "checkmark", tone: .green, title: "Разблокировать", sub: "вернуть доступ")
                      : Tile(action: .block, icon: "lock.fill", tone: .red, title: "Заблокировать", sub: "с причиной", red: true))

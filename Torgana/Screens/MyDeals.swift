@@ -1,7 +1,7 @@
 import SwiftUI
 
 // 1.77.0: «Мои сделки» — продавцу: какие сделки за 12 месяцев засчитаны, а какие нет и почему (GET /api/my/deals,
-// как раздел «Мои сделки» на странице репутации сайта). Причины пишет сервер (lib/rep-check.js) — одни для всех.
+// как раздел «Мои сделки» в разделе «Отзывы и сделки» сайта). Причины пишет сервер (lib/rep-check.js) — одни для всех.
 struct MyDealsView: View {
     @EnvironmentObject private var nav: Nav
     @State private var d: MyDeals?

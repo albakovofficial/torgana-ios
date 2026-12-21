@@ -1,13 +1,13 @@
 import SwiftUI
 
-// Свои «Отзывы и сделки» (вкладка профиля, /profile/reputation — renderMyRep сайта). 21.12: отзывы обо мне (с ответом
+// Свои «Отзывы и сделки» (вкладка профиля, /profile/reviews — renderMyTrades сайта). 21.12: отзывы обо мне (с ответом
 // продавца и сбросом оценки за накрутку — его видит только сам продавец), «Мои сделки» (1.77.0: засчитаны или нет и
 // почему), жалобы по сделкам — на меня и мои.
-struct MyReputationPanel: View {
+struct MyTradesPanel: View {
     @EnvironmentObject private var nav: Nav
-    @State private var d: MyRep?
+    @State private var d: MyTrades?
     @State private var error: String?
-    @State private var replyTo: RepIssue?
+    @State private var replyTo: DealIssue?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -44,8 +44,8 @@ struct MyReputationPanel: View {
         }
     }
 
-    // Жалобы по сделкам (.rep-issues).
-    private func issues(_ d: MyRep) -> some View {
+    // Жалобы по сделкам (.tr-issues сайта).
+    private func issues(_ d: MyTrades) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Жалобы по сделкам").font(.on(18, .bold)).foregroundStyle(T.text).padding(.top, 8)
             ForEach(d.against) { issueRow($0, mine: false) }
@@ -53,7 +53,7 @@ struct MyReputationPanel: View {
         }
     }
 
-    private func issueRow(_ x: RepIssue, mine: Bool) -> some View {
+    private func issueRow(_ x: DealIssue, mine: Bool) -> some View {
         let states: [String: (String, TagTone)] = ["open": ("У модератора", .wait), "confirmed": ("Подтверждена", .bad), "dismissed": ("Не подтвердилась", .ok)]
         let st = states[x.status] ?? ("У модератора", .wait)
         return VStack(alignment: .leading, spacing: 6) {
@@ -72,20 +72,20 @@ struct MyReputationPanel: View {
     }
 
     private func load() async {
-        do { d = try await API.shared.get("/api/my/reputation"); error = nil }
+        do { d = try await API.shared.get("/api/my/trades"); error = nil }
         catch is CancellationError {} catch { if d == nil { self.error = error.userMessage() } }
     }
 }
 
-// MARK: - Ответ сервера (GET /api/my/reputation)
+// MARK: - Ответ сервера (GET /api/my/trades)
 
-struct MyRep: Decodable {
-    let rep: Rep?
-    let against: [RepIssue]
-    let mine: [RepIssue]
+struct MyTrades: Decodable {
+    let rep: SellerFacts?
+    let against: [DealIssue]
+    let mine: [DealIssue]
 }
 
-struct RepIssue: Decodable, Identifiable {
+struct DealIssue: Decodable, Identifiable {
     let id: Int
     let title: String?
     let reason: String?

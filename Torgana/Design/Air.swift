@@ -149,8 +149,8 @@ struct AirFollow: View {
 struct AirInfoCard<Tail: View>: View {
     var shop: PublicShop? = nil
     let nums: [(Int, String)]
-    var rep: Rep? = nil
-    var onLevel: (() -> Void)? = nil
+    var rep: SellerFacts? = nil
+    var onReviews: (() -> Void)? = nil
     @ViewBuilder let tail: () -> Tail
 
     var body: some View {
@@ -168,7 +168,7 @@ struct AirInfoCard<Tail: View>: View {
             }
             .padding(.vertical, 6)
             if let rep {
-                Button { onLevel?() } label: {
+                Button { onReviews?() } label: {
                     HStack(spacing: 10) {
                         RatingLine(rating: rep.rating, size: 15.5, empty: true)
                         Spacer(minLength: 0)
@@ -235,7 +235,7 @@ struct AirNavTiles: View {
             cap("ПРОДАЖИ")
             grid([Item(id: "listings", icon: "tag.fill", tone: .blue, title: "Мои объявления") { nav.open(path: "/profile"); nav.profileTab = "ads" },
                   Item(id: "deals", icon: "list.bullet", tone: .green, title: "Мои сделки") { nav.open(path: "/profile/deals") },
-                  Item(id: "rep", icon: "star", tone: .teal, title: "Отзывы") { nav.open(path: "/profile/reputation") },
+                  Item(id: "reviews", icon: "star", tone: .teal, title: "Отзывы") { nav.open(path: "/profile/reviews") },
                   Item(id: "biz", icon: BizSection.hub.icon, tone: .yellow, title: "Для бизнеса") { nav.open(path: "/profile/business") }])
             cap("АККАУНТ")
             grid([Item(id: "following", icon: "person.2.fill", tone: .purple, title: "Подписки") { nav.open(path: "/profile/following") },

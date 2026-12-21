@@ -7,7 +7,7 @@ struct InboxData: Decodable {
     struct Who: Decodable { let name: String?; var id: Int? = nil }
     struct Chats: Decodable { let cases: [Case] }
     struct Case: Decodable { let id: Int; let kind: String?; let status: String?; let at: Double?; let listing: String?; let author: Who?; let target: Who?; let conversationId: Int?; let reason: String? }
-    struct Rep: Decodable { let issues: [Issue]; let deals: [Deal]; let reviews: [Review]? }
+    struct SellerFacts: Decodable { let issues: [Issue]; let deals: [Deal]; let reviews: [Review]? }
     /// 21.12: отзыв о продавце или ответ продавца на проверке.
     struct Review: Decodable { let id: Int; let part: String; let stars: Int; let tags: [String]; let text: String; let reply: String; let at: Double?; let author: Who?; let seller: Who?; let conversationId: Int? }
     struct Issue: Decodable { let id: Int; let at: Double?; let reason: String?; let author: Who?; let target: Who?; let targetRole: String?; let title: String?; let text: String?; let reply: String?; let conversationId: Int? }
@@ -170,7 +170,7 @@ enum InboxBuilder {
     static func load() async throws -> [InboxTask] {
         let api = API.shared
         async let chats: InboxData.Chats = api.get("/api/admin/chats")
-        async let rep: InboxData.Rep = api.get("/api/admin/reputation")
+        async let rep: InboxData.Rep = api.get("/api/admin/trades")
         async let support: InboxData.Support = api.get("/api/admin/support")
         async let reports = listings("reports")
         async let pending = listings("pending")

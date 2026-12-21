@@ -12,7 +12,7 @@ const config = JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8')
 
 const seller = { id: 2, name: 'Анна Смирнова', avatar: null, shop: false, rating: { avg: 4.8, n: 23 } };
 // 21.12: отзывы о продавце вместо уровней — оценка, частые метки, отзывы (/api/users/2/reviews), форма в чате.
-const annaRep = { level: 0, deals: 34, total: 36, newbie: false, complaints: 0, regulars: 4, reply: { time: 'hour' }, rating: { avg: 4.8, n: 23 },
+const annaRep = { deals: 34, total: 36, complaints: 0, regulars: 4, reply: { time: 'hour' }, rating: { avg: 4.8, n: 23 },
   tags: [{ tag: 'Всё как на фото', n: 17 }, { tag: 'Быстро отвечает', n: 12 }, { tag: 'Вежливый', n: 9 }] };
 const reviewSummary = { avg: 4.8, n: 23, dist: [0, 1, 1, 2, 19], tags: annaRep.tags, withText: 14, low: 4 };
 const reviewsList = [
@@ -24,7 +24,7 @@ const reviewState = { can: true, until: now + 25 * 24 * H, words: ['', 'Плох
   tagsGood: ['Всё как на фото', 'Быстро отвечает', 'Честный торг', 'Пришёл вовремя', 'Хорошо упаковал', 'Вежливый'], tagsBad: ['Не как на фото', 'Долго отвечал', 'Опоздал или не пришёл', 'Грубил', 'Просил предоплату'], mine: null };
 const me = { id: 1, name: 'Иван Тестов', email: 'ivan@example.com', avatar: null, isAdmin: true, phone: '', emailVerified: true,
   pushMessages: true, pushSearches: true, pushPrices: false, pushModeration: true, pushDeals: true, pushMoney: true, notifyMessages: true, notifyDigest: false, notifyModeration: true, createdAt: now - 20 * 24 * H,
-  rep: { level: 0, deals: 3, rating: { avg: 4.9, n: 8 } }, badges: { official: false, shop: false }, deactivatedAt: null,
+  rep: { deals: 3, rating: { avg: 4.9, n: 8 } }, badges: { official: false, shop: false }, deactivatedAt: null,
   oauth: ['apple', 'yandex'], phoneVia: 'yandex', shop: { plan: 'pro', official: false, pins: [1], name: 'Иван Тестов' } };
 // Объявления — с объёмными фото примеров сайта (1.67.0, demo/photos в репозитории сайта): снимки годятся для App Store.
 // Названия — как их собирает сайт из характеристик (1.71.0).
@@ -179,7 +179,7 @@ http.createServer((req, res) => {
   if (m && ['3', '4', '5'].includes(m[1])) return json(res, safetyConv(Number(m[1]), Number(u.searchParams.get('after') || 0)));
   if (m) {
     const after = Number(u.searchParams.get('after') || 0);
-    return json(res, { conversation: { id: 1, role: 'buyer' }, deal: { role: 'buyer', mine: 'yes', other: true, confirmed: true, ready: true, praised: false, tags: [], reasons: ['Товар не как на фото', 'Другое'], issue: null, canIssue: true, review: reviewState }, listing: { id: 2, title: items[1].title, price: items[1].price, priceUnit: '', status: 'active', bargain: true, photo: items[1].photo, city: 'Москва' },
+    return json(res, { conversation: { id: 1, role: 'buyer' }, deal: { role: 'buyer', mine: 'yes', other: true, confirmed: true, ready: true, reasons: ['Товар не как на фото', 'Другое'], issue: null, canIssue: true, review: reviewState }, listing: { id: 2, title: items[1].title, price: items[1].price, priceUnit: '', status: 'active', bargain: true, photo: items[1].photo, city: 'Москва' },
       other: { id: 2, name: 'Анна Смирнова', avatar: null, rep: annaRep }, block: null, offers: [{ id: 1, price: 85000, listingPrice: 89990, status: 'pending', bySeller: false, parentId: null, createdAt: now - 1.5 * H }],
       readUpTo: 3, typing: true, messages: msgs.filter((x) => x.id > after) });
   }
@@ -189,12 +189,12 @@ http.createServer((req, res) => {
     items: reviewsList.slice(1, 3).map((x, i) => ({ ...x, reply: i === 0 ? x.reply : null, myReply: null, canReply: i !== 0 })) });
   if (p === '/api/my/review-ask') return json(res, { ask: { conversationId: 1, title: items[1].title, seller: { id: 2, name: 'Анна Смирнова', avatar: null } } });
   m = /^\/api\/users\/(\d+)$/.exec(p);
-  if (m && m[1] === '3') return json(res, { user: { id: 3, name: 'Торгана', avatar: null, activeCount: 0, emailVerified: true, rep: { level: 0, deals: 0, newbie: true, tags: [], rating: { avg: null, n: 0 } }, badges: { official: true }, followers: 0, following: false, block: null,
+  if (m && m[1] === '3') return json(res, { user: { id: 3, name: 'Торгана', avatar: null, activeCount: 0, emailVerified: true, rep: { deals: 0, tags: [], rating: { avg: null, n: 0 } }, badges: { official: true }, followers: 0, following: false, block: null,
     shop: { official: true, name: 'Торгана', cover: '/demo/cover-wide.jpg', about: 'Официальный аккаунт Торганы — площадки объявлений по всей России. Найдётся всё — и все.\n\nРазмещать объявления — бесплатно и без лимитов, для частных лиц и для компаний. Каждое объявление проверяет модератор, а репутация продавца строится на подтверждённых сделках.\n\nЕсть вопрос или что-то пошло не так — напишите в «Поддержку Торганы» в «Сообщениях»: отвечают люди, а не бот.' } }, sections: [], pinned: [] });
   // свой профиль (/u/1) — с именем демо-пользователя, остальные — продавец Анна
   // /u/4 — магазин с витриной: закреплённые, разделы, «О магазине»
   if (m && m[1] === '4') return json(res, { user: { id: 4, name: 'Электроника у метро', avatar: null, activeCount: 8, emailVerified: true,
-    rep: { level: 0, deals: 41, newbie: false, complaints: 0, regulars: 12, reply: { time: 'hour' }, rating: { avg: 4.9, n: 37 }, tags: [{ tag: 'Всё как на фото', n: 18 }, { tag: 'Хорошо упаковал', n: 11 }] },
+    rep: { deals: 41, complaints: 0, regulars: 12, reply: { time: 'hour' }, rating: { avg: 4.9, n: 37 }, tags: [{ tag: 'Всё как на фото', n: 18 }, { tag: 'Хорошо упаковал', n: 11 }] },
     badges: { shop: true }, followers: 120, following: true, block: null, demo: false,
     shop: { name: 'Электроника у метро', cover: '/demo/x-shop.jpg', about: 'Смартфоны, ноутбуки и аксессуары с гарантией 90 дней. Проверяем каждое устройство перед продажей.', hours: '10:00–21:00 без выходных', address: 'Москва, Тверская, 12', delivery: 'По Москве — в день заказа', site: 'https://example.com', official: false, plan: 'pro', pins: [2, 7] } },
     sections: [{ sub: 'phones', name: 'Телефоны', n: 5 }, { category: 'electronics', name: 'Электроника', n: 3 }], pinned: [items[1], items[6]].map((x) => ({ ...x, seller: null })) });
@@ -252,7 +252,7 @@ http.createServer((req, res) => {
       deal(5, 'Худи оверсайз', 'Денис', 8, 'review', 'Покупатель заходил из той же сети, что и вы — модератор проверит, обычно за день'),
       deal(6, 'Платье миди', 'Ирина', 10, 'removed', 'Аккаунт покупателя удалён — сделка снята из уровня'), deal(7, 'Плед', 'Пётр', 12, 'off', 'По этому объявлению уже засчитана сделка')] });
   }
-  if (p === '/api/my/reputation') return json(res, { rep: { level: 0, deals: 6, total: 6, newbie: false, complaints: 0, regulars: 1, reply: { time: 'hours' }, rating: { avg: 4.9, n: 8 }, tags: [{ tag: 'Вежливый', n: 5 }] }, reset: null, next: null,
+  if (p === '/api/my/trades') return json(res, { rep: { deals: 6, total: 6, complaints: 0, regulars: 1, reply: { time: 'hours' }, rating: { avg: 4.9, n: 8 }, tags: [{ tag: 'Вежливый', n: 5 }] }, reset: null,
     against: [{ id: 3, title: 'Диван угловой, раскладной', reason: 'Не пришёл на встречу', status: 'open', reply: null, note: '', at: now - 30 * H, canReply: true }],
     mine: [{ id: 2, title: 'Куртка зимняя Columbia', reason: 'Товар не как на фото', status: 'dismissed', reply: null, note: 'Продавец показал фото товара до отправки', at: now - 9 * 24 * H, canReply: false }] });
   if (p === '/api/auth/reset') return json(res, { valid: true });
@@ -263,7 +263,7 @@ http.createServer((req, res) => {
     const ali = (id, title, extra = {}) => ({ id, title, price: 12000 + id * 1500, priceUnit: null, city: 'Москва', category: 'electronics', status: 'pending', photo: `/demo/x${(id % 6) + 1}-1.jpg`,
       user: { id: 2, name: 'Мария К.', email: 'maria@example.com', blocked: false }, updatedAt: now - id * H, checks: [], ...extra });
     if (p === '/api/admin/chats') return json(res, { cases: [{ id: 1, kind: 'help', status: 'open', at: now - 2 * H, listing: 'Диван угловой, раскладной', author: who(3, 'Анна'), target: who(4, 'Олег'), conversationId: 12 }] });
-    if (p === '/api/admin/reputation') return json(res, { issues: [{ id: 2, at: now - 5 * H, reason: 'Не пришёл на встречу', author: who(5, 'Ирина'), target: who(6, 'Денис'), targetRole: 'seller', title: 'Велосипед горный', text: 'Договорились на 18:00, продавец не пришёл', reply: null, conversationId: 14 }],
+    if (p === '/api/admin/trades') return json(res, { issues: [{ id: 2, at: now - 5 * H, reason: 'Не пришёл на встречу', author: who(5, 'Ирина'), target: who(6, 'Денис'), targetRole: 'seller', title: 'Велосипед горный', text: 'Договорились на 18:00, продавец не пришёл', reply: null, conversationId: 14 }],
       deals: [{ id: 3, at: now - 20 * H, title: 'Худи оверсайз', seller: who(7, 'Ольга'), buyer: who(8, 'Пётр'), conversationId: 15, flagText: 'Покупатель и продавец из одной сети' }],
       reviews: [{ id: 5, part: 'review', stars: 2, tags: ['Опоздал или не пришёл'], text: 'Опоздала на час и не предупредила. Позвоните 8 900 000-00-00 — расскажу подробнее.', reply: '', at: now - 3 * H, author: who(11, 'Марина'), seller: who(7, 'Ольга'), conversationId: 16 }] });
     if (p === '/api/admin/support') return json(res, { items: [{ id: 4, updatedAt: now - 40 * 60000, user: who(9, 'Сергей'), pro: true, lastBody: 'Не могу добавить сотрудника в чаты', waiting: true }] });
@@ -321,7 +321,7 @@ http.createServer((req, res) => {
       return json(res, { total: items.length, counts: { all: 3, new: 1, reported: 1, biz: 1, blocked: 1, admins: 1 }, items });
     }
     const um = p.match(/^\/api\/admin\/users\/(\d+)$/);
-    if (um) return json(res, { user: { ...people[0], phone: '+7 900 000-00-00', rep: { level: 0, deals: 6, rating: { avg: 4.9, n: 8 } }, repReset: null, blockReason: null,
+    if (um) return json(res, { user: { ...people[0], phone: '+7 900 000-00-00', rep: { deals: 6, rating: { avg: 4.9, n: 8 } }, fraud: null, blockReason: null,
         business: { status: 'pending', kind: 'ip', name: 'ИП Кузнецова М. А.', inn: '772012345678', ogrn: '320774600123456', note: null, at: now - 26 * H }, trademark: null, tmReview: null,
         plan: { name: 'Магазин', until: now + 20 * 24 * H, trial: false }, shop: { about: 'Одежда и обувь из Европы', cover: null, site: null } },
       counts: { total: 3, active: 2, pending: 1 },

@@ -3,7 +3,7 @@ import SwiftUI
 // Страница продавца (1.100.0, дизайн «Воздух» — утверждён 16.12, как viewUser сайта): шапка с обложкой, под именем —
 // коралловая «+ Подписаться» (тариф продавца покупателю не показываем), в углу «⋯» (поделиться, ссылка, пожаловаться,
 // чёрный список), снизу шапки — белая «Написать продавцу». Ниже карточка «О магазине» с числами и уровнем (по нему —
-// «Репутация»), затем объявления: у магазина — «Главное в магазине», поиск, разделы и порядок витрины.
+// «Отзывы»), затем объявления: у магазина — «Главное в магазине», поиск, разделы и порядок витрины.
 // Своя страница не открывается: свой профиль — ProfileView.
 struct UserView: View {
     let id: Int
@@ -52,21 +52,21 @@ struct UserView: View {
                         if u.block == "me" { blocked(u).padding(.top, 12) }
                         let sold = u.soldCount ?? 0, fans = u.followers ?? 0
                         AirInfoCard(shop: u.shop, nums: [(u.activeCount ?? 0, "в продаже"), (sold, "продано"), (fans, Fmt.plural(fans, "подписчик", "подписчика", "подписчиков"))],
-                                    rep: u.shop?.official == true ? nil : u.rep, onLevel: { tab = "rep" }) {
+                                    rep: u.shop?.official == true ? nil : u.rep, onReviews: { tab = "reviews" }) {
                             if let since = AirFmt.since(u.joinedAt) { Text(since).font(.on(12.5)).foregroundStyle(T.muted).frame(maxWidth: .infinity) }
                         }
                         .padding(.top, 16)
                         HStack(spacing: 10) {
-                            Text(tab == "rep" ? "Отзывы" : u.shop != nil ? "Витрина" : "Объявления").font(.on(22, .heavy)).foregroundStyle(T.text)
+                            Text(tab == "reviews" ? "Отзывы" : u.shop != nil ? "Витрина" : "Объявления").font(.on(22, .heavy)).foregroundStyle(T.text)
                             Spacer()
-                            if tab == "rep" {
+                            if tab == "reviews" {
                                 Button { tab = "ads" } label: { Label("К объявлениям", systemImage: "chevron.left").font(.on(14, .bold)) }
                                     .foregroundStyle(T.text).padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(T.sunken)).buttonStyle(.plain)
                             }
                         }
                         .padding(.top, 20)
                         .id("tabs")
-                        if tab == "rep" {
+                        if tab == "reviews" {
                             ReviewsPanel(userId: u.id).padding(.top, 14)   // 21.12: отзывы вместо уровня
                         } else {
                             ads(u).padding(.top, 14)
@@ -102,7 +102,7 @@ struct UserView: View {
         }
         .refreshable { await load(); await feed.reload(query) }
         .task { if user == nil { await load() } }
-        .onAppear { if Self.reviewsFor == id { Self.reviewsFor = nil; tab = "rep" } }
+        .onAppear { if Self.reviewsFor == id { Self.reviewsFor = nil; tab = "reviews" } }
         .task(id: [q, section, sort]) {
             // Поиск по витрине — после паузы в наборе (как на сайте, 0,4 с).
             if !q.isEmpty { try? await Task.sleep(nanoseconds: 400_000_000) }

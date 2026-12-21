@@ -4,7 +4,7 @@ import SwiftUI
 // «Сделки и отзывы» и карточка собеседника в переписке.
 
 /// «Как работают отзывы» — статья «Сделки и отзывы» (/page/deals).
-struct RepHowLink: View {
+struct ReviewsHowLink: View {
     @EnvironmentObject private var nav: Nav
 
     var body: some View {
@@ -25,7 +25,7 @@ struct RepHowLink: View {
 
 /// Переписка: нажали на имя (решение 27.11) — карточка собеседника: оценка по отзывам (21.12), «Телефон подтверждён»,
 /// частые метки, жалобы, напоминание о безопасности, «Отзывы о продавце» и «Профиль и все объявления».
-struct ChatRepSheet: View {
+struct ChatPersonSheet: View {
     let person: Person
     /// Я — покупатель (подсказка о безопасности — для покупателя или для продавца).
     let buyer: Bool

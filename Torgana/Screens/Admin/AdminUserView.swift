@@ -72,7 +72,7 @@ struct AdminUserView: View {
                 }
             }
             AdminUserTrust(d: d, reload: { await load() }, ask: $ask)
-            if let r = u.repReset {
+            if let r = u.fraud {
                 AdminBanner(title: "Оценка скрыта за накрутку до \(Fmt.day(r.until)).", text: r.note)
             }
             if u.blocked == true {
@@ -109,15 +109,15 @@ struct AdminUserView: View {
         case .profile: nav.push(.user(u.id))
         case .removePhoto:
             confirm = .removePhoto(u.id) { await load() }
-        case .repReset:
-            if u.repReset != nil {
+        case .fraud:
+            if u.fraud != nil {
                 confirm = AdminConfirm(title: "Вернуть оценку?", text: "Оценка по отзывам снова будет видна покупателям.", button: "Вернуть") {
-                    await AdminAct.post("/api/admin/users/\(u.id)/rep-reset", ["undo": .bool(true)], ok: "Сброс снят") { await load() }
+                    await AdminAct.post("/api/admin/users/\(u.id)/fraud", ["undo": .bool(true)], ok: "Сброс снят") { await load() }
                 }
             } else {
                 ask = ReasonAsk(title: "Скрыть оценку за накрутку?",
                                 hint: "На 6 месяцев оценка по отзывам скрыта — покупатели увидят «Пока без отзывов». Сначала не засчитайте накрученные сделки в разделе «Сделки и отзывы» — отзывы по ним выпадут из оценки. Пояснение увидит продавец.",
-                                url: "/api/admin/users/\(u.id)/rep-reset", ok: "Скрыть",
+                                url: "/api/admin/users/\(u.id)/fraud", ok: "Скрыть",
                                 reasons: ["Сделки со своих аккаунтов", "Сделки с аккаунтами из одной сети", "Встречные сделки ради отзывов"], placeholder: "Что нашли — для продавца")
             }
         case .block:

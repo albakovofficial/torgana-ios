@@ -266,33 +266,46 @@ struct WritePicker: View {
     let choose: (Int) -> Void
     @State private var q = ""
 
+    // 21.12: мягкий стиль — шапка, вдавленный поиск, объявления в приподнятой панели.
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    ForEach(items.filter { q.isEmpty || $0.title.lowercased().contains(q.lowercased()) }) { i in
+        let shown = items.filter { q.isEmpty || $0.title.lowercased().contains(q.lowercased()) }
+        VStack(spacing: 0) {
+            SoftSheetHeader(title: shop ? "Написать магазину" : "Написать продавцу")
+            Text("\(name) · выберите объявление — переписка будет о нём, так проще ответить.")
+                .font(.on(13.5)).foregroundStyle(T.muted).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 22).padding(.bottom, 10)
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(T.muted)
+                TextField("Найти по названию", text: $q).font(.on(16)).autocorrectionDisabled()
+            }
+            .modifier(InputBox())
+            .padding(.horizontal, 16).padding(.bottom, 12)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { n, i in
+                        if n > 0 { SoftDivider() }
                         Button { choose(i.id) } label: {
                             HStack(spacing: 12) {
                                 RemoteImage(url: API.shared.media(i.photo)).frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(i.title).font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(2)
+                                    Text(i.title).font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(2).multilineTextAlignment(.leading)
                                     Text(Fmt.price(i.price, unit: i.priceUnit)).font(.on(14)).foregroundStyle(T.muted)
                                 }
-                                Spacer()
-                                Image(systemName: "chevron.right").foregroundStyle(T.faint)
+                                Spacer(minLength: 6)
+                                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(T.faint)
                             }
+                            .padding(.vertical, 10).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
-                } header: {
-                    Text("\(name) · выберите объявление — переписка будет о нём, так проще ответить.").font(.on(13)).textCase(nil)
+                    if shown.isEmpty { Text("Ничего не нашлось").font(.on(15)).foregroundStyle(T.muted).padding(.vertical, 18) }
                 }
+                .padding(.horizontal, 16).panel(radius: 22, padding: 0)
+                .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 30)
             }
-            .listStyle(.insetGrouped)
-            .searchable(text: $q, prompt: "Найти по названию")
-            .navigationTitle(shop ? "Написать магазину" : "Написать продавцу")
-            .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
         }
+        .background(T.bg.ignoresSafeArea())
+        .presentationBackground(T.bg)
         .presentationDragIndicator(.visible)
     }
 }

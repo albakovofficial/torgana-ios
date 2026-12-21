@@ -7,8 +7,8 @@ import UIKit
 // Размеры — из сайта на ширине iPhone (393 px): 1 px сайта = 1 точка экрана.
 
 extension T {
-    static let pageTop = Color.dyn(0xECEAE6, 0x1E1F23)   // мягкий стиль: фон ровный, без голубого верха
-    static let glass = Color.dyn(0xECEAE6, 0x1E1F23)
+    static let pageTop = Color.dyn(0xF5F6F8, 0x1E1F23)   // мягкий стиль: фон ровный, без голубого верха
+    static let glass = Color.dyn(0xF5F6F8, 0x1E1F23)
     static let line2 = Color.dyn(0xCFCAC2, 0x3A3C42)
     /// Переход страницы (в мягком стиле — ровный фон).
     static let page = LinearGradient(stops: [.init(color: pageTop, location: 0), .init(color: bg, location: 1)], startPoint: .top, endPoint: .bottom)

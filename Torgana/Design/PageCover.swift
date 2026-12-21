@@ -6,7 +6,7 @@ import SwiftUI
 
 extension T {
     /// Фон обложки (20.12, мягкий стиль): тёплый материал сверху вниз, без голубой подложки — как --cover сайта.
-    static let cover = LinearGradient(colors: [Color.dyn(0xF1EFEB, 0x2A2C31), Color.dyn(0xEAE7E2, 0x25262B)], startPoint: .top, endPoint: .bottom)
+    static let cover = LinearGradient(colors: [Color.dyn(0xFFFFFF, 0x2A2C31), Color.dyn(0xF3F4F7, 0x25262B)], startPoint: .top, endPoint: .bottom)
 }
 
 /// Тон плитки со значком — те же градиенты, что у .tile-ic.t-* сайта.

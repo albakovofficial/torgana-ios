@@ -8,8 +8,8 @@ extension Color {
         self.init(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255, opacity: alpha)
     }
     /// Цвет со своим значением в тёмной теме.
-    static func dyn(_ light: UInt32, _ dark: UInt32) -> Color {
-        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
+    static func dyn(_ light: UInt32, _ dark: UInt32, lightAlpha: CGFloat = 1) -> Color {
+        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light, alpha: lightAlpha) })
     }
 }
 
@@ -20,24 +20,25 @@ extension UIColor {
 }
 
 enum T {
-    // Мягкий интерфейс (20.12, холст «Торгана в мягком стиле»): палитра «жемчуг и кобальт».
+    // Мягкий интерфейс (20.12, холст «Торгана в мягком стиле»). 21.12 (владелец): светлая тема — вариант Б, белые карточки
+    // на светло-сером (#F5F6F8) и кобальт; тёмная — прежняя.
     // Всё сделано из одного тёплого материала: приподнятое — двумя тенями (тёмной снизу справа, светлой сверху слева),
     // вдавленное — внутренними тенями. Синий — глубокий кобальт без градиентов, коралловый — только акценты.
-    static let bg = Color.dyn(0xECEAE6, 0x1E1F23)
-    static let card = Color.dyn(0xF1EFEB, 0x282A2F)   // 20.12 «чётко»: в тёмной теме карточка заметно светлее фона
-    static let surface = Color.dyn(0xE4E1DB, 0x1A1B1F)
-    static let surface2 = Color.dyn(0xDAD6CF, 0x16171A)
-    static let line = Color.dyn(0xD6D1C9, 0x34363D)
-    static let text = Color.dyn(0x1C1B19, 0xF2F0EC)
-    static let text2 = Color.dyn(0x3E3B37, 0xD0CCC5)
-    static let muted = Color.dyn(0x5A5650, 0xB3AFA8)   // контраст с фоном ≥ 6:1
-    static let faint = Color.dyn(0x837E75, 0x8A867F)   // подсказки в полях: ≥ 3,5:1
+    static let bg = Color.dyn(0xF5F6F8, 0x1E1F23)
+    static let card = Color.dyn(0xFFFFFF, 0x282A2F)   // 20.12 «чётко»: в тёмной теме карточка заметно светлее фона
+    static let surface = Color.dyn(0xEEF0F3, 0x1A1B1F)
+    static let surface2 = Color.dyn(0xE4E7EB, 0x16171A)
+    static let line = Color.dyn(0xE4E6EA, 0x34363D)
+    static let text = Color.dyn(0x15171C, 0xF2F0EC)
+    static let text2 = Color.dyn(0x3A3E47, 0xD0CCC5)
+    static let muted = Color.dyn(0x5E6370, 0xB3AFA8)   // контраст с фоном ≥ 6:1
+    static let faint = Color.dyn(0x8C919C, 0x8A867F)   // подсказки в полях: ≥ 3,5:1
     static let accent = Color.dyn(0x2A47C9, 0x9AACFF)
     static let accentFill = Color.dyn(0x2A47C9, 0x3D5BE0)   // заливки с белым текстом
     static let accentSoft = Color.dyn(0xDFE3F3, 0x222944)
     static let accentSoft2 = Color.dyn(0xCDD4EE, 0x2B3459)
     static let hot = Color.dyn(0xE5533D, 0xFF7A66)
-    static let ink = Color.dyn(0x1C1B19, 0xF2F0EC)       // «тёмные» кнопки; в тёмной теме — светлые
+    static let ink = Color.dyn(0x15171C, 0xF2F0EC)       // «тёмные» кнопки; в тёмной теме — светлые
     static let onInk = Color.dyn(0xFFFFFF, 0x1E1F23)
     static let danger = Color.dyn(0xB42318, 0xFF8D7E)
     static let dangerSoft = Color.dyn(0xF3E0DA, 0x3A1E1E)
@@ -49,12 +50,13 @@ enum T {
 
     static let grad = LinearGradient(colors: [Color(hex: 0x3654D6), Color(hex: 0x2A47C9)], startPoint: .top, endPoint: .bottom)
     // 20.12 «чётко»: шапки страниц — ровный тёплый материал, без голубой и тёмно-синей подложки (никаких синих отсветов).
-    static let gradSoft = LinearGradient(colors: [Color.dyn(0xF1EFEB, 0x2A2C31), Color.dyn(0xE8E4DE, 0x242529)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let gradSoft = LinearGradient(colors: [Color.dyn(0xFFFFFF, 0x2A2C31), Color.dyn(0xF3F4F7, 0x242529)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
     // Тени мягкого материала: тёмная — снизу (чуть вправо), светлая — сверху. 21.12: почти без сдвига вбок — иначе левая
     // карточка ленты казалась светлее правой (слева от неё белый отсвет, справа от правой — тёмная тень).
-    static let shDark = Color.dyn(0xBEB8AE, 0x0B0C0E)
-    static let shLight = Color.dyn(0xFFFFFF, 0x34363D)
+    // 21.12 (владелец, вариант Б): в светлой теме — белые карточки на светло-сером, мягкая нейтральная тень без светлого отсвета.
+    static let shDark = Color.dyn(0x141823, 0x0B0C0E, lightAlpha: 0.08)
+    static let shLight = Color.dyn(0xFFFFFF, 0x34363D, lightAlpha: 0)
     /// Тонкий край приподнятых панелей: в светлой теме почти не виден, в тёмной — отделяет карточку от фона.
     static let edge = Color.dyn(0x000000, 0xFFFFFF).opacity(0.05)
     /// Приподнятая поверхность (карточки, панели, круглые кнопки).

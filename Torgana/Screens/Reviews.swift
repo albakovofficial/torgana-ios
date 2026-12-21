@@ -53,7 +53,7 @@ struct ReviewState: Codable, Hashable {
 
 enum Stars {
     static let gold = Color.dyn(0xE2A33B, 0xF0B44C)
-    static let off = Color.dyn(0xD3CEC6, 0x4A4C53)
+    static let off = Color.dyn(0xD5D9E0, 0x4A4C53)
     static func avg(_ x: Double) -> String { String(format: "%.1f", x).replacingOccurrences(of: ".", with: ",") }
     static func count(_ n: Int) -> String { "\(n) \(Fmt.plural(n, "отзыв", "отзыва", "отзывов"))" }
     /// Причины отказа модератора (отзыв и ответ продавца).

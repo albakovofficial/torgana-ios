@@ -11,6 +11,9 @@ struct SubShelf: View {
     var home = false                       // главная: шапка с картинкой и крестиком, язычок к плитке
     var column: Int? = nil                 // столбец выбранной плитки (из 4) — над ним язычок
     var first = 9                          // сколько подразделов видно до «Ещё N»
+    var cols = 4                           // столбцов плиток над полкой (для язычка)
+    var allItem = true                     // плашка «Все …»; при подаче её нет — нужен конкретный подраздел
+    var note: String? = nil                // подпись под названием вместо «N подразделов»
     var onClose: (() -> Void)? = nil
     @State private var open = false
 
@@ -19,7 +22,7 @@ struct SubShelf: View {
         VStack(alignment: .leading, spacing: 12) {
             if home { head } else { Text("Подразделы").font(.on(16, .heavy)).foregroundStyle(T.text).padding(.leading, 2) }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)], spacing: 9) {
-                item(id: "", name: Self.allName(category))
+                if allItem { item(id: "", name: Self.allName(category)) }
                 ForEach(shown) { s in item(id: s.id, name: s.name) }
             }
             if subs.count > first + 1 { moreButton.frame(maxWidth: .infinity) }
@@ -38,7 +41,7 @@ struct SubShelf: View {
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(category.name).font(.on(19, .heavy)).foregroundStyle(T.text)
-                Text("\(subs.count) \(Fmt.plural(subs.count, "подраздел", "подраздела", "подразделов"))").font(.on(13, .semibold)).foregroundStyle(T.muted)
+                Text(note ?? "\(subs.count) \(Fmt.plural(subs.count, "подраздел", "подраздела", "подразделов"))").font(.on(13, .semibold)).foregroundStyle(T.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let onClose {
@@ -97,7 +100,7 @@ struct SubShelf: View {
     /// Язычок над столбцом выбранной плитки: ромбик цвета полки, наполовину выглядывает над её верхом.
     private func notch(_ column: Int) -> some View {
         HStack(spacing: 8) {
-            ForEach(0..<4, id: \.self) { i in
+            ForEach(0..<cols, id: \.self) { i in
                 Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
                     .overlay {
                         if i == column {

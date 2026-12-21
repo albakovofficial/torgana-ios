@@ -367,6 +367,11 @@ final class EditorModel: ObservableObject {
     #if DEBUG
     /// Снимки экрана: «-step 1/2» — открыть шаг с примером объявления.
     func demoStep() {
+        // «/new#sheet-cats» — шаг «Что продаёте» с открытой полкой подразделов «Услуг»
+        if UserDefaults.standard.string(forKey: "sheet") == "cats", step == 0, app.config != nil {
+            photos = (1...3).map { EditorPhoto(image: nil, url: API.shared.media("/demo/x3-\($0).jpg"), file: "x3-\($0).jpg") }
+            category = "services"; sub = ""; pickingCat = true; move(1); return
+        }
         let n = UserDefaults.standard.integer(forKey: "step")
         guard n > 0, step == 0, app.config != nil else { return }
         category = "electronics"; sub = "phones"; attrs = ["brand": "Apple", "model": "iPhone 15 Pro", "memory": "256 ГБ"]

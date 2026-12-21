@@ -195,28 +195,39 @@ struct EditorWhatStep: View {
     private static let short = ["home": "Дом и дача", "collectibles": "Коллекции"]
 
     private var categoryPicker: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let cats = app.config?.categories ?? []
+        let rows = stride(from: 0, to: cats.count, by: 3).map { Array(cats[$0..<min($0 + 3, cats.count)]) }
+        return VStack(alignment: .leading, spacing: 10) {
             Text("Категория").font(.on(13, .semibold)).foregroundStyle(T.muted)
             // 20.12, вариант Б владельца: разделы «На полке», как на главной; длинные названия короче.
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .bottom), count: 3), spacing: 2) {
-                ForEach(app.config?.categories ?? []) { c in
-                    Button { m.pick(category: c.id) } label: {
-                        ShelfTile(id: c.id, name: Self.short[c.id] ?? c.name, on: m.category == c.id, mark: .ink, tile: 84)
+            // 21.12 «Полка раскрывается»: подразделы — полкой прямо под рядом выбранного раздела, а не россыпью под всеми плитками.
+            VStack(spacing: 2) {
+                ForEach(rows.indices, id: \.self) { r in
+                    HStack(alignment: .bottom, spacing: 8) {
+                        ForEach(0..<3, id: \.self) { i in
+                            if i < rows[r].count { catTile(rows[r][i]) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(c.name)
-                    .accessibilityAddTraits(m.category == c.id ? .isSelected : [])
+                    if let c = rows[r].first(where: { $0.id == m.category }), !m.subs.isEmpty {
+                        SubShelf(category: c, subs: m.subs, selected: Binding(get: { m.sub }, set: { m.pick(sub: $0) }), home: true,
+                                 column: rows[r].firstIndex(of: c), first: 100, cols: 3, allItem: false, note: "Выберите подраздел")
+                            .padding(.top, 14).padding(.bottom, 10)
+                            .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+                    }
                 }
             }
-            if !m.subs.isEmpty {
-                FlowLayout(spacing: 8) {
-                    ForEach(m.subs) { sc in
-                        Chip(title: sc.name, on: m.sub == sc.id) { m.pick(sub: sc.id) }
-                    }
-                }
-                .padding(.top, 4)
-            }
+            .animation(.smooth(duration: 0.3), value: m.category)
         }
+    }
+
+    private func catTile(_ c: Category) -> some View {
+        Button { m.pick(category: c.id) } label: {
+            ShelfTile(id: c.id, name: Self.short[c.id] ?? c.name, on: m.category == c.id, mark: .ink, tile: 84)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .accessibilityLabel(c.name)
+        .accessibilityAddTraits(m.category == c.id ? .isSelected : [])
     }
 
     private var categoryField: some View {

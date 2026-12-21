@@ -15,7 +15,7 @@ struct ReportSheet: View {
     // 21.12: мягкий стиль — своя шапка, причины в приподнятой панели, подробности — вдавленное поле.
     var body: some View {
         VStack(spacing: 0) {
-            SoftSheetHeader(title: "Пожаловаться", left: ("Отмена", { dismiss() }), right: ("Отправить", { Task { await send() } }))
+            SoftSheetHeader(title: "Жалоба", left: ("Отмена", { dismiss() }), right: ("Отправить", { Task { await send() } }))
                 .disabled(sending)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {

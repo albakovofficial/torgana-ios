@@ -169,7 +169,7 @@ struct ChatView: View {
         // Открыли переписку — её уведомления в Центре уведомлений прочитаны.
         .task { if case .conv(let id) = kind { await PushManager.clearDelivered(path: "/messages/\(id)") } }
         .sheet(isPresented: $offerSheet) {
-            PriceSheet(title: "Предложить цену", hint: chat.data?.listing?.price.map { "Сейчас — \(Fmt.price($0))" } ?? "") { price in await chat.makeOffer(price) }
+            PriceSheet(title: "Ваша цена", hint: chat.data?.listing?.price.map { "Сейчас — \(Fmt.price($0))" } ?? "") { price in await chat.makeOffer(price) }
         }
         .sheet(item: $counterFor) { o in
             PriceSheet(title: "Своя цена", hint: "Покупатель предложил \(Fmt.price(o.price))") { price in await chat.act(o, "counter", price: price) }

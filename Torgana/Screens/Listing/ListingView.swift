@@ -60,7 +60,7 @@ struct ListingView: View {
         .sheet(isPresented: $report) { ReportSheet(listingId: id) }
         .sheet(isPresented: $offer) {
             if let l = data?.listing {
-                PriceSheet(title: "Предложить цену", hint: "Цена продавца — \(Fmt.price(l.price, unit: l.priceUnit)). Предложение придёт ему в чат.") { sum in
+                PriceSheet(title: "Ваша цена", hint: "Цена продавца — \(Fmt.price(l.price, unit: l.priceUnit)). Предложение придёт ему в чат.") { sum in
                     await app.openChat(listingId: l.id, offer: sum)
                     return nil
                 }

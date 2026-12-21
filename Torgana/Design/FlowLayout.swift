@@ -10,7 +10,7 @@ struct FlowLayout: Layout {
         var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, maxX: CGFloat = 0
         for v in subviews {
             let s = v.sizeThatFits(.unspecified)
-            if x > 0 && x + s.width > width { x = 0; y += row + spacing; row = 0 }
+            if x > 0 && x + s.width > width + 0.5 { x = 0; y += row + spacing; row = 0 }
             x += s.width + spacing
             row = max(row, s.height)
             maxX = max(maxX, x - spacing)
@@ -20,11 +20,15 @@ struct FlowLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         // Раскладываем по строкам; center — строки по центру (плашки категорий на экране входа).
+        // 21.12: переносим по той же ширине, что и в sizeThatFits (+0,5 pt на округление). Иначе, когда ряд впритык,
+        // bounds.width после округления до пикселя меньше, ряд переносится, а высота посчитана на один ряд —
+        // метки наезжали на соседний блок («Отзывы»: «Всё как на фото» под фильтрами).
+        let limit = max(proposal.width ?? bounds.width, bounds.width) + 0.5
         var rows: [[(LayoutSubview, CGSize)]] = [[]]
         var x: CGFloat = 0
         for v in subviews {
             let s = v.sizeThatFits(.unspecified)
-            if x > 0 && x + s.width > bounds.width { rows.append([]); x = 0 }
+            if x > 0 && x + s.width > limit { rows.append([]); x = 0 }
             rows[rows.count - 1].append((v, s))
             x += s.width + spacing
         }

@@ -101,7 +101,11 @@ struct UserView: View {
             WritePicker(name: user?.shop?.name ?? user?.name ?? "", shop: user?.shop != nil, items: p.items) { lid in pick = nil; Task { await app.openChat(listingId: lid) } }
         }
         .refreshable { await load(); await feed.reload(query) }
-        .task { if user == nil { await load() } }
+        .task {
+            if user == nil { await load() }
+            // снимки CI: «-sheet write» — профиль с открытым выбором «О каком объявлении написать»
+            if UserDefaults.standard.string(forKey: "sheet") == "write", let u = user { write(u) }
+        }
         .onAppear { if Self.reviewsFor == id { Self.reviewsFor = nil; tab = "reviews" } }
         .task(id: [q, section, sort]) {
             // Поиск по витрине — после паузы в наборе (как на сайте, 0,4 с).

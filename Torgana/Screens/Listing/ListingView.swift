@@ -43,7 +43,11 @@ struct ListingView: View {
             else { ScrollView { BackButton().padding(.top, 10).frame(maxWidth: .infinity, alignment: .leading); SkeletonListing().padding(.top, 14) }.padding(.horizontal, 20).scrollDisabled(true) }
         }
         .sitePage()
-        .task { if data == nil { await load() } }
+        .task {
+            if data == nil { await load() }
+            // снимки CI: «-sheet report|price» — объявление с открытой шторкой жалобы или своей цены
+            switch UserDefaults.standard.string(forKey: "sheet") { case "report": report = true; case "price": offer = true; default: break }
+        }
         .refreshable { await load() }
         .fullScreenCover(isPresented: $gallery) { if let d = data { Gallery(photos: d.listing.photos ?? [], page: $photoPage) } }
         // Закрыли просмотр на весь экран — галерея на странице встаёт на то фото, которое смотрели.

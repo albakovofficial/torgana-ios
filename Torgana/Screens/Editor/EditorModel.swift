@@ -41,7 +41,9 @@ final class EditorModel: ObservableObject {
     var titleTask: Task<Void, Never>?
     private var titleSeq = 0
 
-    static let stepCount = 3
+    /// 21.12 (владелец: «очень удобно и понятно»): пять коротких шагов — раздел, фото, характеристики, цена и описание, проверка.
+    static let stepCount = 5
+    static let stepNames = ["Раздел", "Фото", "Характеристики", "Цена и описание", "Проверка"]
 
     struct EditorPhoto: Identifiable, Equatable {
         var id = UUID()
@@ -58,7 +60,7 @@ final class EditorModel: ObservableObject {
     private var app: AppState { AppState.shared }
     var subs: [Subcategory] { app.config?.subs(category) ?? [] }
     var fields: [FieldDef] { subs.first { $0.id == sub }?.fields ?? [] }
-    var stepTitle: String { [editId == nil ? "Новое объявление" : "Редактирование", "Что продаёте", "Всё верно?"][step] }
+    var stepTitle: String { ["Что продаёте?", "Фото", "Характеристики", "Цена и описание", editId == nil ? "Всё верно?" : "Изменения"][step] }
     /// Фото ещё грузятся — отправлять нельзя.
     var uploading: Bool { photos.contains { $0.file == nil && !$0.failed } }
     /// Видео ещё грузится (EditorVideo.swift).
@@ -74,7 +76,7 @@ final class EditorModel: ObservableObject {
     func go(_ to: Int) {
         if to > step, let e = problem(upTo: to) { stepError = e; Haptic.error(); return }
         // К превью — только с собранным названием: спросить сервер свежее и не пускать, если не собралось.
-        guard to > step, to >= 2 else { move(to); return }
+        guard to > step, to >= 3 else { move(to); return }
         Task {
             await loadAutoName()
             if let e = titleProblem { stepError = e; Haptic.error(); return }
@@ -93,41 +95,59 @@ final class EditorModel: ObservableObject {
         if step == Self.stepCount - 1 { Task { await loadAutoName() } }
     }
 
+    /// Первое, что мешает уйти дальше шага `to - 1`: проверяем все шаги до него.
     private func problem(upTo to: Int) -> String? {
-        if uploading { return "Подождите, фото ещё загружаются" }
-        if photos.contains(where: \.failed) { return "Фото не загрузилось — нажмите на него, чтобы повторить, или удалите" }
-        if videoUploading { return "Подождите, видео ещё загружается" }
-        if video?.failed == true { return "Видео не загрузилось — уберите его или выберите заново" }
-        guard to >= 2 else { return nil }
-        if category.isEmpty { return "Выберите категорию" }
-        if !subs.isEmpty && sub.isEmpty { return "Выберите раздел" }
-        if let f = fields.first(where: { $0.req == true && !variantKeys.contains($0.key) && (attrs[$0.key] ?? "").isEmpty }) { return "Укажите «\(f.label)» — это главная характеристика раздела" }
-        if let e = variantsProblem { return e }
-        if photos.count > photoLimit { return "Без вариантов — до \(photoLimit) фото: уберите лишние" }
-        if city.isEmpty { return "Укажите город" }
-        return rulesProblem
+        for s in 0..<min(to, Self.stepCount - 1) { if let e = check(s) { return e } }
+        return nil
     }
+
+    /// Шаг, на котором первая незаполненная обязательная вещь (для «Опубликовать» и списка «Проверка»).
+    var firstProblemStep: Int? { (0..<(Self.stepCount - 1)).first { check($0) != nil } }
+
+    /// Что не так на шаге `s` (nil — всё заполнено).
+    func check(_ s: Int) -> String? {
+        switch s {
+        case 0:
+            if category.isEmpty { return "Выберите раздел" }
+            if !subs.isEmpty && sub.isEmpty { return "Выберите подраздел" }
+        case 1:
+            if uploading { return "Подождите, фото ещё загружаются" }
+            if photos.contains(where: \.failed) { return "Фото не загрузилось — нажмите на него, чтобы повторить, или удалите" }
+            if videoUploading { return "Подождите, видео ещё загружается" }
+            if video?.failed == true { return "Видео не загрузилось — уберите его или выберите заново" }
+            if photos.count > photoLimit { return "Без вариантов — до \(photoLimit) фото: уберите лишние" }
+            if let r = rules, !loose, photos.count < r.minPhotos { return "Добавьте хотя бы \(r.minPhotos) фото — свои и качественные: чёткие, светлые, товар целиком и детали" }
+        case 2:
+            if let f = requiredLeft.first { return "Укажите «\(f.label)» — это главная характеристика раздела" }
+            if let e = variantsProblem { return e }
+            if rules != nil && condNeed && condition.isEmpty { return "Укажите состояние: новое или б/у" }
+        case 3:
+            if let r = rules {
+                if !loose && !variants.on && price.filter(\.isNumber).isEmpty { return "Укажите цену. Отдаёте бесплатно — поставьте 0 ₽" }
+                if descLength < r.minDesc { return "Опишите подробнее — хотя бы \(r.minDesc) символов: состояние, комплектация, почему продаёте" }
+            }
+            if city.isEmpty { return "Укажите город" }
+        default: break
+        }
+        return nil
+    }
+
+    /// Обязательные характеристики, которые ещё не заполнены («Осталось N» над шагом).
+    var requiredLeft: [FieldDef] { fields.filter { $0.req == true && !variantKeys.contains($0.key) && (attrs[$0.key] ?? "").isEmpty } }
+    /// Длина описания без лишних пробелов — как считает сервер.
+    var descLength: Int { text.split(whereSeparator: \.isWhitespace).joined(separator: " ").count }
 
     /// 1.106.0: требования к объявлению с сервера (как на сайте): цена — кроме «Работы» и «Услуг», описание, сколько фото.
     var rules: AppConfig.ListingRules? { app.config?.listingRules.flatMap { $0.on ? $0 : nil } }
     var loose: Bool { rules?.loose.contains(category) ?? true }
     /// 1.108.0: у товаров состояние обязательно.
     var condNeed: Bool { rules?.condCats?.contains(category) == true }
-    private var rulesProblem: String? {
-        guard let r = rules else { return nil }
-        if condNeed && condition.isEmpty { return "Укажите состояние: новое или б/у" }
-        if !loose && !variants.on && price.filter(\.isNumber).isEmpty { return "Укажите цену. Отдаёте бесплатно — поставьте 0 ₽" }
-        if text.split(whereSeparator: \.isWhitespace).joined(separator: " ").count < r.minDesc { return "Опишите подробнее — хотя бы \(r.minDesc) символов: состояние, комплектация, почему продаёте" }
-        if !loose && photos.count < r.minPhotos { return "Добавьте хотя бы \(r.minPhotos) фото — свои и качественные: чёткие, светлые, товар целиком и детали" }
-        return nil
-    }
-
     /// «Изменить» в превью: фото — шаг 1, цена и описание — шаг 2 сразу у нужного поля.
     func edit(_ f: ListingView.Field) {
         switch f {
-        case .photos: go(0)
-        case .price: jump = "price"; go(1)
-        case .text: jump = "text"; go(1)
+        case .photos: go(1)
+        case .price: jump = "price"; go(3)
+        case .text: jump = "text"; go(3)
         }
     }
 
@@ -279,6 +299,8 @@ final class EditorModel: ObservableObject {
             for (k, v) in l.attrs ?? [:] { if let x = Self.attrText(v) { attrs[k] = x } }
             photos = (l.photos ?? []).map { EditorPhoto(image: nil, url: API.shared.media($0), file: ($0 as NSString).lastPathComponent) }
             loadVideo(l.video, info: l.videoInfo)
+            step = Self.stepCount - 1   // правка — сразу «Проверка»: всё видно, «Изменить» у каждого пункта
+            Task { await loadAutoName() }
         } else if let d = EditorDrafts.load(), draft.photos.isEmpty && category.isEmpty {
             restore(d)   // приложение выгружали посреди подачи — продолжить с того же места
         }
@@ -286,11 +308,11 @@ final class EditorModel: ObservableObject {
     }
 
     func submit() async {
-        if let e = problem(upTo: 2) { stepError = e; step = e.contains("загружа") || e.contains("Видео") ? 0 : 1; return }
+        if let s = firstProblemStep, let e = check(s) { stepError = e; withAnimation(.easeOut(duration: 0.2)) { step = s }; Haptic.error(); return }
         busy = true
         defer { busy = false }
         await loadAutoName()
-        if let e = titleProblem { stepError = e; step = 1; Haptic.error(); return }
+        if let e = titleProblem { stepError = e; step = 2; Haptic.error(); return }
         if !waitingNet { sentAt = Date().timeIntervalSince1970 * 1000 }
         var body: [String: JSONValue] = [
             // Своё название не шлём: сервер соберёт его из характеристик (непустое — признак старой версии приложения).
@@ -370,7 +392,7 @@ final class EditorModel: ObservableObject {
         // «/new#sheet-cats» — шаг «Что продаёте» с открытой полкой подразделов «Услуг»
         if UserDefaults.standard.string(forKey: "sheet") == "cats", step == 0, app.config != nil {
             photos = (1...3).map { EditorPhoto(image: nil, url: API.shared.media("/demo/x3-\($0).jpg"), file: "x3-\($0).jpg") }
-            category = "services"; sub = ""; pickingCat = true; move(1); return
+            category = "services"; sub = ""; pickingCat = true; move(0); return
         }
         let n = UserDefaults.standard.integer(forKey: "step")
         guard n > 0, step == 0, app.config != nil else { return }

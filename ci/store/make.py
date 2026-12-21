@@ -2,7 +2,7 @@
 """Кадры для App Store (8 декабря): снимок экрана iPhone 6,9″ в рамке телефона + заголовок, 1320×2868 (размер 6,9″ App Store Connect).
 
 Запуск: python3 ci/store/make.py <папка со снимками> <папка для кадров>. Снимки — с CI: device «iPhone 16 Pro Max»,
-shots «/ /l/2 /c/electronics /new#furniture#step1 /l/9 /messages/1 /notices /u/4 /profile/business/stats».
+shots «/ /l/2 /c/electronics /new#furniture#step2 /l/9 /messages/1 /notices /u/4 /profile/business/stats».
 Под нижней панелью снимок размывается здесь, на кадре (в самом приложении размытия нет — решение владельца 8 декабря).
 Рендер — Chrome через playwright (NODE_PATH; CHROME — путь к Chrome), шрифт Onest — ONEST_FONTS.
 """
@@ -20,7 +20,7 @@ SLIDES = [
     ('',                         'light', 'blue',  'Покупайте|и продавайте рядом', 'Объявления вашего города в одной ленте'),
     ('l-2',                      'light', 'light', 'Цена, торг|и доставка — сразу', 'Всё главное о товаре на одном экране'),
     ('c-electronics',            'light', 'blue',  'Найдётся всё —|и все', 'Вещи, авто, жильё, работа и услуги'),
-    ('new-furniture-step1',      'light', 'light', 'Объявление|за минуту', 'Название соберётся из характеристик'),
+    ('new-furniture-step2',      'light', 'light', 'Объявление|за минуту', 'Название соберётся из характеристик'),
     (VARIANTS,                   'light', 'blue',  'Цвета и размеры|в одном объявлении', 'Покупатель выберет сам'),
     ('messages-1',               'light', 'light', 'Договаривайтесь|в чате', 'Фото, файлы и своя цена — без звонков'),
     ('notices',                  'light', 'blue',  'Узнаете первым', 'Когда подешевеет товар из избранного'),
@@ -39,7 +39,7 @@ BG = {
 # «Далее» в подаче — плашка со скруглением 28 pt; обе с отступом 12 pt по бокам и 4 pt над домашней полоской.
 DOCKS = {'tab': (2562, 96), 'form': (2556, 84)}
 DOCK_X, DOCK_BOTTOM = (37, 1283), 2752   # по внешнему краю обводки, на пиксель внутрь: под панелью ничего не просвечивает
-DOCK_OF = {'messages-1': None, 'new-furniture-step1': 'form'}   # остальные кадры — с меню
+DOCK_OF = {'messages-1': None, 'new-furniture-step2': 'form'}   # остальные кадры — с меню
 TINT = {'light': (247, 248, 252), 'dark': (15, 18, 27)}          # дымка как у материала iOS
 
 def soften(shot, key, theme, tmp):

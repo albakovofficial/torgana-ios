@@ -1,10 +1,10 @@
 import SwiftUI
 import PhotosUI
 
-// Подать или изменить объявление в три шага: фото (до 10, первое — обложка); категория, название, характеристики,
-// цена, описание, состояние, город; превью страницы объявления с торгом, обменом и доставкой.
-// Публикуется после проверки модератором (как на сайте).
-// Данные и действия — EditorModel, шаги — EditorPhotosStep, EditorWhatStep, EditorSendStep.
+// Подать или изменить объявление. 21.12 (владелец: «очень удобно и понятно»): пять коротких шагов — «Что продаёте?»
+// (поиск раздела словами и плитки с полкой подразделов), фото, характеристики, цена и описание, проверка со списком
+// «что готово» и превью. Сверху «Шаг N из 5 · …», на кнопке — что дальше. Публикуется после проверки модератором.
+// Данные и действия — EditorModel, шаги — EditorCategoryStep, EditorPhotosStep, EditorSpecsStep, EditorPriceStep, EditorReviewStep.
 struct EditorView: View {
     let editId: Int?
 
@@ -79,7 +79,9 @@ struct EditorView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     PageHeader(title: m.stepTitle) {
-                        if m.step > 0 { m.go(m.step - 1) } else if editId != nil { dismiss() } else { nav.leavePost() }
+                        // правка открывается на «Проверке» — с неё стрелка закрывает, а не листает шаги назад
+                        if editId != nil && m.step == EditorModel.stepCount - 1 { dismiss() }
+                        else if m.step > 0 { m.go(m.step - 1) } else if editId != nil { dismiss() } else { nav.leavePost() }
                     }
                     .id("top")
                     stepsBar.padding(.top, 12)
@@ -91,9 +93,11 @@ struct EditorView: View {
                     }
                     Group {
                         switch m.step {
-                        case 0: EditorPhotosStep(m: m, picked: $picked, gridW: $gridW)
-                        case 1: EditorWhatStep(m: m, listField: $listField, cityPicker: $cityPicker)
-                        default: EditorSendStep(m: m)
+                        case 0: EditorCategoryStep(m: m)
+                        case 1: EditorPhotosStep(m: m, picked: $picked, gridW: $gridW)
+                        case 2: EditorSpecsStep(m: m, listField: $listField)
+                        case 3: EditorPriceStep(m: m, cityPicker: $cityPicker)
+                        default: EditorReviewStep(m: m)
                         }
                     }
                     .padding(.top, 20)
@@ -113,12 +117,27 @@ struct EditorView: View {
         }
     }
 
+    /// Полоски шагов (нажатие — к шагу) и подпись «Шаг 2 из 5 · Фото»; справа — сколько осталось или что черновик сохранён.
     private var stepsBar: some View {
-        HStack(spacing: 6) {
-            ForEach(0..<EditorModel.stepCount, id: \.self) { i in
-                Capsule().fill(i <= m.step ? T.accent : Color.dyn(0xE6E9F5, 0x272D3E)).frame(height: 4)
-                    .padding(.vertical, 8).contentShape(Rectangle())
-                    .onTapGesture { m.go(i) }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                ForEach(0..<EditorModel.stepCount, id: \.self) { i in
+                    Capsule().fill(i <= m.step ? AnyShapeStyle(T.accentFill) : AnyShapeStyle(T.sunken)).frame(height: 5)
+                        .padding(.vertical, 6).contentShape(Rectangle())
+                        .onTapGesture { m.go(i) }
+                }
+            }
+            HStack {
+                Text("Шаг \(m.step + 1) из \(EditorModel.stepCount) · \(EditorModel.stepNames[m.step])").font(.on(12.5, .bold)).foregroundStyle(T.accent)
+                Spacer(minLength: 8)
+                Group {
+                    if m.step == 2, !m.requiredLeft.isEmpty {
+                        Text("Осталось \(m.requiredLeft.count) \(Fmt.plural(m.requiredLeft.count, "поле", "поля", "полей"))")
+                    } else if editId == nil, !m.draft.isEmpty {
+                        Label("Черновик сохранён", systemImage: "checkmark").labelStyle(TightLabel())
+                    }
+                }
+                .font(.on(12, .semibold)).foregroundStyle(T.faint)
             }
         }
     }
@@ -127,7 +146,13 @@ struct EditorView: View {
     private var dock: some View {
         Group {
             if m.step < EditorModel.stepCount - 1 {
-                Button("Далее") { m.go(m.step + 1) }.buttonStyle(TButton(kind: .dark, height: 50))
+                Button { m.go(m.step + 1) } label: {
+                    HStack(spacing: 6) {
+                        Text("Далее")
+                        Text("· \(EditorModel.stepNames[m.step + 1])").opacity(0.65).font(.on(15, .medium))
+                    }
+                }
+                .buttonStyle(TButton(kind: .dark, height: 50))
             } else {
                 Button { Task { await m.submit() } } label: {
                     if m.busy { ProgressView().tint(.white) } else { Text(editId == nil ? "Опубликовать" : "Сохранить") }

@@ -109,7 +109,7 @@ struct AdminRepView: View {
                     .buttonStyle(TButton(kind: .accent, height: 40))
                 Button("Отклонить") {
                     ctx.ask.wrappedValue = ReasonAsk(title: isReply ? "Отклонить ответ" : "Отклонить отзыв", hint: isReply ? "Причину увидит продавец — он сможет ответить снова." : "Причину увидит автор — он сможет исправить отзыв.",
-                                                     url: "/api/admin/reviews/\(id)", ok: "Отклонить", reasons: AdminRepView.reviewReasons, placeholder: "Причина",
+                                                     url: "/api/admin/reviews/\(id)", ok: "Отклонить", reasons: Stars.rejectReasons, placeholder: "Причина",
                                                      extra: ["decision": .string("reject")], done: "Отклонено")
                 }
                 .buttonStyle(TButton(kind: .soft, height: 40))
@@ -118,7 +118,6 @@ struct AdminRepView: View {
         }
         .padding(.top, 6)
     }
-    static let reviewReasons = ["Телефон или ссылка в тексте", "Оскорбления", "Отзыв о товаре, а не о продавце", "Не относится к сделке"]
 
     private func deal(_ x: JSONValue, _ ctx: AdminPageCtx) -> some View {
         let id = x["id"].n

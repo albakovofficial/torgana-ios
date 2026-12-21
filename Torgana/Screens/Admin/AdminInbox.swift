@@ -138,7 +138,7 @@ enum InboxBuilder {
                                  actions: [InboxAction(title: "Опубликовать", kind: .accent, post: "/api/admin/reviews/\(x.id)", body: ["decision": .string("ok")], ok: "Опубликовано"),
                                            InboxAction(title: "Отклонить", ask: ReasonAsk(title: reply ? "Отклонить ответ" : "Отклонить отзыв",
                                                 hint: reply ? "Причину увидит продавец — он сможет ответить снова." : "Причину увидит автор — он сможет исправить отзыв.",
-                                                url: "/api/admin/reviews/\(x.id)", ok: "Отклонить", reasons: AdminRepView.reviewReasons, placeholder: "Причина", extra: ["decision": .string("reject")])),
+                                                url: "/api/admin/reviews/\(x.id)", ok: "Отклонить", reasons: Stars.rejectReasons, placeholder: "Причина", extra: ["decision": .string("reject")])),
                                            InboxAction(title: "Чат", kind: .link, path: chat(x.conversationId))],
                                  quote: "«\(reply ? x.reply : x.text)»"))
         }

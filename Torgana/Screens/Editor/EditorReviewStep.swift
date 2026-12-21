@@ -56,14 +56,16 @@ struct EditorReviewStep: View {
 
     private func row(_ r: Row, last: Bool) -> some View {
         let bad = r.step == 3 && r.title.hasPrefix("Город") ? m.city.isEmpty : m.check(r.step) != nil
+        let soft = !bad && r.step == 1 && m.photos.isEmpty   // без фото можно, но лучше добавить
+        let fg = bad ? T.danger : soft ? T.warn : T.good
         return Button { Haptic.select(); m.go(r.step) } label: {
             HStack(spacing: 12) {
-                Image(systemName: bad ? "exclamationmark" : "checkmark").font(.system(size: 10, weight: .heavy))
-                    .foregroundStyle(bad ? T.danger : T.good)
-                    .frame(width: 22, height: 22).background(Circle().fill(bad ? T.dangerSoft : T.goodSoft))
+                Image(systemName: bad || soft ? "exclamationmark" : "checkmark").font(.system(size: 10, weight: .heavy))
+                    .foregroundStyle(fg)
+                    .frame(width: 22, height: 22).background(Circle().fill(bad ? T.dangerSoft : soft ? T.warnSoft : T.goodSoft))
                 Text(r.title).font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(bad ? "Заполнить" : "Изменить").font(.on(14, .bold)).foregroundStyle(bad ? T.danger : T.accent)
+                Text(bad ? "Заполнить" : soft ? "Добавить" : "Изменить").font(.on(14, .bold)).foregroundStyle(bad ? T.danger : T.accent)
             }
             .padding(.horizontal, 16).frame(height: 50)
             .overlay(alignment: .bottom) { if !last { T.line.frame(height: 1).padding(.leading, 50) } }

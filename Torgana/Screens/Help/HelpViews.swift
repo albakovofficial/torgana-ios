@@ -149,7 +149,6 @@ struct HelpTopicView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.accentSoft))
-        case .levels: RepHow(level: app.me?.rep?.level ?? -1)
         }
     }
 }

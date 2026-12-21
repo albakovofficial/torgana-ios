@@ -76,25 +76,20 @@ struct AppConfig: Codable {
 }
 
 struct Rep: Codable, Hashable {
-    let level: Int?
-    let levelName: String?
+    let level: Int?             // 21.12: уровней больше нет — всегда 0 (старые поля сервер ещё присылает)
     let deals: Int?
     let total: Int?
     let newbie: Bool?
-    // На странице продавца (repOf сервера): надёжный покупатель, жалобы за год, скорость ответа, комплименты, вехи.
+    // На странице продавца (repOf сервера): надёжный покупатель, жалобы за год, скорость ответа, частые метки из отзывов.
     let buyer: Bool?
     let complaints: Int?
     let reply: RepReply?
     let tags: [RepTag]?
-    let marks: [String]?
-    // 1.77.0: постоянные покупатели, комплименты за год и «Из чего уровень» — задания текущего уровня с цифрами.
     let regulars: Int?
-    let praise: Int?
-    let why: [RepStep]?
+    /// 21.12: оценка по отзывам (Reviews.swift): средняя — с трёх отзывов.
+    let rating: Rating?
 }
 
-/// Задание уровня: phone, photo, deals, praise, reply, age, clean; have/need — у сделок и комплиментов.
-struct RepStep: Codable, Hashable { let key: String; let text: String; let done: Bool; let have: Int?; let need: Int? }
 struct RepReply: Codable, Hashable { let time: String? }
 
 extension Rep {
@@ -213,8 +208,9 @@ struct CardSeller: Codable, Hashable {
     let id: Int
     let name: String
     let avatar: String?
-    let level: Int?
     let shop: Bool?
+    /// 21.12: оценка по отзывам вместо уровня.
+    let rating: Rating?
 }
 
 /// Платное продвижение в карточке. У своих объявлений сервер присылает здесь список покупок — тогда поля пустые.

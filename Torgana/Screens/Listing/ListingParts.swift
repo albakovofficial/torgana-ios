@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Части страницы объявления, которые есть и в профиле продавца: строка репутации, уровень, плашки, галочка.
+// Части страницы объявления, которые есть и в профиле продавца: плашки, галочка.
 
 /// Значок 16 и текст через 6 — строки «просмотров» и «в избранном» сайта.
 struct MetaLabel: LabelStyle {
@@ -9,42 +9,6 @@ struct MetaLabel: LabelStyle {
             configuration.icon.font(.system(size: 13, weight: .regular)).frame(width: 16)
             configuration.title
         }
-    }
-}
-
-/// Уровень продавца плашкой: у каждого уровня своя объёмная монета (Надёжный — изумруд со щитом, Опытный — золото со звездой,
-/// Мастер Торганы — бриллиант с короной). «Новичка» не показываем (20.12).
-struct LevelPill: View {
-    let level: Int
-    let name: String
-    var body: some View {
-        HStack(spacing: 6) {
-            LevelCoin(level: level, size: 22)
-            Text(name).font(.on(13, .bold)).foregroundStyle(LevelPill.tint(level)).lineLimit(1)
-        }
-        .padding(.leading, 3).padding(.trailing, 10)
-        .frame(height: 28)
-        .background(Capsule().fill(LevelPill.tint(level).opacity(0.12)))
-    }
-
-    /// Цвет надписи уровня — под цвет монеты.
-    static func tint(_ level: Int) -> Color {
-        switch level {
-        case 1: return Color.dyn(0x13804A, 0x5FD394)
-        case 2: return Color.dyn(0x9A5B05, 0xF2C35B)
-        case 3...: return Color.dyn(0x5B3DF5, 0xA99BFF)
-        default: return Color.dyn(0x8A4B22, 0xE0A37A)
-        }
-    }
-}
-
-/// Монета уровня — та же картинка, что на сайте (levelMedal в app.js): Assets Level0–3.
-struct LevelCoin: View {
-    let level: Int
-    var size: CGFloat = 22
-    var body: some View {
-        Image("Level\(min(max(level, 0), 3))").resizable().interpolation(.high).frame(width: size, height: size)
-            .accessibilityHidden(true)
     }
 }
 

@@ -232,7 +232,7 @@ struct FiltersSheet: View {
                         SoftDivider()
                         toggle("Возможен обмен", $draft.exchange)
                         SoftDivider()
-                        toggle("Надёжные продавцы", $draft.trusted)
+                        toggle("Рейтинг от 4,5", $draft.trusted)   // 21.12: по отзывам
                     }
                     .padding(.horizontal, 16).panel(radius: 22, padding: 0)
                 }

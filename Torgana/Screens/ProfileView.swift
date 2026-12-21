@@ -76,10 +76,10 @@ struct ProfileView: View {
         .onChange(of: app.me?.id) { _, _ in openList() }
     }
 
-    // «Мои объявления» и «+ Разместить»; на вкладке «Репутация» — «‹ К объявлениям».
+    // «Мои объявления» и «+ Разместить»; на вкладке «Отзывы и сделки» — «‹ К объявлениям».
     private func head(_ me: Me) -> some View {
         HStack(spacing: 10) {
-            Text(nav.profileTab == "rep" ? "Репутация" : "Мои объявления").font(.on(22, .heavy)).foregroundStyle(T.text)
+            Text(nav.profileTab == "rep" ? "Отзывы и сделки" : "Мои объявления").font(.on(22, .heavy)).foregroundStyle(T.text)
             Spacer()
             if nav.profileTab == "rep" {
                 Button { nav.profileTab = "ads" } label: { Label("К объявлениям", systemImage: "chevron.left").font(.on(14, .bold)) }

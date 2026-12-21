@@ -1,0 +1,145 @@
+import SwiftUI
+
+// 21.12: «Оцените продавца» — форма отзыва (в чате после сделки, из баннера в ленте) и баннер на главной.
+// Как на сайте (reviewModal, reviewAsk в reviews.js): звёзды, метки по оценке, текст по желанию.
+
+/// Форма отзыва: 1–5 звёзд, метки (при 4–5 — «Что понравилось», при 1–3 — «Что было не так», до четырёх), текст.
+/// Текст проверит модератор; только звёзды и метки публикуются сразу. Изменить можно 30 дней после сделки.
+struct ReviewFormSheet: View {
+    let conversationId: Int
+    let state: ReviewState
+    let seller: Person?
+    var done: () -> Void = {}
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var stars = 0
+    @State private var picked: [String] = []
+    @State private var text = ""
+    @State private var busy = false
+    @State private var error: String?
+
+    private var tags: [String] { stars >= 4 ? state.tagsGood : stars > 0 ? state.tagsBad : [] }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 12) {
+                    Avatar(name: seller?.name ?? "", url: seller?.avatar, size: 48)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Оцените продавца").font(.on(20, .heavy)).foregroundStyle(T.text)
+                        if let n = seller?.name { Text(n).font(.on(14)).foregroundStyle(T.muted).lineLimit(1) }
+                    }
+                }
+                if let m = state.mine, m.status == "rejected" {
+                    Label("Отзыв не прошёл проверку: \(m.reason ?? ""). Исправьте и отправьте снова.", systemImage: "exclamationmark.triangle")
+                        .font(.on(14)).foregroundStyle(T.text).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.dangerSoft))
+                }
+                HStack(spacing: 10) {
+                    ForEach(1...5, id: \.self) { i in
+                        Button { stars = i; picked = picked.filter { tags.contains($0) }; Haptic.select() } label: {
+                            Image(systemName: "star.fill").font(.system(size: 38, weight: .semibold))
+                                .foregroundStyle(i <= stars ? Stars.gold : Stars.off)
+                                .frame(width: 50, height: 50).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(i) из 5").accessibilityAddTraits(i == stars ? .isSelected : [])
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                Text(stars > 0 && state.words.indices.contains(stars) ? state.words[stars] : "Нажмите на звезду")
+                    .font(.on(16, .bold)).foregroundStyle(stars > 0 ? T.text : T.muted).frame(maxWidth: .infinity)
+                if !tags.isEmpty {
+                    Text(stars >= 4 ? "Что понравилось" : "Что было не так").font(.on(14, .bold)).foregroundStyle(T.muted).padding(.top, 2)
+                    FlowLayout(spacing: 8) {
+                        ForEach(tags, id: \.self) { t in
+                            let on = picked.contains(t)
+                            Button {
+                                if on { picked.removeAll { $0 == t } } else if picked.count < 4 { picked.append(t) } else { AppState.shared.show("Не больше четырёх", bad: true) }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    if on { Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)) }
+                                    Text(t).font(.on(14, .semibold))
+                                }
+                                .foregroundStyle(on ? .white : T.text)
+                                .padding(.horizontal, 14).frame(height: 38)
+                                .background(Capsule().fill(on ? AnyShapeStyle(T.accentRaised) : AnyShapeStyle(T.raisedSm)))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }
+                }
+                TextField("Как прошла сделка с продавцом? Это поможет другим покупателям", text: $text, axis: .vertical)
+                    .lineLimit(4...8)
+                    .modifier(InputBox(multiline: true))
+                    .onChange(of: text) { _, v in if v.count > 1000 { text = String(v.prefix(1000)) }; error = nil }
+                Text("Пишите о продавце, а не о товаре. Текст проверит модератор. Отзыв можно изменить в течение 30 дней после сделки.")
+                    .font(.on(13)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+                if let error { Text(error).font(.on(13, .medium)).foregroundStyle(T.danger) }
+                Button {
+                    busy = true
+                    Task { await send(); busy = false }
+                } label: {
+                    if busy { ProgressView().tint(.white) } else { Text(state.mine == nil ? "Отправить отзыв" : "Сохранить") }
+                }
+                .buttonStyle(TButton(kind: .accent))
+                .disabled(stars == 0 || busy)
+            }
+            .padding(20)
+        }
+        .background(T.bg)
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .onAppear {
+            if let m = state.mine { stars = m.stars; picked = m.tags; text = m.text }
+        }
+    }
+
+    private func send() async {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let body: [String: JSONValue] = ["stars": .number(Double(stars)), "tags": .array(picked.map { .string($0) }), "text": .string(t)]
+        do {
+            _ = try await API.shared.post("/api/conversations/\(conversationId)/review", body, as: JSONValue.self)
+            Haptic.success()
+            AppState.shared.show(t.isEmpty ? "Спасибо за отзыв!" : "Спасибо! Отзыв появится после проверки")
+            done()
+            dismiss()
+        } catch {
+            if !error.isCancellation { self.error = error.userMessage() }
+        }
+    }
+}
+
+/// Баннер в ленте: «Оцените продавца» — последняя сделка без отзыва (30 дней после сделки).
+struct ReviewAskBanner: View {
+    struct Ask: Decodable { let conversationId: Int; let title: String; let seller: ReviewItem.Author }
+    private struct Resp: Decodable { let ask: Ask? }
+    /// Переписка, в которой сразу открыть форму отзыва (нажали «Оценить» в баннере) — смотрит ChatView.
+    @MainActor static var openFor: Int?
+    @EnvironmentObject private var nav: Nav
+    @State private var ask: Ask?
+
+    var body: some View {
+        VStack(spacing: 0) {   // пустой VStack живёт и без баннера — запрос в .task уходит
+            if let a = ask {
+                HStack(spacing: 12) {
+                    Avatar(name: a.seller.name, url: a.seller.avatar, size: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Оцените продавца").font(.on(15.5, .bold)).foregroundStyle(T.text)
+                        Text("\(a.seller.name) · \(a.title)").font(.on(13.5)).foregroundStyle(T.muted).lineLimit(1)
+                    }
+                    Spacer(minLength: 6)
+                    Button("Оценить") { ReviewAskBanner.openFor = a.conversationId; nav.push(.chat(a.conversationId)) }
+                        .buttonStyle(TButton(kind: .accent, height: 38, full: false))
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
+                .padding(.top, 12)
+            }
+        }
+        .task {
+            ask = (try? await API.shared.get("/api/my/review-ask", as: Resp.self))?.ask
+        }
+    }
+}

@@ -166,7 +166,8 @@ private struct NoticeCard: View {
         case "medal": return "rosette"
         case "price", "tag": return "tag"
         case "clock": return "clock"
-        case "handshake", "star": return "asset:Handshake"
+        case "handshake": return "asset:Handshake"
+        case "star": return "star.fill"   // 21.12: отзывы
         case "user", "follow": return "person"
         default: return "bell"
         }

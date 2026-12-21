@@ -359,28 +359,20 @@ struct ListingView: View {
         }
     }
 
-    // Продавец (решение 26.11, «A1»): серая плашка — аватар с монетой уровня, имя, уровень; под чертой — сделки,
-    // скорость ответа, «без жалоб» (только то, что есть). Покупателю — «Все объявления» и колокольчик подписки.
+    // Продавец (решение 26.11, «A1»): аватар, имя, оценка по отзывам (21.12, вместо уровня); под чертой — сводка
+    // отзывов (оценка, сделки, частые метки, «Отзывы о продавце») и скорость ответа. Покупателю — «Все объявления» и подписка.
     private func seller(_ s: Seller, own: Bool) -> some View {
         let r = s.rep
-        let deals = r?.deals ?? 0
-        var facts: [(icon: String, text: String, tint: Color)] = []
-        if deals > 0 { facts.append(("checkmark.circle", "\(deals) \(Fmt.plural(deals, "сделка", "сделки", "сделок"))", T.accent)) }
-        if let t = r?.replyText { facts.append(("clock", "отвечает \(t)", T.accent)) }
-        if deals > 0 && (r?.complaints ?? 0) == 0 { facts.append(("checkmark.shield", "без жалоб", T.good)) }
         return VStack(alignment: .leading, spacing: 0) {
             Button { nav.push(.user(s.id)) } label: {
                 HStack(spacing: 12) {
                     Avatar(name: s.name, url: s.avatar, size: 52)
-                        .overlay(alignment: .bottomTrailing) {
-                            if let lvl = r?.level { LevelCoin(level: lvl, size: 22).background(Circle().fill(T.sunken).padding(-2)).offset(x: 3, y: 3) }
-                        }
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 6) {
                             Text(s.name).font(.on(17, .heavy)).foregroundStyle(T.text).lineLimit(1)
                             if s.badges?.sealed == true { Verified(size: 16) }
                         }
-                        if let name = r?.levelName { Text(name).font(.on(14, .bold)).foregroundStyle(LevelPill.tint(r?.level ?? 0)) }
+                        RatingLine(rating: r?.rating, size: 14, empty: true)
                     }
                     Spacer(minLength: 4)
                     if draft == nil { Image(systemName: "chevron.right").foregroundStyle(T.muted).font(.system(size: 15, weight: .semibold)) }
@@ -389,15 +381,11 @@ struct ListingView: View {
             }
             .buttonStyle(.plain)
             .disabled(draft != nil)
-            if !facts.isEmpty {
-                T.line.frame(height: 1).padding(.vertical, 12)
-                FlowLayout(spacing: 14) {
-                    ForEach(Array(facts.enumerated()), id: \.offset) { _, f in
-                        HStack(spacing: 5) {
-                            Image(systemName: f.icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(f.tint)
-                            Text(f.text).font(.on(13.5, .semibold)).foregroundStyle(T.text2)
-                        }
-                    }
+            if let r, draft == nil {
+                T.line.frame(height: 1).padding(.vertical, 14)
+                RatingCard(rep: r, onAll: { UserView.reviewsFor = s.id; nav.push(.user(s.id)) })
+                if let t = r.replyText {
+                    Label("Отвечает \(t)", systemImage: "clock").font(.on(13.5, .semibold)).foregroundStyle(T.text2).padding(.top, 10)
                 }
             }
             if draft == nil && !own {

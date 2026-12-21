@@ -137,7 +137,7 @@ struct ChatView: View {
                 }
             }
             if chat.safety?.help == "wait", chat.safety?.closed == nil { HelpWaitBanner() }
-            if let d = chat.deal, chat.convId != nil { DealBar(deal: d) { what, body in await chat.dealAction(what, body) } }
+            if let d = chat.deal, let cid = chat.convId { DealBar(deal: d, conversationId: cid, seller: chat.data?.other) { what, body in await chat.dealAction(what, body) } reload: { await chat.reloadDeal() } }
             composer
                 .task(id: chat.data?.conversation?.role ?? "") { await loadTemplates() }
         }
@@ -176,7 +176,8 @@ struct ChatView: View {
         }
         .sheet(isPresented: $repOpen) {
             if let o = chat.data?.other {
-                ChatRepSheet(person: o, buyer: chat.data?.conversation?.role != "seller") { repOpen = false; nav.push(.user(o.id)) }
+                ChatRepSheet(person: o, buyer: chat.data?.conversation?.role != "seller", openProfile: { repOpen = false; nav.push(.user(o.id)) },
+                             openReviews: { repOpen = false; UserView.reviewsFor = o.id; nav.push(.user(o.id)) })
             }
         }
         .fullScreenCover(item: $viewer) { PhotoViewer(start: $0) }
@@ -226,7 +227,7 @@ struct ChatView: View {
     }
 
     // MARK: шапка (решение 27.11, «1+5 · аватар справа»): обложка, как у внутренних страниц — «‹», имя (нажатие —
-    // карточка репутации), под ним уровень или «печатает…», «ещё», аватар справа; ниже — карточка объявления.
+    // карточка собеседника), под ним оценка по отзывам или «печатает…», «ещё», аватар справа; ниже — карточка объявления.
     private var chatHeader: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
@@ -253,12 +254,8 @@ struct ChatView: View {
                                 TypingLabel()
                             } else if let h = chat.safety?.help {
                                 HelpPill(state: h)
-                            } else if let r = o?.rep, let name = r.levelName {
-                                HStack(spacing: 6) {
-                                    LevelCoin(level: r.level ?? 0, size: 18)
-                                    Text(name + ((r.deals ?? 0) > 0 ? " · \(r.deals ?? 0) \(Fmt.plural(r.deals ?? 0, "сделка", "сделки", "сделок"))" : ""))
-                                        .font(.on(13.5, .semibold)).foregroundStyle(T.text2).lineLimit(1)
-                                }
+                            } else if let r = o?.rep?.rating, r.n > 0 {
+                                RatingLine(rating: r)   // 21.12: оценка по отзывам вместо уровня
                             } else {
                                 Text(chat.data?.conversation?.shop.map { "Чат магазина «\($0.name)» · покупатель" } ?? (chat.data?.conversation?.role == "seller" ? "Покупатель" : "Продавец"))
                                     .font(.on(13.5)).foregroundStyle(T.text2).lineLimit(1)
@@ -269,7 +266,7 @@ struct ChatView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityHint("Репутация собеседника")
+                    .accessibilityHint("Отзывы и сделки собеседника")
                     if let o, chat.convId != nil {
                         Menu {
                             Button { nav.push(.user(o.id)) } label: { Label("Профиль собеседника", systemImage: "person") }

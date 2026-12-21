@@ -103,6 +103,12 @@ final class ChatModel: ObservableObject {
         }
     }
 
+    /// 21.12: после отзыва — свежее состояние сделки (отзыв на проверке, опубликован).
+    func reloadDeal() async {
+        guard let id = convId else { return }
+        if let r: ChatData = try? await API.shared.get("/api/conversations/\(id)", query: ["after": "999999999"]), let d = r.deal { deal = d }
+    }
+
     private func apply(_ id: Int, body: String, editedAt: Double?) {
         guard let i = messages.firstIndex(where: { $0.id == id }), messages[i].body != body || messages[i].editedAt == nil else { return }
         messages[i].body = body

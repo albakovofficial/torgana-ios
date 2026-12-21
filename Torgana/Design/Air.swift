@@ -144,7 +144,7 @@ struct AirFollow: View {
     }
 }
 
-// MARK: - Карточка «О магазине», числа, уровень
+// MARK: - Карточка «О магазине», числа, оценка по отзывам (21.12)
 
 struct AirInfoCard<Tail: View>: View {
     var shop: PublicShop? = nil
@@ -167,20 +167,18 @@ struct AirInfoCard<Tail: View>: View {
                 }
             }
             .padding(.vertical, 6)
-            if let rep, let name = rep.levelName {
+            if let rep {
                 Button { onLevel?() } label: {
-                    HStack(spacing: 12) {
-                        LevelCoin(level: rep.level ?? 0, size: 40)
-                        Text(shop != nil && shop?.official != true && (rep.level ?? 0) == 0 ? "Новый магазин" : name)
-                            .font(.on(16, .bold)).foregroundStyle(Color(hex: 0x1C1B19))
+                    HStack(spacing: 10) {
+                        RatingLine(rating: rep.rating, size: 15.5, empty: true)
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(T.goldInk)
+                        Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(T.faint)
                     }
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.gold))
+                    .padding(.horizontal, 14).frame(minHeight: 48)
+                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Из чего уровень")
+                .accessibilityHint("Отзывы")
             }
             tail()
         }
@@ -237,7 +235,7 @@ struct AirNavTiles: View {
             cap("ПРОДАЖИ")
             grid([Item(id: "listings", icon: "tag.fill", tone: .blue, title: "Мои объявления") { nav.open(path: "/profile"); nav.profileTab = "ads" },
                   Item(id: "deals", icon: "list.bullet", tone: .green, title: "Мои сделки") { nav.open(path: "/profile/deals") },
-                  Item(id: "rep", icon: "rosette", tone: .teal, title: "Репутация") { nav.open(path: "/profile/reputation") },
+                  Item(id: "rep", icon: "star", tone: .teal, title: "Отзывы") { nav.open(path: "/profile/reputation") },
                   Item(id: "biz", icon: BizSection.hub.icon, tone: .yellow, title: "Для бизнеса") { nav.open(path: "/profile/business") }])
             cap("АККАУНТ")
             grid([Item(id: "following", icon: "person.2.fill", tone: .purple, title: "Подписки") { nav.open(path: "/profile/following") },

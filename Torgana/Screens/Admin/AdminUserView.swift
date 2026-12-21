@@ -63,10 +63,7 @@ struct AdminUserView: View {
                     Text("№ \(u.id)").font(.on(14)).foregroundStyle(T.muted)
                     if let r = u.rep {
                         Button { nav.push(.user(u.id)) } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "rosette").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.accent)
-                                Text(r.levelName ?? "Без уровня").font(.on(14, .bold)).foregroundStyle(T.text)
-                            }
+                            RatingLine(rating: r.rating, size: 14, empty: true)   // 21.12: оценка по отзывам
                         }
                         .buttonStyle(.plain)
                     }
@@ -76,7 +73,7 @@ struct AdminUserView: View {
             }
             AdminUserTrust(d: d, reload: { await load() }, ask: $ask)
             if let r = u.repReset {
-                AdminBanner(title: "Репутация сброшена до «Новичка» до \(Fmt.day(r.until)).", text: r.note)
+                AdminBanner(title: "Оценка скрыта за накрутку до \(Fmt.day(r.until)).", text: r.note)
             }
             if u.blocked == true {
                 AdminBanner(title: "Заблокирован\(u.blockedAt.map { " \(Fmt.dayTime($0))" } ?? "")\(blockedBy.map { " · \($0)" } ?? "").",
@@ -114,14 +111,14 @@ struct AdminUserView: View {
             confirm = .removePhoto(u.id) { await load() }
         case .repReset:
             if u.repReset != nil {
-                confirm = AdminConfirm(title: "Снять сброс репутации?", text: "Уровень сразу пересчитается по засчитанным сделкам.", button: "Снять") {
+                confirm = AdminConfirm(title: "Вернуть оценку?", text: "Оценка по отзывам снова будет видна покупателям.", button: "Вернуть") {
                     await AdminAct.post("/api/admin/users/\(u.id)/rep-reset", ["undo": .bool(true)], ok: "Сброс снят") { await load() }
                 }
             } else {
-                ask = ReasonAsk(title: "Сбросить репутацию до «Новичка»?",
-                                hint: "На 6 месяцев уровень не растёт. Сначала не засчитайте накрученные сделки в разделе «Репутация» — их число попадёт в пояснение. Пояснение увидит продавец; покупатели уровень не увидят.",
-                                url: "/api/admin/users/\(u.id)/rep-reset", ok: "Сбросить",
-                                reasons: ["Сделки со своих аккаунтов", "Сделки с аккаунтами из одной сети", "Встречные сделки ради уровня"], placeholder: "Что нашли — для продавца")
+                ask = ReasonAsk(title: "Скрыть оценку за накрутку?",
+                                hint: "На 6 месяцев оценка по отзывам скрыта — покупатели увидят «Пока без отзывов». Сначала не засчитайте накрученные сделки в разделе «Сделки и отзывы» — отзывы по ним выпадут из оценки. Пояснение увидит продавец.",
+                                url: "/api/admin/users/\(u.id)/rep-reset", ok: "Скрыть",
+                                reasons: ["Сделки со своих аккаунтов", "Сделки с аккаунтами из одной сети", "Встречные сделки ради отзывов"], placeholder: "Что нашли — для продавца")
             }
         case .block:
             if u.blocked == true {

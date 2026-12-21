@@ -7,7 +7,9 @@ struct InboxData: Decodable {
     struct Who: Decodable { let name: String?; var id: Int? = nil }
     struct Chats: Decodable { let cases: [Case] }
     struct Case: Decodable { let id: Int; let kind: String?; let status: String?; let at: Double?; let listing: String?; let author: Who?; let target: Who?; let conversationId: Int?; let reason: String? }
-    struct Rep: Decodable { let issues: [Issue]; let deals: [Deal] }
+    struct Rep: Decodable { let issues: [Issue]; let deals: [Deal]; let reviews: [Review]? }
+    /// 21.12: отзыв о продавце или ответ продавца на проверке.
+    struct Review: Decodable { let id: Int; let part: String; let stars: Int; let tags: [String]; let text: String; let reply: String; let at: Double?; let author: Who?; let seller: Who?; let conversationId: Int? }
     struct Issue: Decodable { let id: Int; let at: Double?; let reason: String?; let author: Who?; let target: Who?; let targetRole: String?; let title: String?; let text: String?; let reply: String?; let conversationId: Int? }
     struct Deal: Decodable { let id: Int; let at: Double?; let title: String?; let seller: Who?; let buyer: Who?; let conversationId: Int?; let flagText: String? }
     struct Support: Decodable { let items: [Thread] }
@@ -23,13 +25,13 @@ struct InboxData: Decodable {
 
 /// Вид задачи: подпись, тон плашки и значка, группа фильтра.
 enum InboxKind: Int, CaseIterable {
-    case help, issue, support, spam, report, deal, pending, appeal, biz
+    case help, issue, support, spam, report, deal, review, pending, appeal, biz
 
     var title: String {
-        ["Позвали поддержку", "Спор по сделке", "Вопрос в поддержку", "Рассылка", "Жалоба", "Проверить сделку", "Проверка", "Апелляция", "Бизнес"][rawValue]
+        ["Позвали поддержку", "Спор по сделке", "Вопрос в поддержку", "Рассылка", "Жалоба", "Проверить сделку", "Отзыв", "Проверка", "Апелляция", "Бизнес"][rawValue]
     }
     var icon: String {
-        ["headphones", "person.2.fill", "bubble.left.fill", "megaphone.fill", "flag.fill", "person.2.fill", "tray.full.fill", "arrowshape.turn.up.left.fill", "building.2.fill"][rawValue]
+        ["headphones", "person.2.fill", "bubble.left.fill", "megaphone.fill", "flag.fill", "person.2.fill", "star.fill", "tray.full.fill", "arrowshape.turn.up.left.fill", "building.2.fill"][rawValue]
     }
     var tone: Tone {
         switch self {
@@ -105,7 +107,7 @@ enum InboxBuilder {
             out.append(InboxTask(kind: .issue, at: r.at ?? 0, title: "«\(r.reason ?? "")»",
                                  meta: "\(r.author?.name ?? "") → на \(role) \(r.target?.name ?? "") · «\(r.title ?? "")»",
                                  actions: [InboxAction(title: "Подтвердить", kind: .danger, ask: ReasonAsk(title: "Подтвердить жалобу",
-                                                hint: "Коротко — что подтвердилось. Увидят обе стороны; уровень второй стороны снизится на 90 дней.", url: "/api/admin/issues/\(r.id)",
+                                                hint: "Коротко — что подтвердилось. Увидят обе стороны; жалоба будет видна в профиле год.", url: "/api/admin/issues/\(r.id)",
                                                 ok: "Подтвердить", placeholder: "Что подтвердилось", extra: ["decision": .string("confirm")])),
                                            InboxAction(title: "Не подтвердилась", ask: ReasonAsk(title: "Жалоба не подтвердилась", hint: "Комментарий увидит автор жалобы — можно не писать.",
                                                 url: "/api/admin/issues/\(r.id)", ok: "Готово", minText: 0, placeholder: "Комментарий — необязательно", danger: false, extra: ["decision": .string("dismiss")])),
@@ -127,6 +129,18 @@ enum InboxBuilder {
                                  actions: [InboxAction(title: "Засчитать", kind: .accent, post: "/api/admin/deals/\(x.id)", body: ["decision": .string("count")], ok: "Засчитана"),
                                            InboxAction(title: "Не засчитывать", post: "/api/admin/deals/\(x.id)", body: ["decision": .string("drop")], ok: "Не засчитана"),
                                            InboxAction(title: "Чат", kind: .link, path: chat(x.conversationId))], flag: x.flagText, warn: true))
+        }
+        for x in rep.reviews ?? [] {
+            let reply = x.part == "reply"
+            let stars = String(repeating: "★", count: x.stars) + String(repeating: "☆", count: max(0, 5 - x.stars))
+            out.append(InboxTask(kind: .review, at: x.at ?? 0, title: reply ? "Ответ продавца \(x.seller?.name ?? "")" : "\(stars) — о продавце \(x.seller?.name ?? "")",
+                                 meta: reply ? "На отзыв \(x.author?.name ?? "")" : (["От \(x.author?.name ?? "")"] + (x.tags.isEmpty ? [] : [x.tags.joined(separator: ", ")])).joined(separator: " · "),
+                                 actions: [InboxAction(title: "Опубликовать", kind: .accent, post: "/api/admin/reviews/\(x.id)", body: ["decision": .string("ok")], ok: "Опубликовано"),
+                                           InboxAction(title: "Отклонить", ask: ReasonAsk(title: reply ? "Отклонить ответ" : "Отклонить отзыв",
+                                                hint: reply ? "Причину увидит продавец — он сможет ответить снова." : "Причину увидит автор — он сможет исправить отзыв.",
+                                                url: "/api/admin/reviews/\(x.id)", ok: "Отклонить", reasons: AdminRepView.reviewReasons, placeholder: "Причина", extra: ["decision": .string("reject")])),
+                                           InboxAction(title: "Чат", kind: .link, path: chat(x.conversationId))],
+                                 quote: "«\(reply ? x.reply : x.text)»"))
         }
         for i in pending.items {
             // Причина и решение — в самой строке (AdminPendingRow); пустые flags («») — не «Похоже на запрещённое:».

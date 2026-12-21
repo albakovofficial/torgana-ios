@@ -22,6 +22,7 @@ struct HomeView: View {
                 HomeCategories(category: $category, categories: app.config?.categories ?? []).padding(.top, 10)
                     .zIndex(1)   // поверх баннера: нажатия рядом с плитками достаются плиткам
                 HomeSellBanner { nav.open(path: "/new") }.padding(.top, 12)
+                if app.me != nil { ReviewAskBanner() }   // 21.12: «Оцените продавца» — сделка без отзыва
                 if showNear {
                     HomeNearRow(feed: near) { var q = SearchQuery(); q.city = app.city; q.sort = "new"; nav.push(.search(q)) }
                         .padding(.top, 22)
@@ -29,7 +30,7 @@ struct HomeView: View {
                 Text(title).font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 22)
                 FeedView(feed: feed, emptyIcon: category.map(CatIcon.of) ?? "square.grid.2x2", emptyTitle: emptyTitle, emptyText: emptyText)
-                    .padding(.top, 14)   // 16.12, карточка C: продавец и уровень — и на главной
+                    .padding(.top, 14)   // 16.12, карточка C: продавец и оценка — и на главной
             }
             .padding(.horizontal, 20)
             TabBarSpace()

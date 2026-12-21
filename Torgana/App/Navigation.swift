@@ -50,6 +50,8 @@ final class Nav: ObservableObject {
             tab = t
             paths[t] = stack
         case .push(let route):
+            // 21.12: «/u/1?tab=reviews» — профиль продавца сразу на вкладке «Отзывы».
+            if case .user(let id) = route, path.contains("tab=reviews") || path.contains("tab=rep") { UserView.reviewsFor = id }
             push(route)
         case .login(let register):
             let app = AppState.shared

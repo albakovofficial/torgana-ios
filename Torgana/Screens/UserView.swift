@@ -19,6 +19,8 @@ struct UserView: View {
     @State private var confirmBlock = false
     @State private var pick: [ListingCard]?
     @State private var tab = "ads"
+    /// 21.12: открыть сразу вкладку «Отзывы» (кнопка «Отзывы о продавце», ссылка /u/1?tab=reviews).
+    @MainActor static var reviewsFor: Int?
     @State private var q = ""
     @State private var section = ""
     @State private var sort = ""
@@ -55,7 +57,7 @@ struct UserView: View {
                         }
                         .padding(.top, 16)
                         HStack(spacing: 10) {
-                            Text(tab == "rep" ? "Репутация" : u.shop != nil ? "Витрина" : "Объявления").font(.on(22, .heavy)).foregroundStyle(T.text)
+                            Text(tab == "rep" ? "Отзывы" : u.shop != nil ? "Витрина" : "Объявления").font(.on(22, .heavy)).foregroundStyle(T.text)
                             Spacer()
                             if tab == "rep" {
                                 Button { tab = "ads" } label: { Label("К объявлениям", systemImage: "chevron.left").font(.on(14, .bold)) }
@@ -65,7 +67,7 @@ struct UserView: View {
                         .padding(.top, 20)
                         .id("tabs")
                         if tab == "rep" {
-                            ReputationPanel(rep: u.rep).padding(.top, 14)
+                            ReviewsPanel(userId: u.id).padding(.top, 14)   // 21.12: отзывы вместо уровня
                         } else {
                             ads(u).padding(.top, 14)
                         }
@@ -100,6 +102,7 @@ struct UserView: View {
         }
         .refreshable { await load(); await feed.reload(query) }
         .task { if user == nil { await load() } }
+        .onAppear { if Self.reviewsFor == id { Self.reviewsFor = nil; tab = "rep" } }
         .task(id: [q, section, sort]) {
             // Поиск по витрине — после паузы в наборе (как на сайте, 0,4 с).
             if !q.isEmpty { try? await Task.sleep(nanoseconds: 400_000_000) }

@@ -11,8 +11,10 @@ struct DealState: Codable, Hashable {
     let other: Bool?            // вторая сторона уже подтвердила
     let confirmed: Bool?
     let ready: Bool?            // переписка достаточная, чтобы спрашивать
-    let praised: Bool?
+    let praised: Bool?          // старые «комплименты» — больше не показываем (21.12)
     let tags: [String]?
+    /// 21.12: покупателю после сделки — «Оцените продавца» (ReviewFormSheet).
+    let review: ReviewState?
     let reasons: [String]?
     let issue: Issue?
     let canIssue: Bool?
@@ -24,8 +26,11 @@ struct DealResult: Codable { let deal: DealState? }
 
 struct DealBar: View {
     let deal: DealState
+    let conversationId: Int
+    let seller: Person?
     let send: (String, [String: JSONValue]) async -> Bool   // действие и тело запроса; true — получилось
-    @State private var picked: [String] = []
+    let reload: () async -> Void
+    @State private var reviewOpen = false
     @State private var issueOpen = false
     @State private var stockOpen = false       // 1.77.0: «Что продали?» — продавцу, у которого есть остатки
     @State private var busy = false
@@ -38,20 +43,43 @@ struct DealBar: View {
     private var canProblem: Bool { deal.canIssue == true && deal.issue == nil }
 
     var body: some View {
-        if let content = content { content.padding(.horizontal, 12).padding(.top, 8) }
+        VStack(spacing: 0) {
+            Color.clear.frame(height: 0)   // чтобы окно отзыва и onAppear жили и без полосы
+            if let content = content { content.padding(.horizontal, 12).padding(.top, 8) }
+        }
+        .sheet(isPresented: $reviewOpen) {
+            if let rv = deal.review { ReviewFormSheet(conversationId: conversationId, state: rv, seller: seller) { Task { await reload() } } }
+        }
+        .onAppear {
+            // Нажали «Оценить» в баннере ленты — форма открывается сразу.
+            if ReviewAskBanner.openFor == conversationId, deal.review?.can == true { ReviewAskBanner.openFor = nil; reviewOpen = true }
+            if UserDefaults.standard.bool(forKey: "review"), deal.review?.can == true { reviewOpen = true }   // снимки CI: «-review YES»
+        }
     }
 
+    private static let reviewStatus = ["pending": "Отзыв на проверке", "ok": "Ваш отзыв опубликован", "rejected": "Отзыв не прошёл проверку"]
+
     private var content: AnyView? {
-        if deal.confirmed == true && deal.praised != true {
-            return AnyView(card {
-                Label("Сделка подтверждена. Что понравилось?", systemImage: "checkmark").font(.on(15, .bold)).foregroundStyle(T.text)
-                FlowTags(tags: deal.tags ?? [], picked: $picked)
-                HStack(spacing: 10) {
-                    Button("Отправить") { act("praise", ["tags": .array(picked.map { .string($0) })], ok: "Спасибо! Отметки появятся в репутации") }
-                        .buttonStyle(TButton(kind: .dark, height: 38, full: false)).disabled(picked.isEmpty || busy)
-                    footer
-                }
-            })
+        // 21.12: после сделки покупатель оценивает продавца; оставленный отзыв — строкой со статусом.
+        if deal.confirmed == true, let rv = deal.review {
+            if let m = rv.mine {
+                return AnyView(slim {
+                    StarsRow(value: Double(m.stars), size: 12)
+                    Text(Self.reviewStatus[m.status] ?? "").font(.on(13.5, .semibold)).foregroundStyle(m.status == "rejected" ? T.danger : T.text2).lineLimit(1)
+                    Spacer(minLength: 4)
+                    if rv.can { Button(m.status == "rejected" ? "Исправить" : "Изменить") { reviewOpen = true }.font(.on(13.5, .bold)).foregroundStyle(T.accent).buttonStyle(.plain) }
+                })
+            }
+            if rv.can {
+                return AnyView(card {
+                    Label("Сделка состоялась. Оцените продавца", systemImage: "checkmark").font(.on(15, .bold)).foregroundStyle(T.text)
+                    HStack(spacing: 10) {
+                        Button { reviewOpen = true } label: { Label("Оценить", systemImage: "star.fill") }
+                            .buttonStyle(TButton(kind: .accent, height: 38, full: false))
+                        footer
+                    }
+                })
+            }
         }
         if deal.confirmed == true || deal.ready != true || deal.mine == "no" {
             return issueText != nil || (canProblem && (deal.confirmed == true || deal.mine == "no")) ? AnyView(slim { footer }) : nil
@@ -107,7 +135,7 @@ struct DealBar: View {
     private func act(_ what: String, _ body: [String: JSONValue], ok: String) {
         busy = true
         Task {
-            if await send(what, body) { AppState.shared.show(ok); picked = [] }
+            if await send(what, body) { AppState.shared.show(ok) }
             busy = false
         }
     }
@@ -120,28 +148,6 @@ struct DealBar: View {
     private func slim<C: View>(@ViewBuilder _ c: () -> C) -> some View {
         HStack(spacing: 10, content: c).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.sunken))
-    }
-}
-
-// Метки «Что понравилось» — до трёх, переносятся по строкам.
-private struct FlowTags: View {
-    let tags: [String]
-    @Binding var picked: [String]
-    var body: some View {
-        FlowLayout(spacing: 6) {
-            ForEach(tags, id: \.self) { t in
-                let on = picked.contains(t)
-                Button {
-                    if on { picked.removeAll { $0 == t } } else if picked.count < 3 { picked.append(t) } else { AppState.shared.show("Не больше трёх", bad: true) }
-                } label: {
-                    Text(t).font(.on(13.5, .semibold)).foregroundStyle(on ? .white : T.text2)
-                        .padding(.horizontal, 12).frame(height: 34)
-                        .background(Capsule().fill(on ? T.accentFill : T.card))
-                        .overlay(Capsule().strokeBorder(on ? .clear : T.line, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-            }
-        }
     }
 }
 

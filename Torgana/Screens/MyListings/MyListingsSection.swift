@@ -44,8 +44,8 @@ struct MyListingsSection: View {
                             }
                             .foregroundStyle(on ? .white : T.text2)
                             .padding(.horizontal, 16).frame(height: 40)
-                            .background(Capsule().fill(on ? AnyShapeStyle(T.grad) : AnyShapeStyle(T.card)))
-                            .overlay(Capsule().strokeBorder(on ? .clear : T.line, lineWidth: 1))
+                            // 21.12, мягкий стиль: невыбранные — приподнятые без обводки, выбранная — кобальт
+                            .background(Capsule().fill(on ? AnyShapeStyle(T.accentRaised) : AnyShapeStyle(T.raisedSm)))
                             .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
@@ -54,9 +54,9 @@ struct MyListingsSection: View {
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 20).padding(.vertical, 8)   // место для мягких теней
             }
-            .padding(.horizontal, -20)
+            .padding(.horizontal, -20).padding(.vertical, -8)
             .onChange(of: store.tab, initial: true) { _, t in withAnimation { proxy.scrollTo(t, anchor: .center) } }
         }
     }
@@ -66,7 +66,7 @@ struct MyListingsSection: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(T.warnIcon)
-                    .frame(width: 40, height: 40).background(Circle().fill(T.card))
+                    .frame(width: 40, height: 40).background(Circle().fill(T.raised))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(count == 1 ? "1 объявление нужно исправить" : "\(count) \(Fmt.plural(count, "объявление", "объявления", "объявлений")) нужно исправить")
                         .font(.on(15, .bold)).foregroundStyle(T.text)
@@ -140,7 +140,7 @@ struct MyCard: View {
         }
         .background(T.card)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: Color(hex: 0x1F5AF0).opacity(0.06), radius: 14, y: 8)
+        .shadow(color: Color(hex: 0x8A8378).opacity(0.06), radius: 14, y: 8)
         .confirmationDialog("Удалить объявление?", isPresented: $askDelete, titleVisibility: .visible) {
             Button("Удалить", role: .destructive) { Task { await store.delete(l) } }
         } message: {
@@ -211,7 +211,7 @@ struct MyCard: View {
     }
 
     private func photoIcon(_ name: String) -> some View {
-        Image(systemName: name).font(.system(size: 15, weight: .bold)).foregroundStyle(Color(hex: 0x161A2B))
+        Image(systemName: name).font(.system(size: 15, weight: .bold)).foregroundStyle(Color(hex: 0x1C1B19))
             .frame(width: 36, height: 36).background(Circle().fill(.white.opacity(0.95)))
     }
 

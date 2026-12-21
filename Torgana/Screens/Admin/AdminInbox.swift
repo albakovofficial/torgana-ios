@@ -7,7 +7,9 @@ struct InboxData: Decodable {
     struct Who: Decodable { let name: String?; var id: Int? = nil }
     struct Chats: Decodable { let cases: [Case] }
     struct Case: Decodable { let id: Int; let kind: String?; let status: String?; let at: Double?; let listing: String?; let author: Who?; let target: Who?; let conversationId: Int?; let reason: String? }
-    struct Rep: Decodable { let issues: [Issue]; let deals: [Deal] }
+    struct Trades: Decodable { let issues: [Issue]; let deals: [Deal]; let reviews: [Review]? }
+    /// 21.12: отзыв о продавце или ответ продавца на проверке.
+    struct Review: Decodable { let id: Int; let part: String; let stars: Int; let tags: [String]; let text: String; let reply: String; let at: Double?; let author: Who?; let seller: Who?; let conversationId: Int? }
     struct Issue: Decodable { let id: Int; let at: Double?; let reason: String?; let author: Who?; let target: Who?; let targetRole: String?; let title: String?; let text: String?; let reply: String?; let conversationId: Int? }
     struct Deal: Decodable { let id: Int; let at: Double?; let title: String?; let seller: Who?; let buyer: Who?; let conversationId: Int?; let flagText: String? }
     struct Support: Decodable { let items: [Thread] }
@@ -23,13 +25,13 @@ struct InboxData: Decodable {
 
 /// Вид задачи: подпись, тон плашки и значка, группа фильтра.
 enum InboxKind: Int, CaseIterable {
-    case help, issue, support, spam, report, deal, pending, appeal, biz
+    case help, issue, support, spam, report, deal, review, pending, appeal, biz
 
     var title: String {
-        ["Позвали поддержку", "Спор по сделке", "Вопрос в поддержку", "Рассылка", "Жалоба", "Проверить сделку", "Проверка", "Апелляция", "Бизнес"][rawValue]
+        ["Позвали поддержку", "Спор по сделке", "Вопрос в поддержку", "Рассылка", "Жалоба", "Проверить сделку", "Отзыв", "Проверка", "Апелляция", "Бизнес"][rawValue]
     }
     var icon: String {
-        ["headphones", "person.2.fill", "bubble.left.fill", "megaphone.fill", "flag.fill", "person.2.fill", "tray.full.fill", "arrowshape.turn.up.left.fill", "building.2.fill"][rawValue]
+        ["headphones", "person.2.fill", "bubble.left.fill", "megaphone.fill", "flag.fill", "person.2.fill", "star.fill", "tray.full.fill", "arrowshape.turn.up.left.fill", "building.2.fill"][rawValue]
     }
     var tone: Tone {
         switch self {
@@ -80,7 +82,7 @@ struct InboxTask: Identifiable {
 }
 
 enum InboxBuilder {
-    static func tasks(chats: InboxData.Chats, rep: InboxData.Rep, support: InboxData.Support, reports: InboxData.Listings,
+    static func tasks(chats: InboxData.Chats, trades: InboxData.Trades, support: InboxData.Support, reports: InboxData.Listings,
                       pending: InboxData.Listings, appeals: InboxData.Listings, biz: AdminUsersPage) -> [InboxTask] {
         var out: [InboxTask] = []
         let chat = { (id: Int?) in "/admin?status=chats&c=\(id ?? 0)" }
@@ -100,12 +102,12 @@ enum InboxBuilder {
                                                InboxAction(title: "Чат", kind: .link, path: chat(c.conversationId))]))
             }
         }
-        for r in rep.issues {
+        for r in trades.issues {
             let role = ["seller": "продавца", "buyer": "покупателя"][r.targetRole ?? ""] ?? ""
             out.append(InboxTask(kind: .issue, at: r.at ?? 0, title: "«\(r.reason ?? "")»",
                                  meta: "\(r.author?.name ?? "") → на \(role) \(r.target?.name ?? "") · «\(r.title ?? "")»",
                                  actions: [InboxAction(title: "Подтвердить", kind: .danger, ask: ReasonAsk(title: "Подтвердить жалобу",
-                                                hint: "Коротко — что подтвердилось. Увидят обе стороны; уровень второй стороны снизится на 90 дней.", url: "/api/admin/issues/\(r.id)",
+                                                hint: "Коротко — что подтвердилось. Увидят обе стороны; жалоба будет видна в профиле год.", url: "/api/admin/issues/\(r.id)",
                                                 ok: "Подтвердить", placeholder: "Что подтвердилось", extra: ["decision": .string("confirm")])),
                                            InboxAction(title: "Не подтвердилась", ask: ReasonAsk(title: "Жалоба не подтвердилась", hint: "Комментарий увидит автор жалобы — можно не писать.",
                                                 url: "/api/admin/issues/\(r.id)", ok: "Готово", minText: 0, placeholder: "Комментарий — необязательно", danger: false, extra: ["decision": .string("dismiss")])),
@@ -122,11 +124,23 @@ enum InboxBuilder {
                                  actions: [InboxAction(title: "На исправление", kind: .danger, ask: AdminAsk.fix(i.id)), InboxAction(title: "Отклонить", ask: AdminAsk.decline(i.id)),
                                            InboxAction(title: "Нарушений нет", ask: AdminAsk.dismissReports(i.id)), InboxAction(title: "Открыть", kind: .link, path: "/admin/l/\(i.id)")]))
         }
-        for x in rep.deals {
+        for x in trades.deals {
             out.append(InboxTask(kind: .deal, at: x.at ?? 0, title: "«\(x.title ?? "")»", meta: "\(x.seller?.name ?? "") ← \(x.buyer?.name ?? "")",
                                  actions: [InboxAction(title: "Засчитать", kind: .accent, post: "/api/admin/deals/\(x.id)", body: ["decision": .string("count")], ok: "Засчитана"),
                                            InboxAction(title: "Не засчитывать", post: "/api/admin/deals/\(x.id)", body: ["decision": .string("drop")], ok: "Не засчитана"),
                                            InboxAction(title: "Чат", kind: .link, path: chat(x.conversationId))], flag: x.flagText, warn: true))
+        }
+        for x in trades.reviews ?? [] {
+            let reply = x.part == "reply"
+            let stars = String(repeating: "★", count: x.stars) + String(repeating: "☆", count: max(0, 5 - x.stars))
+            out.append(InboxTask(kind: .review, at: x.at ?? 0, title: reply ? "Ответ продавца \(x.seller?.name ?? "")" : "\(stars) — о продавце \(x.seller?.name ?? "")",
+                                 meta: reply ? "На отзыв \(x.author?.name ?? "")" : (["От \(x.author?.name ?? "")"] + (x.tags.isEmpty ? [] : [x.tags.joined(separator: ", ")])).joined(separator: " · "),
+                                 actions: [InboxAction(title: "Опубликовать", kind: .accent, post: "/api/admin/reviews/\(x.id)", body: ["decision": .string("ok")], ok: "Опубликовано"),
+                                           InboxAction(title: "Отклонить", ask: ReasonAsk(title: reply ? "Отклонить ответ" : "Отклонить отзыв",
+                                                hint: reply ? "Причину увидит продавец — он сможет ответить снова." : "Причину увидит автор — он сможет исправить отзыв.",
+                                                url: "/api/admin/reviews/\(x.id)", ok: "Отклонить", reasons: Stars.rejectReasons, placeholder: "Причина", extra: ["decision": .string("reject")])),
+                                           InboxAction(title: "Чат", kind: .link, path: chat(x.conversationId))],
+                                 quote: "«\(reply ? x.reply : x.text)»"))
         }
         for i in pending.items {
             // Причина и решение — в самой строке (AdminPendingRow); пустые flags («») — не «Похоже на запрещённое:».
@@ -156,12 +170,12 @@ enum InboxBuilder {
     static func load() async throws -> [InboxTask] {
         let api = API.shared
         async let chats: InboxData.Chats = api.get("/api/admin/chats")
-        async let rep: InboxData.Rep = api.get("/api/admin/reputation")
+        async let trades: InboxData.Trades = api.get("/api/admin/trades")
         async let support: InboxData.Support = api.get("/api/admin/support")
         async let reports = listings("reports")
         async let pending = listings("pending")
         async let appeals = listings("appeals")
         async let biz: AdminUsersPage = api.get("/api/admin/users", query: ["f": "biz"])
-        return try await tasks(chats: chats, rep: rep, support: support, reports: reports, pending: pending, appeals: appeals, biz: biz)
+        return try await tasks(chats: chats, trades: trades, support: support, reports: reports, pending: pending, appeals: appeals, biz: biz)
     }
 }

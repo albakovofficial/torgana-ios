@@ -10,8 +10,7 @@ struct SettingsGroup<Content: View>: View {
                 Text(title.uppercased()).font(.on(12, .semibold)).kerning(0.5).foregroundStyle(T.muted).padding(.horizontal, 4)
             }
             VStack(spacing: 0) { content() }
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
     }

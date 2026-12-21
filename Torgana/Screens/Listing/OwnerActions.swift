@@ -53,7 +53,7 @@ struct OwnerActions: View {
                             .foregroundStyle(T.text)
                             .frame(maxWidth: .infinity, minHeight: 74)
                             .padding(.horizontal, 6)
-                            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
+                            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
                         }
                         .buttonStyle(.plain)
                     }

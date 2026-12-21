@@ -99,7 +99,7 @@ private struct NotifySettings: View {
     private static let rows: [(String, String, String?, String?)] = [
         ("Сообщения", "Чаты с покупателями и продавцами, ответы поддержки. Письмо — если не прочитали за 5 минут", "pushMessages", "notifyMessages"),
         ("Мои объявления", "Проверка модератором, апелляции, срок публикации", "pushModeration", "notifyModeration"),
-        ("Сделки и репутация", "Подтверждение сделок, отметки, уровень, жалобы", "pushDeals", nil),
+        ("Сделки и отзывы", "Подтверждение сделок, отзывы, жалобы", "pushDeals", nil),
         ("Бизнес и оплата", "Оплаты и возвраты, тариф, продвижение, проверка бизнеса", "pushMoney", nil),
         ("Подписки", "Новые объявления продавцов, на которых вы подписаны", "pushSearches", nil),
         ("Снижение цены", "Подешевело то, что у вас в избранном", "pushPrices", nil),
@@ -151,8 +151,7 @@ private struct NotifySettings: View {
                 do { try await patchMe([key: .bool(on)]) } catch { app.fail(error) }
             }
         })) { Text(label).font(.on(14, .medium)).foregroundStyle(T.text2) }
-        .toggleStyle(.switch)
-        .tint(T.accentFill)
+        .toggleStyle(SoftToggle())
         .fixedSize()
     }
 }

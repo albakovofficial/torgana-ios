@@ -72,7 +72,7 @@ struct StatsView: View {
                         Text(Fmt.number(st.1)).font(.on(16, .bold)).foregroundStyle(T.text)
                     }
                     GeometryReader { g in
-                        Capsule().fill(T.surface).overlay(alignment: .leading) {
+                        Capsule().fill(T.sunken).overlay(alignment: .leading) {
                             Capsule().fill(colors[i]).frame(width: max(6, g.size.width * (Double(st.1) / top).squareRoot()))
                         }
                     }

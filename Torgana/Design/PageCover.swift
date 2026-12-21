@@ -5,8 +5,8 @@ import SwiftUI
 // приложения отдают её заголовок, подпись, значок и тон через data-атрибуты, а рисует её приложение.
 
 extension T {
-    /// Фон обложки: светлый сине-сиреневый сверху вниз (--cover сайта).
-    static let cover = LinearGradient(colors: [Color.dyn(0xECEEFC, 0x1C2440), Color.dyn(0xF6F7FD, 0x161B2B)], startPoint: .top, endPoint: .bottom)
+    /// Фон обложки (20.12, мягкий стиль): тёплый материал сверху вниз, без голубой подложки — как --cover сайта.
+    static let cover = LinearGradient(colors: [Color.dyn(0xF1EFEB, 0x2A2C31), Color.dyn(0xEAE7E2, 0x25262B)], startPoint: .top, endPoint: .bottom)
 }
 
 /// Тон плитки со значком — те же градиенты, что у .tile-ic.t-* сайта.
@@ -23,7 +23,7 @@ enum Tone: String {
 
     private var stops: (UInt32, UInt32) {
         switch self {
-        case .blue: (0x4A85FF, 0x2F6BFF)
+        case .blue: (0x3654D6, 0x2A47C9)
         case .red: (0xF06A5D, 0xD23F33)
         case .purple: (0x9A8CF2, 0x6A55DE)
         case .yellow: (0xF6C453, 0xE08A1E)
@@ -90,7 +90,7 @@ struct PageCover<Below: View>: View {
             below()
         }
         .padding(14).padding(.bottom, 2)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.cover))
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.cover).shadow(color: T.shDark, radius: 9, x: 6, y: 6).shadow(color: T.shLight, radius: 9, x: -6, y: -6))
         .padding(.top, 6)
     }
 }

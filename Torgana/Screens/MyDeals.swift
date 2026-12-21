@@ -1,7 +1,7 @@
 import SwiftUI
 
 // 1.77.0: «Мои сделки» — продавцу: какие сделки за 12 месяцев засчитаны, а какие нет и почему (GET /api/my/deals,
-// как раздел «Мои сделки» на странице репутации сайта). Причины пишет сервер (lib/rep-check.js) — одни для всех.
+// как раздел «Мои сделки» в разделе «Отзывы и сделки» сайта). Причины пишет сервер (lib/rep-check.js) — одни для всех.
 struct MyDealsView: View {
     @EnvironmentObject private var nav: Nav
     @State private var d: MyDeals?
@@ -86,7 +86,7 @@ struct MyDealsView: View {
                 if !note.isEmpty {
                     Text(LocalizedStringKey(note)).font(.on(13)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 11).padding(.vertical, 9).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.surface))
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.sunken))
                         .padding(.top, 4)
                 }
             }

@@ -14,7 +14,7 @@ struct AirWriteCircle: View {
                 .frame(width: 54, height: 54)
                 .background(Circle().fill(T.grad))
                 .overlay(Circle().strokeBorder(.white.opacity(0.55), lineWidth: 3))
-                .shadow(color: Color(hex: 0x2F6BFF).opacity(0.38), radius: 12, y: 8)
+                .shadow(color: Color(hex: 0x2A47C9).opacity(0.38), radius: 12, y: 8)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -33,13 +33,13 @@ struct AirCapsMenu: View {
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            Color(hex: 0x161A2B).opacity(0.32).ignoresSafeArea()
+            Color(hex: 0x1C1B19).opacity(0.32).ignoresSafeArea()
                 .onTapGesture { close() }
                 .accessibilityLabel("Закрыть меню")
                 .accessibilityAddTraits(.isButton)
             VStack(spacing: 14) {
                 HStack(alignment: .top, spacing: 0) {
-                    ShareLink(item: url, subject: Text(title)) { circle("square.and.arrow.up", Color(hex: 0x2F6BFF), "Поделиться") }
+                    ShareLink(item: url, subject: Text(title)) { circle("square.and.arrow.up", Color(hex: 0x2A47C9), "Поделиться") }
                     Button { UIPasteboard.general.url = url; app.show("Ссылка скопирована"); close() } label: { circle("link", Color(hex: 0x7B61F0), "Ссылка") }
                     if let write { Button { close(); write() } label: { circle("message.fill", Color(hex: 0x27A06A), "Написать") } }
                 }
@@ -63,7 +63,7 @@ struct AirCapsMenu: View {
             .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(.regularMaterial))
             .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(T.card.opacity(0.7)))
             .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.6), lineWidth: 1))
-            .shadow(color: Color(hex: 0x161A2B).opacity(0.22), radius: 30, y: 16)
+            .shadow(color: Color(hex: 0x1C1B19).opacity(0.22), radius: 30, y: 16)
             .padding(.trailing, 16).padding(.top, 64)
             .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
         }

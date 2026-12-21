@@ -95,7 +95,7 @@ struct VariantPicker: View {
                 if let p = it.photos?.first {
                     RemoteImage(url: API.shared.media(p)).frame(width: 56, height: 56)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.sunken))
                         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? T.accent : .clear, lineWidth: 2.5).padding(-3))
                 } else {
                     Swatch(color: it.color, size: 36)

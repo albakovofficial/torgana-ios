@@ -9,7 +9,7 @@ import AuthenticationServices
 /// Фирменный переход цвета шапки входа.
 struct AuthGradient: View {
     var body: some View {
-        LinearGradient(colors: [Color(hex: 0x4A85FF), Color(hex: 0x2F6BFF), Color(hex: 0x2450E6)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: [Color(hex: 0x3654D6), Color(hex: 0x2A47C9), Color(hex: 0x2A47C9)], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }
 

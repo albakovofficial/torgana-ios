@@ -45,7 +45,7 @@ enum AdminRoute: Hashable {
     /// Проверка объявления «от и до».
     case listing(Int)
     /// «Люди»: сделки (жалобы и подозрительные), чаты с поддержкой, обращения в поддержку.
-    case rep, chats, chat(Int), support, supportThread(Int)
+    case trades, chats, chat(Int), support, supportThread(Int)
     /// «Статистика»: сводка (dash) или «Откуда приходят» (sources).
     case stats(String)
     /// «Настройки» и их разделы; money — платежи (payments), реклама (ads, «ads:7» — с выбранным пользователем), оплата (billing).
@@ -63,7 +63,7 @@ struct MailLink: Hashable {
 
 /// Куда ведёт адрес: вкладка и стопка экранов в ней, экран поверх текущей вкладки или окно входа.
 enum SiteLink: Equatable {
-    /// Вкладка с этими экранами; list — что открыть в профиле: статус своих объявлений или «rep» (репутация).
+    /// Вкладка с этими экранами; list — что открыть в профиле: статус своих объявлений или «reviews» («Отзывы и сделки»).
     case tab(Tab, [Route], list: String? = nil)
     /// Экран поверх открытой вкладки.
     case push(Route)
@@ -119,7 +119,7 @@ enum SiteLink: Equatable {
             case "home": return .push(.admin(.hub))
             case "users": return .push(.admin(.users(AdminUserFilter(rawValue: q["f"] ?? "") ?? .all)))
             case "biz": return .push(.admin(.users(.biz)))
-            case "rep": return .push(.admin(.rep))
+            case "rep": return .push(.admin(.trades))   // «Сделки и отзывы»: адрес /admin?status=rep — как на сайте
             case "chats": return .push(.admin(Int(q["c"] ?? "").map { .chat($0) } ?? .chats))
             case "support": return .push(.admin(Int(q["t"] ?? "").map { .supportThread($0) } ?? .support))
             case "dash", "audience", "sources": return .push(.admin(.stats(q["status"] ?? "dash")))
@@ -145,7 +145,7 @@ enum SiteLink: Equatable {
     private static func profile(_ p: [String], hash: String, status: String?) -> SiteLink {
         switch p.first ?? "" {
         case "", "listings": return .tab(.profile, [], list: status)
-        case "reputation", "reviews": return .tab(.profile, [], list: "rep")
+        case "reviews", "reputation": return .tab(.profile, [], list: "reviews")   // «Отзывы и сделки»; /profile/reputation — старые ссылки
         case "following": return .tab(.profile, [.following])
         case "deals": return .tab(.profile, [.myDeals]) // экран приложения; на сайте этот список — внизу /profile/reputation
         case "stats":

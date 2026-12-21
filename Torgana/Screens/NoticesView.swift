@@ -123,8 +123,9 @@ private struct NoticeCard: View {
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(unread ? T.accent : T.line, lineWidth: unread ? 1.5 : 1))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
+        // 21.12: новое — не синей рамкой, а коралловой точкой в углу (мягче, рамка «кричала» на всю карточку)
+        .overlay(alignment: .topTrailing) { if unread { Circle().fill(T.hot).frame(width: 9, height: 9).padding(14).accessibilityLabel("Новое") } }
         .accessibilityElement(children: .contain)
         .accessibilityHint(unread ? "Новое" : "")
     }
@@ -134,7 +135,7 @@ private struct NoticeCard: View {
         if let url = API.shared.media(n.photo) {
             RemoteImage(url: url).frame(width: 56, height: 56)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.surface))
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.sunken))
                 .overlay(alignment: .bottomTrailing) { glyph(size: 11).frame(width: 22, height: 22).background(Circle().fill(tint)).overlay(Circle().strokeBorder(T.card, lineWidth: 2)).offset(x: 4, y: 4) }
                 .accessibilityHidden(true)
         } else {
@@ -165,7 +166,8 @@ private struct NoticeCard: View {
         case "medal": return "rosette"
         case "price", "tag": return "tag"
         case "clock": return "clock"
-        case "handshake", "star": return "asset:Handshake"
+        case "handshake": return "asset:Handshake"
+        case "star": return "star.fill"   // 21.12: отзывы
         case "user", "follow": return "person"
         default: return "bell"
         }

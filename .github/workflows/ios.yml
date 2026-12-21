@@ -157,7 +157,7 @@ jobs:
           n=0
           set -f   # адреса с «?» — не шаблоны файлов
           ROUTES="${{ inputs.shots }}"
-          [ -n "$ROUTES" ] || ROUTES="/ /l/5 /l/5#bottom /search?q=%D0%B0 /favorites /messages /messages/1 /messages/1#attach /profile /profile?status=active#bottom /profile?status=scheduled#bottom /profile?status=rejected#bottom /profile/stats/1 /profile/reputation#bottom /profile/following /profile/settings#sf /profile/settings#sn /profile/settings#sp /menu /logout /new /new#step1 /new#step2 /profile/business /profile/business/shop /profile/settings#s-biz /profile/business/stats /accounts /u/2 /u/3 /u/4#bottom /u/5 /page/help /page/safety /page/rules /page/contacts /forgot /reset?token=demo /login /register /ask"
+          [ -n "$ROUTES" ] || ROUTES="/ /l/5 /l/5#bottom /search?q=%D0%B0 /favorites /messages /messages/1 /messages/1#attach /profile /profile?status=active#bottom /profile?status=scheduled#bottom /profile?status=rejected#bottom /profile/stats/1 /profile/reviews#bottom /profile/following /profile/settings#sf /profile/settings#sn /profile/settings#sp /menu /logout /new /new#step1 /new#step2 /profile/business /profile/business/shop /profile/settings#s-biz /profile/business/stats /accounts /u/2 /u/3 /u/4#bottom /u/5 /page/help /page/safety /page/rules /page/contacts /forgot /reset?token=demo /login /register /ask"
           for mode in light dark; do
             xcrun simctl ui "$UDID" appearance $mode
             for r in $ROUTES; do
@@ -182,6 +182,8 @@ jobs:
                   *"#bottom") route="${rr%#bottom}"; extra="-bottom YES" ;;   # объявление — у блока продавца, профиль и «Для бизнеса» — внизу
                   *"#slow") route="${rr%#slow}"; extra="-slow YES" ;;        # скелетоны: данные экрана задерживаются
                   *"#kb") route="${rr%#kb}"; extra="-kb YES" ;;              # с клавиатурой: курсор в поле экрана
+                  *"#review") route="${rr%#review}"; extra="-review YES" ;;   # переписка с открытой формой «Оцените продавца»
+                  *"#sheet-"*) route="${rr%%#sheet-*}"; extra="-sheet ${rr##*#sheet-}" ;;  # поиск с открытой шторкой: filters|city
                   *"#swipe") route="${rr%#swipe}"; extra="-swipe YES" ;;     # сообщения: у первой переписки открыта «Удалить»
                   *"#update") route="${rr%#update}"; extra="-update YES" ;;   # экран «Пора обновиться»
                   *"#offline") route="${rr%#offline}"; extra="-offline YES" ;;  # без сети: полоса «Нет интернета», экраны «Нет связи»

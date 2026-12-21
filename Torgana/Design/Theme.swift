@@ -20,33 +20,59 @@ extension UIColor {
 }
 
 enum T {
-    // --bg, --card, --surface, --line, --text …
-    static let bg = Color.dyn(0xFFFFFF, 0x0F121B)
-    static let card = Color.dyn(0xFFFFFF, 0x171B27)
-    static let surface = Color.dyn(0xF0F2FA, 0x1E2331)
-    static let surface2 = Color.dyn(0xE6E9F5, 0x272D3E)
-    static let line = Color.dyn(0xE1E4F1, 0x2A3043)
-    static let text = Color.dyn(0x161A2B, 0xECEEF6)
-    static let text2 = Color.dyn(0x3D4256, 0xC6CAD8)
-    static let muted = Color.dyn(0x545A70, 0x9AA1B6)
-    static let faint = Color.dyn(0x9AA0B4, 0x6C738A)
-    static let accent = Color.dyn(0x1F5AF0, 0x7FA6FF)
-    static let accentFill = Color(hex: 0x2F6BFF)          // заливки с белым текстом — одинаковые в обеих темах
-    static let accentSoft = Color.dyn(0xEAF0FF, 0x172647)
-    static let accentSoft2 = Color.dyn(0xD7E3FF, 0x213668)
-    static let hot = Color.dyn(0xFF5A4E, 0xFF7B70)
-    static let ink = Color.dyn(0x161A2B, 0xECEEF6)       // «тёмные» кнопки; в тёмной теме — светлые
-    static let onInk = Color.dyn(0xFFFFFF, 0x11141D)
+    // Мягкий интерфейс (20.12, холст «Торгана в мягком стиле»): палитра «жемчуг и кобальт».
+    // Всё сделано из одного тёплого материала: приподнятое — двумя тенями (тёмной снизу справа, светлой сверху слева),
+    // вдавленное — внутренними тенями. Синий — глубокий кобальт без градиентов, коралловый — только акценты.
+    static let bg = Color.dyn(0xECEAE6, 0x1E1F23)
+    static let card = Color.dyn(0xF1EFEB, 0x282A2F)   // 20.12 «чётко»: в тёмной теме карточка заметно светлее фона
+    static let surface = Color.dyn(0xE4E1DB, 0x1A1B1F)
+    static let surface2 = Color.dyn(0xDAD6CF, 0x16171A)
+    static let line = Color.dyn(0xD6D1C9, 0x34363D)
+    static let text = Color.dyn(0x1C1B19, 0xF2F0EC)
+    static let text2 = Color.dyn(0x3E3B37, 0xD0CCC5)
+    static let muted = Color.dyn(0x5A5650, 0xB3AFA8)   // контраст с фоном ≥ 6:1
+    static let faint = Color.dyn(0x837E75, 0x8A867F)   // подсказки в полях: ≥ 3,5:1
+    static let accent = Color.dyn(0x2A47C9, 0x9AACFF)
+    static let accentFill = Color.dyn(0x2A47C9, 0x3D5BE0)   // заливки с белым текстом
+    static let accentSoft = Color.dyn(0xDFE3F3, 0x222944)
+    static let accentSoft2 = Color.dyn(0xCDD4EE, 0x2B3459)
+    static let hot = Color.dyn(0xE5533D, 0xFF7A66)
+    static let ink = Color.dyn(0x1C1B19, 0xF2F0EC)       // «тёмные» кнопки; в тёмной теме — светлые
+    static let onInk = Color.dyn(0xFFFFFF, 0x1E1F23)
     static let danger = Color.dyn(0xB42318, 0xFF8D7E)
-    static let dangerSoft = Color.dyn(0xFDECEA, 0x3A1E1E)
-    static let warnSoft = Color.dyn(0xFFF6E5, 0x33290F)
-    static let warn = Color.dyn(0xB25E09, 0xF2B25C)       // «подождите»: нет сети, проверка
-    static let good = Color.dyn(0x1F8A4C, 0x4CC07E)
-    static let goodSoft = Color.dyn(0xE6F5EC, 0x142A1E)
-    static let msgOut = Color.dyn(0xE2EBFF, 0x1E3266)
+    static let dangerSoft = Color.dyn(0xF3E0DA, 0x3A1E1E)
+    static let warnSoft = Color.dyn(0xF2E8D6, 0x33290F)
+    static let warn = Color.dyn(0xA65508, 0xF2B25C)       // «подождите»: нет сети, проверка
+    static let good = Color.dyn(0x237A4A, 0x6CCB97)
+    static let goodSoft = Color.dyn(0xDCE9DF, 0x142A1E)
+    static let msgOut = Color.dyn(0xDCE1F3, 0x252D52)
 
-    static let grad = LinearGradient(colors: [Color(hex: 0x4A85FF), Color(hex: 0x2457EB)], startPoint: .topLeading, endPoint: .bottomTrailing)
-    static let gradSoft = LinearGradient(colors: [Color.dyn(0xE3ECFF, 0x17264A), Color.dyn(0xFFEAE7, 0x351E26)], startPoint: .leading, endPoint: .trailing)
+    static let grad = LinearGradient(colors: [Color(hex: 0x3654D6), Color(hex: 0x2A47C9)], startPoint: .top, endPoint: .bottom)
+    // 20.12 «чётко»: шапки страниц — ровный тёплый материал, без голубой и тёмно-синей подложки (никаких синих отсветов).
+    static let gradSoft = LinearGradient(colors: [Color.dyn(0xF1EFEB, 0x2A2C31), Color.dyn(0xE8E4DE, 0x242529)], startPoint: .topLeading, endPoint: .bottomTrailing)
+
+    // Тени мягкого материала: тёмная — снизу (чуть вправо), светлая — сверху. 21.12: почти без сдвига вбок — иначе левая
+    // карточка ленты казалась светлее правой (слева от неё белый отсвет, справа от правой — тёмная тень).
+    static let shDark = Color.dyn(0xBEB8AE, 0x0B0C0E)
+    static let shLight = Color.dyn(0xFFFFFF, 0x34363D)
+    /// Тонкий край приподнятых панелей: в светлой теме почти не виден, в тёмной — отделяет карточку от фона.
+    static let edge = Color.dyn(0x000000, 0xFFFFFF).opacity(0.05)
+    /// Приподнятая поверхность (карточки, панели, круглые кнопки).
+    static var raised: some ShapeStyle {
+        card.shadow(.drop(color: shDark, radius: 10, x: 2, y: 7)).shadow(.drop(color: shLight, radius: 9, x: -2, y: -5))
+    }
+    /// Слегка приподнятая (плашки, мелкие кнопки, карточки ленты).
+    static var raisedSm: some ShapeStyle {
+        card.shadow(.drop(color: shDark, radius: 6, x: 1, y: 4)).shadow(.drop(color: shLight, radius: 5, x: -1, y: -3))
+    }
+    /// Вдавленная поверхность (поля ввода, выбранные плашки, дорожки переключателей, рамка фото).
+    static var sunken: some ShapeStyle {
+        surface.shadow(.inner(color: shDark, radius: 4, x: 3, y: 3)).shadow(.inner(color: shLight, radius: 4, x: -3, y: -3))
+    }
+    /// Залитая кобальтом кнопка с мягкой тенью.
+    static var accentRaised: some ShapeStyle {
+        accentFill.shadow(.drop(color: shDark, radius: 7, x: 4, y: 4)).shadow(.drop(color: shLight, radius: 7, x: -4, y: -4))
+    }
 
     // Радиусы: --r-card, --r-md, --r-sm
     static let rCard: CGFloat = 28
@@ -74,8 +100,8 @@ extension Font {
     }
 }
 
-// Кнопки как на сайте: тёмная (btn-dark), фирменная (btn-accent, градиент), мягкая (btn-soft), контурная (btn-line),
-// мягкая фирменная (tint: голубой фон, синий текст — «Своя цена» рядом с «Написать»).
+// Кнопки: тёмная, фирменная (кобальт), мягкая (приподнятая, при нажатии вдавливается), line — как мягкая,
+// мягкая фирменная (tint: приподнятая с синим текстом — «Предложить цену» рядом с «Написать»).
 struct TButton: ButtonStyle {
     enum Kind { case dark, accent, soft, tint, line, danger, red }
     var kind: Kind = .dark
@@ -90,10 +116,8 @@ struct TButton: ButtonStyle {
             .frame(maxWidth: full ? .infinity : nil)
             .frame(height: height)
             .foregroundStyle(fg)
-            .background(bg)
-            .overlay(Capsule().strokeBorder(kind == .line ? T.line : .clear, lineWidth: 1.5))
-            .clipShape(Capsule())
-            .opacity(configuration.isPressed ? 0.85 : 1)
+            .background(bg(configuration.isPressed))
+            .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
@@ -110,33 +134,59 @@ struct TButton: ButtonStyle {
         }
     }
 
-    @ViewBuilder private var bg: some View {
+    /// Мягкие кнопки при нажатии «вдавливаются», залитые — слегка тускнеют.
+    @ViewBuilder private func bg(_ pressed: Bool) -> some View {
         switch kind {
-        case .dark: T.ink
-        case .accent: T.grad
-        case .soft: T.surface
-        case .tint: T.accentSoft
-        case .line: Color.clear
-        case .danger: T.dangerSoft
-        case .red: LinearGradient(colors: [Color(hex: 0xEF5A50), Color(hex: 0xC8322A)], startPoint: .top, endPoint: .bottom)
+        case .dark: Capsule().fill(T.ink.shadow(.drop(color: T.shDark, radius: 7, x: 4, y: 4))).opacity(pressed ? 0.85 : 1)
+        case .accent: Capsule().fill(T.accentRaised).opacity(pressed ? 0.88 : 1)
+        case .soft, .line, .tint:
+            if pressed { Capsule().fill(T.sunken) } else { Capsule().fill(T.raisedSm) }
+        case .danger: Capsule().fill(T.dangerSoft)
+        case .red: Capsule().fill(LinearGradient(colors: [Color(hex: 0xEC6A55), Color(hex: 0xD9442F)], startPoint: .top, endPoint: .bottom)).opacity(pressed ? 0.88 : 1)
         }
     }
 }
 
-// Карточка-панель: белая (в тёмной теме — приподнятая), скругление 28, тонкая обводка.
+// Карточка-панель: приподнятая мягкая поверхность, скругление 28, без обводки.
 struct Panel: ViewModifier {
     var radius: CGFloat = T.rCard
     var padding: CGFloat = 18
     func body(content: Content) -> some View {
         content
             .padding(padding)
-            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(T.card))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(T.raised))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(T.edge, lineWidth: 1))
     }
 }
 
 extension View {
     func panel(radius: CGFloat = T.rCard, padding: CGFloat = 18) -> some View { modifier(Panel(radius: radius, padding: padding)) }
+}
+
+/// Переключатель мягкого стиля: вдавленная дорожка, приподнятый бегунок; включён — дорожка кобальтовая.
+/// Для VoiceOver остаётся обычным переключателем (accessibilityRepresentation).
+struct SoftToggle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let on = configuration.isOn
+        return Button {
+            Haptic.select()
+            withAnimation(.snappy(duration: 0.22)) { configuration.isOn.toggle() }
+        } label: {
+            HStack(spacing: 10) {
+                configuration.label
+                Spacer(minLength: 0)
+                ZStack(alignment: on ? .trailing : .leading) {
+                    if on { Capsule().fill(T.accentFill.shadow(.inner(color: .black.opacity(0.25), radius: 3, x: 2, y: 2))) }
+                    else { Capsule().fill(T.sunken) }
+                    Circle().fill(T.raisedSm).frame(width: 24, height: 24).padding(3)
+                }
+                .frame(width: 52, height: 30)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+    }
 }
 
 enum Fmt {

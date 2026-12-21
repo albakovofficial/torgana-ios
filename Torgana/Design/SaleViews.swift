@@ -22,7 +22,7 @@ struct Sale: Codable, Hashable, Sendable {
 extension T {
     /// Цена со скидкой (сайт --sale).
     static let sale = Color.dyn(0xE8473B, 0xFF7B70)
-    static var saleGradient: LinearGradient { LinearGradient(colors: [Color(hex: 0xFF7A6E), Color(hex: 0xFF5A4E)], startPoint: .topLeading, endPoint: .bottomTrailing) }
+    static var saleGradient: LinearGradient { LinearGradient(colors: [Color(hex: 0xEC6A55), Color(hex: 0xE5533D)], startPoint: .topLeading, endPoint: .bottomTrailing) }
     static var logoGradient: LinearGradient { LinearGradient(colors: [Color(hex: 0x3B6CFF), Color(hex: 0x8A63F2), Color(hex: 0xFF5A4E)], startPoint: .topLeading, endPoint: .bottomTrailing) }
 }
 

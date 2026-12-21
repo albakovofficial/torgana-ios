@@ -213,7 +213,7 @@ struct AdminTiles: View {
                     Text(items[i].1).font(.on(12.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(14).frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
             }
         }
     }
@@ -245,7 +245,7 @@ struct AdminCopyRow: View {
             Button("Скопировать") { UIPasteboard.general.string = text; Haptic.success(); AppState.shared.show("Скопировано") }
                 .buttonStyle(TButton(kind: .soft, height: 34, full: false)).font(.on(13, .semibold))
         }
-        .padding(12).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+        .padding(12).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.sunken))
     }
 }
 
@@ -349,7 +349,7 @@ struct AdminTabs: View {
             }
             .padding(4)
         }
-        .background(Capsule().fill(T.surface))
+        .background(Capsule().fill(T.sunken))
     }
 }
 

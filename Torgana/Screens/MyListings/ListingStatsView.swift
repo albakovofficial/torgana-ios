@@ -67,7 +67,7 @@ struct ListingStatsView: View {
                 ForEach(rows, id: \.key) { r in
                     HStack(spacing: 12) {
                         Image(systemName: r.icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(T.text)
-                            .frame(width: 34, height: 34).background(Circle().fill(T.surface))
+                            .frame(width: 34, height: 34).background(Circle().fill(T.sunken))
                         VStack(alignment: .leading, spacing: 5) {
                             HStack {
                                 Text(r.label).font(.on(14)).foregroundStyle(T.text2)
@@ -85,7 +85,7 @@ struct ListingStatsView: View {
         Text("Показ — карточку увидели в поиске, ленте или категории не меньше секунды. Переход — объявление открыли откуда угодно, в том числе по прямой ссылке; в долю «из показа в переход» идут только переходы из выдачи. Каждый считается один раз в сутки на человека; ваши собственные просмотры, модераторы и роботы не учитываются. Статистику видите только вы. Всего просмотров с публикации — \(Fmt.number(d.listing.viewsAll ?? 0)).")
             .font(.on(13)).foregroundStyle(T.text2).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16).padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.sunken))
     }
 
     // Объявление: фото, статус, название, цена и «Изменить» / «Открыть» (.st-item).

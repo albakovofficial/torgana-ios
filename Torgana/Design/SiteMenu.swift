@@ -40,8 +40,7 @@ struct SiteMenu: View {
                         helpRow("checkmark.shield.fill", .green, "Помощь и безопасность", "Как не попасться мошенникам", "/page/help", line: true)
                         helpRow("doc.text.fill", .gray, "Правила и документы", "Условия, конфиденциальность", "/page/rules", line: true)
                     }
-                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
                 }
                 Text("Торгана \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
                     .font(.on(12)).foregroundStyle(T.faint).frame(maxWidth: .infinity).padding(.top, 4)
@@ -65,8 +64,8 @@ struct SiteMenu: View {
             }
             .padding(.horizontal, 18).padding(.top, 22).padding(.bottom, 18)
             .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.card))
-            .shadow(color: Color(hex: 0x1F5AF0).opacity(0.06), radius: 14, y: 8)
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.raised))
+            .shadow(color: Color(hex: 0x8A8378).opacity(0.06), radius: 14, y: 8)
             cap("НАЧАТЬ")
             HStack(spacing: 8) {
                 startTile("plus", .blue, "Разместить", "Бесплатно", "/new")
@@ -89,8 +88,7 @@ struct SiteMenu: View {
                 }
             }
             .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
         }
         .buttonStyle(.plain)
     }
@@ -133,7 +131,7 @@ struct SiteMenu: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hex: 0x4A85FF), Color(hex: 0x2457EB)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                .fill(LinearGradient(colors: [Color(hex: 0x3654D6), Color(hex: 0x2A47C9)], startPoint: .topLeading, endPoint: .bottomTrailing)))
         }
         .buttonStyle(.plain)
     }
@@ -165,7 +163,7 @@ struct LogoutCard: View {
                     HStack(spacing: 10) {
                         Button { close() } label: {
                             Text("Отмена").font(.on(16, .semibold)).foregroundStyle(T.text).frame(maxWidth: .infinity).frame(height: 54)
-                                .background(Capsule().fill(T.surface))
+                                .background(Capsule().fill(T.sunken))
                         }
                         Button {
                             close()
@@ -179,7 +177,7 @@ struct LogoutCard: View {
                 }
                 .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 20)
                 .frame(maxWidth: 520)
-                .background(RoundedRectangle(cornerRadius: 36, style: .continuous).fill(T.card))
+                .background(RoundedRectangle(cornerRadius: 36, style: .continuous).fill(T.raised))
                 .shadow(color: .black.opacity(0.25), radius: 30, y: 12)
                 .padding(.horizontal, 12).padding(.bottom, 10)
                 .transition(.move(edge: .bottom).combined(with: .opacity))

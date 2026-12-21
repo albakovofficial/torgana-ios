@@ -69,7 +69,7 @@ struct AdminListingsView: View {
             }
             .padding(4)
         }
-        .background(Capsule().fill(T.surface))
+        .background(Capsule().fill(T.sunken))
     }
 
     private var search: some View {
@@ -84,7 +84,7 @@ struct AdminListingsView: View {
             }
         }
         .padding(.horizontal, 16).frame(height: 50)
-        .background(Capsule().fill(T.card))
+        .background(Capsule().fill(T.raised))
         .overlay(Capsule().strokeBorder(focused ? T.accent : T.line, lineWidth: focused ? 1.5 : 1))
     }
 
@@ -113,8 +113,7 @@ struct AdminListingsView: View {
                              ask: $ask) { await load() }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
     }
 
     private func note(_ k: String, _ v: String) -> some View {

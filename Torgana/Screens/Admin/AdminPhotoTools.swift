@@ -25,7 +25,7 @@ struct AdminPhotoTools: View {
     var body: some View {
         if photos.isEmpty {
             Text("Без фото").font(.on(15)).foregroundStyle(T.muted).frame(maxWidth: .infinity).padding(.vertical, 28)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
@@ -137,7 +137,7 @@ struct AdminCropSheet: View {
                 Text("Обрезать фото").font(.on(17, .bold)).foregroundStyle(T.text)
                 Spacer()
                 Button { turn = (turn + 1) % 4; pic = original.map { Self.rotate($0, turn) }; reset() } label: { Image(systemName: "rotate.right").font(.system(size: 18, weight: .semibold)) }
-                    .buttonStyle(.plain).foregroundStyle(T.text).frame(width: 40, height: 40).background(Circle().fill(T.surface))
+                    .buttonStyle(.plain).foregroundStyle(T.text).frame(width: 40, height: 40).background(Circle().fill(T.sunken))
                     .accessibilityLabel("Повернуть")
             }
             GeometryReader { g in

@@ -32,7 +32,7 @@ struct ListingHead: View {
                         }
                         .foregroundStyle(t.1 == "Торг уместен" ? T.good : T.text2)
                         .padding(.horizontal, 12).frame(height: 32)
-                        .background(Capsule().fill(T.card))
+                        .background(Capsule().fill(T.raised))
                     }
                 }
                 .padding(.top, 4)
@@ -49,7 +49,8 @@ struct SpecRibbon: View {
         HStack(spacing: 0) {
             ForEach(Array(specs.enumerated()), id: \.offset) { i, s in
                 VStack(spacing: 3) {
-                    Text(s.value ?? "").font(.on(16.5, .bold)).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(s.value ?? "").font(.on(16.5, .bold)).foregroundStyle(T.text).multilineTextAlignment(.center)
+                        .lineLimit(2).minimumScaleFactor(0.8)   // 21.12: длинное («Провод высоковольтный 1533695») — в две строки, не «…»
                     Text((s.label ?? "").lowercased()).font(.on(12)).foregroundStyle(T.muted).lineLimit(1)
                 }
                 .padding(.horizontal, 6)
@@ -58,7 +59,7 @@ struct SpecRibbon: View {
             }
         }
         .padding(.vertical, 16)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.card))
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.raised))
         .accessibilityElement(children: .combine)
     }
 }
@@ -84,7 +85,7 @@ struct DescCard: View {
             }
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card))
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raised))
     }
 }
 
@@ -110,7 +111,7 @@ struct MoreSpecs: View {
             }
         }
         .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 6)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card))
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raised))
     }
 }
 
@@ -143,10 +144,9 @@ struct ListingDock: View {
             row(compact: false)
             row(compact: true)
         }
-        .padding(.leading, 20).padding(.trailing, 7)
-        .frame(height: 66)
-        .background(Capsule().fill(.ultraThinMaterial).overlay(Capsule().fill(T.card.opacity(0.72))))
-        .shadow(color: Color(hex: 0x121522).opacity(0.12), radius: 17, y: 12)
+        .padding(.leading, 20).padding(.trailing, 8)
+        .frame(height: 68)
+        .background(Capsule().fill(T.raised))   // мягкий стиль: капсула из того же материала
     }
 
     private var unitNote: String? {
@@ -174,7 +174,7 @@ struct ListingDock: View {
             Button(action: onWrite) {
                 HStack(spacing: 8) {
                     if writing { ProgressView().tint(.white) } else { Image(systemName: "message") }
-                    if !compact { Text("Написать") }
+                    if !compact { Text("Написать").lineLimit(1).fixedSize() }   // 21.12: не «Напис…» — не влезает, станет значком
                 }
             }
             .buttonStyle(TButton(kind: .accent, height: 52, full: false))
@@ -187,7 +187,6 @@ struct ListingDock: View {
 /// Фон страницы: голубоватый сверху, ниже — светло-серый (в тёмной теме — обычный фон).
 struct ListingBackdrop: View {
     var body: some View {
-        LinearGradient(colors: [Color.dyn(0xE9F0FF, 0x111726), Color.dyn(0xF5F7FC, 0x0F121B)], startPoint: .top, endPoint: .init(x: 0.5, y: 0.45))
-            .ignoresSafeArea()
+        T.bg.ignoresSafeArea()   // мягкий стиль: ровный тёплый фон
     }
 }

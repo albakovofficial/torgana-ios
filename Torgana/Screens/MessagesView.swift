@@ -56,8 +56,8 @@ struct MessagesView: View {
                     .accessibilityLabel("Очистить поиск")
             }
         }
-        .padding(.horizontal, 14).frame(height: 44)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+        .padding(.horizontal, 16).frame(height: 48)
+        .background(Capsule().fill(T.sunken))
         .padding(.horizontal, 16).padding(.bottom, 10)
     }
 
@@ -69,8 +69,7 @@ struct MessagesView: View {
             chip(.sell, "Продаю")
         }
         .padding(4)
-        .background(Capsule().fill(T.card))
-        .shadow(color: Color(hex: 0x1F5AF0).opacity(0.07), radius: 8, y: 3)
+        .background(Capsule().fill(T.sunken))   // мягкий стиль: вдавленная дорожка, выбранное — приподнято
         .padding(.horizontal, 16).padding(.bottom, 10)
     }
 
@@ -84,9 +83,9 @@ struct MessagesView: View {
                         .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).background(Capsule().fill(T.hot))
                 }
             }
-            .foregroundStyle(on ? .white : T.text2)
+            .foregroundStyle(on ? T.text : T.muted)
             .frame(maxWidth: .infinity).frame(height: 36)
-            .background(Capsule().fill(on ? T.accentFill : .clear))
+            .background(Capsule().fill(T.raisedSm).opacity(on ? 1 : 0))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -131,8 +130,7 @@ struct MessagesView: View {
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LinearGradient(colors: [T.accentSoft, T.accentSoft.opacity(0.35)], startPoint: .leading, endPoint: .trailing)))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.accent.opacity(0.12), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
@@ -234,8 +232,10 @@ struct ConvRow: View {
         let unread = (c.unread ?? 0) > 0
         HStack(spacing: 12) {
             RemoteImage(url: API.shared.media(c.photo))
-                .frame(width: 58, height: 58)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .frame(width: 54, height: 54)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(3)
+                .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(T.sunken))
                 .overlay(alignment: .bottomTrailing) {
                     if let o = c.other { Avatar(name: o.name, url: o.avatar, size: 24).overlay(Circle().strokeBorder(T.bg, lineWidth: 2.5)).offset(x: 4, y: 4) }
                 }
@@ -254,7 +254,7 @@ struct ConvRow: View {
                         .font(.on(14)).foregroundStyle(T.text2).lineLimit(1)
                     if let gone {
                         Text(gone).font(.on(11, .bold)).foregroundStyle(T.muted)
-                            .padding(.horizontal, 6).frame(height: 18).background(RoundedRectangle(cornerRadius: 6).fill(T.surface))
+                            .padding(.horizontal, 6).frame(height: 18).background(RoundedRectangle(cornerRadius: 6).fill(T.sunken))
                     }
                 }
                 HStack(spacing: 6) {
@@ -273,10 +273,11 @@ struct ConvRow: View {
                     }
                 }
             }
-            .padding(.vertical, 10)
-            .overlay(alignment: .top) { if divider { T.line.frame(height: 1) } }
         }
-        .padding(.horizontal, 16)
+        // Мягкий стиль: каждая переписка — приподнятая карточка (без разделителей).
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raisedSm))
+        .padding(.horizontal, 16).padding(.vertical, 6)
         .contentShape(Rectangle())
         .opacity(c.blocked == true ? 0.55 : 1)
     }

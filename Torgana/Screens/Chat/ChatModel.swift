@@ -90,7 +90,7 @@ final class ChatModel: ObservableObject {
         }
     }
 
-    /// Сделка: deal (да/нет), praise (метки), issue (жалоба модератору). Ответ — новое состояние сделки.
+    /// Сделка: deal (да/нет), issue (жалоба модератору); отзыв — ReviewFormSheet. Ответ — новое состояние сделки.
     func dealAction(_ what: String, _ body: [String: JSONValue]) async -> Bool {
         guard let id = convId else { return false }
         do {
@@ -101,6 +101,12 @@ final class ChatModel: ObservableObject {
             AppState.shared.show(error.userMessage(), bad: true)
             return false
         }
+    }
+
+    /// 21.12: после отзыва — свежее состояние сделки (отзыв на проверке, опубликован).
+    func reloadDeal() async {
+        guard let id = convId else { return }
+        if let r: ChatData = try? await API.shared.get("/api/conversations/\(id)", query: ["after": "999999999"]), let d = r.deal { deal = d }
     }
 
     private func apply(_ id: Int, body: String, editedAt: Double?) {

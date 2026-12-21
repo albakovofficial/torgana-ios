@@ -56,14 +56,14 @@ struct AdminSupportView: View {
             if !query.isEmpty { Button { query = ""; key += 1 } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(.plain) }
         }
         .padding(.horizontal, 16).frame(height: 50)
-        .background(Capsule().fill(T.card)).overlay(Capsule().strokeBorder(T.line, lineWidth: 1))
+        .background(Capsule().fill(T.raised))
     }
 
     private func row(_ x: JSONValue) -> some View {
         let late = x["waiting"].b && AdminSupportText.now - (x["waitSince"].double ?? AdminSupportText.now) >= 3_600_000
         let chip = x["waiting"].b ? "ждёт \(AdminSupportText.ago(x["waitSince"].double))" : x["closed"].b ? "закрыто" : "отвечено"
         let tone: Color = x["waiting"].b ? (late ? T.danger : T.warn) : x["closed"].b ? T.muted : T.good
-        let meta = x["waiting"].b ? [x["level"].s, x["biz"].s, AdminSupportText.ads(x["listings"].n)].filter { !$0.isEmpty }.joined(separator: " · ")
+        let meta = x["waiting"].b ? [x["rating"].s, x["biz"].s, AdminSupportText.ads(x["listings"].n)].filter { !$0.isEmpty }.joined(separator: " · ")
             : x["closed"].b ? "закрыто · \(Fmt.day(x["updatedAt"].double))" : "\(Fmt.day(x["updatedAt"].double)) · закроется само через \(AdminSupportText.dur((x["closesAt"].double ?? 0) - AdminSupportText.now))"
         return Button { nav.push(.admin(.supportThread(x["id"].n))) } label: {
             HStack(alignment: .top, spacing: 12) {
@@ -128,7 +128,7 @@ struct AdminSupportThread: View {
                         ForEach(Self.quick.indices, id: \.self) { i in
                             Button(Self.quick[i].0) { text = Self.quick[i].1(String((user["name"].s).split(separator: " ").first ?? "")) }
                                 .font(.on(13.5, .semibold)).foregroundStyle(T.text).padding(.horizontal, 12).frame(height: 32)
-                                .background(Capsule().fill(T.surface)).buttonStyle(.plain)
+                                .background(Capsule().fill(T.sunken)).buttonStyle(.plain)
                         }
                     }
                     .padding(.horizontal, 12)
@@ -244,7 +244,7 @@ struct AdminWhoSheet: View {
                     }
                 }
                 FlowLayout(spacing: 6) {
-                    if !u["level"].s.isEmpty { chip("\(u["level"].s)\(u["deals"].n > 0 ? " · \(u["deals"].n) \(Fmt.plural(u["deals"].n, "сделка", "сделки", "сделок"))" : "")", T.good) }
+                    if !u["rating"].s.isEmpty { chip("\(u["rating"].s)\(u["deals"].n > 0 ? " · \(u["deals"].n) \(Fmt.plural(u["deals"].n, "сделка", "сделки", "сделок"))" : "")", T.good) }
                     chip("Телефон \(u["phoneVerified"].b ? "подтверждён" : "не подтверждён")", u["phoneVerified"].b ? T.good : T.text2)
                     chip(u["plan"].s.isEmpty ? "Без тарифа" : u["plan"].s, u["plan"].s.isEmpty ? T.text2 : T.hot)
                     if !u["biz"].s.isEmpty { chip(u["biz"].s, T.good) }
@@ -265,7 +265,7 @@ struct AdminWhoSheet: View {
                                 Text(status(l)).font(.on(13)).foregroundStyle(T.muted)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading).padding(12)
-                            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.surface))
+                            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.sunken))
                         }
                         .buttonStyle(.plain)
                     }

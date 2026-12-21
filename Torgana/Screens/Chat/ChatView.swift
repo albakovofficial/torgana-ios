@@ -29,7 +29,7 @@ struct ChatView: View {
     @State private var videoItem: PhotosPickerItem?
     @State private var fileImporter = false
     @State private var attachOpen = false          // плитки «Фото, Видео, Файл, Своя цена» над «+»
-    @State private var repOpen = false             // карточка репутации собеседника (нажали на имя)
+    @State private var personOpen = false             // карточка собеседника: оценка, отзывы (нажали на имя)
     @State private var viewer: PhotoViewer.Start?  // фото из переписки на весь экран
     @State private var atBottom = true             // видно самое новое (низ переписки)
     @State private var unseen = 0                  // новых пришло, пока читали выше, — число на кнопке «вниз»
@@ -105,8 +105,7 @@ struct ChatView: View {
                         } label: {
                             Image(systemName: "chevron.down").font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
                                 .frame(width: 42, height: 42)
-                                .background(Circle().fill(T.card).shadow(color: Color(hex: 0x161A2B).opacity(0.18), radius: 10, y: 4))
-                                .overlay(Circle().strokeBorder(T.line, lineWidth: 1))
+                                .background(Circle().fill(T.raised))
                                 .overlay(alignment: .top) { CountBadge(n: unseen).offset(y: -8) }
                         }
                         .buttonStyle(.plain)
@@ -138,7 +137,7 @@ struct ChatView: View {
                 }
             }
             if chat.safety?.help == "wait", chat.safety?.closed == nil { HelpWaitBanner() }
-            if let d = chat.deal, chat.convId != nil { DealBar(deal: d) { what, body in await chat.dealAction(what, body) } }
+            if let d = chat.deal, let cid = chat.convId { DealBar(deal: d, conversationId: cid, seller: chat.data?.other) { what, body in await chat.dealAction(what, body) } reload: { await chat.reloadDeal() } }
             composer
                 .task(id: chat.data?.conversation?.role ?? "") { await loadTemplates() }
         }
@@ -175,9 +174,10 @@ struct ChatView: View {
         .sheet(item: $counterFor) { o in
             PriceSheet(title: "Своя цена", hint: "Покупатель предложил \(Fmt.price(o.price))") { price in await chat.act(o, "counter", price: price) }
         }
-        .sheet(isPresented: $repOpen) {
+        .sheet(isPresented: $personOpen) {
             if let o = chat.data?.other {
-                ChatRepSheet(person: o, buyer: chat.data?.conversation?.role != "seller") { repOpen = false; nav.push(.user(o.id)) }
+                ChatPersonSheet(person: o, buyer: chat.data?.conversation?.role != "seller", openProfile: { personOpen = false; nav.push(.user(o.id)) },
+                             openReviews: { personOpen = false; UserView.reviewsFor = o.id; nav.push(.user(o.id)) })
             }
         }
         .fullScreenCover(item: $viewer) { PhotoViewer(start: $0) }
@@ -227,7 +227,7 @@ struct ChatView: View {
     }
 
     // MARK: шапка (решение 27.11, «1+5 · аватар справа»): обложка, как у внутренних страниц — «‹», имя (нажатие —
-    // карточка репутации), под ним уровень или «печатает…», «ещё», аватар справа; ниже — карточка объявления.
+    // карточка собеседника), под ним оценка по отзывам или «печатает…», «ещё», аватар справа; ниже — карточка объявления.
     private var chatHeader: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
@@ -244,7 +244,7 @@ struct ChatView: View {
                     Image("SupportAvatar").resizable().frame(width: 44, height: 44)
                 } else {
                     let o = chat.data?.other
-                    Button { if o != nil { repOpen = true } } label: {
+                    Button { if o != nil { personOpen = true } } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 4) {
                                 Text(o?.name ?? "Переписка").font(.on(19, .heavy)).foregroundStyle(T.text).lineLimit(1)
@@ -254,12 +254,8 @@ struct ChatView: View {
                                 TypingLabel()
                             } else if let h = chat.safety?.help {
                                 HelpPill(state: h)
-                            } else if let r = o?.rep, let name = r.levelName {
-                                HStack(spacing: 6) {
-                                    LevelCoin(level: r.level ?? 0, size: 18)
-                                    Text(name + ((r.deals ?? 0) > 0 ? " · \(r.deals ?? 0) \(Fmt.plural(r.deals ?? 0, "сделка", "сделки", "сделок"))" : ""))
-                                        .font(.on(13.5, .semibold)).foregroundStyle(T.text2).lineLimit(1)
-                                }
+                            } else if let r = o?.rep?.rating, r.n > 0 {
+                                RatingLine(rating: r)   // 21.12: оценка по отзывам вместо уровня
                             } else {
                                 Text(chat.data?.conversation?.shop.map { "Чат магазина «\($0.name)» · покупатель" } ?? (chat.data?.conversation?.role == "seller" ? "Покупатель" : "Продавец"))
                                     .font(.on(13.5)).foregroundStyle(T.text2).lineLimit(1)
@@ -270,7 +266,7 @@ struct ChatView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityHint("Репутация собеседника")
+                    .accessibilityHint("Отзывы и сделки собеседника")
                     if let o, chat.convId != nil {
                         Menu {
                             Button { nav.push(.user(o.id)) } label: { Label("Профиль собеседника", systemImage: "person") }
@@ -320,7 +316,7 @@ struct ChatView: View {
                 if l.status != "deleted" { Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(T.faint) }
             }
             .padding(8).padding(.trailing, 6)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.card))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.raised))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -418,7 +414,7 @@ struct ChatView: View {
             }
         }
         .padding(.horizontal, 13).padding(.vertical, 9)
-        .background(bubbleShape(m.mine, first: first, last: last).fill(m.mine ? AnyShapeStyle(T.grad) : AnyShapeStyle(T.surface)))
+        .background(bubbleShape(m.mine, first: first, last: last).fill(m.mine ? AnyShapeStyle(T.accentRaised) : AnyShapeStyle(T.raisedSm)))
         .opacity(m.sendState == .failed ? 0.75 : 1)
     }
 
@@ -518,12 +514,12 @@ struct ChatView: View {
                         .lineLimit(1...5)
                         .focused($focused)
                         .padding(.horizontal, 16).padding(.vertical, 11)
-                        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.surface))
+                        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.sunken))
                     Button { send() } label: {
                         Image(systemName: chat.editing != nil ? "checkmark" : "arrow.up").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
                             .contentTransition(.symbolEffect(.replace))
                             .frame(width: 44, height: 44)
-                            .background(Circle().fill(T.grad))
+                            .background(Circle().fill(T.accentRaised))
                             .opacity(canSend ? 1 : 0.4)
                             .scaleEffect(canSend ? 1 : 0.9)
                             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: canSend)
@@ -541,14 +537,14 @@ struct ChatView: View {
     // MARK: плитки над «+» (вариант B): значок с градиентом, название, подсказка
     private var attachMenu: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-            attachTile("photo.on.rectangle.angled", [0x4A85FF, 0x2F6BFF], "Фото", "до 10 сразу") { photoPicker = true }
+            attachTile("photo.on.rectangle.angled", [0x3654D6, 0x2A47C9], "Фото", "до 10 сразу") { photoPicker = true }
             attachTile("video.fill", [0x7B7FF0, 0x5B3DF5], "Видео", "до минуты, покажите товар в деле") { videoPicker = true }
             attachTile("doc.fill", [0x5BA7E6, 0x2D78C4], "Файл", "PDF, Word, Excel, ZIP до 10 МБ") { fileImporter = true }
             if chat.canOffer { attachTile("tag.fill", [0xF6C453, 0xE08A1E], "Своя цена", "продавец ответит в чате") { offerSheet = true } }
         }
         .padding(10)
         .frame(width: 300)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.card))
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raised))
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(T.line))
         .shadow(color: Color(hex: 0x141E50).opacity(0.22), radius: 25, y: 16)
     }
@@ -568,7 +564,7 @@ struct ChatView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading)
             .padding(12)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)

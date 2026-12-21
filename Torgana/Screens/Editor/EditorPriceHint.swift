@@ -57,7 +57,7 @@ struct EditorPriceHintView: View {
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.card))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.raised))
         .accessibilityElement(children: .combine)
     }
 

@@ -16,7 +16,7 @@ struct ListingCardView: View {
                 Color.clear
                     .aspectRatio(3.0 / 4.0, contentMode: .fit)
                     .overlay(FullPhoto(url: API.shared.media(item.photo)))   // фото целиком, без обрезки
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
                     .zoomSource(item.id)     // из фото карточки «вырастает» объявление
                     .overlay(alignment: .topLeading) {
                         VStack(alignment: .leading, spacing: 5) {
@@ -36,11 +36,14 @@ struct ListingCardView: View {
                         }
                     }
                     .overlay(
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        RoundedRectangle(cornerRadius: 17, style: .continuous)
                             .strokeBorder(item.boost?.frame == true ? T.accentFill : .clear, lineWidth: 2.5)
                     )
-                FavButton(id: item.id, initial: item.isFav, size: 36)
-                    .padding(6)
+                    // Мягкий стиль: фото лежит во вдавленной рамке.
+                    .padding(5)
+                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.sunken))
+                FavButton(id: item.id, initial: item.isFav, size: 34, shadow: true)
+                    .padding(10)
             }
             // Фото — первым: без этого в ряду одинаковой высоты VStack отдавал место пустому промежутку над продавцом,
             // а фото ужималось по высоте и становилось уже колонки — карточки «съезжали» влево (скриншот 17.12).
@@ -60,10 +63,14 @@ struct ListingCardView: View {
                 Spacer(minLength: 0)
                 if seller, let s = item.seller { CardSellerView(s: s).padding(.top, 7) }
             }
-            .padding(.horizontal, 4)
-            .padding(.top, 8)
+            .padding(.horizontal, 6)
+            .padding(.top, 9)
+            .padding(.bottom, 6)
         }
+        .padding(7)
         .frame(maxHeight: .infinity, alignment: .top)
+        // Карточка — слегка приподнятая мягкая поверхность (в ленте тени тоньше, чтобы главными были фото).
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raisedSm))
         .contentShape(Rectangle())
     }
 
@@ -73,7 +80,7 @@ struct ListingCardView: View {
         let free = sale == nil && item.price == 0
         return Text(text).font(.on(15, .heavy)).kerning(-0.15).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
             .padding(.horizontal, 12).frame(height: 30)
-            .background(Capsule().fill(sale != nil ? AnyShapeStyle(T.saleGradient) : free ? AnyShapeStyle(T.good) : AnyShapeStyle(Color(red: 0.086, green: 0.102, blue: 0.169).opacity(0.62))))
+            .background(Capsule().fill(sale != nil ? AnyShapeStyle(T.saleGradient) : free ? AnyShapeStyle(T.good) : AnyShapeStyle(Color(hex: 0x1C1B19).opacity(0.6))))
             .background(Capsule().fill(.ultraThinMaterial).opacity(sale == nil && !free ? 1 : 0))
     }
 }
@@ -92,23 +99,17 @@ struct CardTag: View {
     }
 }
 
-/// Продавец в карточке (вариант 1): аватар с монетой уровня и имя (у магазина — печать), ниже — уровень капсулой в цвет монеты.
+/// Продавец в карточке: аватар и имя (у магазина — значок витрины), ниже — оценка по отзывам (21.12, вместо уровня).
 struct CardSellerView: View {
     let s: CardSeller
-    private static let names = ["Новичок", "Надёжный", "Опытный", "Мастер Торганы"]
     var body: some View {
-        let lv = min(max(s.level ?? 0, 0), 3)   // у уровня 0 монеты на аватаре нет
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Avatar(name: s.name, url: s.avatar, size: 20)
-                    .overlay(alignment: .bottomTrailing) { if lv > 0 { LevelCoin(level: lv, size: 12).offset(x: 3, y: 3) } }
                 Text(s.name).font(.on(12.5, .semibold)).foregroundStyle(T.text).lineLimit(1)
                 if s.shop == true { Image(systemName: "storefront").font(.system(size: 11, weight: .semibold)).foregroundStyle(T.muted).accessibilityLabel("Магазин") }   // 1.108.0: галочку даёт только модератор
             }
-            if lv > 0 || s.shop == true {   // 20.12: «Новичок» не показываем
-                Text(s.shop == true && lv == 0 ? "Новый магазин" : Self.names[lv]).font(.on(11.5, .bold)).foregroundStyle(LevelPill.tint(lv))
-                    .padding(.horizontal, 8).frame(height: 20).background(Capsule().fill(LevelPill.tint(lv).opacity(0.12)))
-            }
+            RatingLine(rating: s.rating, size: 12)
         }
         .accessibilityElement(children: .combine)
     }

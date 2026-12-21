@@ -8,10 +8,11 @@ import SwiftUI
 
 extension T {
     /// Мягкий градиент шапки без обложки — как .air-hero сайта.
-    static let airHero = LinearGradient(colors: [Color.dyn(0xE3ECFF, 0x17264A), Color.dyn(0xF3EEFF, 0x251E3A), Color.dyn(0xFFEAE7, 0x351E26)],
-                                        startPoint: .topLeading, endPoint: .bottomTrailing)
+    // 21.12 «чётко»: шапка профиля — ровный тёплый материал, без сиреневого и рыжего отсвета
+    static let airHero = LinearGradient(colors: [Color.dyn(0xE6E3DE, 0x26282D), Color.dyn(0xECEAE6, 0x1E1F23)],
+                                        startPoint: .top, endPoint: .bottom)
     /// Коралловая «Подписаться» — второй цвет логотипа.
-    static let coral = LinearGradient(colors: [Color(hex: 0xFF7A6E), Color(hex: 0xFF5A4E)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let coral = LinearGradient(colors: [Color(hex: 0xEC6A55), Color(hex: 0xE5533D)], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let gold = LinearGradient(colors: [Color(hex: 0xFFF6E2), Color(hex: 0xFFEBD0)], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let goldInk = Color(hex: 0x8A5300)
 }
@@ -63,7 +64,7 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
                 if let url = API.shared.media(cover) {
                     Color(hex: 0x3A4060)
                     RemoteImage(url: url)
-                    LinearGradient(colors: [Color(hex: 0x161A2B).opacity(0), Color(hex: 0x161A2B).opacity(0.62)], startPoint: .center, endPoint: .bottom)
+                    LinearGradient(colors: [Color(hex: 0x1C1B19).opacity(0), Color(hex: 0x1C1B19).opacity(0.62)], startPoint: .center, endPoint: .bottom)
                 } else {
                     T.airHero
                 }
@@ -76,13 +77,13 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
     private var photo: some View {
         let pic = Avatar(name: name, url: avatar, size: 64)
             .overlay(Circle().strokeBorder(.white, lineWidth: 3))
-            .shadow(color: Color(hex: 0x1F5AF0).opacity(0.18), radius: 10, y: 6)
+            .shadow(color: Color(hex: 0x8A8378).opacity(0.18), radius: 10, y: 6)
         return Group {
             if let onAvatar {
                 Button(action: onAvatar) {
                     pic.overlay(alignment: .bottomTrailing) {
                         Image(systemName: "camera.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(T.accent)
-                            .frame(width: 26, height: 26).background(Circle().fill(T.card))
+                            .frame(width: 26, height: 26).background(Circle().fill(T.raised))
                             .overlay(Circle().strokeBorder(T.bg, lineWidth: 2)).offset(x: 4, y: 4)
                     }
                 }
@@ -100,10 +101,10 @@ struct AirCircle: View {
     let icon: String
     var size: CGFloat = 40
     var body: some View {
-        Image(systemName: icon).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(Color(hex: 0x161A2B))
+        Image(systemName: icon).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(Color(hex: 0x1C1B19))
             .frame(width: size, height: size)
             .background(Circle().fill(.white))
-            .shadow(color: Color(hex: 0x161A2B).opacity(0.16), radius: 7, y: 4)
+            .shadow(color: Color(hex: 0x1C1B19).opacity(0.16), radius: 7, y: 4)
     }
 }
 
@@ -117,7 +118,7 @@ struct AirPlanPill: View {
             ToneTile(icon: official ? "checkmark.shield.fill" : pro ? "crown.fill" : "storefront.fill", tone: official ? .blue : pro ? .purple : .yellow, size: 20)
             Text(official ? "Официальный аккаунт" : pro ? "Магазин Про" : "Магазин").font(.on(13, .bold))
         }
-        .foregroundStyle(dark ? .white : Color(hex: 0x161A2B))
+        .foregroundStyle(dark ? .white : Color(hex: 0x1C1B19))
         .padding(.leading, 4).padding(.trailing, 11).frame(height: 28)
         .background(Capsule().fill(.white.opacity(dark ? 0.2 : 0.75)))
     }
@@ -143,13 +144,13 @@ struct AirFollow: View {
     }
 }
 
-// MARK: - Карточка «О магазине», числа, уровень
+// MARK: - Карточка «О магазине», числа, оценка по отзывам (21.12)
 
 struct AirInfoCard<Tail: View>: View {
     var shop: PublicShop? = nil
     let nums: [(Int, String)]
-    var rep: Rep? = nil
-    var onLevel: (() -> Void)? = nil
+    var rep: SellerFacts? = nil
+    var onReviews: (() -> Void)? = nil
     @ViewBuilder let tail: () -> Tail
 
     var body: some View {
@@ -166,27 +167,25 @@ struct AirInfoCard<Tail: View>: View {
                 }
             }
             .padding(.vertical, 6)
-            if let rep, let name = rep.levelName {
-                Button { onLevel?() } label: {
-                    HStack(spacing: 12) {
-                        LevelCoin(level: rep.level ?? 0, size: 40)
-                        Text(shop != nil && shop?.official != true && (rep.level ?? 0) == 0 ? "Новый магазин" : name)
-                            .font(.on(16, .bold)).foregroundStyle(Color(hex: 0x161A2B))
+            if let rep {
+                Button { onReviews?() } label: {
+                    HStack(spacing: 10) {
+                        RatingLine(rating: rep.rating, size: 15.5, empty: true)
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(T.goldInk)
+                        Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(T.faint)
                     }
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.gold))
+                    .padding(.horizontal, 14).frame(minHeight: 48)
+                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Из чего уровень")
+                .accessibilityHint("Отзывы")
             }
             tail()
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.card))
-        .shadow(color: Color(hex: 0x1F5AF0).opacity(0.06), radius: 14, y: 8)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.raised))
+        .shadow(color: Color(hex: 0x8A8378).opacity(0.06), radius: 14, y: 8)
     }
 
     private func hasAbout(_ s: PublicShop) -> Bool {
@@ -236,7 +235,7 @@ struct AirNavTiles: View {
             cap("ПРОДАЖИ")
             grid([Item(id: "listings", icon: "tag.fill", tone: .blue, title: "Мои объявления") { nav.open(path: "/profile"); nav.profileTab = "ads" },
                   Item(id: "deals", icon: "list.bullet", tone: .green, title: "Мои сделки") { nav.open(path: "/profile/deals") },
-                  Item(id: "rep", icon: "rosette", tone: .teal, title: "Репутация") { nav.open(path: "/profile/reputation") },
+                  Item(id: "reviews", icon: "star", tone: .teal, title: "Отзывы") { nav.open(path: "/profile/reviews") },
                   Item(id: "biz", icon: BizSection.hub.icon, tone: .yellow, title: "Для бизнеса") { nav.open(path: "/profile/business") }])
             cap("АККАУНТ")
             grid([Item(id: "following", icon: "person.2.fill", tone: .purple, title: "Подписки") { nav.open(path: "/profile/following") },
@@ -256,8 +255,8 @@ struct AirNavTiles: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.card))
-        .shadow(color: Color(hex: 0x1F5AF0).opacity(0.06), radius: 14, y: 8)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.raised))
+        .shadow(color: Color(hex: 0x8A8378).opacity(0.06), radius: 14, y: 8)
     }
 
     private func cap(_ t: String) -> some View {
@@ -305,7 +304,7 @@ struct AirNavTiles: View {
         Button(action: action) {
             Label(title, systemImage: icon).font(.on(14, .bold)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.85)
                 .frame(maxWidth: .infinity).frame(height: 42)
-                .background(Capsule().fill(T.surface))
+                .background(Capsule().fill(T.sunken))
         }
         .buttonStyle(.plain)
     }
@@ -346,7 +345,7 @@ struct AirTools: View {
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.down").font(.system(size: 15, weight: .bold)).foregroundStyle(T.text)
                         .rotationEffect(.degrees(open ? 180 : 0))
-                        .frame(width: 34, height: 34).background(Circle().fill(T.surface))
+                        .frame(width: 34, height: 34).background(Circle().fill(T.sunken))
                 }
                 .contentShape(Rectangle())
             }
@@ -359,7 +358,7 @@ struct AirTools: View {
                             HStack(spacing: 12) {
                                 ToneTile(icon: "wallet.pass.fill", tone: .yellow, size: 34)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text("Бюджет").font(.on(14, .bold)).foregroundStyle(Color(hex: 0x161A2B))
+                                    Text("Бюджет").font(.on(14, .bold)).foregroundStyle(Color(hex: 0x1C1B19))
                                     Text("на продвижение · каждый месяц").font(.on(12.5)).foregroundStyle(T.goldInk)
                                 }
                                 Spacer(minLength: 0)
@@ -379,8 +378,8 @@ struct AirTools: View {
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.card))
-        .shadow(color: Color(hex: 0x1F5AF0).opacity(0.06), radius: 14, y: 8)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.raised))
+        .shadow(color: Color(hex: 0x8A8378).opacity(0.06), radius: 14, y: 8)
     }
 
     private func rows(_ list: [Tool]) -> some View {

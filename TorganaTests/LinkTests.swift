@@ -35,8 +35,8 @@ final class LinkTests: XCTestCase {
         XCTAssertEqual(SiteLink.resolve("/profile/listings"), tab(.profile))
         XCTAssertEqual(SiteLink.resolve("/profile?status=scheduled"), tab(.profile, list: "scheduled"))
         XCTAssertEqual(SiteLink.resolve("/profile?status=sold"), tab(.profile, list: "sold"))
-        XCTAssertEqual(SiteLink.resolve("/profile/reputation"), tab(.profile, list: "rep"))
-        XCTAssertEqual(SiteLink.resolve("/profile/reviews"), tab(.profile, list: "rep"), "старые ссылки на отзывы — репутация")
+        XCTAssertEqual(SiteLink.resolve("/profile/reputation"), tab(.profile, list: "reviews"), "старые ссылки — «Отзывы и сделки»")
+        XCTAssertEqual(SiteLink.resolve("/profile/reviews"), tab(.profile, list: "reviews"))
         XCTAssertEqual(SiteLink.resolve("/profile/following"), tab(.profile, [.following]))
         XCTAssertEqual(SiteLink.resolve("/profile/stats/15?days=7"), tab(.profile, [.listingStats(15)]))
     }
@@ -89,7 +89,7 @@ final class LinkTests: XCTestCase {
         XCTAssertEqual(SiteLink.resolve("/admin?status=backup"), .push(.admin(.backup)))
         XCTAssertEqual(SiteLink.resolve("/admin/device"), .push(.admin(.device)))
         let native = ["/", "/l/1", "/search", "/c/home", "/favorites", "/new", "/edit/1", "/messages", "/messages/1", "/messages/support", "/u/1",
-                      "/profile", "/profile/listings", "/profile/reputation", "/profile/following", "/profile/stats/1", "/profile/settings",
+                      "/profile", "/profile/listings", "/profile/reviews", "/profile/following", "/profile/stats/1", "/profile/settings",
                       "/profile/settings#sp", "/profile/business", "/profile/business/shop", "/profile/business/stats", "/business",
                       "/page/help", "/page/search", "/page/sell", "/page/safety", "/page/deals", "/page/support", "/page/rules", "/page/terms",
                       "/page/privacy", "/page/consent", "/page/contacts", "/login", "/register", "/forgot", "/reset?token=1", "/verify?token=1"]

@@ -70,7 +70,7 @@ struct DocView: View {
                     Spacer(minLength: 0)
                 }
                 .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface))
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.sunken))
             }
             .padding(.top, 16)
         }
@@ -121,7 +121,7 @@ struct DocView: View {
                 .padding(.horizontal, 8).padding(.bottom, 10)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
     }
 
     @ViewBuilder private func block(_ b: ParsedDoc.Block) -> some View {
@@ -138,8 +138,7 @@ struct DocView: View {
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 13)
-                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.card))
-                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.raised))
                 }
             }
         case .numbered(let items):
@@ -156,7 +155,7 @@ struct DocView: View {
                 ForEach(list, id: \.self) { x in
                     VStack(alignment: .leading, spacing: 6) {
                         Image(systemName: Self.banIcon(x.name)).font(.system(size: 15, weight: .semibold)).foregroundStyle(T.danger)
-                            .frame(width: 34, height: 34).background(Circle().fill(T.card))
+                            .frame(width: 34, height: 34).background(Circle().fill(T.raised))
                         Text(x.name).font(.on(15, .bold)).foregroundStyle(T.text)
                         Text(x.text).font(.on(13.5)).foregroundStyle(T.text2).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                         if !x.law.isEmpty { Text(x.law).font(.on(12)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
@@ -175,7 +174,7 @@ struct DocView: View {
                 }
             }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.sunken))
         }
     }
 
@@ -186,13 +185,13 @@ struct DocView: View {
                 Button { if close != nil { open(d.slug) } else { nav.push(.page(d.slug)) } } label: {
                     HStack(spacing: 12) {
                         Image(systemName: d.icon).font(.system(size: 15, weight: .semibold)).foregroundStyle(T.accent)
-                            .frame(width: 32, height: 32).background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(T.card))
+                            .frame(width: 32, height: 32).background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(T.raised))
                         Text(d.title).font(.on(15, .semibold)).foregroundStyle(T.text)
                         Spacer()
                         Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.faint)
                     }
                     .padding(.horizontal, 14).frame(minHeight: 52)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.surface))
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.sunken))
                 }
                 .buttonStyle(.plain)
             }

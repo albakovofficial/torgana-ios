@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Что делать с пользователем — родитель решает (окна и запросы живут в AdminUserView).
 enum AdminUserAction {
-    case write, profile, removePhoto, repReset, block, deactivate, restore, erase
+    case write, profile, removePhoto, fraud, block, deactivate, restore, erase
 }
 
 struct AdminUserActions: View {
@@ -25,7 +25,7 @@ struct AdminUserActions: View {
                     Text(supportNote).font(.on(13, .semibold)).foregroundStyle(d.support?.waiting == true ? T.accent : T.muted).lineLimit(1)
                 }
                 .padding(.leading, 12).padding(.trailing, 16).frame(minHeight: 60)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
             }
             .buttonStyle(PressStyle())
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -52,8 +52,8 @@ struct AdminUserActions: View {
         var t = [Tile(action: .profile, icon: "eye.fill", tone: .teal, title: "Публичный профиль", sub: "как видят другие")]
         if u.avatar != nil { t.append(Tile(action: .removePhoto, icon: "photo.fill", tone: .purple, title: "Убрать фото", sub: "аватар нарушает правила")) }
         if can {
-            t.append(Tile(action: .repReset, icon: "exclamationmark.triangle.fill", tone: .yellow, title: u.repReset == nil ? "Накрутка" : "Снять сброс",
-                          sub: u.repReset == nil ? "сбросить репутацию" : "вернуть репутацию"))
+            t.append(Tile(action: .fraud, icon: "exclamationmark.triangle.fill", tone: .yellow, title: u.fraud == nil ? "Накрутка" : "Снять сброс",
+                          sub: u.fraud == nil ? "скрыть оценку" : "вернуть оценку"))
             t.append(u.blocked == true
                      ? Tile(action: .block, icon: "checkmark", tone: .green, title: "Разблокировать", sub: "вернуть доступ")
                      : Tile(action: .block, icon: "lock.fill", tone: .red, title: "Заблокировать", sub: "с причиной", red: true))
@@ -75,7 +75,7 @@ struct AdminUserActions: View {
                 }
             }
             .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
         }
         .buttonStyle(PressStyle())
     }
@@ -167,8 +167,7 @@ struct AdminTrustCard<Content: View>: View {
             content()
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
     }
 }
 

@@ -43,7 +43,7 @@ struct OfferCard: View {
         .frame(width: 256, alignment: .leading)
         .background(
             UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: mine ? 20 : 6, bottomTrailingRadius: mine ? 6 : 20, topTrailingRadius: 20, style: .continuous)
-                .fill(T.card)
+                .fill(T.raised)
         )
         .overlay(
             UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: mine ? 20 : 6, bottomTrailingRadius: mine ? 6 : 20, topTrailingRadius: 20, style: .continuous)
@@ -98,35 +98,35 @@ struct PriceSheet: View {
     @State private var busy = false
     @FocusState private var focused: Bool
 
+    // 21.12: мягкий стиль — своя шапка вместо системной панели.
     var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 14) {
-                if !hint.isEmpty { Text(hint).font(.on(15)).foregroundStyle(T.muted) }
-                HStack {
-                    TextField("Сумма", text: $value).keyboardType(.numberPad).font(.on(28, .bold)).focused($focused)
-                    Text("₽").font(.on(28, .bold)).foregroundStyle(T.muted)
-                }
-                .padding(.horizontal, 18).frame(height: 64)
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.surface))
-                if let error { Text(error).font(.on(14)).foregroundStyle(T.danger) }
-                Button {
-                    Task {
-                        busy = true
-                        error = await submit(Int(value.filter(\.isNumber)) ?? 0)
-                        busy = false
-                        if error == nil { dismiss() }
-                    }
-                } label: { if busy { ProgressView().tint(.white) } else { Text("Отправить") } }
-                .buttonStyle(TButton(kind: .accent))
-                .disabled(value.filter(\.isNumber).isEmpty || busy)
-                Spacer()
+        VStack(alignment: .leading, spacing: 14) {
+            SoftSheetHeader(title: title, left: ("Отмена", { dismiss() })).padding(.horizontal, -16)
+            if !hint.isEmpty { Text(hint).font(.on(15)).foregroundStyle(T.muted) }
+            HStack {
+                TextField("Сумма", text: $value).keyboardType(.numberPad).font(.on(28, .bold)).focused($focused)
+                Text("₽").font(.on(28, .bold)).foregroundStyle(T.muted)
             }
-            .padding(20)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } }
-            .onAppear { focused = true }
+            .padding(.horizontal, 18).frame(height: 64)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.sunken))
+            if let error { Text(error).font(.on(14)).foregroundStyle(T.danger) }
+            Button {
+                Task {
+                    busy = true
+                    error = await submit(Int(value.filter(\.isNumber)) ?? 0)
+                    busy = false
+                    if error == nil { dismiss() }
+                }
+            } label: { if busy { ProgressView().tint(.white) } else { Text("Отправить") } }
+            .buttonStyle(TButton(kind: .accent))
+            .disabled(value.filter(\.isNumber).isEmpty || busy)
+            Spacer()
         }
+        .padding(.horizontal, 20)
+        .background(T.bg.ignoresSafeArea())
+        .presentationBackground(T.bg)
+        .presentationDragIndicator(.visible)
+        .onAppear { focused = true }
         .presentationDetents([.medium])
     }
 }

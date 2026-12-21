@@ -164,7 +164,7 @@ private struct PushTextEditor: View {
                         Text(fill(text.isEmpty ? x["defBody"].s : text)).font(.on(13.5)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.surface))
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
                 AdminField(label: "Заголовок", text: $title)
                 AdminField(label: "Текст", text: $text, lines: 3)
                 if !x["vars"].arr.isEmpty {

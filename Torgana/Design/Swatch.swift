@@ -44,7 +44,7 @@ struct CardVariantsRow: View {
             if !colors.isEmpty {
                 HStack(spacing: -4) {
                     ForEach(colors, id: \.self) { c in
-                        Swatch(color: c, size: 13).background(Circle().fill(T.card).padding(-1.5))
+                        Swatch(color: c, size: 13).background(Circle().fill(T.raised).padding(-1.5))
                     }
                 }
             }

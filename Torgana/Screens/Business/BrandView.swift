@@ -111,8 +111,7 @@ struct BrandView: View {
                     .overlay(alignment: .bottom) { if i < 2 { T.line.opacity(0.6).frame(height: 1).padding(.leading, 60) } }
                 }
             }
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.card))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
             if !locked, let letter = d.letter {
                 DisclosureGroup(isExpanded: $letterOpen) {
                     VStack(alignment: .leading, spacing: 10) {
@@ -124,7 +123,7 @@ struct BrandView: View {
                 } label: { Text("Текст письма — распечатать, подписать, сфотографировать").font(.on(14, .semibold)).foregroundStyle(T.text) }
                 .tint(T.accent)
                 .padding(14)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.surface))
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.sunken))
             }
         }
     }

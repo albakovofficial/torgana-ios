@@ -104,14 +104,13 @@ struct AdminHub: View {
             if !note.isEmpty {
                 Text(note).font(.on(13.5)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12).padding(.vertical, 9).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.surface))
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.sunken))
             }
             AdminActionsView(list: x.actions, ask: $ask) { await load() }.padding(.top, 2)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
     }
 
     // MARK: разделы

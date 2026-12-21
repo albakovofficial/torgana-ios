@@ -22,11 +22,11 @@ struct AdminPeopleTabs: View {
     @State private var counts: [String: Int] = [:]
 
     var body: some View {
-        AdminTabs(items: [("users", "Люди", 0), ("rep", "Сделки", counts["rep"] ?? 0), ("chats", "Чаты", counts["chats"] ?? 0),
+        AdminTabs(items: [("users", "Люди", 0), ("rep", "Сделки и отзывы", counts["rep"] ?? 0), ("chats", "Чаты", counts["chats"] ?? 0),
                           ("support", "Поддержка", counts["support"] ?? 0), ("biz", "Бизнес", counts["biz"] ?? 0)], current: current) { k in
             if let local, ["users", "biz"].contains(k), ["users", "biz"].contains(current) { local(k); return }
             switch k {
-            case "rep": nav.replaceTop(.admin(.rep))
+            case "rep": nav.replaceTop(.admin(.trades))
             case "chats": nav.replaceTop(.admin(.chats))
             case "support": nav.replaceTop(.admin(.support))
             case "biz": nav.replaceTop(.admin(.users(.biz)))
@@ -37,14 +37,18 @@ struct AdminPeopleTabs: View {
     }
 }
 
-// MARK: - Сделки
+// MARK: - Сделки и отзывы (21.12: отзывы о продавце и ответы продавцов — до публикации)
 
-struct AdminRepView: View {
+struct AdminTradesView: View {
     @EnvironmentObject private var nav: Nav
 
     var body: some View {
-        AdminPage(title: "Сделки", icon: "person.2.fill", load: { try await API.shared.get("/api/admin/reputation") }) { d, ctx in
+        AdminPage(title: "Сделки и отзывы", icon: "person.2.fill", load: { try await API.shared.get("/api/admin/trades") }) { d, ctx in
             AdminPeopleTabs(current: "rep")
+            AdminPanel(title: "Отзывы и ответы на проверке · \(d["reviews"].arr.count)", sub: "Опубликуйте или отклоните с причиной — её увидит автор.") {
+                if d["reviews"].arr.isEmpty { Text("Всё проверено.").font(.on(14)).foregroundStyle(T.muted) }
+                ForEach(d["reviews"].arr.indices, id: \.self) { i in review(d["reviews"].arr[i], ctx) }
+            }
             AdminPanel(title: "Жалобы по сделкам · \(d["issues"].arr.count)") {
                 if d["issues"].arr.isEmpty { Text("Жалоб нет.").font(.on(14)).foregroundStyle(T.muted) }
                 ForEach(d["issues"].arr.indices, id: \.self) { i in issue(d["issues"].arr[i], ctx) }
@@ -75,13 +79,40 @@ struct AdminRepView: View {
             else { Text("Вторая сторона ещё не объяснилась").font(.on(13)).foregroundStyle(T.muted) }
             VStack(spacing: 8) {
                 Button("Подтвердить") {
-                    ctx.ask.wrappedValue = ReasonAsk(title: "Подтвердить жалобу", hint: "Увидят обе стороны. Жалоба появится в профиле и на 90 дней снизит уровень.", url: "/api/admin/issues/\(id)",
+                    ctx.ask.wrappedValue = ReasonAsk(title: "Подтвердить жалобу", hint: "Увидят обе стороны. Жалоба появится в профиле на год.", url: "/api/admin/issues/\(id)",
                                                      ok: "Подтвердить", reasons: ["Подтверждено перепиской", "Подтверждено фото", "Повторные жалобы на одно и то же"], placeholder: "Что подтвердилось",
                                                      extra: ["decision": .string("confirm")], done: "Жалоба подтверждена")
                 }
                 .buttonStyle(TButton(kind: .danger, height: 40))
                 Button("Не подтвердилась") { Task { await ctx.act("/api/admin/issues/\(id)", ["decision": .string("dismiss")], ok: "Жалоба закрыта") } }
                     .buttonStyle(TButton(kind: .soft, height: 40))
+            }
+            if let c = x["conversationId"]?.int { Button("Открыть чат") { nav.push(.admin(.chat(c))) }.font(.on(14, .bold)).foregroundStyle(T.accent).buttonStyle(.plain) }
+        }
+        .padding(.top, 6)
+    }
+
+    /// Отзыв (оценка, метки, текст) или ответ продавца на проверке.
+    private func review(_ x: JSONValue, _ ctx: AdminPageCtx) -> some View {
+        let id = x["id"].n
+        let isReply = x["part"].s == "reply"
+        return VStack(alignment: .leading, spacing: 6) {
+            if isReply { Text("Ответ продавца").font(.on(15.5, .bold)).foregroundStyle(T.text) } else { StarsRow(value: Double(x["stars"].n), size: 15) }
+            Text(Fmt.dayTime(x["at"].double)).font(.on(13)).foregroundStyle(T.muted)
+            HStack(spacing: 4) { Text("Покупатель:").font(.on(13.5)).foregroundStyle(T.muted); who(x["author"]) }
+            HStack(spacing: 4) { Text("Продавец:").font(.on(13.5)).foregroundStyle(T.muted); who(x["seller"]) }
+            let tags = x["tags"].arr.map(\.s)
+            if !tags.isEmpty { Text(tags.joined(separator: " · ")).font(.on(13)).foregroundStyle(T.muted) }
+            Text(isReply ? x["reply"].s : x["text"].s).font(.on(14.5)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 8) {
+                Button("Опубликовать") { Task { await ctx.act("/api/admin/reviews/\(id)", ["decision": .string("ok")], ok: "Опубликовано") } }
+                    .buttonStyle(TButton(kind: .accent, height: 40))
+                Button("Отклонить") {
+                    ctx.ask.wrappedValue = ReasonAsk(title: isReply ? "Отклонить ответ" : "Отклонить отзыв", hint: isReply ? "Причину увидит продавец — он сможет ответить снова." : "Причину увидит автор — он сможет исправить отзыв.",
+                                                     url: "/api/admin/reviews/\(id)", ok: "Отклонить", reasons: Stars.rejectReasons, placeholder: "Причина",
+                                                     extra: ["decision": .string("reject")], done: "Отклонено")
+                }
+                .buttonStyle(TButton(kind: .soft, height: 40))
             }
             if let c = x["conversationId"]?.int { Button("Открыть чат") { nav.push(.admin(.chat(c))) }.font(.on(14, .bold)).foregroundStyle(T.accent).buttonStyle(.plain) }
         }
@@ -253,7 +284,7 @@ struct AdminChatView: View {
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.surface))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.sunken))
         .padding(.horizontal, 12).padding(.top, 6)
     }
 
@@ -276,7 +307,7 @@ struct AdminChatView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.card))
+        .padding(10).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.raised))
     }
 
     @ViewBuilder private func bubble(_ m: JSONValue, _ d: JSONValue) -> some View {
@@ -334,7 +365,7 @@ struct AdminComposer: View {
         HStack(alignment: .bottom, spacing: 8) {
             TextField(placeholder, text: $text, axis: .vertical).lineLimit(1...6).focused($focused)
                 .font(.on(16)).padding(.horizontal, 16).padding(.vertical, 12)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.surface))
+                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.sunken))
             Button { Task { await send() } } label: {
                 Group { if sending { ProgressView().tint(.white) } else { Image(systemName: "arrow.up").font(.system(size: 18, weight: .bold)) } }
                     .foregroundStyle(.white).frame(width: 46, height: 46).background(Circle().fill(T.grad))

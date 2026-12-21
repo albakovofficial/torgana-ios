@@ -65,8 +65,7 @@ struct TariffCompare: View {
                 .transition(.opacity)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.card))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(T.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 

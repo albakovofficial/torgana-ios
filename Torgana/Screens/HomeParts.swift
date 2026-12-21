@@ -58,27 +58,48 @@ enum CatTone {
 
 /// 18.12 «На полке»: разделы серыми плитками с объёмной картинкой (`ShelfTile`). 20.12 (владелец): над ними «Все разделы»,
 /// справа «Ещё N ⌄» — раскрывает остальные на месте, «Свернуть ⌃» — обратно; видно 8 разделов, плитки «Все» нет.
+/// 21.12 «Полка раскрывается»: нажали раздел — под рядом его плитки выдвигается полка подразделов (`SubShelf`).
 struct HomeCategories: View {
     @Binding var category: String?
+    @Binding var sub: String
     let categories: [Category]
+    let config: AppConfig?
     @State private var open = false
+    @State private var shelf = false
     private static let first = 8
+    private static let cols = 4
     private static let short = ["realty": "Жильё", "electronics": "Техника", "personal": "Вещи", "home": "Для дома",
                                 "hobby": "Хобби", "collectibles": "Коллекции", "business": "Бизнес"]
 
     var body: some View {
         let shown = open ? categories : Array(categories.prefix(Self.first))
+        let rows = stride(from: 0, to: shown.count, by: Self.cols).map { Array(shown[$0..<min($0 + Self.cols, shown.count)]) }
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Все разделы").font(.on(19, .heavy)).foregroundStyle(T.text)
                 Spacer(minLength: 8)
                 if categories.count > Self.first { moreButton }
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .bottom), count: 4), spacing: 4) {
-                ForEach(shown) { c in shelf(c) }
+            VStack(spacing: 4) {
+                ForEach(rows.indices, id: \.self) { r in
+                    HStack(alignment: .bottom, spacing: 8) {
+                        ForEach(0..<Self.cols, id: \.self) { i in
+                            if i < rows[r].count { tile(rows[r][i]) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                        }
+                    }
+                    if shelf, let c = rows[r].first(where: { $0.id == category }), let subs = config?.subs(c.id), !subs.isEmpty {
+                        SubShelf(category: c, subs: subs, selected: $sub, home: true, column: rows[r].firstIndex(of: c),
+                                 onClose: { withAnimation(.smooth(duration: 0.3)) { shelf = false } })
+                            .padding(.top, 14).padding(.bottom, 8)
+                            .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+                    }
+                }
             }
         }
-        .onAppear { if let c = category, (categories.firstIndex { $0.id == c } ?? 0) >= Self.first { open = true } }
+        .onAppear {
+            if let c = category, (categories.firstIndex { $0.id == c } ?? 0) >= Self.first { open = true }
+            if UserDefaults.standard.string(forKey: "sheet") == "subs" { category = "services"; shelf = true }   // снимок CI «/#sheet-subs»
+        }
     }
 
     private var moreButton: some View {
@@ -97,15 +118,19 @@ struct HomeCategories: View {
         .accessibilityLabel(open ? "Свернуть разделы" : "Показать все разделы")
     }
 
-    private func shelf(_ c: Category) -> some View {
+    private func tile(_ c: Category) -> some View {
         let on = category == c.id
         return Button {
             Haptic.select()
-            if category != c.id { category = c.id }   // тот же раздел — ленту не перезагружать
+            withAnimation(.smooth(duration: 0.3)) {
+                if category != c.id { category = c.id; sub = ""; shelf = true }   // другой раздел — лента его и полка подразделов
+                else { shelf.toggle() }                                            // тот же — полку открыть или свернуть
+            }
         } label: {
             ShelfTile(id: c.id, name: Self.short[c.id] ?? c.name, on: on)
         }
         .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
         .accessibilityLabel(c.name)
         .accessibilityAddTraits(on ? .isSelected : [])
     }

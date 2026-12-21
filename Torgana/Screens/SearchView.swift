@@ -120,6 +120,10 @@ struct SearchView: View {
                     .accessibilityLabel("Сортировка: \(SortOption.of(query.sort).title)")
                 }
                 .padding(.top, 12)
+                // 21.12 «Полка раскрывается»: подразделы плашками вместо строки, которую надо листать вбок
+                if let c = app.config?.category(query.category), let subs = app.config?.subs(c.id), !subs.isEmpty {
+                    SubShelf(category: c, subs: subs, selected: subBinding, first: 5).padding(.top, 16)
+                }
                 FeedView(feed: feed, emptyIcon: "magnifyingglass", emptyTitle: "Ничего не нашлось", emptyText: "Попробуйте другие слова, уберите фильтры или выберите всю Россию.")
                     .padding(.top, 20)
             }
@@ -143,6 +147,11 @@ struct SearchView: View {
     }
 
     /// Как на сайте: «запрос» в кавычках-ёлочках, иначе раздел.
+    /// Другой подраздел — характеристики прежнего сбрасываем (у подразделов свои поля).
+    private var subBinding: Binding<String> {
+        Binding(get: { query.sub }, set: { v in if v != query.sub { query.sub = v; query.attrs = [:] } })
+    }
+
     private var title: String {
         if !query.q.isEmpty { return "«\(query.q)»" }
         if !query.sub.isEmpty, let s = app.config?.subs(query.category).first(where: { $0.id == query.sub }) { return s.name }

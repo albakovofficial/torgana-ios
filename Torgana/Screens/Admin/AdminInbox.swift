@@ -7,7 +7,7 @@ struct InboxData: Decodable {
     struct Who: Decodable { let name: String?; var id: Int? = nil }
     struct Chats: Decodable { let cases: [Case] }
     struct Case: Decodable { let id: Int; let kind: String?; let status: String?; let at: Double?; let listing: String?; let author: Who?; let target: Who?; let conversationId: Int?; let reason: String? }
-    struct SellerFacts: Decodable { let issues: [Issue]; let deals: [Deal]; let reviews: [Review]? }
+    struct Trades: Decodable { let issues: [Issue]; let deals: [Deal]; let reviews: [Review]? }
     /// 21.12: отзыв о продавце или ответ продавца на проверке.
     struct Review: Decodable { let id: Int; let part: String; let stars: Int; let tags: [String]; let text: String; let reply: String; let at: Double?; let author: Who?; let seller: Who?; let conversationId: Int? }
     struct Issue: Decodable { let id: Int; let at: Double?; let reason: String?; let author: Who?; let target: Who?; let targetRole: String?; let title: String?; let text: String?; let reply: String?; let conversationId: Int? }
@@ -82,7 +82,7 @@ struct InboxTask: Identifiable {
 }
 
 enum InboxBuilder {
-    static func tasks(chats: InboxData.Chats, rep: InboxData.Rep, support: InboxData.Support, reports: InboxData.Listings,
+    static func tasks(chats: InboxData.Chats, trades: InboxData.Trades, support: InboxData.Support, reports: InboxData.Listings,
                       pending: InboxData.Listings, appeals: InboxData.Listings, biz: AdminUsersPage) -> [InboxTask] {
         var out: [InboxTask] = []
         let chat = { (id: Int?) in "/admin?status=chats&c=\(id ?? 0)" }
@@ -102,7 +102,7 @@ enum InboxBuilder {
                                                InboxAction(title: "Чат", kind: .link, path: chat(c.conversationId))]))
             }
         }
-        for r in rep.issues {
+        for r in trades.issues {
             let role = ["seller": "продавца", "buyer": "покупателя"][r.targetRole ?? ""] ?? ""
             out.append(InboxTask(kind: .issue, at: r.at ?? 0, title: "«\(r.reason ?? "")»",
                                  meta: "\(r.author?.name ?? "") → на \(role) \(r.target?.name ?? "") · «\(r.title ?? "")»",
@@ -124,13 +124,13 @@ enum InboxBuilder {
                                  actions: [InboxAction(title: "На исправление", kind: .danger, ask: AdminAsk.fix(i.id)), InboxAction(title: "Отклонить", ask: AdminAsk.decline(i.id)),
                                            InboxAction(title: "Нарушений нет", ask: AdminAsk.dismissReports(i.id)), InboxAction(title: "Открыть", kind: .link, path: "/admin/l/\(i.id)")]))
         }
-        for x in rep.deals {
+        for x in trades.deals {
             out.append(InboxTask(kind: .deal, at: x.at ?? 0, title: "«\(x.title ?? "")»", meta: "\(x.seller?.name ?? "") ← \(x.buyer?.name ?? "")",
                                  actions: [InboxAction(title: "Засчитать", kind: .accent, post: "/api/admin/deals/\(x.id)", body: ["decision": .string("count")], ok: "Засчитана"),
                                            InboxAction(title: "Не засчитывать", post: "/api/admin/deals/\(x.id)", body: ["decision": .string("drop")], ok: "Не засчитана"),
                                            InboxAction(title: "Чат", kind: .link, path: chat(x.conversationId))], flag: x.flagText, warn: true))
         }
-        for x in rep.reviews ?? [] {
+        for x in trades.reviews ?? [] {
             let reply = x.part == "reply"
             let stars = String(repeating: "★", count: x.stars) + String(repeating: "☆", count: max(0, 5 - x.stars))
             out.append(InboxTask(kind: .review, at: x.at ?? 0, title: reply ? "Ответ продавца \(x.seller?.name ?? "")" : "\(stars) — о продавце \(x.seller?.name ?? "")",
@@ -170,12 +170,12 @@ enum InboxBuilder {
     static func load() async throws -> [InboxTask] {
         let api = API.shared
         async let chats: InboxData.Chats = api.get("/api/admin/chats")
-        async let rep: InboxData.Rep = api.get("/api/admin/trades")
+        async let trades: InboxData.Trades = api.get("/api/admin/trades")
         async let support: InboxData.Support = api.get("/api/admin/support")
         async let reports = listings("reports")
         async let pending = listings("pending")
         async let appeals = listings("appeals")
         async let biz: AdminUsersPage = api.get("/api/admin/users", query: ["f": "biz"])
-        return try await tasks(chats: chats, rep: rep, support: support, reports: reports, pending: pending, appeals: appeals, biz: biz)
+        return try await tasks(chats: chats, trades: trades, support: support, reports: reports, pending: pending, appeals: appeals, biz: biz)
     }
 }

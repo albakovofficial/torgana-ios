@@ -126,12 +126,13 @@ struct ReviewAskBanner: View {
                 HStack(spacing: 12) {
                     Avatar(name: a.seller.name, url: a.seller.avatar, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Оцените продавца").font(.on(15.5, .bold)).foregroundStyle(T.text)
+                        Text("Оцените продавца").font(.on(15.5, .bold)).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.85)
                         Text("\(a.seller.name) · \(a.title)").font(.on(13.5)).foregroundStyle(T.muted).lineLimit(1)
                     }
                     Spacer(minLength: 6)
                     Button("Оценить") { ReviewAskBanner.openFor = a.conversationId; nav.push(.chat(a.conversationId)) }
-                        .buttonStyle(TButton(kind: .accent, height: 38, full: false))
+                        .buttonStyle(TButton(kind: .accent, height: 36, full: false))
+                        .fixedSize()
                 }
                 .padding(14)
                 .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))

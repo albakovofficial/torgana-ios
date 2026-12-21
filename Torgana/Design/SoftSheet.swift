@@ -8,15 +8,19 @@ struct SoftSheetHeader: View {
     var right: (title: String, action: () -> Void)? = nil
 
     var body: some View {
-        ZStack {
-            Text(title).font(.on(18, .bold)).foregroundStyle(T.text)
-            HStack {
-                if let left { Button(left.title, action: left.action).buttonStyle(TButton(kind: .soft, height: 40, full: false)) }
-                Spacer()
-                if let right { Button(right.title, action: right.action).buttonStyle(TButton(kind: .accent, height: 40, full: false)) }
-            }
+        // 21.12: кнопки по краям в слотах одной ширины, заголовок — между ними по центру и не залезает под кнопки
+        // (раньше ZStack: «Пожаловаться» обрезалось «Отправить», «Предложить цену» налезало на «Отмена»).
+        HStack(spacing: 8) {
+            ZStack(alignment: .leading) { button(left, .soft); button(right, .accent).hidden() }
+            Text(title).font(.on(18, .bold)).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity)
+            ZStack(alignment: .trailing) { button(right, .accent); button(left, .soft).hidden() }
         }
         .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 10)
+    }
+
+    @ViewBuilder private func button(_ b: (title: String, action: () -> Void)?, _ kind: TButton.Kind) -> some View {
+        if let b { Button(b.title, action: b.action).buttonStyle(TButton(kind: kind, height: 40, full: false)).fixedSize() }
     }
 }
 

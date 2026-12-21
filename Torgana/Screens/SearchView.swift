@@ -133,7 +133,9 @@ struct SearchView: View {
         .onAppear {
             if query.focus { focused = true; query.focus = false }
             // снимки CI: «-sheet filters|city» — экран поиска с открытой шторкой
-            switch UserDefaults.standard.string(forKey: "sheet") { case "filters": filters = true; case "city": cityPicker = true; default: break }
+            if let k = UserDefaults.standard.string(forKey: "sheet"), ["filters", "city"].contains(k) {
+                Task { try? await Task.sleep(for: .milliseconds(700)); if k == "filters" { filters = true } else { cityPicker = true } }
+            }
         }
         .sheet(isPresented: $filters) { FiltersSheet(query: $query) }
         .sheet(isPresented: $cityPicker) { OptionPicker(title: "Город", options: app.config?.cities ?? [], value: $query.city, any: "Вся Россия") }

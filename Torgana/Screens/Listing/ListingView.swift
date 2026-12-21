@@ -46,7 +46,10 @@ struct ListingView: View {
         .task {
             if data == nil { await load() }
             // снимки CI: «-sheet report|price» — объявление с открытой шторкой жалобы или своей цены
-            switch UserDefaults.standard.string(forKey: "sheet") { case "report": report = true; case "price": offer = true; default: break }
+            if let k = UserDefaults.standard.string(forKey: "sheet"), ["report", "price"].contains(k) {
+                try? await Task.sleep(for: .milliseconds(700))   // шторка сразу после перехода иногда не открывается
+                if k == "report" { report = true } else { offer = true }
+            }
         }
         .refreshable { await load() }
         .fullScreenCover(isPresented: $gallery) { if let d = data { Gallery(photos: d.listing.photos ?? [], page: $photoPage) } }

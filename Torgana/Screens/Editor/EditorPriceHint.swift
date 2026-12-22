@@ -7,6 +7,8 @@ struct PriceHint: Decodable, Equatable {
     let count: Int?
     let lo: Int?
     let hi: Int?
+    /// Сколько из похожих — уже проданные (сайт 1.119.0: проданные за полгода весят вдвое — это реальные цены сделок).
+    var sold: Int? = nil
 
     enum Tone { case good, high, low }
 
@@ -40,7 +42,7 @@ struct EditorPriceHintView: View {
         let fg: Color = v.tone == .low ? T.hot : v.tone == .high ? T.warn : T.good
         let bg: Color = v.tone == .low ? T.dangerSoft : v.tone == .high ? T.warnSoft : T.goodSoft
         VStack(alignment: .leading, spacing: 10) {
-            Text("Похожие на Торгане — \(h.count ?? 0) \(Fmt.plural(h.count ?? 0, "объявление", "объявления", "объявлений"))")
+            Text("Похожие на Торгане — \(h.count ?? 0) \(Fmt.plural(h.count ?? 0, "объявление", "объявления", "объявлений"))\((h.sold ?? 0) > 0 ? ", из них \(h.sold ?? 0) продано" : "")")
                 .font(.on(13)).foregroundStyle(T.muted)
             scale(low: v.tone == .low)
             HStack {

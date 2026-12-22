@@ -40,7 +40,7 @@ struct EditorView: View {
         .onChange(of: m.done) { _, _ in syncDock() }
         .onChange(of: app.me?.id) { _, _ in syncDock() }
         // Заполненное — сразу в черновик (новое объявление): выгрузка приложения ничего не теряет.
-        .onChange(of: m.draft) { _, d in if editId == nil && m.loaded && m.done == nil { EditorDrafts.save(d) } }
+        .onChange(of: m.draft) { _, d in if editId == nil && m.loaded && m.done == nil { EditorDrafts.save(d, server: m.serverDraft) } }
         // Сеть вернулась — догрузить фото и отправить, если отправку оборвало.
         .onChange(of: net.restored) { _, _ in m.networkBack() }
         .onChange(of: picked) { _, items in

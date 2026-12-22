@@ -78,7 +78,8 @@ struct AutoReply: Codable {
     var allowed: Bool?
 }
 /// Шаблоны ответов (GET/PUT /api/my/replies).
-struct ReplyList: Decodable { let items: [String]; let max: Int?; let readOnly: Bool? }
+/// place — место встречи продавца (сайт 1.119.0): кнопка «Место встречи» над полем ввода вставляет «Встретиться можно здесь: …».
+struct ReplyList: Decodable { let items: [String]; let max: Int?; let readOnly: Bool?; var place: String? = nil }
 struct BizPlan: Decodable { let id: String; let name: String; let until: Double; let trial: Bool? }
 /// Заявка на проверку ИП или компании: status — pending, verified, rejected.
 struct BizCheck: Decodable { let status: String; let kind: String?; let name: String?; let inn: String?; let ogrn: String?; let note: String?; let at: Double? }

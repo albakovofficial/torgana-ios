@@ -82,7 +82,26 @@ final class API: Sendable {
         try await send(method, path, query: query, body: Optional<[String: String]>.none, raw: data)
     }
 
+    /// 22.12: адреса сайта 1.118 («отзывы вместо репутации») и прежние имена — для сайта 1.117, пока он не обновлён.
+    /// Новый адрес ответил 404 — повторяем по прежнему (сайт 1.118 держит прежние как псевдонимы, так что это только переход).
+    static func legacy(_ path: String) -> String? {
+        switch path {
+        case "/api/admin/trades": return "/api/admin/reputation"
+        case "/api/my/trades": return "/api/my/reputation"
+        default:
+            if path.hasPrefix("/api/admin/users/"), path.hasSuffix("/fraud") { return String(path.dropLast("fraud".count)) + "rep-reset" }
+            return nil
+        }
+    }
+
     func send<R: Decodable, B: Encodable>(_ method: String, _ path: String, query: [String: String] = [:], body: B?, raw: Data? = nil) async throws -> R {
+        do { return try await sendOnce(method, path, query: query, body: body, raw: raw) } catch let e as APIError where e.status == 404 {
+            guard let old = Self.legacy(path) else { throw e }
+            return try await sendOnce(method, old, query: query, body: body, raw: raw)
+        }
+    }
+
+    private func sendOnce<R: Decodable, B: Encodable>(_ method: String, _ path: String, query: [String: String], body: B?, raw: Data?) async throws -> R {
         var comps = URLComponents(url: url(path), resolvingAgainstBaseURL: true)!
         if !query.isEmpty { comps.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) } }
         var req = URLRequest(url: comps.url!)

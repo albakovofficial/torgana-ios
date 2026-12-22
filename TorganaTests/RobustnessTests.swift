@@ -53,4 +53,12 @@ final class RobustnessTests: XCTestCase {
         XCTAssertNil(PushManager.path("https://example.com/l/5"))
         XCTAssertNil(PushManager.path(""))
     }
+
+    /// 22.12: приложение 1.4 на сайте 1.117 — новые адреса повторяются по прежним.
+    func testLegacyPaths() {
+        XCTAssertEqual(API.legacy("/api/admin/trades"), "/api/admin/reputation")
+        XCTAssertEqual(API.legacy("/api/my/trades"), "/api/my/reputation")
+        XCTAssertEqual(API.legacy("/api/admin/users/7/fraud"), "/api/admin/users/7/rep-reset")
+        XCTAssertNil(API.legacy("/api/admin/listings"))
+    }
 }

@@ -215,6 +215,11 @@ jobs:
           ls shots
           echo "--- запросы к демо-серверу ---"; cat demo.log
 
+      - name: Отчёты о падениях (только не из main)
+        if: always() && github.ref_name != 'main'
+        run: |
+          ls -la ~/Library/Logs/DiagnosticReports/ 2>/dev/null | tail -20 || true
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/*Torgana* ~/Library/Logs/DiagnosticReports/*torgana* 2>/dev/null | head -3); do echo "=== $f"; head -c 12000 "$f"; echo; done
       - name: Снимки — в ветку shots
         run: |
           cd shots

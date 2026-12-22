@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Кадры для App Store (8 декабря): снимок экрана iPhone 6,9″ в рамке телефона + заголовок, 1320×2868 (размер 6,9″ App Store Connect).
+"""Кадры для App Store (8 декабря): снимок экрана iPhone 6,9″ в рамке телефона + заголовок, 1320×2868 (6,9″);
+копия 1206×2622 (6,1″/6,3″ — этот набор App Store Connect требует обязательно) — в папке «6.3».
 
 Запуск: python3 ci/store/make.py <папка со снимками> <папка для кадров>. Снимки — с CI: device «iPhone 16 Pro Max»,
 shots «/ /#sheet-subs /l/2 /new#furniture#step2 /profile/reviews /l/9 /messages/1 /u/4 /profile/business/stats» (22.12, 2.0).
@@ -12,6 +13,10 @@ from PIL import Image, ImageDraw, ImageFilter
 
 FONTS = pathlib.Path(os.environ.get('ONEST_FONTS', '../torgana/public/assets/fonts')).resolve()  # Onest из репозитория сайта
 W, H = 1320, 2868
+# 22.12 (владелец: «размеры не те, зафиксируй нужные»): App Store Connect у Торганы просит набор iPhone 6,1″/6,3″ —
+# 1206×2622 (или 1179×2556). Кадры рисуются в 6,9″ и сразу сохраняются ещё и в этом размере, в папку «6.3».
+# Пропорции у 1320×2868 и 1206×2622 одинаковые, поэтому кадр просто уменьшается — без искажений и обрезки.
+SIZES = {'6.9': (1320, 2868), '6.3': (1206, 2622)}
 VARIANTS = 'l-9'  # объявление с цветами и размерами (без прокрутки — видна галерея)
 
 # Кадр: файл снимка (без light-/dark- и номера), тема снимка, фон кадра, заголовок, подзаголовок.
@@ -96,8 +101,12 @@ def main():
     js = pathlib.Path(__file__).with_name('render.js')
     subprocess.run(['node', str(js), json.dumps(jobs), str(W), str(H)], check=True,
                    env={**os.environ})
-    for h, _ in jobs:
+    for h, png in jobs:
         pathlib.Path(h).unlink()
+        for name, (w, h2) in SIZES.items():
+            if (w, h2) == (W, H): continue
+            d = out / name; d.mkdir(exist_ok=True)
+            Image.open(png).convert('RGB').resize((w, h2), Image.LANCZOS).save(d / pathlib.Path(png).name, optimize=True)
     for f in out.glob('soft-*.png'):
         f.unlink()
 

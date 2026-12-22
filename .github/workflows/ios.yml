@@ -218,9 +218,11 @@ jobs:
       - name: Снимки — в ветку shots
         run: |
           cd shots
-          git init -q && git checkout -q -b shots
+          # не из main — в свою ветку shots-<ветка>, чтобы два прогона снимков параллельно не затирали друг друга
+          B=shots; [ "${{ github.ref_name }}" = main ] || B="shots-${{ github.ref_name }}"
+          git init -q && git checkout -q -b "$B"
           git add . && git -c user.name=ci -c user.email=ci@torgana.ru commit -qm "снимки ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$B"
 
   testflight:
     name: TestFlight

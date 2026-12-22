@@ -2,7 +2,7 @@
 """Кадры для App Store (8 декабря): снимок экрана iPhone 6,9″ в рамке телефона + заголовок, 1320×2868 (размер 6,9″ App Store Connect).
 
 Запуск: python3 ci/store/make.py <папка со снимками> <папка для кадров>. Снимки — с CI: device «iPhone 16 Pro Max»,
-shots «/ /#sheet-subs /l/2 /new#furniture#step2 /profile/reviews /l/9 /messages/1 /u/4 /profile/business/stats» (22.12, 1.4).
+shots «/ /#sheet-subs /l/2 /new#furniture#step2 /profile/reviews /l/9 /messages/1 /u/4 /profile/business/stats» (22.12, 2.0).
 Под нижней панелью снимок размывается здесь, на кадре (в самом приложении размытия нет — решение владельца 8 декабря).
 Рендер — Chrome через playwright (NODE_PATH; CHROME — путь к Chrome), шрифт Onest — ONEST_FONTS.
 """
@@ -29,7 +29,7 @@ SLIDES = [
     ('',                         'dark',  'night', 'Красиво|днём и ночью', 'Светлая и тёмная тема'),
 ]
 
-# 22.12 (1.4): фон кадров — кобальт и светло-серый палитры Б, как в самом приложении.
+# 22.12 (2.0): фон кадров — кобальт и светло-серый палитры Б, как в самом приложении.
 BG = {
     'blue':  ('linear-gradient(160deg, #3A5CE0 0%, #2A47C9 50%, #223CB0 100%)', '#FFFFFF', 'rgba(255,255,255,.86)'),
     'light': ('linear-gradient(180deg, #F5F6F8 0%, #E7EAEF 100%)', '#15171C', '#4A4F5B'),

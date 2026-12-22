@@ -69,8 +69,11 @@ enum T {
     }
     /// Вдавленная поверхность (поля ввода, выбранные плашки, дорожки переключателей, рамка фото).
     static var sunken: some ShapeStyle {
-        surface.shadow(.inner(color: shDark, radius: 4, x: 3, y: 3)).shadow(.inner(color: shLight, radius: 4, x: -3, y: -3))
+        surface.shadow(.inner(color: shDark, radius: 4, x: 3, y: 3)).shadow(.inner(color: inLight, radius: 4, x: -3, y: -3))
     }
+    /// 22.12: светлый край вдавленного. Внутренняя тень прозрачным цветом стирает заливку (поле становилось белым
+    /// и пропадало на белой карточке), поэтому в светлой теме край — цветом самой заливки, в тёмной — прежний отсвет.
+    static let inLight = Color.dyn(0xEEF0F3, 0x34363D)
     /// Залитая кобальтом кнопка с мягкой тенью.
     static var accentRaised: some ShapeStyle {
         accentFill.shadow(.drop(color: shDark, radius: 7, x: 4, y: 4)).shadow(.drop(color: shLight, radius: 7, x: -4, y: -4))

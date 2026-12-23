@@ -7,7 +7,7 @@ import XCTest
 final class AuthFlowTests: XCTestCase {
     private func launch(_ route: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-base", "http://127.0.0.1:8788", "-route", route]
+        app.launchArguments = ["-base", "http://127.0.0.1:8788", "-route", route, "-freshSession", "YES"]
         app.launch()
         return app
     }
@@ -26,7 +26,7 @@ final class AuthFlowTests: XCTestCase {
     func testRegisterThenEntersByItself() throws {
         let app = launch("/register")
         let name = app.textFields["auth-name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 25), "экран регистрации не открылся")
+        XCTAssertTrue(name.waitForExistence(timeout: 40), "экран регистрации не открылся")
         name.tap()
         name.typeText("Анна")
         tapGo(app)
@@ -54,7 +54,7 @@ final class AuthFlowTests: XCTestCase {
         // Вход выполняется сам: «Готово!», загрузка «Открываем Торгану», экран входа закрывается.
         let gone = NSPredicate(format: "exists == false")
         expectation(for: gone, evaluatedWith: app.buttons["auth-go"])
-        waitForExpectations(timeout: 25)
+        waitForExpectations(timeout: 50)   // симулятор на CI медленный: загрузка «Открываем Торгану» идёт секунды
         print("AUTH-FLOW: регистрация → код → вход выполнен сам")
     }
 
@@ -62,7 +62,7 @@ final class AuthFlowTests: XCTestCase {
     func testLoginWithWrongThenRightPassword() throws {
         let app = launch("/login")
         let email = app.textFields["auth-email"]
-        XCTAssertTrue(email.waitForExistence(timeout: 25), "экран входа не открылся")
+        XCTAssertTrue(email.waitForExistence(timeout: 40), "экран входа не открылся")
         email.tap()
         email.typeText("ivan@example.com")
         tapGo(app)
@@ -81,7 +81,7 @@ final class AuthFlowTests: XCTestCase {
 
         let gone = NSPredicate(format: "exists == false")
         expectation(for: gone, evaluatedWith: app.buttons["auth-go"])
-        waitForExpectations(timeout: 25)
+        waitForExpectations(timeout: 50)   // симулятор на CI медленный: загрузка «Открываем Торгану» идёт секунды
         print("AUTH-FLOW: вход паролем — выполнен сам")
     }
 }

@@ -221,6 +221,12 @@ final class CookieSync: NSObject, WKHTTPCookieStoreObserver {
 
     /// Запуск: сессия из Связки ключей — родным экранам и страницам сайта, до первого запроса.
     func start() {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "freshSession") {   // UI-тест входа (AuthFlowTests): каждый запуск — без сессии
+            for c in HTTPCookieStorage.shared.cookies ?? [] where c.name == name { HTTPCookieStorage.shared.deleteCookie(c) }
+            SessionVault.clear()
+        }
+        #endif
         if sid == nil, let saved = SessionVault.load(host: host) { HTTPCookieStorage.shared.setCookie(saved) }
         store.add(self)
         Task {

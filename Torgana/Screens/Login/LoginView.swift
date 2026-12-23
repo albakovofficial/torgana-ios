@@ -203,22 +203,28 @@ struct LoginView: View {
             .animation(.easeOut(duration: 0.25), value: ok)
     }
 
+    /// Согласие: квадратик — отдельная кнопка (нажатие по ссылке в тексте открывает документ, а не ставит галочку).
     private var consentRow: some View {
-        Button { consent.toggle(); Haptic.tap() } label: {
-            HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: 10) {
+            Button { consent.toggle(); Haptic.tap() } label: {
                 Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy)).foregroundStyle(.white)
                     .scaleEffect(consent ? 1 : 0.4).opacity(consent ? 1 : 0)
                     .frame(width: 22, height: 22)
                     .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(consent ? AnyShapeStyle(T.accentFill) : AnyShapeStyle(T.sunken)))
+                    .frame(width: 44, height: 44).contentShape(Rectangle())   // палец попадает легко
+                    .padding(-11)
                     .animation(.spring(response: 0.35, dampingFraction: 0.6), value: consent)
-                Text("Согласен с [правилами](torgana-doc://rules) и на [обработку персональных данных](torgana-doc://consent)")
-                    .font(.on(12.5, .medium)).foregroundStyle(T.muted).tint(T.accent).multilineTextAlignment(.leading)
-                    .environment(\.openURL, OpenURLAction { url in doc = url.host; return .handled })
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Согласен с правилами и на обработку персональных данных")
+            .accessibilityValue(consent ? "отмечено" : "не отмечено")
+            .accessibilityIdentifier("auth-consent")
+            Text("Согласен с [правилами](torgana-doc://rules) и на [обработку персональных данных](torgana-doc://consent)")
+                .font(.on(12.5, .medium)).foregroundStyle(T.muted).tint(T.accent).multilineTextAlignment(.leading)
+                .environment(\.openURL, OpenURLAction { url in doc = url.host; return .handled })
+                .onTapGesture { consent.toggle(); Haptic.tap() }
         }
-        .buttonStyle(.plain)
         .padding(.horizontal, 4)
-        .accessibilityIdentifier("auth-consent")
     }
 
     // MARK: - Шаги

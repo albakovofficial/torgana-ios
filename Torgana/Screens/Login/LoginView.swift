@@ -29,6 +29,7 @@ struct LoginView: View {
     @State private var error: String?
     @State private var shake: CGFloat = 0
     @State private var resendLeft = 0
+    @State private var keyboard = false
     @State private var retryEnter = false   // вошли, но профиль не загрузился (нет сети) — кнопка «дальше» пробует снова
     @State private var doc: String?
     @FocusState private var focused: Bool
@@ -40,10 +41,12 @@ struct LoginView: View {
 
     var body: some View {
         GeometryReader { geo in
+          ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
                     Spacer(minLength: 12)
                     card.padding(.horizontal, 18)
+                    Color.clear.frame(height: 8).id("card-bottom")
                     VStack(spacing: 10) {
                         Text("или").font(.on(13, .semibold)).foregroundStyle(T.faint)
                         AuthButtons()
@@ -57,6 +60,18 @@ struct LoginView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .top) { topBar }
+            // Клавиатура открылась (или сменился шаг при открытой) — карточку плавно приподнимаем так, чтобы поле,
+            // подсказки, согласие и круглая кнопка были над клавиатурой; верх карточки уходит под край экрана.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                keyboard = true
+                withAnimation(Self.smooth) { proxy.scrollTo("card-bottom", anchor: .bottom) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
+            .onChange(of: step) { _, _ in
+                guard keyboard else { return }
+                Task { try? await Task.sleep(for: .milliseconds(320)); withAnimation(Self.smooth) { proxy.scrollTo("card-bottom", anchor: .bottom) } }
+            }
+          }
         }
         .background(T.bg.ignoresSafeArea())
         // Загрузка «Открываем Торгану» — поверх экрана входа (он открыт поверх приложения, где вуаль своя, та же).

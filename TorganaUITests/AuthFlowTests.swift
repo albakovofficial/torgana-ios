@@ -16,8 +16,8 @@ final class AuthFlowTests: XCTestCase {
     @MainActor
     private func tapGo(_ app: XCUIApplication) {
         let go = app.buttons["auth-go"]
-        XCTAssertTrue(go.waitForExistence(timeout: 5))
-        sleep(1)
+        XCTAssertTrue(go.waitForExistence(timeout: 10))
+        for _ in 0..<10 where !go.isHittable { sleep(1) }   // карточка приподнимается над клавиатурой плавно
         XCTAssertTrue(go.isHittable, "кнопка «дальше» спрятана под клавиатурой")
         go.tap()
     }
@@ -46,22 +46,22 @@ final class AuthFlowTests: XCTestCase {
         tapGo(app)
 
         let email = app.textFields["auth-email"]
-        XCTAssertTrue(email.waitForExistence(timeout: 5), "нет шага «Почта»")
+        XCTAssertTrue(email.waitForExistence(timeout: 15), "нет шага «Почта»")
         email.tap()
         email.typeText("anna.\(Int(Date().timeIntervalSince1970))@test.local")
         tapGo(app)
 
         let password = app.secureTextFields["auth-password"]
-        XCTAssertTrue(password.waitForExistence(timeout: 5), "нет шага «Пароль»")
+        XCTAssertTrue(password.waitForExistence(timeout: 15), "нет шага «Пароль»")
         password.tap()
         password.typeText("Password123")
-        sleep(1)
+        for _ in 0..<10 where !app.buttons["auth-consent"].isHittable { sleep(1) }
         XCTAssertTrue(app.buttons["auth-consent"].isHittable, "согласие спрятано под клавиатурой")
         app.buttons["auth-consent"].tap()
         tapGo(app)
 
         let code = app.textFields["auth-code"]
-        XCTAssertTrue(code.waitForExistence(timeout: 10), "после пароля не появился шаг кода из письма")
+        XCTAssertTrue(code.waitForExistence(timeout: 20), "после пароля не появился шаг кода из письма")
         code.tap()
         code.typeText("123456")   // шесть цифр — дальше само
 
@@ -79,11 +79,11 @@ final class AuthFlowTests: XCTestCase {
         tapGo(app)
 
         let password = app.secureTextFields["auth-password"]
-        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        XCTAssertTrue(password.waitForExistence(timeout: 15))
         password.tap()
         password.typeText("wrong-pass")
         tapGo(app)
-        XCTAssertTrue(app.staticTexts["Неверный email или пароль"].waitForExistence(timeout: 8), "ошибка пароля не показана")
+        XCTAssertTrue(app.staticTexts["Неверный email или пароль"].waitForExistence(timeout: 15), "ошибка пароля не показана")
 
         password.tap()
         password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 14))

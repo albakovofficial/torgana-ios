@@ -47,26 +47,30 @@ struct LoginView: View {
                     Spacer(minLength: 12)
                     card.padding(.horizontal, 18)
                     Color.clear.frame(height: 8).id("card-bottom")
-                    VStack(spacing: 10) {
-                        Text("или").font(.on(13, .semibold)).foregroundStyle(T.faint)
-                        AuthButtons()
+                    if !keyboard && doneAt == nil {   // при клавиатуре — только карточка: поле, подсказки и кнопка помещаются над ней
+                        VStack(spacing: 10) {
+                            Text("или").font(.on(13, .semibold)).foregroundStyle(T.faint)
+                            AuthButtons()
+                        }
+                        .padding(.horizontal, 18).padding(.top, 22)
+                        .transition(.opacity)
                     }
-                    .padding(.horizontal, 18).padding(.top, 22)
-                    .opacity(doneAt == nil ? 1 : 0).offset(y: doneAt == nil ? 0 : 10)
-                    .animation(.easeOut(duration: 0.45), value: doneAt)
                     Spacer(minLength: 24)
                 }
                 .frame(minHeight: geo.size.height - 70)
             }
             .scrollDismissesKeyboard(.interactively)
+            .defaultScrollAnchor(.bottom)   // клавиатура или новые подсказки — низ карточки (кнопка) остаётся на виду
             .safeAreaInset(edge: .top) { topBar }
             // Клавиатура открылась (или сменился шаг при открытой) — карточку плавно приподнимаем так, чтобы поле,
             // подсказки, согласие и круглая кнопка были над клавиатурой; верх карточки уходит под край экрана.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                withAnimation(.easeOut(duration: 0.25)) { keyboard = true }
+            }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                keyboard = true
                 withAnimation(Self.smooth) { proxy.scrollTo("card-bottom", anchor: .bottom) }
             }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in withAnimation(.easeOut(duration: 0.25)) { keyboard = false } }
             .onChange(of: step) { _, _ in
                 guard keyboard else { return }
                 Task { try? await Task.sleep(for: .milliseconds(320)); withAnimation(Self.smooth) { proxy.scrollTo("card-bottom", anchor: .bottom) } }

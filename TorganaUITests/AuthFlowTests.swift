@@ -17,9 +17,15 @@ final class AuthFlowTests: XCTestCase {
     private func tapGo(_ app: XCUIApplication) {
         let go = app.buttons["auth-go"]
         XCTAssertTrue(go.waitForExistence(timeout: 10))
+        // Подсказка симулятора «Speed up your typing…» в первый раз закрывает клавиатуру — убираем её.
+        let tip = app.buttons["Continue"]
+        if tip.exists { tip.tap() }
         for _ in 0..<10 where !go.isHittable { sleep(1) }   // карточка приподнимается над клавиатурой плавно
-        XCTAssertTrue(go.isHittable, "кнопка «дальше» спрятана под клавиатурой")
-        go.tap()
+        if go.isHittable { go.tap(); return }
+        let texts = app.staticTexts.allElementsBoundByIndex.prefix(14).map(\.label).filter { !$0.isEmpty }
+        print("AUTH-FLOW: кнопка не нажимается, на экране: \(texts.joined(separator: " | ")), кнопка \(go.frame), окно \(app.windows.firstMatch.frame)")
+        XCTFail("кнопка «дальше» спрятана под клавиатурой")
+        app.typeText("\n")   // дальше — клавишей «Далее» на клавиатуре
     }
 
     /// Ждём, что экран входа закрылся; каждые 4 с печатаем, что на экране (для разбора на CI).

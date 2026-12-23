@@ -12,11 +12,17 @@ struct AuthRing: View {
     private static let start = Date()
     private static let speed = 2 * Double.pi / 1.5   // оборот за полторы секунды
     private static let settle = 0.9                  // замедление до остановки
+    /// UI-тест (-calmRing YES): кольцо стоит — иначе XCUITest не успевает снять дерево экрана, который всё время перерисовывается.
+    #if DEBUG
+    private static let calm = UserDefaults.standard.bool(forKey: "calmRing")
+    #else
+    private static let calm = false
+    #endif
 
     var body: some View {
         ZStack {
             Circle().fill(T.sunken)
-            TimelineView(.animation) { ctx in
+            TimelineView(.animation(minimumInterval: nil, paused: Self.calm)) { ctx in
                 let s = Self.arc(at: ctx.date, doneAt: doneAt)
                 let red = errorAt.map { max(0, 1 - ctx.date.timeIntervalSince($0) / 0.7) } ?? 0
                 Canvas { g, size in

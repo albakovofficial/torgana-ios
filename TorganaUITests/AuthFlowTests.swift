@@ -7,7 +7,7 @@ import XCTest
 final class AuthFlowTests: XCTestCase {
     private func launch(_ route: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-base", "http://127.0.0.1:8788", "-route", route, "-freshSession", "YES"]
+        app.launchArguments = ["-base", "http://127.0.0.1:8788", "-route", route, "-freshSession", "YES", "-calmRing", "YES"]
         app.launch()
         return app
     }

@@ -182,7 +182,7 @@ final class EditorModel: ObservableObject {
     }
 
     /// Характеристики для сервера: числа — числами.
-    private var attrsJSON: [String: JSONValue] {
+    var attrsJSON: [String: JSONValue] {
         var a: [String: JSONValue] = [:]
         for f in fields where !variantKeys.contains(f.key) {
             guard let v = attrs[f.key], !v.isEmpty else { continue }
@@ -264,7 +264,7 @@ final class EditorModel: ObservableObject {
     func remove(_ p: EditorPhoto) { photos.removeAll { $0.id == p.id } }
 
     /// Значение характеристики с сервера — как в поле: «2017», «1,6» → «1.6», да/нет — «1»/пусто.
-    private static func attrText(_ v: JSONValue) -> String? {
+    static func attrText(_ v: JSONValue) -> String? {
         switch v {
         case .string(let s): return s
         case .number(let n): return n == n.rounded() ? String(Int(n)) : String(n)
@@ -301,8 +301,12 @@ final class EditorModel: ObservableObject {
             loadVideo(l.video, info: l.videoInfo)
             step = Self.stepCount - 1   // правка — сразу «Проверка»: всё видно, «Изменить» у каждого пункта
             Task { await loadAutoName() }
-        } else if let d = EditorDrafts.load(), draft.photos.isEmpty && category.isEmpty {
-            restore(d)   // приложение выгружали посреди подачи — продолжить с того же места
+        } else if draft.photos.isEmpty && category.isEmpty {
+            // Черновик: на iPhone или на сервере (начали на сайте — продолжаем здесь); берём тот, что новее.
+            let local = EditorDrafts.load()
+            // Свой черновик с этого iPhone полнее (варианты, видео) — серверный берём, если его правили на сайте позже или своего нет.
+            if let r = await EditorDrafts.fetch(), local == nil || (r.web && (r.draft.at ?? 0) > (local?.at ?? 0)) { restore(r.draft) }
+            else if let d = local { restore(d) }
         }
         loaded = true
     }

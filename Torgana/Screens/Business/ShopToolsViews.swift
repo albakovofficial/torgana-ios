@@ -144,6 +144,9 @@ struct RepliesView: View {
     @EnvironmentObject private var app: AppState
     @State private var auto: AutoReply?
     @State private var replies: [String] = []
+    @State private var place = ""
+    @State private var savedPlace = ""
+    @FocusState private var placeFocused: Bool
     @State private var limit = 30
     @State private var newReply = ""
     @State private var saving = false
@@ -258,6 +261,18 @@ struct RepliesView: View {
             }
             Text("Шаблоны появляются над клавиатурой в любом чате магазина — у вас и у сотрудников.")
                 .font(.on(12.5)).foregroundStyle(T.muted).padding(.horizontal, 6)
+            SettingsGroup(title: "Место встречи") {
+                HStack(spacing: 12) {
+                    Image(systemName: "mappin.and.ellipse").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                        .frame(width: 32, height: 32).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Tone.blue.gradient))
+                    TextField("Например: м. Таганская, выход 2", text: $place).font(.on(15))
+                        .focused($placeFocused).submitLabel(.done).onSubmit { placeFocused = false }
+                        .onChange(of: placeFocused) { _, f in if !f { Task { await savePlace() } } }
+                }
+                .padding(.horizontal, 16).frame(minHeight: 56)
+            }
+            Text("В чате появится кнопка «Место встречи» — вставит адрес в сообщение. Пустое поле — кнопки нет.")
+                .font(.on(12.5)).foregroundStyle(T.muted).padding(.horizontal, 6)
         }
     }
 
@@ -273,7 +288,7 @@ struct RepliesView: View {
             async let a: AutoReply = API.shared.get("/api/my/autoreply")
             async let r: ReplyList = API.shared.get("/api/my/replies")
             let (x, y) = try await (a, r)
-            auto = x; replies = y.items; limit = y.max ?? 30
+            auto = x; replies = y.items; limit = y.max ?? 30; place = y.place ?? ""; savedPlace = place
         } catch is CancellationError {} catch { app.fail(error, "Не удалось загрузить") }
     }
 
@@ -287,6 +302,13 @@ struct RepliesView: View {
             if toast { Haptic.success(); app.show("Автоответ сохранён") }
             await BizStore.shared.load()
         } catch { app.fail(error); await load() }
+    }
+    private func savePlace() async {
+        guard place.trimmingCharacters(in: .whitespacesAndNewlines) != savedPlace else { return }
+        do {
+            let r: ReplyList = try await API.shared.send("PUT", "/api/my/replies", body: ["place": place.trimmingCharacters(in: .whitespacesAndNewlines)])
+            place = r.place ?? ""; savedPlace = place; Haptic.success(); app.show("Место встречи сохранено")
+        } catch { app.fail(error) }
     }
     private func saveReplies() async {
         do {

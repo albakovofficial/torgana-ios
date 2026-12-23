@@ -24,6 +24,7 @@ struct ChatView: View {
     @FocusState private var focused: Bool
     @State private var asksUsed = false
     @State private var templates: [String] = []
+    @State private var meetPlace = ""
     @State private var photoPicker = false
     @State private var videoPicker = false
     @State private var videoItem: PhotosPickerItem?
@@ -436,11 +437,13 @@ struct ChatView: View {
             + ["Пришлёте ещё фото?"]
     }
 
+    private var showMeet: Bool { chat.data?.conversation?.role == "seller" && text.isEmpty && !meetPlace.isEmpty }
+
     /// Шаблоны ответов: свои или, у сотрудника, шаблоны магазина (только вставить).
     private func loadTemplates() async {
         guard chat.data?.conversation?.role == "seller", templates.isEmpty else { return }
         let shop = chat.data?.conversation?.shop.map { ["shop": String($0.id)] } ?? [:]
-        if let r: ReplyList = try? await API.shared.get("/api/my/replies", query: shop) { templates = r.items }
+        if let r: ReplyList = try? await API.shared.get("/api/my/replies", query: shop) { templates = r.items; meetPlace = r.place ?? "" }
     }
 
     // MARK: поле ввода (.chat-form): ₽ 44 (предложить цену), фото 48, поле со скруглением 24, отправка 48
@@ -453,9 +456,18 @@ struct ChatView: View {
                     .font(.on(14, .medium)).foregroundStyle(T.danger)
                     .frame(maxWidth: .infinity).padding(14).background(T.surface)
             } else {
-                if !asks.isEmpty {
+                if !asks.isEmpty || showMeet {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
+                            if showMeet {
+                                // Место встречи продавца — первой кнопкой (как на сайте, messages.js meetText).
+                                Button { text = "Встретиться можно здесь: \(meetPlace)"; focused = true } label: {
+                                    Label("Место встречи", systemImage: "mappin.and.ellipse").font(.on(13, .semibold)).foregroundStyle(T.accent)
+                                        .padding(.horizontal, 12).frame(height: 34)
+                                        .background(Capsule().fill(T.accentSoft))
+                                }
+                                .buttonStyle(.plain)
+                            }
                             ForEach(asks, id: \.self) { t in
                                 Button { text = t; asksUsed = true; focused = true } label: {
                                     Text(t).font(.on(13, .semibold)).foregroundStyle(T.accent)

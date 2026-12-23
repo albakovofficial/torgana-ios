@@ -12,11 +12,17 @@ struct AuthRing: View {
     private static let start = Date()
     private static let speed = 2 * Double.pi / 1.5   // оборот за полторы секунды
     private static let settle = 0.9                  // замедление до остановки
+    /// UI-тест (-calmRing YES): кольцо стоит — иначе XCUITest не успевает снять дерево экрана, который всё время перерисовывается.
+    #if DEBUG
+    private static let calm = UserDefaults.standard.bool(forKey: "calmRing")
+    #else
+    private static let calm = false
+    #endif
 
     var body: some View {
         ZStack {
             Circle().fill(T.sunken)
-            TimelineView(.animation) { ctx in
+            TimelineView(.animation(minimumInterval: nil, paused: Self.calm)) { ctx in
                 let s = Self.arc(at: ctx.date, doneAt: doneAt)
                 let red = errorAt.map { max(0, 1 - ctx.date.timeIntervalSince($0) / 0.7) } ?? 0
                 Canvas { g, size in
@@ -99,6 +105,7 @@ struct AuthGoButton: View {
         }
         .buttonStyle(AuthPressStyle())
         .accessibilityLabel(busy ? "Проверяем" : "Дальше")
+        .accessibilityIdentifier("auth-go")
     }
 }
 
@@ -201,6 +208,7 @@ struct AuthStepField: View {
     var content: UITextContentType?
     var secure = false
     var focus: FocusState<Bool>.Binding
+    var id = ""
     let submit: () -> Void
     @State private var shown = false
 
@@ -213,6 +221,7 @@ struct AuthStepField: View {
                     if secure && !shown { SecureField(placeholder, text: $text) } else { TextField(placeholder, text: $text) }
                 }
                 .focused(focus)
+                .accessibilityIdentifier(id)
                 .keyboardType(keyboard)
                 .textContentType(content)
                 .textInputAutocapitalization(keyboard == .emailAddress || secure ? .never : .words)
@@ -246,6 +255,7 @@ struct AuthCodeBoxes: View {
             TextField("", text: $code)
                 .keyboardType(.numberPad).textContentType(.oneTimeCode)
                 .focused(focus)
+                .accessibilityIdentifier("auth-code")
                 .frame(width: 1, height: 1).opacity(0.01)
                 .onChange(of: code) { _, v in
                     let d = String(v.filter(\.isNumber).prefix(6))

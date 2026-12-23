@@ -29,6 +29,8 @@ struct LoginView: View {
     @State private var error: String?
     @State private var shake: CGFloat = 0
     @State private var resendLeft = 0
+    @State private var keyboard = false
+    @State private var retryEnter = false   // вошли, но профиль не загрузился (нет сети) — кнопка «дальше» пробует снова
     @State private var doc: String?
     @FocusState private var focused: Bool
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -39,30 +41,50 @@ struct LoginView: View {
 
     var body: some View {
         GeometryReader { geo in
+          ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
                     Spacer(minLength: 12)
                     card.padding(.horizontal, 18)
-                    VStack(spacing: 10) {
-                        Text("или").font(.on(13, .semibold)).foregroundStyle(T.faint)
-                        AuthButtons()
+                    Color.clear.frame(height: 8).id("card-bottom")
+                    if !keyboard && doneAt == nil {   // при клавиатуре — только карточка: поле, подсказки и кнопка помещаются над ней
+                        VStack(spacing: 10) {
+                            Text("или").font(.on(13, .semibold)).foregroundStyle(T.faint)
+                            AuthButtons()
+                        }
+                        .padding(.horizontal, 18).padding(.top, 22)
+                        .transition(.opacity)
                     }
-                    .padding(.horizontal, 18).padding(.top, 22)
-                    .opacity(doneAt == nil ? 1 : 0).offset(y: doneAt == nil ? 0 : 10)
-                    .animation(.easeOut(duration: 0.45), value: doneAt)
                     Spacer(minLength: 24)
                 }
                 .frame(minHeight: geo.size.height - 70)
             }
             .scrollDismissesKeyboard(.interactively)
+            .defaultScrollAnchor(.bottom)   // клавиатура или новые подсказки — низ карточки (кнопка) остаётся на виду
             .safeAreaInset(edge: .top) { topBar }
+            // Клавиатура открылась (или сменился шаг при открытой) — карточку плавно приподнимаем так, чтобы поле,
+            // подсказки, согласие и круглая кнопка были над клавиатурой; верх карточки уходит под край экрана.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                withAnimation(.easeOut(duration: 0.25)) { keyboard = true }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                withAnimation(Self.smooth) { proxy.scrollTo("card-bottom", anchor: .bottom) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in withAnimation(.easeOut(duration: 0.25)) { keyboard = false } }
+            .onChange(of: step) { _, _ in
+                guard keyboard else { return }
+                Task { try? await Task.sleep(for: .milliseconds(320)); withAnimation(Self.smooth) { proxy.scrollTo("card-bottom", anchor: .bottom) } }
+            }
+          }
         }
         .background(T.bg.ignoresSafeArea())
+        // Загрузка «Открываем Торгану» — поверх экрана входа (он открыт поверх приложения, где вуаль своя, та же).
+        .overlay { VeilOverlay() }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: Binding(get: { doc.map(DocLink.init) }, set: { doc = $0?.slug })) { d in
             DocView(slug: d.slug, close: { doc = nil }).presentationDragIndicator(.visible)
         }
-        .onChange(of: app.me?.id) { _, id in if id != nil { dismiss() } }
+        .onChange(of: app.me?.id) { _, id in if id != nil { app.loginFull = nil; dismiss() } }
         .onAppear { register = start == .register }   // клавиатура — с первого нажатия на поле: карточка видна целиком
         .onReceive(tick) { _ in if resendLeft > 0 { resendLeft -= 1 } }
         .task { await AppleSignIn.shared.prefetchNonce() }
@@ -108,7 +130,7 @@ struct LoginView: View {
             extra.padding(.top, 8)
             AuthDots(count: kinds.count, current: step).padding(.top, 12).padding(.bottom, 18)
             AuthGoButton(busy: busy) { Task { await next() } }
-                .allowsHitTesting(!busy && doneAt == nil)
+                .allowsHitTesting(!busy && (doneAt == nil || retryEnter))
         }
         .padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 26)
         .background(RoundedRectangle(cornerRadius: 38, style: .continuous).fill(T.raised))
@@ -123,16 +145,16 @@ struct LoginView: View {
     @ViewBuilder private func field(_ k: Kind) -> some View {
         switch k {
         case .name:
-            AuthStepField(icon: "person", label: "Как вас зовут", placeholder: "Имя", text: $name, content: .givenName, focus: $focused) { go() }
+            AuthStepField(icon: "person", label: "Как вас зовут", placeholder: "Имя", text: $name, content: .givenName, focus: $focused, id: "auth-name") { go() }
         case .email:
             AuthStepField(icon: "envelope", label: "Почта", placeholder: "name@mail.ru", text: $email, keyboard: .emailAddress,
-                          content: .username, focus: $focused) { go() }
+                          content: .username, focus: $focused, id: "auth-email") { go() }
         case .password:
             ZStack {
                 // Связке ключей нужна почта рядом с паролем — тогда она предложит сохранить и подставить пароль.
                 TextField("", text: .constant(email)).textContentType(.username).frame(width: 1, height: 1).opacity(0.01).accessibilityHidden(true)
                 AuthStepField(icon: "lock", label: register ? "Придумайте пароль" : "Пароль", placeholder: register ? "Не короче 8 символов" : "Ваш пароль",
-                              text: $password, content: register ? .newPassword : .password, secure: true, focus: $focused) { go() }
+                              text: $password, content: register ? .newPassword : .password, secure: true, focus: $focused, id: "auth-password") { go() }
             }
         case .code:
             AuthCodeBoxes(code: $code, focus: $focused)
@@ -147,6 +169,15 @@ struct LoginView: View {
                 Text(error).font(.on(13.5, .semibold)).foregroundStyle(T.danger).multilineTextAlignment(.center)
                     .transition(.opacity.combined(with: .offset(y: -4)))
             }
+            if doneAt == nil { kindExtra }
+        }
+        .frame(minHeight: 30)
+        .animation(Self.smooth, value: kind)
+        .animation(.easeOut(duration: 0.25), value: error)
+    }
+
+    @ViewBuilder private var kindExtra: some View {
+        Group {
             switch kind {
             case .password where register:
                 HStack(spacing: 6) {
@@ -163,10 +194,6 @@ struct LoginView: View {
             default: EmptyView()
             }
         }
-        .frame(minHeight: 30)
-        .opacity(doneAt == nil ? 1 : 0)
-        .animation(Self.smooth, value: kind)
-        .animation(.easeOut(duration: 0.25), value: error)
     }
 
     private func rule(_ t: String, _ ok: Bool) -> some View {
@@ -176,20 +203,26 @@ struct LoginView: View {
             .animation(.easeOut(duration: 0.25), value: ok)
     }
 
+    /// Согласие: квадратик — отдельная кнопка (нажатие по ссылке в тексте открывает документ, а не ставит галочку).
     private var consentRow: some View {
-        Button { consent.toggle(); Haptic.tap() } label: {
-            HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: 10) {
+            Button { consent.toggle(); Haptic.tap() } label: {
                 Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy)).foregroundStyle(.white)
                     .scaleEffect(consent ? 1 : 0.4).opacity(consent ? 1 : 0)
                     .frame(width: 22, height: 22)
                     .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(consent ? AnyShapeStyle(T.accentFill) : AnyShapeStyle(T.sunken)))
+                    .frame(width: 44, height: 44).contentShape(Rectangle())   // палец попадает легко
+                    .padding(-11)
                     .animation(.spring(response: 0.35, dampingFraction: 0.6), value: consent)
-                Text("Согласен с [правилами](torgana-doc://rules) и на [обработку персональных данных](torgana-doc://consent)")
-                    .font(.on(12.5, .medium)).foregroundStyle(T.muted).tint(T.accent).multilineTextAlignment(.leading)
-                    .environment(\.openURL, OpenURLAction { url in doc = url.host; return .handled })
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Согласен с правилами и на обработку персональных данных")
+            .accessibilityValue(consent ? "отмечено" : "не отмечено")
+            .accessibilityIdentifier("auth-consent")
+            Text("Согласен с [правилами](torgana-doc://rules) и на [обработку персональных данных](torgana-doc://consent)")
+                .font(.on(12.5, .medium)).foregroundStyle(T.muted).tint(T.accent).multilineTextAlignment(.leading)
+                .environment(\.openURL, OpenURLAction { url in doc = url.host; return .handled })
         }
-        .buttonStyle(.plain)
         .padding(.horizontal, 4)
     }
 
@@ -228,6 +261,7 @@ struct LoginView: View {
     }
 
     private func next() async {
+        if doneAt != nil, retryEnter, !busy { await enter(); return }
         guard !busy, doneAt == nil else { return }
         switch kind {
         case .name:
@@ -284,7 +318,30 @@ struct LoginView: View {
         withAnimation(.easeOut(duration: 0.3)) { error = nil }
         doneAt = .now
         try? await Task.sleep(for: .seconds(1.25))
-        await app.withVeil("Открываем Торгану") { await AuthButtons.signedIn() }
+        await enter()
+    }
+
+    /// Открыть приложение: сессия — страницам сайта, профиль — с сервера. Профиль не пришёл (сеть моргнула) — ещё
+    /// три попытки; не вышло — понятная ошибка, кнопка «дальше» пробует снова (вход уже выполнен, пароль не нужен).
+    private func enter() async {
+        retryEnter = false
+        withAnimation(.easeOut(duration: 0.25)) { error = nil }
+        await app.withVeil("Открываем Торгану") {
+            await AuthButtons.signedIn()
+            var tries = 0
+            while app.me == nil && tries < 3 {
+                tries += 1
+                try? await Task.sleep(for: .seconds(1))
+                await app.refreshMe()
+            }
+        }
+        if app.me == nil {
+            retryEnter = true
+            fail("Не получилось открыть Торгану — проверьте интернет и нажмите ещё раз")
+        } else {
+            app.loginFull = nil
+            dismiss()
+        }
     }
 
     private func resend() async {

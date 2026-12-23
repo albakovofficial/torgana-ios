@@ -222,7 +222,6 @@ struct LoginView: View {
             Text("Согласен с [правилами](torgana-doc://rules) и на [обработку персональных данных](torgana-doc://consent)")
                 .font(.on(12.5, .medium)).foregroundStyle(T.muted).tint(T.accent).multilineTextAlignment(.leading)
                 .environment(\.openURL, OpenURLAction { url in doc = url.host; return .handled })
-                .onTapGesture { consent.toggle(); Haptic.tap() }
         }
         .padding(.horizontal, 4)
     }

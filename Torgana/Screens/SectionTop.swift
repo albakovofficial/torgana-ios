@@ -2,7 +2,8 @@ import SwiftUI
 
 // Страница раздела (23.12, вариант А — выбор владельца; на сайте — section-page.js): плитка на главной открывает раздел.
 // Сверху — шапка с объёмной картинкой и числом объявлений, «Быстрый подбор» (поля — из /api/config sectionPicks,
-// общие с сайтом), подразделы полкой, подборки, ниже — «Все объявления» (обычная лента поиска, SearchView).
+// общие с сайтом; там же все подразделы — полки на странице нет, 23.12), ниже — «Все объявления» (SearchView).
+// Подборок нет (23.12, владелец): повторяли сортировку и фильтры и отодвигали объявления вниз.
 struct SectionTop: View {
     let category: Category
     let city: String
@@ -21,10 +22,6 @@ struct SectionTop: View {
         VStack(alignment: .leading, spacing: 0) {
             hero
             pick.padding(.top, 14)
-            if !subs.isEmpty {
-                SubShelf(category: category, subs: subs, selected: Binding(get: { "" }, set: { open(["sub": $0]) }), first: 5).padding(.top, 16)
-            }
-            picks
             Text("Все объявления").font(.on(20, .heavy)).foregroundStyle(T.text).padding(.top, 22)
         }
         .onAppear {
@@ -176,45 +173,5 @@ struct SectionTop: View {
         var base = ["category": category.id]
         if !city.isEmpty { base["city"] = city }
         nav.push(.search(SearchQuery(params: base.merging(p) { _, new in new })))
-    }
-
-    // MARK: - Подборки
-
-    private var picks: some View {
-        let items: [(String, String, String, [String: String])] = cfg.picks.compactMap { k in
-            switch k {
-            case "near": return app.city.isEmpty ? nil : ("mappin.and.ellipse", "Рядом", "в городе \(app.city)", ["city": app.city])
-            case "new": return ("clock", "Новые", "сначала свежие", ["sort": "new"])
-            case "delivery": return ("shippingbox", "С доставкой", "по всей России", ["delivery": "1"])
-            case "trusted": return ("star", "Рейтинг 4,5+", "надёжные продавцы", ["trusted": "1"])
-            case "bargain": return ("tag", "Торг уместен", "можно договориться", ["bargain": "1"])
-            default: return nil
-            }
-        }
-        return Group {
-            if !items.isEmpty {
-                Text("Подборки").font(.on(20, .heavy)).foregroundStyle(T.text).padding(.top, 22)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(items, id: \.1) { it in
-                            Button { open(it.3) } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Image(systemName: it.0).font(.system(size: 17, weight: .semibold)).foregroundStyle(T.accent)
-                                        .frame(width: 38, height: 38).background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.surface))
-                                        .padding(.bottom, 8)
-                                    Text(it.1).font(.on(14.5, .heavy)).foregroundStyle(T.text)
-                                    Text(it.2).font(.on(12.5, .semibold)).foregroundStyle(T.muted).lineLimit(2)
-                                }
-                                .frame(width: 112, alignment: .leading).padding(14)
-                                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raisedSm))
-                            }
-                            .buttonStyle(AuthPressStyle())
-                        }
-                    }
-                    .padding(.vertical, 6).padding(.horizontal, 20)
-                }
-                .padding(.horizontal, -20).padding(.top, 4)
-            }
-        }
     }
 }

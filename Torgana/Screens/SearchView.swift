@@ -18,7 +18,7 @@ struct SearchQuery: Hashable {
     var attrs: [String: String] = [:]
     /// Открыть поиск сразу с клавиатурой.
     var focus = false
-    /// 23.12 (вариант А): страница раздела — плитка с главной; сверху шапка, «Быстрый подбор», подборки (SectionTop.swift).
+    /// 23.12 (вариант А): страница раздела — плитка с главной; сверху шапка, «Быстрый подбор» (SectionTop.swift).
     var section = false
 
     init() {}

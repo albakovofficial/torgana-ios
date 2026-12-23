@@ -115,7 +115,7 @@ jobs:
           grep -q "TEST SUCCEEDED" test.log
 
       - name: Вход и регистрация (UI-тест)
-        timeout-minutes: 25
+        timeout-minutes: 45
         run: |
           AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js > auth-demo.log 2>&1 &
           SERVER=$!

@@ -58,14 +58,13 @@ enum CatTone {
 
 /// 18.12 «На полке»: разделы серыми плитками с объёмной картинкой (`ShelfTile`). 20.12 (владелец): над ними «Все разделы»,
 /// справа «Ещё N ⌄» — раскрывает остальные на месте, «Свернуть ⌃» — обратно; видно 8 разделов, плитки «Все» нет.
-/// 21.12 «Полка раскрывается»: нажали раздел — под рядом его плитки выдвигается полка подразделов (`SubShelf`).
+/// 23.12 (вариант А, выбор владельца): нажали раздел — открывается страница раздела (SectionTop: шапка, «Быстрый подбор»,
+/// подразделы, подборки, лента), как на сайте.
 struct HomeCategories: View {
-    @Binding var category: String?
-    @Binding var sub: String
     let categories: [Category]
-    let config: AppConfig?
+    @EnvironmentObject private var app: AppState
+    @EnvironmentObject private var nav: Nav
     @State private var open = false
-    @State private var shelf = false
     private static let first = 8
     private static let cols = 4
     private static let short = ["realty": "Жильё", "electronics": "Техника", "personal": "Вещи", "home": "Для дома",
@@ -87,18 +86,8 @@ struct HomeCategories: View {
                             if i < rows[r].count { tile(rows[r][i]) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
                         }
                     }
-                    if shelf, let c = rows[r].first(where: { $0.id == category }), let subs = config?.subs(c.id), !subs.isEmpty {
-                        SubShelf(category: c, subs: subs, selected: $sub, home: true, column: rows[r].firstIndex(of: c),
-                                 onClose: { withAnimation(.smooth(duration: 0.3)) { shelf = false } })
-                            .padding(.top, 14).padding(.bottom, 8)
-                            .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
-                    }
                 }
             }
-        }
-        .onAppear {
-            if let c = category, (categories.firstIndex { $0.id == c } ?? 0) >= Self.first { open = true }
-            if UserDefaults.standard.string(forKey: "sheet") == "subs" { category = "services"; shelf = true }   // снимок CI «/#sheet-subs»
         }
     }
 
@@ -119,20 +108,20 @@ struct HomeCategories: View {
     }
 
     private func tile(_ c: Category) -> some View {
-        let on = category == c.id
-        return Button {
+        Button {
             Haptic.select()
-            withAnimation(.smooth(duration: 0.3)) {
-                if category != c.id { category = c.id; sub = ""; shelf = true }   // другой раздел — лента его и полка подразделов
-                else { shelf.toggle() }                                            // тот же — полку открыть или свернуть
-            }
+            var q = SearchQuery()
+            q.category = c.id
+            q.city = app.city
+            q.section = true
+            nav.push(.search(q))
         } label: {
-            ShelfTile(id: c.id, name: Self.short[c.id] ?? c.name, on: on)
+            ShelfTile(id: c.id, name: Self.short[c.id] ?? c.name, on: false)
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
         .accessibilityLabel(c.name)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityHint("Открыть раздел")
     }
 }
 

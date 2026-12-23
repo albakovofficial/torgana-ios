@@ -1,15 +1,13 @@
 import SwiftUI
 
 // Главная (16.12, вариант Б «Подборки»; 20.12 — мягкий стиль: знак и колокольчик сверху, вдавленный поиск), вкладки «Для вас / Рядом / Новые / Даром»,
-// разделы цветными плитками, «Продайте ненужное», «Рядом с вами» и лента без строки продавца. Части — HomeParts.swift.
+// разделы плитками (нажатие — страница раздела, SectionTop.swift), «Продайте ненужное», «Рядом с вами» и лента без строки продавца. Части — HomeParts.swift.
 struct HomeView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @Environment(\.scenePhase) private var phase
     @StateObject private var feed = Feed()
     @StateObject private var near = Feed()
-    @State private var category: String?
-    @State private var sub = ""   // 21.12: подраздел с полки под плиткой раздела
     @State private var tab: HomeTab = .forYou
     @State private var cityPicker = false
     @State private var nearAfterCity = false   // нажали «Рядом» без города — после выбора города открыть её
@@ -20,7 +18,7 @@ struct HomeView: View {
                 header.padding(.top, 2)
                 searchBar.padding(.top, 14)
                 HomeTabs(tab: $tab, onNearWithoutCity: { nearAfterCity = true; cityPicker = true }, city: app.city).padding(.top, 14)
-                HomeCategories(category: $category, sub: $sub, categories: app.config?.categories ?? [], config: app.config).padding(.top, 10)
+                HomeCategories(categories: app.config?.categories ?? []).padding(.top, 10)
                     .zIndex(1)   // поверх баннера: нажатия рядом с плитками достаются плиткам
                 HomeSellBanner { nav.open(path: "/new") }.padding(.top, 12)
                 if app.me != nil { ReviewAskBanner() }   // 21.12: «Оцените продавца» — сделка без отзыва
@@ -30,7 +28,7 @@ struct HomeView: View {
                 }
                 Text(title).font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 22)
-                FeedView(feed: feed, emptyIcon: category.map(CatIcon.of) ?? "square.grid.2x2", emptyTitle: emptyTitle, emptyText: emptyText)
+                FeedView(feed: feed, emptyIcon: "square.grid.2x2", emptyTitle: emptyTitle, emptyText: emptyText)
                     .padding(.top, 14)   // 16.12, карточка C: продавец и оценка — и на главной
             }
             .padding(.horizontal, 20)
@@ -50,13 +48,11 @@ struct HomeView: View {
         .sheet(isPresented: $cityPicker, onDismiss: { nearAfterCity = false }) { OptionPicker(title: "Город", options: app.config?.cities ?? [], value: $app.city, any: "Вся Россия") }
     }
 
-    private var showNear: Bool { tab == .forYou && category == nil && !app.city.isEmpty }
+    private var showNear: Bool { tab == .forYou && !app.city.isEmpty }
 
     private var query: SearchQuery {
         var q = SearchQuery()
         q.city = app.city
-        q.category = category ?? ""
-        q.sub = sub
         if tab == .new || tab == .near { q.sort = "new" }
         if tab == .free { q.max = "0" }
         return q
@@ -72,20 +68,16 @@ struct HomeView: View {
     /// Пусто — по разделу, «Даром» и городу, как на сайте (было одно «Здесь появятся первые объявления» на всё).
     private var emptyTitle: String {
         let where_ = app.city.isEmpty ? "" : " в городе \(app.city)"
-        if let name = app.config?.category(category)?.name { return "В разделе «\(name)» пока пусто" + where_ }
         if tab == .free { return "Даром пока ничего нет" + where_ }
         return app.city.isEmpty ? "Здесь появятся первые объявления" : "В городе \(app.city) пока нет объявлений"
     }
     private var emptyText: String {
-        if category != nil { return "Станьте первым — разместить объявление бесплатно." }
         if tab == .free { return "Отдаёте что-то бесплатно? Поставьте цену 0 ₽ — объявление появится здесь." }
         return "Разместите своё — это бесплатно и займёт пару минут."
     }
 
     private var title: String {
         let city = app.city.isEmpty ? "" : " · \(app.city)"
-        if !sub.isEmpty, let s = app.config?.subs(category).first(where: { $0.id == sub }) { return s.name + city }
-        if let name = app.config?.category(category)?.name { return name + city }
         switch tab {
         case .forYou: return "Для вас"
         case .near: return "Рядом" + city

@@ -18,6 +18,8 @@ struct SearchQuery: Hashable {
     var attrs: [String: String] = [:]
     /// Открыть поиск сразу с клавиатурой.
     var focus = false
+    /// 23.12 (вариант А): страница раздела — плитка с главной; сверху шапка, «Быстрый подбор», подборки (SectionTop.swift).
+    var section = false
 
     init() {}
 
@@ -88,6 +90,9 @@ struct SearchView: View {
                     SearchCapsule(text: $text, focus: $focused, city: query.city, onCity: { cityPicker = true }, onGo: { query.q = text.trimmingCharacters(in: .whitespaces) })
                 }
                 .padding(.top, 4)
+                if query.section, let c = app.config?.category(query.category) {
+                    SectionTop(category: c, city: query.city, total: feed.total).padding(.top, 14)
+                } else {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(title).font(.on(24, .bold)).foregroundStyle(T.text).lineLimit(2)
                     if let total = feed.total {
@@ -96,6 +101,7 @@ struct SearchView: View {
                     }
                 }
                 .padding(.top, 16)
+                }
                 HStack(spacing: 6) {
                     SoftPill(action: { filters = true }) {
                         HStack(spacing: 6) {
@@ -121,7 +127,7 @@ struct SearchView: View {
                 }
                 .padding(.top, 12)
                 // 21.12 «Полка раскрывается»: подразделы плашками вместо строки, которую надо листать вбок
-                if let c = app.config?.category(query.category), let subs = app.config?.subs(c.id), !subs.isEmpty {
+                if !query.section, let c = app.config?.category(query.category), let subs = app.config?.subs(c.id), !subs.isEmpty {
                     SubShelf(category: c, subs: subs, selected: subBinding, first: 5).padding(.top, 16)
                 }
                 FeedView(feed: feed, emptyIcon: "magnifyingglass", emptyTitle: "Ничего не нашлось", emptyText: "Попробуйте другие слова, уберите фильтры или выберите всю Россию.")

@@ -124,7 +124,7 @@ jobs:
           xcodebuild test \
             -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -only-testing:TorganaUITests/AuthFlowTests \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee auth.log | grep -E "AUTH-FLOW|error:|Test Case .* (passed|failed)|TEST (SUCCEEDED|FAILED)" || true
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee auth.log | grep -E "AUTH-FLOW|error:|Test Case .* (passed|failed)|TEST (SUCCEEDED|FAILED)|Button|StaticText|Window|Alert|Sheet" || true
           kill $SERVER || true
           echo "=== запросы к серверу"; grep -E "auth|/api/me" auth-demo.log | tail -30 || true
           grep -q "TEST SUCCEEDED" auth.log

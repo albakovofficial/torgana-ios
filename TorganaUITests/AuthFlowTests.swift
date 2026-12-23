@@ -22,11 +22,25 @@ final class AuthFlowTests: XCTestCase {
         go.tap()
     }
 
+    /// Ждём, что экран входа закрылся; каждые 4 с печатаем, что на экране (для разбора на CI).
+    @MainActor
+    private func waitEntered(_ app: XCUIApplication, _ what: String) {
+        for i in 0..<14 {
+            if !app.buttons["auth-go"].exists { print("AUTH-FLOW: \(what) — экран входа закрылся через ~\(i * 4) с"); return }
+            let texts = app.staticTexts.allElementsBoundByIndex.prefix(14).map(\.label).filter { !$0.isEmpty }
+            print("AUTH-FLOW: \(what) +\(i * 4) с, на экране: \(texts.joined(separator: " | "))")
+            sleep(4)
+        }
+        print("AUTH-FLOW-DUMP \(app.debugDescription.prefix(6000))")
+        XCTFail("\(what): экран входа не закрылся за 56 с")
+    }
+
     @MainActor
     func testRegisterThenEntersByItself() throws {
         let app = launch("/register")
         let name = app.textFields["auth-name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 40), "экран регистрации не открылся")
+        if !name.waitForExistence(timeout: 40) { print("AUTH-FLOW-DUMP \(app.debugDescription.prefix(6000))") }
+        XCTAssertTrue(name.exists, "экран регистрации не открылся")
         name.tap()
         name.typeText("Анна")
         tapGo(app)
@@ -52,10 +66,7 @@ final class AuthFlowTests: XCTestCase {
         code.typeText("123456")   // шесть цифр — дальше само
 
         // Вход выполняется сам: «Готово!», загрузка «Открываем Торгану», экран входа закрывается.
-        let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: app.buttons["auth-go"])
-        waitForExpectations(timeout: 50)   // симулятор на CI медленный: загрузка «Открываем Торгану» идёт секунды
-        print("AUTH-FLOW: регистрация → код → вход выполнен сам")
+        waitEntered(app, "регистрация")
     }
 
     @MainActor
@@ -79,9 +90,6 @@ final class AuthFlowTests: XCTestCase {
         password.typeText("Password123")
         tapGo(app)
 
-        let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: app.buttons["auth-go"])
-        waitForExpectations(timeout: 50)   // симулятор на CI медленный: загрузка «Открываем Торгану» идёт секунды
-        print("AUTH-FLOW: вход паролем — выполнен сам")
+        waitEntered(app, "вход паролем")
     }
 }

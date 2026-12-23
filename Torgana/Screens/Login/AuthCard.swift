@@ -136,3 +136,61 @@ struct MorphButton: View {
         return AnyShapeStyle(T.surface2)
     }
 }
+
+// MARK: - Поле с значком: подсветка при вводе, «глазок» у пароля
+
+struct AuthField: View {
+    var icon: String?
+    /// 1.4 (вариант 1 владельца, 14.12): подпись внутри поля, над вводом.
+    var label: String? = nil
+    let placeholder: String
+    @Binding var text: String
+    var keyboard: UIKeyboardType = .default
+    var secure = false
+    var content: UITextContentType? = nil
+    @State private var shown = false
+    @FocusState private var focused: Bool
+
+    init(icon: String? = nil, label: String? = nil, placeholder: String, text: Binding<String>, keyboard: UIKeyboardType = .default, secure: Bool = false,
+         content: UITextContentType? = nil) {
+        self.icon = icon
+        self.label = label
+        self.placeholder = placeholder
+        _text = text
+        self.keyboard = keyboard
+        self.secure = secure
+        self.content = content
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let icon { Image(systemName: icon).font(.system(size: 17)).foregroundStyle(focused ? T.accent : T.faint).frame(width: 22) }
+            VStack(alignment: .leading, spacing: 1) {
+                if let label { Text(label).font(.on(11.5, .semibold)).foregroundStyle(T.muted) }
+                Group {
+                    if secure && !shown { SecureField(placeholder, text: $text) } else { TextField(placeholder, text: $text) }
+                }
+                .focused($focused)
+                .keyboardType(keyboard)
+                .textContentType(content)
+                .textInputAutocapitalization(keyboard == .emailAddress || secure ? .never : .words)
+                .autocorrectionDisabled()
+                .font(.on(16.5)).foregroundStyle(T.text)
+            }
+            if secure {
+                Button { shown.toggle() } label: {
+                    Image(systemName: shown ? "eye.slash" : "eye").font(.system(size: 16)).foregroundStyle(T.faint)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(shown ? "Скрыть пароль" : "Показать пароль")
+            }
+        }
+        .padding(.horizontal, label == nil ? 16 : 13).padding(.top, label == nil ? 0 : 4).frame(height: label != nil ? 58 : icon == nil ? 50 : 56)
+        .background(RoundedRectangle(cornerRadius: label == nil ? 13 : 16, style: .continuous).fill(label != nil && focused ? T.card : T.surface))
+        .overlay(RoundedRectangle(cornerRadius: label == nil ? 13 : 16, style: .continuous)
+            .strokeBorder(focused ? T.accent.opacity(label == nil ? 0.55 : 1) : .clear, lineWidth: 1.5))
+        .animation(.easeOut(duration: 0.15), value: focused)
+        .contentShape(Rectangle())
+        .onTapGesture { focused = true }
+    }
+}

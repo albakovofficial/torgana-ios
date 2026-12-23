@@ -38,6 +38,8 @@ enum T {
     static let accentSoft = Color.dyn(0xDFE3F3, 0x222944)
     static let accentSoft2 = Color.dyn(0xCDD4EE, 0x2B3459)
     static let hot = Color.dyn(0xE5533D, 0xFF7A66)
+    /// Оранжевая полоса входа (23.12, по видео владельца): кольцо вокруг знака, крутилка кнопки, точка шага.
+    static let orange = Color.dyn(0xFF7A2F, 0xFF8A45)
     static let ink = Color.dyn(0x15171C, 0xF2F0EC)       // «тёмные» кнопки; в тёмной теме — светлые
     static let onInk = Color.dyn(0xFFFFFF, 0x1E1F23)
     static let danger = Color.dyn(0xB42318, 0xFF8D7E)

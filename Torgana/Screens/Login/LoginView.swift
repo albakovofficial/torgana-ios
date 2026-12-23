@@ -1,289 +1,306 @@
 import SwiftUI
 
-// Вход и регистрация — отдельные экраны. 14 декабря — дизайн по видео владельца в палитре Торганы (как на сайте,
-// 1.89.0): карточка, знак на белой плитке и заголовок в строку, подписи над полями,
-// поля-заливки, кнопка-прямоугольник (без синих свечений и теней), «Продолжить с Apple», внизу — ссылка на соседний экран.
-// После регистрации (или входа с неподтверждённой почтой) — код из письма.
-// 1.3 (решение владельца 14.12): шторки «Войдите, чтобы…» больше нет — гостю во вкладках «Избранное», «+», «Сообщения»,
-// «Профиль», по кнопкам «Написать», «♡», «Подписаться» и при «Добавить аккаунт» сразу открывается этот экран.
+// Вход и регистрация 2.2 (23.12, выбор владельца по видео «The Softest Login UI», палитра Торганы, «максимально плавно»):
+// мягкая карточка, «Вход / Регистрация», кольцо вокруг знака с крутящейся оранжевой полосой, одно поле за раз,
+// круглая кнопка «дальше» с крутилкой, пока ждём сервер, точки шагов. Вход: почта → пароль (→ код, если почта не
+// подтверждена). Регистрация: имя → почта → пароль с согласием → код из письма. Успех — полоса замыкается, галочка,
+// «Вы вошли»; через секунду наша загрузка «Открываем Торгану» (вуаль, Design/Veil.swift) — и приложение открыто.
+// Части — AuthFlowParts.swift. Шторки «Войдите, чтобы…» нет (1.3): гостю сразу этот экран.
 struct LoginView: View {
     enum Mode { case login, register, code }
+    enum Kind { case name, email, password, code }
 
     var start: Mode = .login
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @Environment(\.dismiss) private var dismiss
-    @State private var mode: Mode = .login
-    @State private var back: Mode = .login     // куда вернуться с экрана кода
+    @State private var register = false
+    @State private var step = 0
+    @State private var needCode = false
+    @State private var dir: CGFloat = 1
     @State private var name = ""
     @State private var email = ""
     @State private var password = ""
+    @State private var code = ""
     @State private var consent = false
+    @State private var busy = false
+    @State private var doneAt: Date?
+    @State private var errorAt: Date?
     @State private var error: String?
+    @State private var shake: CGFloat = 0
+    @State private var resendLeft = 0
     @State private var doc: String?
-    @State private var pwPhase: PasswordFX.Phase = .idle   // анимация пароля (PasswordFX.swift)
-    @State private var pwBad = false
-    @State private var pwReason: String?                      // почему пароль не подошёл — под полем
-    @State private var cta: CTA = .idle
+    @FocusState private var focused: Bool
+    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    private static let smooth = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.55)
+
+    private var kinds: [Kind] { register ? [.name, .email, .password, .code] : needCode ? [.email, .password, .code] : [.email, .password] }
+    private var kind: Kind { kinds[min(step, kinds.count - 1)] }
 
     var body: some View {
-        Group {
-            if mode == .code {
-                CodeStep(email: email, back: { withAnimation { mode = back } }, done: { await app.withVeil { await AuthButtons.signedIn() } })
-            } else {
-                form
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: 0) {
+                    Spacer(minLength: 12)
+                    card.padding(.horizontal, 18)
+                    VStack(spacing: 10) {
+                        Text("или").font(.on(13, .semibold)).foregroundStyle(T.faint)
+                        AuthButtons()
+                    }
+                    .padding(.horizontal, 18).padding(.top, 22)
+                    .opacity(doneAt == nil ? 1 : 0).offset(y: doneAt == nil ? 0 : 10)
+                    .animation(.easeOut(duration: 0.45), value: doneAt)
+                    Spacer(minLength: 24)
+                }
+                .frame(minHeight: geo.size.height - 70)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .top) { topBar }
         }
+        .background(T.bg.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: Binding(get: { doc.map(DocLink.init) }, set: { doc = $0?.slug })) { d in
             DocView(slug: d.slug, close: { doc = nil }).presentationDragIndicator(.visible)
         }
         .onChange(of: app.me?.id) { _, id in if id != nil { dismiss() } }
-        .onAppear { mode = start }
+        .onAppear {
+            register = start == .register
+            focusSoon(0.5)
+        }
+        .onReceive(tick) { _ in if resendLeft > 0 { resendLeft -= 1 } }
         .task { await AppleSignIn.shared.prefetchNonce() }
     }
 
-    // MARK: - Вход / регистрация
-
-    private var register: Bool { mode == .register }
-
-    private var form: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(T.text)
-                            .frame(width: 40, height: 40).background(Circle().fill(T.raised))
-                    }
-                    .accessibilityLabel("Закрыть")
-                    Spacer()
-                }
-                .padding(.horizontal, 18).padding(.top, 8)
-                card.padding(.horizontal, 16).padding(.top, 22)
-                Button {
-                    withAnimation(.easeOut(duration: 0.2)) { mode = register ? .login : .register; error = nil; pwReason = nil }
-                } label: {
-                    (Text(register ? "Уже есть аккаунт? " : "Нет аккаунта? ").foregroundStyle(T.muted)
-                     + Text(register ? "Войти" : "Зарегистрироваться").foregroundStyle(T.text).fontWeight(.bold))
-                        .font(.on(15.5))
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 22).padding(.bottom, 30)
+    private var topBar: some View {
+        HStack {
+            Button { back() } label: {
+                Image(systemName: step > 0 && doneAt == nil ? "chevron.left" : "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
+                    .frame(width: 42, height: 42).background(Circle().fill(T.raisedSm))
+                    .contentTransition(.symbolEffect(.replace))
             }
+            .buttonStyle(AuthPressStyle())
+            .accessibilityLabel(step > 0 ? "Назад" : "Закрыть")
+            Spacer()
+            AuthThemePill()
         }
-        .scrollDismissesKeyboard(.interactively)
-        .background(T.bg.ignoresSafeArea())
+        .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 4)
+        .background(T.bg)
     }
 
     private var card: some View {
-        AuthCard {
-            AuthHead(title: register ? "Регистрация" : "Вход",
-                     sub: register ? "Объявления бесплатно и без лимитов." : "Рады видеть вас снова")
-            // 1.4 (вариант 1 владельца, 14.12): подпись внутри поля, слева значок — как на сайте.
-            VStack(alignment: .leading, spacing: 10) {
-                if register { AuthField(icon: "person", label: "Имя", placeholder: "Как к вам обращаться", text: $name, content: .name) }
-                AuthField(icon: "envelope", label: "Email", placeholder: "name@mail.ru", text: $email, keyboard: .emailAddress, content: .username)
-                VStack(alignment: .leading, spacing: 10) {
-                    PasswordFX(placeholder: register ? "Придумайте пароль" : "Ваш пароль", text: $password, phase: pwPhase, bad: pwBad,
-                               register: register, content: register ? .newPassword : .password, label: "Пароль", icon: "lock")
-                        .onChange(of: password) { _, _ in if pwPhase == .idle { pwBad = false; pwReason = nil } }
-                    if register { hint } else {
-                        Button("Забыли пароль?") { nav.push(.forgot); dismiss() }
-                            .font(.on(14.5, .semibold)).foregroundStyle(T.accent)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
+        VStack(spacing: 0) {
+            AuthSeg(register: register) { r in pickMode(r) }
+            AuthRing(doneAt: doneAt, errorAt: errorAt).padding(.top, 26).padding(.bottom, 18)
+            ZStack {
+                VStack(spacing: 4) {
+                    Text(head.0).font(.on(27, .heavy)).foregroundStyle(T.text).kerning(-0.4)
+                    Text(head.1).font(.on(14.5, .medium)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.8)
                 }
+                .id(head.0 + head.1)
+                .transition(.asymmetric(insertion: .offset(y: 12).combined(with: .opacity), removal: .offset(y: -12).combined(with: .opacity)))
             }
-            if register { consentRow }
-            if let error { Text(error).font(.on(14)).foregroundStyle(T.danger).fixedSize(horizontal: false, vertical: true) }
-            Button { Task { await submit() } } label: { ctaLabel }
-                .buttonStyle(AuthCTAStyle())
-                .allowsHitTesting(cta == .idle)
-            HStack(spacing: 12) {
-                Rectangle().fill(T.line).frame(height: 1)
-                Text("или").font(.on(13)).foregroundStyle(T.faint)
-                Rectangle().fill(T.line).frame(height: 1)
+            .frame(height: 62).clipped()
+            ZStack {
+                field(kind)
+                    .id("\(register)-\(step)-\(kind)")
+                    .transition(.asymmetric(insertion: .modifier(active: AuthSlide(x: 60 * dir, on: true), identity: AuthSlide(x: 0, on: false)),
+                                            removal: .modifier(active: AuthSlide(x: -60 * dir, on: true), identity: AuthSlide(x: 0, on: false))))
             }
-            AuthButtons()
+            .modifier(AuthShake(travel: shake))
+            .padding(.top, 14)
+            extra.padding(.top, 8)
+            AuthDots(count: kinds.count, current: step).padding(.top, 12).padding(.bottom, 18)
+            AuthGoButton(busy: busy) { Task { await next() } }
+                .allowsHitTesting(!busy && doneAt == nil)
+        }
+        .padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 26)
+        .background(RoundedRectangle(cornerRadius: 38, style: .continuous).fill(T.raised))
+    }
+
+    private var head: (String, String) {
+        if doneAt != nil { return register ? ("Готово!", "Аккаунт создан") : ("Вы вошли", "Вход защищён") }
+        if kind == .code { return (register ? "Создать аккаунт" : "Подтвердите почту", "Отправили код на \(email)") }
+        return register ? ("Создать аккаунт", "Это займёт полминуты") : ("С возвращением", "Войдите в Торгану")
+    }
+
+    @ViewBuilder private func field(_ k: Kind) -> some View {
+        switch k {
+        case .name:
+            AuthStepField(icon: "person", label: "Как вас зовут", placeholder: "Имя", text: $name, content: .givenName, focus: $focused) { go() }
+        case .email:
+            AuthStepField(icon: "envelope", label: "Почта", placeholder: "name@mail.ru", text: $email, keyboard: .emailAddress,
+                          content: .username, focus: $focused) { go() }
+        case .password:
+            ZStack {
+                // Связке ключей нужна почта рядом с паролем — тогда она предложит сохранить и подставить пароль.
+                TextField("", text: .constant(email)).textContentType(.username).frame(width: 1, height: 1).opacity(0.01).accessibilityHidden(true)
+                AuthStepField(icon: "lock", label: register ? "Придумайте пароль" : "Пароль", placeholder: register ? "Не короче 8 символов" : "Ваш пароль",
+                              text: $password, content: register ? .newPassword : .password, secure: true, focus: $focused) { go() }
+            }
+        case .code:
+            AuthCodeBoxes(code: $code, focus: $focused)
+                .onChange(of: code) { _, v in if v.count == 6 && !busy { Task { try? await Task.sleep(for: .milliseconds(180)); await next() } } }
         }
     }
 
-    /// Подсказка под паролем при регистрации — как на сайте; после неудачи — причина.
-    private var hint: some View {
-        let lv = PasswordFX.level(password)
-        let text = pwReason ?? ["Минимум 8 символов, заглавная буква и цифра", PasswordRule.problem(password) ?? "",
-                                "Неплохо. Ещё пара символов — будет надёжнее", "Надёжный пароль"][lv]
-        let color: Color = pwReason != nil || lv == 1 ? T.danger : lv == 2 ? Color(hex: 0xB45309) : lv == 3 ? T.good : T.muted
-        return Text(text).font(.on(13)).foregroundStyle(color)
-            .opacity(pwPhase == .fail ? 0 : 1)
-            .animation(.easeOut(duration: 0.2), value: pwPhase)
+    /// Под полем: ошибка, «Забыли пароль?», правила пароля и согласие, «Отправить код ещё раз». Высота меняется плавно.
+    private var extra: some View {
+        VStack(spacing: 10) {
+            if let error {
+                Text(error).font(.on(13.5, .semibold)).foregroundStyle(T.danger).multilineTextAlignment(.center)
+                    .transition(.opacity.combined(with: .offset(y: -4)))
+            }
+            switch kind {
+            case .password where register:
+                HStack(spacing: 6) {
+                    rule("8 символов", password.count >= 8)
+                    rule("Заглавная", password.contains { $0.isUppercase })
+                    rule("Цифра", password.contains { $0.isNumber })
+                }
+                consentRow
+            case .password:
+                Button("Забыли пароль?") { nav.push(.forgot); dismiss() }.font(.on(13.5, .semibold)).foregroundStyle(T.accent)
+            case .code:
+                Button(resendLeft > 0 ? "Отправить ещё раз через \(resendLeft) с" : "Отправить код ещё раз") { Task { await resend() } }
+                    .font(.on(13.5, .semibold)).foregroundStyle(resendLeft > 0 ? T.faint : T.accent).disabled(resendLeft > 0)
+            default: EmptyView()
+            }
+        }
+        .frame(minHeight: 30)
+        .opacity(doneAt == nil ? 1 : 0)
+        .animation(Self.smooth, value: kind)
+        .animation(.easeOut(duration: 0.25), value: error)
+    }
+
+    private func rule(_ t: String, _ ok: Bool) -> some View {
+        Text(t).font(.on(12.5, .bold)).foregroundStyle(ok ? T.good : T.faint)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(Capsule().fill(T.surface))
+            .animation(.easeOut(duration: 0.25), value: ok)
     }
 
     private var consentRow: some View {
         Button { consent.toggle(); Haptic.tap() } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "checkmark").font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
-                    .opacity(consent ? 1 : 0)
-                    .frame(width: 24, height: 24)
-                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(consent ? T.accentFill : .clear))
-                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(consent ? .clear : T.faint, lineWidth: 1.5))
-                Text("Принимаю [правила Торганы](torgana-doc://rules) и даю согласие на [обработку данных](torgana-doc://consent)")
-                    .font(.on(13.5)).foregroundStyle(T.muted).tint(T.accent).multilineTextAlignment(.leading)
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy)).foregroundStyle(.white)
+                    .scaleEffect(consent ? 1 : 0.4).opacity(consent ? 1 : 0)
+                    .frame(width: 22, height: 22)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(consent ? AnyShapeStyle(T.accentFill) : AnyShapeStyle(T.sunken)))
+                    .animation(.spring(response: 0.35, dampingFraction: 0.6), value: consent)
+                Text("Согласен с [правилами](torgana-doc://rules) и на [обработку персональных данных](torgana-doc://consent)")
+                    .font(.on(12.5, .medium)).foregroundStyle(T.muted).tint(T.accent).multilineTextAlignment(.leading)
                     .environment(\.openURL, OpenURLAction { url in doc = url.host; return .handled })
             }
         }
         .buttonStyle(.plain)
+        .padding(.horizontal, 4)
     }
 
-    /// Подпись кнопки сменяется: старая уезжает вверх, новая въезжает снизу.
-    enum CTA: Equatable { case idle, busy, created }
+    // MARK: - Шаги
 
-    private var ctaLabel: some View {
-        ZStack {
-            switch cta {
-            case .idle: Text(register ? "Создать аккаунт" : "Войти").transition(.push(from: .bottom))
-            case .busy:
-                HStack(spacing: 8) { ProgressView().tint(.white).controlSize(.small); Text(register ? "Создаём аккаунт" : "Входим") }
-                    .transition(.push(from: .bottom))
-            case .created: Text(register ? "Аккаунт создан" : "Готово").transition(.push(from: .bottom))
-            }
+    private func go() { Task { await next() } }
+
+    private func focusSoon(_ delay: Double = 0.42) {
+        Task { try? await Task.sleep(for: .seconds(delay)); if doneAt == nil { focused = true } }
+    }
+
+    private func move(_ d: CGFloat, _ change: () -> Void) {
+        dir = d
+        error = nil
+        withAnimation(Self.smooth) { change() }
+        focusSoon()
+    }
+
+    private func pickMode(_ r: Bool) {
+        guard r != register || doneAt != nil, !busy else { return }
+        Haptic.select()
+        doneAt = nil
+        move(r ? 1 : -1) { register = r; step = 0; needCode = false; code = "" }
+    }
+
+    private func back() {
+        guard doneAt == nil, !busy else { return }
+        if step > 0 { move(-1) { step -= 1; if kind == .code { code = "" } } } else { dismiss() }
+    }
+
+    private func fail(_ text: String) {
+        Haptic.error()
+        errorAt = .now
+        withAnimation(.easeOut(duration: 0.25)) { error = text }
+        withAnimation(.linear(duration: 0.45)) { shake += 1 }
+    }
+
+    private func next() async {
+        guard !busy, doneAt == nil else { return }
+        switch kind {
+        case .name:
+            guard name.trimmingCharacters(in: .whitespaces).count >= 2 else { fail("Укажите имя"); return }
+            move(1) { step += 1 }
+        case .email:
+            email = email.trimmingCharacters(in: .whitespaces)
+            guard email.range(of: #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#, options: .regularExpression) != nil else { fail("Проверьте почту"); return }
+            move(1) { step += 1 }
+        case .password:
+            if register {
+                if let p = PasswordRule.problem(password) { fail(p); return }
+                guard consent else { fail("Отметьте согласие с правилами и обработкой данных"); return }
+            } else if password.isEmpty { fail("Введите пароль"); return }
+            await call { register
+                ? try await API.shared.post("/api/auth/register", RegisterBody(name: name.trimmingCharacters(in: .whitespaces), email: email, password: password, consent: true, src: "ios"))
+                : try await API.shared.post("/api/auth/login", ["email": email, "password": password]) }
+        case .code:
+            guard code.count == 6 else { fail("Введите 6 цифр из письма"); return }
+            await call { try await API.shared.post("/api/auth/code", ["email": email, "code": code]) }
         }
-        .animation(.timingCurve(0.3, 0.8, 0.3, 1, duration: 0.28), value: cta)
     }
-
-    // MARK: - Запросы
 
     private struct AuthResult: Decodable { let needCode: Bool?; let email: String? }
     private struct RegisterBody: Encodable { let name: String; let email: String; let password: String; let consent: Bool; let src: String }
 
-    private func submit() async {
-        error = nil
-        let mail = email.trimmingCharacters(in: .whitespaces)
-        if register {
-            guard name.trimmingCharacters(in: .whitespaces).count >= 2 else { error = "Укажите имя"; return }
-            if let p = PasswordRule.problem(password) { await dropPassword(); pwReason = p; return }
-            guard consent else { error = "Отметьте согласие с правилами и обработкой данных"; return }
-        }
-        cta = .busy
+    /// Запрос к серверу под крутилкой кнопки: нужен код — шаг кода, иначе — успех.
+    private func call(_ request: () async throws -> AuthResult) async {
+        busy = true
         let started = Date()
         do {
-            let r: AuthResult = register
-                ? try await API.shared.post("/api/auth/register", RegisterBody(name: name, email: mail, password: password, consent: true, src: "ios"))
-                : try await API.shared.post("/api/auth/login", ["email": mail, "password": password])
-            let left = (register ? 0.8 : 0) - Date().timeIntervalSince(started)
+            let r = try await request()
+            let left = 0.7 - Date().timeIntervalSince(started)   // крутилка видна хотя бы мгновение — без мигания
             if left > 0 { try? await Task.sleep(for: .seconds(left)) }
-            if r.needCode == true && !register {
-                cta = .idle
-                if let e = r.email { email = e }
-                back = mode
-                withAnimation { mode = .code }
-                return
-            }
-            // Верный пароль: «Аккаунт создан», точки волной зеленеют и слетаются в галочку.
-            cta = .created
-            await winPassword()
+            busy = false
             if r.needCode == true {
                 if let e = r.email { email = e }
-                back = mode
-                withAnimation { mode = .code }
-                cta = .idle; pwPhase = .idle
+                resendLeft = 60
+                code = ""
+                move(1) { needCode = true; step = kinds.firstIndex(of: .code) ?? step + 1 }
                 return
             }
-            await app.withVeil { await AuthButtons.signedIn() }
-            pwPhase = .idle; cta = .idle
+            await succeed()
         } catch {
-            cta = .idle
-            let text = error.userMessage("Нет связи с Торганой — попробуйте ещё раз")
-            if !register || text.lowercased().contains("парол") { await dropPassword() }
-            self.error = text
+            busy = false
+            if kind == .code { code = "" }
+            fail(error.userMessage("Нет связи с Торганой — попробуйте ещё раз"))
         }
     }
 
-    /// Неверный пароль: линия вспыхивает и наклоняется, точки краснеют, падают, скатываются вправо и тают; поле очищается.
-    private func dropPassword() async {
-        Haptic.impact(.medium)
-        pwPhase = .fail
-        try? await Task.sleep(for: .seconds(UIAccessibility.isReduceMotionEnabled ? 0.2 : PasswordFall.duration))
-        password = ""
-        pwPhase = .idle
-        pwBad = true
+    /// Успех: полоса замыкается, галочка, «Вы вошли»; через секунду — «Открываем Торгану» и главная.
+    private func succeed() async {
+        focused = false
+        withAnimation(.easeOut(duration: 0.3)) { error = nil }
+        doneAt = .now
+        try? await Task.sleep(for: .seconds(1.25))
+        await app.withVeil("Открываем Торгану") { await AuthButtons.signedIn() }
     }
 
-    /// Верный пароль: волна → точки слетаются в одну зелёную → круг с галочкой.
-    private func winPassword() async {
-        let n = Double(min(password.count, 24))
-        pwPhase = .wave
-        try? await Task.sleep(for: .seconds(0.16 + n * 0.022))
-        pwPhase = .gather
-        try? await Task.sleep(for: .seconds(0.38 + n * 0.016))
-        pwPhase = .dot
-        try? await Task.sleep(for: .milliseconds(260))
-        Haptic.success()
-        pwPhase = .ok
-        try? await Task.sleep(for: .milliseconds(750))
+    private func resend() async {
+        do {
+            let _: JSONValue = try await API.shared.post("/api/auth/code/resend", ["email": email])
+            resendLeft = 60
+            app.show("Отправили код ещё раз")
+        } catch { fail(error.userMessage("Не получилось отправить код")) }
     }
 }
 
-/// Документ (соглашение, согласие) — родной экран в окне поверх входа.
+/// Документ (правила, согласие) — родной экран в окне поверх входа.
 private struct DocLink: Identifiable {
     let slug: String
     var id: String { slug }
-}
-
-// MARK: - Поле с значком: подсветка при вводе, «глазок» у пароля
-
-struct AuthField: View {
-    var icon: String?
-    /// 1.4 (вариант 1 владельца, 14.12): подпись внутри поля, над вводом.
-    var label: String? = nil
-    let placeholder: String
-    @Binding var text: String
-    var keyboard: UIKeyboardType = .default
-    var secure = false
-    var content: UITextContentType? = nil
-    @State private var shown = false
-    @FocusState private var focused: Bool
-
-    init(icon: String? = nil, label: String? = nil, placeholder: String, text: Binding<String>, keyboard: UIKeyboardType = .default, secure: Bool = false,
-         content: UITextContentType? = nil) {
-        self.icon = icon
-        self.label = label
-        self.placeholder = placeholder
-        _text = text
-        self.keyboard = keyboard
-        self.secure = secure
-        self.content = content
-    }
-
-    var body: some View {
-        HStack(spacing: 12) {
-            if let icon { Image(systemName: icon).font(.system(size: 17)).foregroundStyle(focused ? T.accent : T.faint).frame(width: 22) }
-            VStack(alignment: .leading, spacing: 1) {
-                if let label { Text(label).font(.on(11.5, .semibold)).foregroundStyle(T.muted) }
-                Group {
-                    if secure && !shown { SecureField(placeholder, text: $text) } else { TextField(placeholder, text: $text) }
-                }
-                .focused($focused)
-                .keyboardType(keyboard)
-                .textContentType(content)
-                .textInputAutocapitalization(keyboard == .emailAddress || secure ? .never : .words)
-                .autocorrectionDisabled()
-                .font(.on(16.5)).foregroundStyle(T.text)
-            }
-            if secure {
-                Button { shown.toggle() } label: {
-                    Image(systemName: shown ? "eye.slash" : "eye").font(.system(size: 16)).foregroundStyle(T.faint)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(shown ? "Скрыть пароль" : "Показать пароль")
-            }
-        }
-        .padding(.horizontal, label == nil ? 16 : 13).padding(.top, label == nil ? 0 : 4).frame(height: label != nil ? 58 : icon == nil ? 50 : 56)
-        .background(RoundedRectangle(cornerRadius: label == nil ? 13 : 16, style: .continuous).fill(label != nil && focused ? T.card : T.surface))
-        .overlay(RoundedRectangle(cornerRadius: label == nil ? 13 : 16, style: .continuous)
-            .strokeBorder(focused ? T.accent.opacity(label == nil ? 0.55 : 1) : .clear, lineWidth: 1.5))
-        .animation(.easeOut(duration: 0.15), value: focused)
-        .contentShape(Rectangle())
-        .onTapGesture { focused = true }
-    }
 }

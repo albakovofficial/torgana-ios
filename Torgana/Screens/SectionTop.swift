@@ -2,7 +2,7 @@ import SwiftUI
 
 // Страница раздела (23.12, вариант А — выбор владельца; на сайте — section-page.js): плитка на главной открывает раздел.
 // Сверху — шапка с объёмной картинкой и числом объявлений, «Быстрый подбор» (поля — из /api/config sectionPicks,
-// общие с сайтом), подразделы полкой, подборки, ниже — «Все объявления» (обычная лента поиска, SearchView).
+// общие с сайтом; там же все подразделы — полки на странице нет, 23.12), подборки, ниже — «Все объявления» (SearchView).
 struct SectionTop: View {
     let category: Category
     let city: String
@@ -21,9 +21,6 @@ struct SectionTop: View {
         VStack(alignment: .leading, spacing: 0) {
             hero
             pick.padding(.top, 14)
-            if !subs.isEmpty {
-                SubShelf(category: category, subs: subs, selected: Binding(get: { "" }, set: { open(["sub": $0]) }), first: 5).padding(.top, 16)
-            }
             picks
             Text("Все объявления").font(.on(20, .heavy)).foregroundStyle(T.text).padding(.top, 22)
         }

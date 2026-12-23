@@ -99,6 +99,7 @@ struct AuthGoButton: View {
         }
         .buttonStyle(AuthPressStyle())
         .accessibilityLabel(busy ? "Проверяем" : "Дальше")
+        .accessibilityIdentifier("auth-go")
     }
 }
 
@@ -201,6 +202,7 @@ struct AuthStepField: View {
     var content: UITextContentType?
     var secure = false
     var focus: FocusState<Bool>.Binding
+    var id = ""
     let submit: () -> Void
     @State private var shown = false
 
@@ -213,6 +215,7 @@ struct AuthStepField: View {
                     if secure && !shown { SecureField(placeholder, text: $text) } else { TextField(placeholder, text: $text) }
                 }
                 .focused(focus)
+                .accessibilityIdentifier(id)
                 .keyboardType(keyboard)
                 .textContentType(content)
                 .textInputAutocapitalization(keyboard == .emailAddress || secure ? .never : .words)
@@ -246,6 +249,7 @@ struct AuthCodeBoxes: View {
             TextField("", text: $code)
                 .keyboardType(.numberPad).textContentType(.oneTimeCode)
                 .focused(focus)
+                .accessibilityIdentifier("auth-code")
                 .frame(width: 1, height: 1).opacity(0.01)
                 .onChange(of: code) { _, v in
                     let d = String(v.filter(\.isNumber).prefix(6))

@@ -114,6 +114,21 @@ jobs:
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|Test Case .* (passed|failed)|Executed|TEST (SUCCEEDED|FAILED)" || true
           grep -q "TEST SUCCEEDED" test.log
 
+      - name: Вход и регистрация (UI-тест)
+        timeout-minutes: 25
+        run: |
+          AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js > auth-demo.log 2>&1 &
+          SERVER=$!
+          sleep 2
+          set -o pipefail
+          xcodebuild test \
+            -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -only-testing:TorganaUITests/AuthFlowTests \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee auth.log | grep -E "AUTH-FLOW|error:|Test Case .* (passed|failed)|TEST (SUCCEEDED|FAILED)" || true
+          kill $SERVER || true
+          echo "=== запросы к серверу"; grep -E "auth|/api/me" auth-demo.log | tail -30 || true
+          grep -q "TEST SUCCEEDED" auth.log
+
       - name: Доступность (аудит Xcode) и утечки памяти
         if: ${{ inputs.audit }}
         timeout-minutes: 40

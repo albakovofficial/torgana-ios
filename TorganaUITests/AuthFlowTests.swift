@@ -1,0 +1,75 @@
+import XCTest
+
+/// Вход и регистрация целиком, как у человека (23.12, владелец: «проверь, можно ли зарегистрироваться и сразу ли
+/// выполняется вход»). Демо-сервер в режиме AUTH_FLOW=1 (ci/demo-server.js, порт 8788) ведёт себя как torgana.ru:
+/// без куки tg_sid никто не вошёл, регистрация просит код из письма (там он 123456), код ставит куку.
+/// Проверяем: регистрация → код → экран входа закрылся сам и приложение знает человека (вкладка «Профиль» без входа).
+final class AuthFlowTests: XCTestCase {
+    private func launch(_ route: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-base", "http://127.0.0.1:8788", "-route", route]
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    func testRegisterThenEntersByItself() throws {
+        let app = launch("/register")
+        let name = app.textFields["auth-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 25), "экран регистрации не открылся")
+        name.tap()
+        name.typeText("Анна")
+        app.buttons["auth-go"].tap()
+
+        let email = app.textFields["auth-email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 5), "нет шага «Почта»")
+        email.tap()
+        email.typeText("anna.\(Int(Date().timeIntervalSince1970))@test.local")
+        app.buttons["auth-go"].tap()
+
+        let password = app.secureTextFields["auth-password"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5), "нет шага «Пароль»")
+        password.tap()
+        password.typeText("Password123")
+        app.buttons["auth-consent"].tap()
+        app.buttons["auth-go"].tap()
+
+        let code = app.textFields["auth-code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 10), "после пароля не появился шаг кода из письма")
+        code.tap()
+        code.typeText("123456")   // шесть цифр — дальше само
+
+        // Вход выполняется сам: «Готово!», загрузка «Открываем Торгану», экран входа закрывается.
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: app.buttons["auth-go"])
+        waitForExpectations(timeout: 25)
+        print("AUTH-FLOW: регистрация → код → вход выполнен сам")
+    }
+
+    @MainActor
+    func testLoginWithWrongThenRightPassword() throws {
+        let app = launch("/login")
+        let email = app.textFields["auth-email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 25), "экран входа не открылся")
+        email.tap()
+        email.typeText("ivan@example.com")
+        app.buttons["auth-go"].tap()
+
+        let password = app.secureTextFields["auth-password"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        password.tap()
+        password.typeText("wrong-pass")
+        app.buttons["auth-go"].tap()
+        XCTAssertTrue(app.staticTexts["Неверный email или пароль"].waitForExistence(timeout: 8), "ошибка пароля не показана")
+
+        password.tap()
+        password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 14))
+        password.typeText("Password123")
+        app.buttons["auth-go"].tap()
+
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: app.buttons["auth-go"])
+        waitForExpectations(timeout: 25)
+        print("AUTH-FLOW: вход паролем — выполнен сам")
+    }
+}

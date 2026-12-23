@@ -117,6 +117,20 @@ http.createServer((req, res) => {
   if (!p.startsWith('/demo/')) console.log(new Date().toISOString().slice(11, 23), req.method, req.url);
   if (p.startsWith('/demo/')) { const f = path.join(DIR, path.basename(p)); if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'image/jpeg' }); return fs.createReadStream(f).pipe(res); } }
   if (p === '/api/config') return json(res, config);
+  // Проверка входа и регистрации (AUTH_FLOW=1, UI-тест AuthFlowTests): как на сервере — без куки tg_sid никто не вошёл;
+  // регистрация и вход неподтверждённой почтой просят код из письма (здесь он всегда 123456), код и вход паролем ставят куку.
+  if (process.env.AUTH_FLOW) {
+    const sid = (/(?:^|;\s*)tg_sid=([^;]+)/.exec(req.headers.cookie || '') || [])[1];
+    const users = global.authUsers || (global.authUsers = { 'ivan@example.com': { id: 1, name: 'Иван Тестов', email: 'ivan@example.com', password: 'Password123', verified: true } });
+    const read = (fn) => { let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => fn(JSON.parse(b || '{}'))); };
+    const enter = (u) => { res.setHeader('Set-Cookie', `tg_sid=s-${u.id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`); return json(res, { user: { ...me, id: u.id, name: u.name, email: u.email } }); };
+    const who = sid && Object.values(users).find((u) => `s-${u.id}` === sid && u.verified);
+    if (p === '/api/me') return json(res, { user: who ? { ...me, id: who.id, name: who.name, email: who.email } : null, unread: 0, notices: 0, fresh: { price: 0, follow: 0 } });
+    if (p === '/api/auth/register') return read((b) => { if (users[b.email]) { res.writeHead(409, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Этот email уже зарегистрирован' })); } users[b.email] = { id: 100 + Object.keys(users).length, name: b.name, email: b.email, password: b.password, verified: false }; json(res, { needCode: true, email: b.email }); });
+    if (p === '/api/auth/code') return read((b) => { const u = users[b.email]; if (!u || b.code !== '123456') { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Неверный код — проверьте цифры' })); } u.verified = true; enter(u); });
+    if (p === '/api/auth/login') return read((b) => { const u = users[b.email]; if (!u || u.password !== b.password) { res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Неверный email или пароль' })); } if (!u.verified) return json(res, { needCode: true, email: u.email }); enter(u); });
+    if (p === '/api/auth/code/resend') return json(res, { ok: true, wait: 60 });
+  }
   // Название из характеристик (сайт 1.71.0): у одежды — «Что именно · бренд · размер», «СРОЧНО» — вычищено; остальное — пример телефона.
   if (p === '/api/listings/title') {
     let b = ''; req.on('data', (d) => { b += d; });
@@ -335,4 +349,4 @@ http.createServer((req, res) => {
   if (p.startsWith('/api/')) return json(res, { ok: true });
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end('<!doctype html><meta name="viewport" content="width=device-width"><body style="font:16px -apple-system;padding:40px;color:#545A70">Страница сайта (на демо-сервере её нет)</body>');
-}).listen(8787, '127.0.0.1', () => console.log('demo server :8787'));
+}).listen(Number(process.env.DEMO_PORT || 8787), '127.0.0.1', () => console.log(`demo server :${process.env.DEMO_PORT || 8787}`));

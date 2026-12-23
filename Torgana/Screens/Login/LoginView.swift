@@ -63,10 +63,7 @@ struct LoginView: View {
             DocView(slug: d.slug, close: { doc = nil }).presentationDragIndicator(.visible)
         }
         .onChange(of: app.me?.id) { _, id in if id != nil { dismiss() } }
-        .onAppear {
-            register = start == .register
-            focusSoon(0.5)
-        }
+        .onAppear { register = start == .register }   // клавиатура — с первого нажатия на поле: карточка видна целиком
         .onReceive(tick) { _ in if resendLeft > 0 { resendLeft -= 1 } }
         .task { await AppleSignIn.shared.prefetchNonce() }
     }

@@ -113,7 +113,7 @@ struct SectionTop: View {
             query.sub = id
             query.attrs = [:]   // у подразделов свои характеристики
         } label: {
-            SectionTile(name: name, pic: pic, on: id == query.sub, width: 132, height: 88)
+            SectionTile(name: name, pic: pic, on: id == query.sub, height: 88)
         }
         .buttonStyle(.plain)
         .id(id)

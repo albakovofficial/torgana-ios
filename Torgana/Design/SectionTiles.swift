@@ -25,18 +25,20 @@ struct SectionTile: View {
     let name: String
     let pic: UIImage?
     var on = false
-    let width: CGFloat
+    /// nil — по названию, но не уже 124.
+    var width: CGFloat? = nil
     let height: CGFloat
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         Text(name).font(.on(14, .bold)).foregroundStyle(on ? T.accent : T.text).lineLimit(1).minimumScaleFactor(0.8)
+            .fixedSize(horizontal: width == nil, vertical: false)
             .padding(.horizontal, 13).padding(.top, 11)
-            .frame(width: width, height: height, alignment: .topLeading)
+            .frame(minWidth: width ?? 124, maxWidth: width, minHeight: height, maxHeight: height, alignment: .topLeading)
             .background(alignment: .bottomTrailing) {
                 if let pic {
                     Image(uiImage: pic).resizable().scaledToFit()
-                        .frame(width: min(112, width - 30), height: height - 36, alignment: .bottomTrailing)
+                        .frame(width: min(112, (width ?? 124) - 30), height: height - 36, alignment: .bottomTrailing)
                         .padding(.trailing, 7).padding(.bottom, 6)
                         .accessibilityHidden(true)
                 }

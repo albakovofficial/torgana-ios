@@ -94,7 +94,7 @@ struct ListingView: View {
             }
             .background(ListingBackdrop())   // светло-серый фон, чтобы белые карточки читались
             .overlay(alignment: .bottom) {   // 1.110.0 (вариант B): цена · своя цена · «Написать» — над нижним меню
-                if buyer(d.listing) { ListingDock(price: d.listing.price == nil && d.listing.variants == nil ? "Цена договорная" : priceText(d.listing, unit: false), unit: d.listing.price == nil && d.listing.variants == nil ? nil : d.listing.priceUnit, note: dockNote(d.listing), offer: offerable(d.listing), writing: writing, onOffer: askOffer, onWrite: { write(d.listing) }).padding(.horizontal, 12).padding(.bottom, 98 - TabBar.drop) }
+                if buyer(d.listing) { ListingDock(price: d.listing.price == nil && d.listing.variants == nil ? "Цена договорная" : priceText(d.listing, unit: false), unit: d.listing.price == nil && d.listing.variants == nil ? nil : d.listing.priceUnit, note: dockNote(d.listing), offer: offerable(d.listing), writing: writing, onOffer: askOffer, onWrite: { write(d.listing) }).padding(.horizontal, 12).padding(.bottom, 84) }
             }
             #if DEBUG
             .task {   // снимок «/l/5#bottom» — блок продавца, «/l/9#variants» — выбор цвета и размера

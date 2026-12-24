@@ -24,16 +24,12 @@ struct TabBar: View {
         Item(tab: .profile, icon: "person", label: "Профиль")
     ]
     static let barHeight: CGFloat = 64
-    /// На сколько панель опущена в полосу «Домой» (24.12, владелец: «пониже»); без полосы (iPhone SE) — чуть за край.
-    /// От неё считают место те, кто стоит над панелью. На сайте — --bn-b.
-    static var drop: CGFloat {
-        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first
-        return (window?.safeAreaInsets.bottom ?? 34) > 0 ? 18 : 6
-    }
 
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
+            // 24.12 (владелец: «пониже»): панель заходит в полосу «Домой»; без полосы (iPhone SE) — чуть за край. На сайте — --bn-b.
+            let drop: CGFloat = geo.safeAreaInsets.bottom > 0 ? 18 : 6
             // крайние значки — в 54 точках от края: вырез под шариком доходит ровно до края экрана
             let step = (w - 108) / CGFloat(items.count - 1)
             let center = { (i: Int) -> CGFloat in 54 + step * CGFloat(i) }
@@ -72,9 +68,9 @@ struct TabBar: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
+            .offset(y: drop)
         }
         .frame(height: Self.barHeight + 26)
-        .offset(y: Self.drop)
         .dynamicTypeSize(...DynamicTypeSize.large)
         .onChange(of: nav.tab) { old, new in move(from: old, to: new) }
     }

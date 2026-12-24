@@ -153,52 +153,6 @@ jobs:
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|Test Case .* (passed|failed)|Executed|TEST (EXECUTE )?(SUCCEEDED|FAILED)" || true
           grep -qE "TEST (EXECUTE )?SUCCEEDED" test.log || { grep -vE "^ *(builtin|/Applications|cd |export )" test.log | tail -60 | cut -c1-400; exit 1; }
 
-      - name: Вход и регистрация (UI-тест)
-        if: ${{ needs.plan.outputs.auth == 'true' }}
-        timeout-minutes: 45
-        continue-on-error: ${{ github.event_name != 'schedule' }}   # днём нестабильный симулятор не держит снимки; ночью сбой — красный запуск
-        run: |
-          AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js > auth-demo.log 2>&1 &
-          SERVER=$!
-          sleep 2
-          set -o pipefail
-          xcodebuild test-without-building \
-            -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -only-testing:TorganaUITests/AuthFlowTests \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee auth.log | grep -E "AUTH-FLOW|error:|Test Case .* (passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Button|StaticText|Window|Alert|Sheet" || true
-          kill $SERVER || true
-          echo "=== запросы к серверу"; grep -E "auth|/api/me" auth-demo.log | tail -30 || true
-          grep -qE "TEST (EXECUTE )?SUCCEEDED" auth.log
-
-      - name: Доступность (аудит Xcode) и утечки памяти
-        if: ${{ inputs.audit }}
-        timeout-minutes: 40
-        run: |
-          node ci/demo-server.js > audit-demo.log 2>&1 &
-          SERVER=$!
-          sleep 2
-          set -o pipefail
-          xcodebuild test-without-building \
-            -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -only-testing:TorganaUITests \
-            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1500 \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee audit.log | grep -E "AUDIT|error:|Test Case .* (passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)" || true
-          grep -o "AUDIT .*" audit.log | sort -u > audit.txt || true
-          echo "=== Находок аудита: $(wc -l < audit.txt | tr -d ' ')"; cat audit.txt
-          # Утечки: приложение само проходит главные экраны туда и обратно (-tour YES, ~2,5 минуты), потом leaks.
-          APP=$(ls -d build/Build/Products/Debug-iphonesimulator/Torgana.app | head -1)
-          xcrun simctl boot "$UDID" || true
-          xcrun simctl install "$UDID" "$APP"
-          out=$(xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route / -tour YES)
-          pid="${out##*: }"
-          echo "pid $pid"
-          sleep 170
-          sudo leaks "$pid" > leaks.txt 2>&1 || true
-          echo "=== leaks"; grep -E "Process [0-9]+: [0-9]+ leaks? for" leaks.txt || true
-          grep -E "^(Leak|ROOT LEAK|ROOT CYCLE)" leaks.txt | sed -E 's/0x[0-9a-f]+//g' | sort | uniq -c | sort -rn | head -60 || true
-          xcrun simctl terminate "$UDID" ru.torgana.app || true
-          kill $SERVER || true
-
       - name: Снимки экранов (светлая и тёмная тема)
         if: ${{ inputs.shots != 'none' && github.event_name != 'schedule' }}
         env:
@@ -280,6 +234,52 @@ jobs:
           git init -q && git checkout -q -b shots
           git add . && git -c user.name=ci -c user.email=ci@torgana.ru commit -qm "снимки ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots
+
+      # После снимков: они готовы раньше, а сбой здесь — красный запуск (24.12: раньше сбой не был виден).
+      - name: Вход и регистрация (UI-тест)
+        if: ${{ needs.plan.outputs.auth == 'true' }}
+        timeout-minutes: 45
+        run: |
+          AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js > auth-demo.log 2>&1 &
+          SERVER=$!
+          sleep 2
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 3 -only-testing:TorganaUITests/AuthFlowTests \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee auth.log | grep -E "AUTH-FLOW|error:|Test Case .* (passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Button|StaticText|Window|Alert|Sheet" || true
+          kill $SERVER || true
+          echo "=== запросы к серверу"; grep -E "auth|/api/me" auth-demo.log | tail -30 || true
+          grep -qE "TEST (EXECUTE )?SUCCEEDED" auth.log
+
+      - name: Доступность (аудит Xcode) и утечки памяти
+        if: ${{ inputs.audit }}
+        timeout-minutes: 40
+        run: |
+          node ci/demo-server.js > audit-demo.log 2>&1 &
+          SERVER=$!
+          sleep 2
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -only-testing:TorganaUITests \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1500 \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee audit.log | grep -E "AUDIT|error:|Test Case .* (passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)" || true
+          grep -o "AUDIT .*" audit.log | sort -u > audit.txt || true
+          echo "=== Находок аудита: $(wc -l < audit.txt | tr -d ' ')"; cat audit.txt
+          # Утечки: приложение само проходит главные экраны туда и обратно (-tour YES, ~2,5 минуты), потом leaks.
+          APP=$(ls -d build/Build/Products/Debug-iphonesimulator/Torgana.app | head -1)
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl install "$UDID" "$APP"
+          out=$(xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route / -tour YES)
+          pid="${out##*: }"
+          echo "pid $pid"
+          sleep 170
+          sudo leaks "$pid" > leaks.txt 2>&1 || true
+          echo "=== leaks"; grep -E "Process [0-9]+: [0-9]+ leaks? for" leaks.txt || true
+          grep -E "^(Leak|ROOT LEAK|ROOT CYCLE)" leaks.txt | sed -E 's/0x[0-9a-f]+//g' | sort | uniq -c | sort -rn | head -60 || true
+          xcrun simctl terminate "$UDID" ru.torgana.app || true
+          kill $SERVER || true
 
   testflight:
     name: TestFlight

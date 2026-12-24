@@ -91,7 +91,7 @@ struct SearchView: View {
                 }
                 .padding(.top, 4)
                 if query.section, let c = app.config?.category(query.category) {
-                    SectionTop(category: c, city: query.city, total: feed.total).padding(.top, 14)
+                    SectionTop(category: c, query: $query, total: feed.total).padding(.top, 14)
                 } else {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(title).font(.on(24, .bold)).foregroundStyle(T.text).lineLimit(2)

@@ -56,55 +56,37 @@ enum CatTone {
     }
 }
 
-/// 18.12 «На полке»: разделы серыми плитками с объёмной картинкой (`ShelfTile`). 20.12 (владелец): над ними «Все разделы»,
-/// справа «Ещё N ⌄» — раскрывает остальные на месте, «Свернуть ⌃» — обратно; видно 8 разделов, плитки «Все» нет.
+/// 18.12 «На полке»: разделы серыми плитками с объёмной картинкой (`ShelfTile`), над ними «Все разделы»;
+/// 24.12 — две строки со свайпом вправо вместо «Ещё N ⌄».
 /// 23.12 (вариант А, выбор владельца): нажали раздел — открывается страница раздела (SectionTop: шапка, «Быстрый подбор»,
 /// лента), как на сайте.
 struct HomeCategories: View {
     let categories: [Category]
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
-    @State private var open = false
-    private static let first = 8
-    private static let cols = 4
     private static let short = ["realty": "Жильё", "electronics": "Техника", "personal": "Вещи", "home": "Для дома",
                                 "hobby": "Хобби", "collectibles": "Коллекции", "business": "Бизнес"]
 
+    // 24.12 (владелец): разделы — в две строки, видно четыре столбца и край пятого, остальные — свайпом вправо
+    // (раньше кнопка «Ещё N»). Как на сайте (home.js, .hb-shelves).
     var body: some View {
-        let shown = open ? categories : Array(categories.prefix(Self.first))
-        let rows = stride(from: 0, to: shown.count, by: Self.cols).map { Array(shown[$0..<min($0 + Self.cols, shown.count)]) }
+        let half = (categories.count + 1) / 2
+        let rows = [Array(categories.prefix(half)), Array(categories.dropFirst(half))]
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("Все разделы").font(.on(19, .heavy)).foregroundStyle(T.text)
-                Spacer(minLength: 8)
-                if categories.count > Self.first { moreButton }
-            }
-            VStack(spacing: 4) {
-                ForEach(rows.indices, id: \.self) { r in
-                    HStack(alignment: .bottom, spacing: 8) {
-                        ForEach(0..<Self.cols, id: \.self) { i in
-                            if i < rows[r].count { tile(rows[r][i]) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+            Text("Все разделы").font(.on(19, .heavy)).foregroundStyle(T.text)
+            ScrollView(.horizontal, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(rows.indices, id: \.self) { r in
+                        HStack(alignment: .bottom, spacing: 8) {
+                            ForEach(rows[r]) { c in tile(c) }
                         }
                     }
                 }
+                .padding(.horizontal, 20).padding(.bottom, 8)
             }
+            .scrollClipDisabled()
+            .padding(.horizontal, -20)
         }
-    }
-
-    private var moreButton: some View {
-        Button {
-            Haptic.select()
-            withAnimation(.smooth(duration: 0.32)) { open.toggle() }
-        } label: {
-            HStack(spacing: 6) {
-                Text(open ? "Свернуть" : "Ещё \(categories.count - Self.first)").font(.on(14, .bold))
-                Image(systemName: "chevron.down").font(.system(size: 12, weight: .heavy)).rotationEffect(.degrees(open ? 180 : 0))
-            }
-            .foregroundStyle(T.text).padding(.leading, 14).padding(.trailing, 12).frame(height: 36)
-            .background(Capsule().fill(T.sunken))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(open ? "Свернуть разделы" : "Показать все разделы")
     }
 
     private func tile(_ c: Category) -> some View {
@@ -119,7 +101,7 @@ struct HomeCategories: View {
             ShelfTile(id: c.id, name: Self.short[c.id] ?? c.name, on: false)
         }
         .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
+        .containerRelativeFrame(.horizontal) { w, _ in min((w - 64) / 4.35, 120) }
         .accessibilityLabel(c.name)
         .accessibilityHint("Открыть раздел")
     }

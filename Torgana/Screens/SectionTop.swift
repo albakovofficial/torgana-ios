@@ -4,30 +4,36 @@ import SwiftUI
 // Сверху — шапка с объёмной картинкой и числом объявлений, «Быстрый подбор» (поля — из /api/config sectionPicks,
 // общие с сайтом; там же все подразделы — полки на странице нет, 23.12), ниже — «Все объявления» (SearchView).
 // Подборок нет (23.12, владелец): повторяли сортировку и фильтры и отодвигали объявления вниз.
+// 24.12 (владелец): по умолчанию «Все подразделы»; подбор сразу правит ленту ниже (query) — выбрали «Автомобили»,
+// ниже только автомобили, и появляются их поля (марка, год…). Поля — с сервера, для каждого подраздела свои.
 struct SectionTop: View {
     let category: Category
-    let city: String
+    @Binding var query: SearchQuery
     let total: Int?
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @State private var st: [String: String] = [:]
     @State private var found: Int?
     @State private var seq = 0
+    /// Число в шапке — по всему разделу, а не по выбранному в подборе.
+    @State private var sectionTotal: Int?
 
     private var cfg: SectionPicks { app.config?.sectionPicks?[category.id] ?? .fallback }
     private var subs: [Subcategory] { app.config?.subs(category.id) ?? [] }
     private var sub: String { st["sub"] ?? "" }
+    private var city: String { query.city }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             hero
             pick.padding(.top, 14)
-            Text("Все объявления").font(.on(20, .heavy)).foregroundStyle(T.text).padding(.top, 22)
+            Text(subs.first { $0.id == sub }?.name ?? "Все объявления").font(.on(20, .heavy)).foregroundStyle(T.text).padding(.top, 22)
+                .contentTransition(.opacity).animation(.smooth, value: sub)
         }
-        .onAppear {
-            guard st.isEmpty else { return }
-            st["sub"] = cfg.tabs?.first?[safe: 1] ?? cfg.fields.first { $0.type == "sub" }?.def ?? ""
-        }
+        .onAppear { pull(); keepTotal(total) }
+        .onChange(of: total) { _, t in keepTotal(t) }
+        // поменяли в «Фильтрах» — подбор показывает то же
+        .onChange(of: query) { _, _ in pull() }
         .task(id: st) { await count() }
     }
 
@@ -37,9 +43,9 @@ struct SectionTop: View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(category.name).font(.on(26, .heavy)).foregroundStyle(T.text).kerning(-0.4).lineLimit(1).minimumScaleFactor(0.8)
-                Text("\(total.map { "\(Fmt.number($0)) \(Fmt.plural($0, "объявление", "объявления", "объявлений"))" } ?? " ") · \(city.isEmpty ? "Вся Россия" : city)")
+                Text("\(sectionTotal.map { "\(Fmt.number($0)) \(Fmt.plural($0, "объявление", "объявления", "объявлений"))" } ?? " ") · \(city.isEmpty ? "Вся Россия" : city)")
                     .font(.on(13.5, .semibold)).foregroundStyle(T.muted)
-                    .contentTransition(.numericText()).animation(.snappy, value: total)
+                    .contentTransition(.numericText()).animation(.snappy, value: sectionTotal)
             }
             Spacer(minLength: 8)
             if UIImage(named: "Cat-\(category.id)") != nil {
@@ -55,17 +61,18 @@ struct SectionTop: View {
     private var pick: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Быстрый подбор").font(.on(17, .heavy)).foregroundStyle(T.text).padding(.leading, 4)
-            if let tabs = cfg.tabs { Seg(items: tabs.compactMap { t in t.count == 2 ? (t[1], t[0]) : nil }, value: Binding(get: { sub }, set: { setSub($0) })) }
+            // нажали горящую вкладку — снова все подразделы
+            if let tabs = cfg.tabs { Seg(items: tabs.compactMap { t in t.count == 2 ? (t[1], t[0]) : nil }, value: Binding(get: { sub }, set: { setSub($0 == sub ? "" : $0) })) }
             let fields = cfg.fields.filter { $0.when == nil || $0.when == sub }
-            // Поля по два в ряд; нечётное число — первое во всю ширину.
-            let odd = fields.count % 2 == 1
-            if odd, let f = fields.first { field(f) }
-            let rest = odd ? Array(fields.dropFirst()) : fields
+            // «Что ищете» — во всю ширину, дальше по два в ряд; последнее без пары — тоже во всю ширину.
+            if let f = fields.first { field(f) }
+            let rest = Array(fields.dropFirst())
             ForEach(Array(stride(from: 0, to: rest.count, by: 2)), id: \.self) { i in
                 HStack(alignment: .top, spacing: 8) {
                     field(rest[i]).frame(maxWidth: .infinity)
                     if i + 1 < rest.count { field(rest[i + 1]).frame(maxWidth: .infinity) }
                 }
+                .id(rest[i].key ?? rest[i].type)
             }
             Button { open(params) } label: {
                 Text(buttonTitle).font(.on(16, .heavy)).foregroundStyle(T.onInk)
@@ -131,6 +138,10 @@ struct SectionTop: View {
         }
     }
 
+    private func keepTotal(_ t: Int?) {
+        if let t, query.sub.isEmpty, query.min.isEmpty, query.max.isEmpty, query.attrs.isEmpty { sectionTotal = t }
+    }
+
     private func setSub(_ id: String) {
         guard id != sub else { return }
         for f in cfg.fields where f.type == "attr" || f.type == "attrMin" { if let k = f.key { st[k] = nil } }
@@ -163,9 +174,51 @@ struct SectionTop: View {
         guard n == seq, !Task.isCancelled else { return }
         var q = params
         q["limit"] = "1"
+        apply()
         if let r: Count = try? await API.shared.get("/api/listings", query: q), n == seq {
             withAnimation(.snappy) { found = r.total }
         }
+    }
+
+    /// Ключ поля подбора в адресе поиска (a_brand, a_year_min, max…).
+    private func paramKey(_ f: SectionPicks.Field) -> String? {
+        switch f.type {
+        case "attr": return f.key.map { "a_\($0)" }
+        case "attrMin": return f.key.map { "a_\($0)_min" }
+        case "max", "min": return f.type
+        default: return nil
+        }
+    }
+
+    /// Подбор → лента ниже: те же подраздел, цена и характеристики, что и на кнопке. Чего в подборе нет
+    /// (пробег, доставка из «Фильтров»), остаётся; сменили подраздел — его характеристики сбрасываются.
+    private func apply() {
+        let p = params
+        var nq = query
+        let managed = Set(cfg.fields.compactMap(paramKey))
+        nq.attrs = nq.sub == sub ? nq.attrs.filter { !managed.contains($0.key) } : [:]
+        nq.sub = sub
+        for (k, v) in p where k.hasPrefix("a_") { nq.attrs[k] = v }
+        for f in cfg.fields where f.type == "max" || f.type == "min" {
+            if f.type == "max" { nq.max = p["max"] ?? "" } else { nq.min = p["min"] ?? "" }
+        }
+        if nq != query { query = nq }
+    }
+
+    /// Лента → подбор: то, что выбрано в поиске (в том числе в «Фильтрах»).
+    private func pull() {
+        var n: [String: String] = ["sub": query.sub]
+        for f in cfg.fields where f.when == nil || f.when == query.sub {
+            switch f.type {
+            case "attr": if let k = f.key, let v = query.attrs["a_\(k)"] { n[k] = v }
+            case "attrMin": if let k = f.key, let v = query.attrs["a_\(k)_min"] { n[k] = v }
+            case "max": if !query.max.isEmpty { n["max"] = query.max }
+            case "min": if !query.min.isEmpty { n["min"] = query.min }
+            default: break
+            }
+        }
+        let cur = st.filter { !$0.value.isEmpty }
+        if cur != n.filter({ !$0.value.isEmpty }) { st = n }
     }
 
     private func open(_ p: [String: String]) {

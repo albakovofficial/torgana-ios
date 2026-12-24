@@ -124,6 +124,7 @@ jobs:
           xcrun simctl list devices | grep "$UDID"
 
       - name: Собрать
+        id: build
         run: |
           set -o pipefail
           xcodebuild build-for-testing \
@@ -156,21 +157,19 @@ jobs:
       - name: Регистрация и вход
         run: |
           APP=$(ls -d build/Build/Products/Debug-iphonesimulator/Torgana.app | head -1)
-          AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js > flow.log 2>&1 &
+          AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js >> flow.log 2>&1 &
           SERVER=$!
-          xcrun simctl boot "$UDID" || true
-          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl boot "$UDID" 2> /dev/null || true
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
           xcrun simctl install "$UDID" "$APP"
           mkdir -p shots; bad=0
           for r in register login; do
-            ok=0
-            for try in 1 2; do
-              : > flow.log
-              xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8788 -route "/$r" -freshSession YES -calmRing YES -autoAuth YES > /dev/null || true
-              for w in $(seq 1 45); do sleep 2; grep -q "ВОШЁЛ" flow.log && { ok=1; break 2; }; done
-            done
-            sleep 6; xcrun simctl io "$UDID" screenshot "shots/auth-$r.png" > /dev/null || true
-            echo "=== $r: $([ $ok = 1 ] && echo прошло || echo НЕ ПРОШЛО)"; grep -E "/api/auth|ВОШЁЛ" flow.log | head -12 || true
+            from=$(($(wc -l < flow.log) + 1)); ok=0; t=$SECONDS
+            xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8788 -route "/$r" -freshSession YES -calmRing YES -autoAuth YES > /dev/null
+            # медленный Mac запускает приложение до минуты — ждём до пяти, но выходим сразу, как человек вошёл
+            while [ $((SECONDS - t)) -lt 300 ]; do sleep 2; tail -n "+$from" flow.log | grep -aq "ВОШЁЛ" && { ok=1; break; }; done
+            sleep 5; xcrun simctl io "$UDID" screenshot "shots/auth-$r.png" > /dev/null 2>&1 || true
+            echo "=== $r: $([ $ok = 1 ] && echo прошло || echo НЕ ПРОШЛО), $((SECONDS - t)) с"; tail -n "+$from" flow.log | grep -aE "/api/auth|/api/me|ВОШЁЛ" | head -20 || true
             [ $ok = 1 ] || { bad=1; echo "::error::Не проходит: $r"; }
           done
           xcrun simctl terminate "$UDID" ru.torgana.app || true
@@ -178,7 +177,7 @@ jobs:
           exit $bad
 
       - name: Снимки экранов (светлая и тёмная тема)
-        if: ${{ inputs.shots != 'none' && github.event_name != 'schedule' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.shots != 'none' && github.event_name != 'schedule' }}
         env:
           MIN_SHOT: ${{ contains(inputs.device, 'SE') && '60000' || '150000' }}   # у SE экран меньше — и снимок легче
         run: |
@@ -252,7 +251,7 @@ jobs:
           echo "--- запросы к демо-серверу ---"; cat demo.log
 
       - name: Снимки — в ветку shots
-        if: ${{ inputs.shots != 'none' && github.event_name != 'schedule' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'schedule' }}
         run: |
           cd shots
           git init -q && git checkout -q -b shots

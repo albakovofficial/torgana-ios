@@ -146,6 +146,7 @@ jobs:
 
       - name: Тесты
         run: |
+          xcrun simctl boot "$UDID" || true   # запущенный здесь симулятор не выключится после тестов — дальше не грузим второй раз
           set -o pipefail
           xcodebuild test-without-building \
             -project Torgana.xcodeproj -scheme Torgana -configuration Debug \

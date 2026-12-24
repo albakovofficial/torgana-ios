@@ -1,7 +1,8 @@
 import SwiftUI
 
 // Нижнее меню (1.83.0, холст «Торгана — меню и код из письма», версия 3; на сайте — navbar.js):
-// открытый раздел — синий шарик над мягкой приподнятой панелью (20.12, раньше — стекло), под ним плавный вырез. 14 декабря — движение
+// открытый раздел — синий шарик над панелью, под ним плавный вырез. 24.12 (владелец: «закрепим эту плашку»): панель сплошная,
+// прижата к низу экрана на всю ширину. 14 декабря — движение
 // по видео владельца, сверено кадр в кадр: значок в шарике сразу гаснет, пустой шарик с вырезом за 0,1–0,2 с мягко
 // (без перелёта) едет к новой вкладке, по прибытии в нём «распускается» новый значок с лёгким перелётом.
 // Число непрочитанных — у «Сообщений»; у вошедшего вместо значка «Профиля» — аватарка.
@@ -27,15 +28,15 @@ struct TabBar: View {
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
-            let step = (w - 28) / CGFloat(items.count)
-            let center = { (i: Int) -> CGFloat in 14 + step * (CGFloat(i) + 0.5) }
+            // крайние значки — в 54 точках от края: вырез под шариком доходит ровно до края экрана
+            let step = (w - 108) / CGFloat(items.count - 1)
+            let center = { (i: Int) -> CGFloat in 54 + step * CGFloat(i) }
             let sel = items.firstIndex { $0.tab == (at ?? nav.tab) } ?? 0
             let x = center(sel)
             ZStack(alignment: .topLeading) {
-                // Мягкий стиль (20.12): панель из того же материала, что и экран, — приподнята двумя тенями.
                 NotchBar(x: x)
                     .fill(T.raised)
-                    .frame(height: Self.barHeight)
+                    .frame(height: Self.barHeight + 60)   // продолжается под полосу «Домой»
                     .offset(y: 26)
                 ForEach(Array(items.enumerated()), id: \.offset) { i, item in
                     let near = min(1, max(0, (abs(x - center(i)) - 8) / 40))
@@ -67,8 +68,6 @@ struct TabBar: View {
             }
         }
         .frame(height: Self.barHeight + 26)
-        .padding(.horizontal, 12)
-        .padding(.bottom, 4)
         .dynamicTypeSize(...DynamicTypeSize.large)
         .onChange(of: nav.tab) { old, new in move(from: old, to: new) }
     }
@@ -120,18 +119,15 @@ private struct TabPress: ButtonStyle {
     }
 }
 
-/// Панель с вырезом под шариком: скруглённый прямоугольник минус плавная «чаша» (кривые без изломов).
+/// Панель с вырезом под шариком: прямоугольник во всю ширину минус плавная «чаша» (кривые без изломов).
 /// x анимируется — вырез едет вместе с шариком.
 struct NotchBar: Shape {
     var x: CGFloat
-    /// Отступ внутрь — для светлой кромки по краю стекла.
-    var inset: CGFloat = 0
     var animatableData: CGFloat { get { x } set { x = newValue } }
 
     func path(in r: CGRect) -> Path {
-        let r = r.insetBy(dx: inset, dy: inset)
-        let base = Path(roundedRect: r, cornerRadius: r.height / 2, style: .continuous)
-        let d: CGFloat = 38 + inset, a: CGFloat = 54 + inset
+        let base = Path(r)
+        let d: CGFloat = 38, a: CGFloat = 54
         var notch = Path()
         notch.move(to: CGPoint(x: x - a, y: -4))
         notch.addLine(to: CGPoint(x: x - a, y: r.minY))

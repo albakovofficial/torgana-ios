@@ -248,7 +248,7 @@ struct TabBarSpace: View {
     var body: some View { Color.clear.frame(height: 104) } // 1.83.0: панель 64 + шарик над ней
 }
 
-// Нижнее меню — TabBar.swift (1.83.0: шарик с вырезом, как на сайте).
+// Нижнее меню — TabBar.swift (шарик с вырезом, как на сайте).
 
 /// Экран со своей нижней панелью прячет нижнее меню, пока он открыт.
 struct HidesTabBar: ViewModifier {

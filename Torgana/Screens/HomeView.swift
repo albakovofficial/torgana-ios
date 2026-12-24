@@ -210,12 +210,14 @@ struct FeedView: View {
     var emptyTitle = "Здесь появятся первые объявления"
     var emptyText = "Разместите своё — это бесплатно и займёт пару минут."
     var seller = true
+    var emptyButton: String? = nil
+    var onEmpty: (() -> Void)? = nil
 
     var body: some View {
         if feed.items.isEmpty {
             if feed.loading { SkeletonGrid() }
             else if let e = feed.error { LoadFailed(error: e) { feed.retry() } }
-            else { EmptyState(icon: emptyIcon, title: emptyTitle, text: emptyText) }
+            else { EmptyState(icon: emptyIcon, title: emptyTitle, text: emptyText, button: emptyButton, action: onEmpty) }
         } else {
             ListingGrid(items: feed.items, seller: seller) { feed.more() }
                 .opacity(feed.refreshing ? 0.45 : 1)

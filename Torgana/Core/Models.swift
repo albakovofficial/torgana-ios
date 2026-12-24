@@ -58,8 +58,6 @@ struct AppConfig: Codable {
     let supportFaq: [[String]]?
     /// 1.106.0: требования к объявлению — цена (кроме loose-разделов), описание от minDesc символов, от minPhotos фото.
     let listingRules: ListingRules?
-    /// 23.12 (вариант А): страница раздела — «Быстрый подбор» по разделам (сайт lib/section-picks.js).
-    let sectionPicks: [String: SectionPicks]?
 
     struct Operator: Codable { let name: String?; let inn: String?; let ogrnip: String? }
     struct ListingRules: Codable {
@@ -69,28 +67,12 @@ struct AppConfig: Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case categories, cities, priceUnits, subcategories, supportEmail, mail, supportFaq, listingRules, sectionPicks
+        case categories, cities, priceUnits, subcategories, supportEmail, mail, supportFaq, listingRules
         case operatorInfo = "operator"
     }
 
     func category(_ id: String?) -> Category? { categories.first { $0.id == id } }
     func subs(_ category: String?) -> [Subcategory] { subcategories?[category ?? ""] ?? [] }
-}
-
-/// «Быстрый подбор» раздела: вкладки (каждая — свой подраздел) и поля. Поля: sub — подраздел;
-/// attr — характеристика-список (when — только в этом подразделе); attrMin — число «от»; max / min — цена.
-struct SectionPicks: Codable, Hashable {
-    let tabs: [[String]]?
-    let fields: [Field]
-    struct Field: Codable, Hashable {
-        let type: String
-        let label: String?
-        let key: String?
-        let when: String?
-        let def: String?
-    }
-    static let fallback = SectionPicks(tabs: nil, fields: [Field(type: "sub", label: "Что ищете", key: nil, when: nil, def: nil),
-                                                         Field(type: "max", label: "Цена до", key: nil, when: nil, def: nil)])
 }
 
 /// Цифры продавца (factsOf сервера, lib/trades.js): сделки, скорость ответа, жалобы за год, оценка и частые метки

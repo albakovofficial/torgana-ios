@@ -93,7 +93,6 @@ enum SiteLink: Equatable {
             var s = SearchQuery(params: q)
             s.category = parts[1]
             if parts.count > 2 { s.sub = parts[2] }
-            s.section = s.sub.isEmpty && s.q.isEmpty   // 23.12 (вариант А): ссылка на раздел — страница раздела
             return .push(.search(s))
         case "messages":
             if parts.count == 1 { return .tab(.messages, []) }

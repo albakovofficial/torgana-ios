@@ -410,7 +410,7 @@ struct ToastHost: ViewModifier {
                     .padding(.horizontal, 20).padding(.vertical, 14)
                     .background(Capsule().fill(t.bad ? Color(hex: 0xA8322A) : Color(hex: 0x1C1B19)))
                     .padding(.horizontal, 24)
-                    .padding(.bottom, 110)
+                    .padding(.bottom, 110 - TabBar.drop)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .id(t.id)
                     .task(id: t.id) {

@@ -88,6 +88,9 @@ struct LoginView: View {
         .onAppear { register = start == .register }   // клавиатура — с первого нажатия на поле: карточка видна целиком
         .onReceive(tick) { _ in if resendLeft > 0 { resendLeft -= 1 } }
         .task { await AppleSignIn.shared.prefetchNonce() }
+        #if DEBUG
+        .task { if UserDefaults.standard.bool(forKey: "autoAuth") { await autopilot() } }
+        #endif
     }
 
     private var topBar: some View {
@@ -284,6 +287,28 @@ struct LoginView: View {
             await call { try await API.shared.post("/api/auth/code", ["email": email, "code": code]) }
         }
     }
+
+    #if DEBUG
+    /// Проверка на CI (-autoAuth YES, demo-server с AUTH_FLOW=1): экран сам проходит вход или регистрацию теми же шагами,
+    /// что человек, — без виртуальной клавиатуры, которая на медленном Mac теряет буквы. Итог видно по запросам к серверу.
+    private func autopilot() async {
+        let pause = { try? await Task.sleep(for: .seconds(1.2)) }
+        await pause()
+        if start == .register {
+            name = "Анна"; await next(); await pause()
+            email = "anna.\(Int(Date().timeIntervalSince1970))@test.local"; await next(); await pause()
+            password = "Password123"; await next(); await pause()   // без согласия дальше не пускает
+            guard error != nil else { return }
+            consent = true; await next(); await pause()
+            if kind == .code { code = "123456" }                    // шесть цифр — дальше само
+        } else {
+            email = "ivan@example.com"; await next(); await pause()
+            password = "wrong-pass"; await next(); await pause()
+            guard error != nil else { return }
+            password = "Password123"; await next()
+        }
+    }
+    #endif
 
     private struct AuthResult: Decodable { let needCode: Bool?; let email: String? }
     private struct RegisterBody: Encodable { let name: String; let email: String; let password: String; let consent: Bool; let src: String }

@@ -1,5 +1,8 @@
 # Сборка приложения Торгана для iPhone на GitHub (Mac не нужен).
-# 1) Каждый push в main и каждый pull request — проверочная сборка под симулятор, без подписи.
+# 1) Проверка под симулятор, без подписи: сборка без предупреждений, тесты, снимки экранов.
+#    Запускается вручную на ветке, на pull request (если этот же код ещё не проверен) и ночью, если за сутки были правки.
+#    Регистрацию и вход экран проходит сам каждый раз (минута). Вход пальцем и клавиатурой (до 15 минут) — когда менялись
+#    экраны входа, ночью и по галочке «auth» (перед отправкой версии в App Store ставить обязательно).
 # 2) Тег V1.0.1 (или v1.0.1) либо ручной запуск с галочкой «TestFlight» — подписанная сборка и выгрузка в App Store Connect.
 #    Номер сборки — подряд: ci/build-number + 1, после выгрузки файл обновляется.
 #    Нужны секреты репозитория: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (см. README.md).
@@ -7,17 +10,22 @@ name: iOS
 
 on:
   push:
-    branches: [main]
     tags: ['v*', 'V*']
   pull_request:
+  schedule:
+    - cron: '23 0 * * *'   # 3:23 по Москве
   workflow_dispatch:
     inputs:
       testflight:
         description: 'Выгрузить сборку в TestFlight'
         type: boolean
         default: false
+      auth:
+        description: 'Проверить вход пальцем и клавиатурой, даже если вход не менялся (перед App Store — обязательно)'
+        type: boolean
+        default: false
       shots:
-        description: 'Снимать только эти экраны (адреса через пробел, например «/profile/following /page/help»); пусто — все'
+        description: 'Снимать эти экраны (адреса через пробел, например «/profile/following /page/help»); пусто — главные, «all» — все, «none» — не снимать'
         type: string
         default: ''
       audit:
@@ -29,20 +37,58 @@ on:
         type: string
         default: ''
       runner:
-        description: 'Mac на GitHub (если macos-26 долго нет — попробуйте macos-15 или macos-15-intel, там тоже есть Xcode 26)'
+        description: 'Mac на GitHub'
         type: choice
         options: [macos-15-intel, macos-15, macos-26]
         default: macos-15-intel
 
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.ref }}-${{ inputs.runner }}
   cancel-in-progress: true
 
 jobs:
+  # Что запускать: на обычной Linux-машине, за секунды, чтобы не занимать Mac зря.
+  plan:
+    name: Что проверять
+    if: ${{ !startsWith(github.ref, 'refs/tags/') && !(github.event_name == 'workflow_dispatch' && inputs.testflight) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      go: ${{ steps.plan.outputs.go }}
+      auth: ${{ steps.plan.outputs.auth }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          AUTH: ${{ inputs.auth }}
+        run: |
+          go=true; auth=false; sha=$(git rev-parse HEAD)
+          case "$EVENT" in
+            schedule)
+              auth=true
+              [ -n "$(git log --since='25 hours ago' --format=%h -- . ':!ci/build-number' | head -1)" ] || go=false ;;
+            pull_request)
+              n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios.yml/runs?head_sha=$sha&event=workflow_dispatch&per_page=20" -q '[.workflow_runs[]|select(.conclusion=="success" or .status!="completed")]|length')
+              [ "$n" = 0 ] || go=false ;;
+          esac
+          if git diff --name-only origin/main...HEAD | grep -qE '^(Torgana/Screens/Login/|TorganaUITests/AuthFlow)'; then auth=true; fi
+          [ "$AUTH" = true ] && auth=true
+          echo "go=$go" >> "$GITHUB_OUTPUT"; echo "auth=$auth" >> "$GITHUB_OUTPUT"
+          echo "Проверять: $go, вход и регистрация: $auth" | tee -a "$GITHUB_STEP_SUMMARY"
+
   build:
     name: Сборка (симулятор) и снимки экранов
     # Для выгрузки в TestFlight отдельная проверочная сборка не нужна: архив и так всё собирает (и Mac на GitHub бывает в дефиците).
-    if: ${{ !startsWith(github.ref, 'refs/tags/') && !(github.event_name == 'workflow_dispatch' && inputs.testflight) }}
+    needs: plan
+    if: ${{ needs.plan.outputs.go == 'true' }}
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 110  # снимки ждут загрузки каждого экрана — 82 экрана идут ~60 минут
     permissions:
@@ -50,16 +96,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Выбрать Xcode 26
-        run: |
-          XC=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)
-          sudo xcode-select -s "$XC/Contents/Developer"
-          xcodebuild -version
-
-      - name: Создать проект Xcode (XcodeGen)
-        run: |
-          brew install xcodegen
-          xcodegen generate
+      - name: Xcode и проект
+        uses: ./.github/actions/project
 
       - name: Симулятор iPhone
         env:
@@ -86,13 +124,14 @@ jobs:
           xcrun simctl list devices | grep "$UDID"
 
       - name: Собрать
+        id: build
         run: |
           set -o pipefail
-          xcodebuild build \
+          xcodebuild build-for-testing \
             -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
-          grep -q "BUILD SUCCEEDED" build.log
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|TEST BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "TEST BUILD SUCCEEDED" build.log
 
       - name: Ошибки сборки
         if: failure()
@@ -107,59 +146,39 @@ jobs:
 
       - name: Тесты
         run: |
+          xcrun simctl boot "$UDID" || true   # запущенный здесь симулятор не выключится после тестов — дальше не грузим второй раз
           set -o pipefail
-          xcodebuild test \
+          xcodebuild test-without-building \
             -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -only-testing:TorganaTests \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|Test Case .* (passed|failed)|Executed|TEST (SUCCEEDED|FAILED)" || true
-          grep -q "TEST SUCCEEDED" test.log || { grep -vE "^ *(builtin|/Applications|cd |export )" test.log | tail -60 | cut -c1-400; exit 1; }
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -only-testing:TorganaTests \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|Test Case .* (passed|failed)|Executed|TEST (EXECUTE )?(SUCCEEDED|FAILED)" || true
+          grep -qE "TEST (EXECUTE )?SUCCEEDED" test.log || { grep -vE "^ *(builtin|/Applications|cd |export )" test.log | tail -60 | cut -c1-400; exit 1; }
 
-      - name: Вход и регистрация (UI-тест)
-        timeout-minutes: 45
-        continue-on-error: true   # симулятор CI медленный, тест бывает нестабилен — снимки и выгрузка не ждут его
+      # Каждый раз, около минуты: экран сам проходит регистрацию и вход, демо-сервер подтверждает, что человек вошёл.
+      - name: Регистрация и вход
         run: |
-          AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js > auth-demo.log 2>&1 &
-          SERVER=$!
-          sleep 2
-          set -o pipefail
-          xcodebuild test \
-            -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -only-testing:TorganaUITests/AuthFlowTests \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee auth.log | grep -E "AUTH-FLOW|error:|Test Case .* (passed|failed)|TEST (SUCCEEDED|FAILED)|Button|StaticText|Window|Alert|Sheet" || true
-          kill $SERVER || true
-          echo "=== запросы к серверу"; grep -E "auth|/api/me" auth-demo.log | tail -30 || true
-          grep -q "TEST SUCCEEDED" auth.log
-
-      - name: Доступность (аудит Xcode) и утечки памяти
-        if: ${{ inputs.audit }}
-        timeout-minutes: 40
-        run: |
-          node ci/demo-server.js > audit-demo.log 2>&1 &
-          SERVER=$!
-          sleep 2
-          set -o pipefail
-          xcodebuild test \
-            -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -only-testing:TorganaUITests \
-            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1500 \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee audit.log | grep -E "AUDIT|error:|Test Case .* (passed|failed)|TEST (SUCCEEDED|FAILED)" || true
-          grep -o "AUDIT .*" audit.log | sort -u > audit.txt || true
-          echo "=== Находок аудита: $(wc -l < audit.txt | tr -d ' ')"; cat audit.txt
-          # Утечки: приложение само проходит главные экраны туда и обратно (-tour YES, ~2,5 минуты), потом leaks.
           APP=$(ls -d build/Build/Products/Debug-iphonesimulator/Torgana.app | head -1)
-          xcrun simctl boot "$UDID" || true
+          AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js >> flow.log 2>&1 &
+          SERVER=$!
+          xcrun simctl boot "$UDID" 2> /dev/null || true
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
           xcrun simctl install "$UDID" "$APP"
-          out=$(xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route / -tour YES)
-          pid="${out##*: }"
-          echo "pid $pid"
-          sleep 170
-          sudo leaks "$pid" > leaks.txt 2>&1 || true
-          echo "=== leaks"; grep -E "Process [0-9]+: [0-9]+ leaks? for" leaks.txt || true
-          grep -E "^(Leak|ROOT LEAK|ROOT CYCLE)" leaks.txt | sed -E 's/0x[0-9a-f]+//g' | sort | uniq -c | sort -rn | head -60 || true
+          mkdir -p shots; bad=0
+          for r in register login; do
+            from=$(($(wc -l < flow.log) + 1)); ok=0; t=$SECONDS
+            xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8788 -route "/$r" -freshSession YES -calmRing YES -autoAuth YES > /dev/null
+            # медленный Mac запускает приложение до минуты — ждём до пяти, но выходим сразу, как человек вошёл
+            while [ $((SECONDS - t)) -lt 300 ]; do sleep 2; tail -n "+$from" flow.log | grep -aq "ВОШЁЛ" && { ok=1; break; }; done
+            sleep 5; xcrun simctl io "$UDID" screenshot "shots/auth-$r.png" > /dev/null 2>&1 || true
+            echo "=== $r: $([ $ok = 1 ] && echo прошло || echo НЕ ПРОШЛО), $((SECONDS - t)) с"; tail -n "+$from" flow.log | grep -aE "/api/auth|/api/me|ВОШЁЛ" | head -20 || true
+            [ $ok = 1 ] || { bad=1; echo "::error::Не проходит: $r"; }
+          done
           xcrun simctl terminate "$UDID" ru.torgana.app || true
           kill $SERVER || true
+          exit $bad
 
       - name: Снимки экранов (светлая и тёмная тема)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.shots != 'none' && github.event_name != 'schedule' }}
         env:
           MIN_SHOT: ${{ contains(inputs.device, 'SE') && '60000' || '150000' }}   # у SE экран меньше — и снимок легче
         run: |
@@ -173,7 +192,8 @@ jobs:
           n=0
           set -f   # адреса с «?» — не шаблоны файлов
           ROUTES="${{ inputs.shots }}"
-          [ -n "$ROUTES" ] || ROUTES="/ /l/5 /l/5#bottom /search?q=%D0%B0 /favorites /messages /messages/1 /messages/1#attach /profile /profile?status=active#bottom /profile?status=scheduled#bottom /profile?status=rejected#bottom /profile/stats/1 /profile/reviews#bottom /profile/following /profile/settings#sf /profile/settings#sn /profile/settings#sp /menu /logout /new /new#step1 /new#step2 /new#step3 /new#step4 /profile/business /profile/business/shop /profile/settings#s-biz /profile/business/stats /accounts /u/2 /u/3 /u/4#bottom /u/5 /page/help /page/safety /page/rules /page/contacts /forgot /reset?token=demo /login /register /ask"
+          [ -n "$ROUTES" ] || ROUTES="/ /c/electronics /l/5"
+          [ "$ROUTES" != all ] || ROUTES="/ /l/5 /l/5#bottom /search?q=%D0%B0 /favorites /messages /messages/1 /messages/1#attach /profile /profile?status=active#bottom /profile?status=scheduled#bottom /profile?status=rejected#bottom /profile/stats/1 /profile/reviews#bottom /profile/following /profile/settings#sf /profile/settings#sn /profile/settings#sp /menu /logout /new /new#step1 /new#step2 /new#step3 /new#step4 /profile/business /profile/business/shop /profile/settings#s-biz /profile/business/stats /accounts /u/2 /u/3 /u/4#bottom /u/5 /page/help /page/safety /page/rules /page/contacts /forgot /reset?token=demo /login /register /ask"
           for mode in light dark; do
             xcrun simctl ui "$UDID" appearance $mode
             for r in $ROUTES; do
@@ -232,11 +252,58 @@ jobs:
           echo "--- запросы к демо-серверу ---"; cat demo.log
 
       - name: Снимки — в ветку shots
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'schedule' }}
         run: |
           cd shots
           git init -q && git checkout -q -b shots
           git add . && git -c user.name=ci -c user.email=ci@torgana.ru commit -qm "снимки ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots
+
+      # После снимков: они готовы раньше, а сбой здесь — красный запуск (24.12: раньше сбой не был виден).
+      - name: Вход пальцем и клавиатурой (UI-тест)
+        if: ${{ needs.plan.outputs.auth == 'true' }}
+        timeout-minutes: 45
+        run: |
+          AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js > auth-demo.log 2>&1 &
+          SERVER=$!
+          sleep 2
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 3 -only-testing:TorganaUITests/AuthFlowTests \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee auth.log | grep -E "AUTH-FLOW|error:|Test Case .* (passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Button|StaticText|Window|Alert|Sheet" || true
+          kill $SERVER || true
+          echo "=== запросы к серверу"; grep -E "auth|/api/me" auth-demo.log | tail -30 || true
+          grep -qE "TEST (EXECUTE )?SUCCEEDED" auth.log
+
+      - name: Доступность (аудит Xcode) и утечки памяти
+        if: ${{ inputs.audit }}
+        timeout-minutes: 40
+        run: |
+          node ci/demo-server.js > audit-demo.log 2>&1 &
+          SERVER=$!
+          sleep 2
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -only-testing:TorganaUITests \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1500 \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee audit.log | grep -E "AUDIT|error:|Test Case .* (passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)" || true
+          grep -o "AUDIT .*" audit.log | sort -u > audit.txt || true
+          echo "=== Находок аудита: $(wc -l < audit.txt | tr -d ' ')"; cat audit.txt
+          # Утечки: приложение само проходит главные экраны туда и обратно (-tour YES, ~2,5 минуты), потом leaks.
+          APP=$(ls -d build/Build/Products/Debug-iphonesimulator/Torgana.app | head -1)
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl install "$UDID" "$APP"
+          out=$(xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route / -tour YES)
+          pid="${out##*: }"
+          echo "pid $pid"
+          sleep 170
+          sudo leaks "$pid" > leaks.txt 2>&1 || true
+          echo "=== leaks"; grep -E "Process [0-9]+: [0-9]+ leaks? for" leaks.txt || true
+          grep -E "^(Leak|ROOT LEAK|ROOT CYCLE)" leaks.txt | sed -E 's/0x[0-9a-f]+//g' | sort | uniq -c | sort -rn | head -60 || true
+          xcrun simctl terminate "$UDID" ru.torgana.app || true
+          kill $SERVER || true
 
   testflight:
     name: TestFlight
@@ -259,16 +326,10 @@ jobs:
             if [ -z "${!v}" ]; then echo "::error::Нет секрета $v (Settings → Secrets and variables → Actions)"; exit 1; fi
           done
 
-      - name: Выбрать Xcode 26
-        run: |
-          XC=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)
-          sudo xcode-select -s "$XC/Contents/Developer"
-          xcodebuild -version
-
-      - name: Создать проект Xcode (XcodeGen)
-        run: |
-          brew install xcodegen
-          TEAM_ID="$APPLE_TEAM_ID" xcodegen generate
+      - name: Xcode и проект
+        uses: ./.github/actions/project
+        with:
+          team: ${{ env.APPLE_TEAM_ID }}
 
       - name: Ключ App Store Connect и номер версии
         run: |

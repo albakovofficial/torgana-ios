@@ -1,0 +1,35 @@
+# Xcode 26 и проект Torgana.xcodeproj — общее для проверки и для TestFlight.
+# 24.12: XcodeGen на каждой сборке ставился через brew и собирался из исходников 7 минут; теперь готовый лежит в кеше
+# GitHub (на каждый тип Mac свой), brew — только если кеша нет. Обновить XcodeGen — поднять номер в key.
+name: Xcode и проект
+description: Выбрать Xcode 26 и создать Torgana.xcodeproj
+inputs:
+  team:
+    description: Apple Team ID (для TestFlight)
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Выбрать Xcode 26
+      shell: bash
+      run: |
+        XC=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)
+        sudo xcode-select -s "$XC/Contents/Developer"
+        xcodebuild -version
+    - name: XcodeGen из кеша
+      uses: actions/cache@v4
+      with:
+        path: ~/xcodegen
+        key: xcodegen-1-${{ runner.arch }}
+    - name: Создать проект
+      shell: bash
+      env:
+        TEAM_ID: ${{ inputs.team }}
+      run: |
+        if [ ! -x ~/xcodegen/bin/xcodegen ]; then
+          brew install xcodegen
+          mkdir -p ~/xcodegen && cp -R "$(brew --prefix xcodegen)/" ~/xcodegen/
+        fi
+        ~/xcodegen/bin/xcodegen --version
+        [ -n "$TEAM_ID" ] || unset TEAM_ID
+        ~/xcodegen/bin/xcodegen generate

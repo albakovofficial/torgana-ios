@@ -1,13 +1,12 @@
 import SwiftUI
 
-// Страница раздела (24.12, вариант А — выбор владельца; на сайте — section-page.js). Сверху — название, число и город,
-// под ними все подразделы плитками (название, сколько объявлений, картинка), под плитками одна строка кнопок: «Фильтры»,
+// Страница раздела (24.12, вариант А — выбор владельца; на сайте — section-page.js). Сверху — название и город,
+// под ними все подразделы плитками (название и картинка; чисел нет — владелец, 24.12), под плитками одна строка кнопок: «Фильтры»,
 // цена, главные характеристики выбранного подраздела, доставка, сортировка. Ниже сразу лента (SearchView).
 // Всё правит query — нажали, лента перечиталась.
 struct SectionTop: View {
     let category: Category
     @Binding var query: SearchQuery
-    let total: Int?
     let onFilters: () -> Void
     let onSort: () -> Void
     let onCity: () -> Void
@@ -53,34 +52,29 @@ struct SectionTop: View {
         }
     }
 
-    // MARK: - Название, число, город
+    // MARK: - Название и город
 
     private var head: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(!query.q.isEmpty ? "«\(query.q)»" : sub?.name ?? category.name)
                 .font(.on(26, .heavy)).foregroundStyle(T.text).kerning(-0.4).lineLimit(2).minimumScaleFactor(0.8)
                 .accessibilityAddTraits(.isHeader)
-            HStack(spacing: 10) {
-                Text(total.map { "\(Fmt.number($0)) \(Fmt.plural($0, "объявление", "объявления", "объявлений"))" } ?? " ")
-                    .foregroundStyle(T.muted).contentTransition(.numericText()).animation(.snappy, value: total)
-                Button(action: onCity) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "mappin.and.ellipse").font(.system(size: 13, weight: .medium))
-                        Text(query.city.isEmpty ? "Вся Россия" : query.city).font(.on(14, .semibold)).lineLimit(1)
-                        Image(systemName: "chevron.down").font(.system(size: 10, weight: .heavy))
-                    }
-                    .foregroundStyle(T.accent).frame(minHeight: 32).contentShape(Rectangle())
+            Button(action: onCity) {
+                HStack(spacing: 5) {
+                    Image(systemName: "mappin.and.ellipse").font(.system(size: 13, weight: .medium))
+                    Text(query.city.isEmpty ? "Вся Россия" : query.city).font(.on(14, .semibold)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .heavy))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Город: \(query.city.isEmpty ? "Вся Россия" : query.city)")
+                .foregroundStyle(T.accent).frame(minHeight: 32).contentShape(Rectangle())
             }
-            .font(.on(14))
+            .buttonStyle(.plain)
+            .accessibilityLabel("Город: \(query.city.isEmpty ? "Вся Россия" : query.city)")
         }
     }
 
     // MARK: - Плитки подразделов
 
-    /// Числа на плитках — с теми же фильтрами, кроме подраздела и его характеристик.
+    /// Где есть объявления — с теми же фильтрами, кроме подраздела и его характеристик.
     private var tileParams: [String: String] {
         query.params.filter { !$0.key.hasPrefix("a_") && $0.key != "sub" && $0.key != "sort" }
     }
@@ -96,35 +90,34 @@ struct SectionTop: View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 8) {
-                    tile("", "Все", full: "Все: \(category.name)", n: tiles?.total, pic: SectionPic.category(category.id))
+                    tile("", "Все", full: "Все: \(category.name)", pic: SectionPic.category(category.id))
                     ForEach(ordered) { s in
-                        tile(s.id, SubName.short[s.id] ?? s.name, full: s.name, n: tiles.map { t in t.subs.first { $0.id == s.id }?.n ?? 0 }, pic: SectionPic.sub(s.id))
+                        tile(s.id, SubName.short[s.id] ?? s.name, full: s.name, pic: SectionPic.sub(s.id))
                     }
                 }
                 .padding(.horizontal, 20)
             }
-            .frame(height: 112)
+            .frame(height: 88)
             .scrollClipDisabled()
             .padding(.horizontal, -20)
-            // выбранная плитка всегда видна: ссылка сразу на подраздел, числа переставили плитки
+            // выбранная плитка всегда видна: ссылка сразу на подраздел, пустые ушли в конец
             .onAppear { if !query.sub.isEmpty { proxy.scrollTo(query.sub, anchor: .center) } }
             .onChange(of: tiles?.total) { _, _ in if !query.sub.isEmpty { proxy.scrollTo(query.sub, anchor: .center) } }
         }
     }
 
-    private func tile(_ id: String, _ name: String, full: String, n: Int?, pic: UIImage?) -> some View {
+    private func tile(_ id: String, _ name: String, full: String, pic: UIImage?) -> some View {
         Button {
             guard id != query.sub else { return }
             Haptic.select()
             query.sub = id
             query.attrs = [:]   // у подразделов свои характеристики
         } label: {
-            SectionTile(name: name, pic: pic, count: .some(n), on: id == query.sub, width: 150, height: 112)
+            SectionTile(name: name, pic: pic, on: id == query.sub, width: 132, height: 88)
         }
         .buttonStyle(.plain)
         .id(id)
         .accessibilityLabel(full)
-        .accessibilityValue(n.map { "\($0) \(Fmt.plural($0, "объявление", "объявления", "объявлений"))" } ?? "")
         .accessibilityAddTraits(id == query.sub ? .isSelected : [])
     }
 

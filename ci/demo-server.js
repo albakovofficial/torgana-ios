@@ -125,6 +125,7 @@ http.createServer((req, res) => {
     const read = (fn) => { let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => fn(JSON.parse(b || '{}'))); };
     const enter = (u) => { res.setHeader('Set-Cookie', `tg_sid=s-${u.id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`); return json(res, { user: { ...me, id: u.id, name: u.name, email: u.email } }); };
     const who = sid && Object.values(users).find((u) => `s-${u.id}` === sid && u.verified);
+    if (p === '/api/me' && who) console.log(`ВОШЁЛ ${who.email}`); // этого ждёт шаг «Вход и регистрация» (ios.yml)
     if (p === '/api/me') return json(res, { user: who ? { ...me, id: who.id, name: who.name, email: who.email } : null, unread: 0, notices: 0, fresh: { price: 0, follow: 0 } });
     if (p === '/api/auth/register') return read((b) => { if (users[b.email]) { res.writeHead(409, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Этот email уже зарегистрирован' })); } users[b.email] = { id: 100 + Object.keys(users).length, name: b.name, email: b.email, password: b.password, verified: false }; json(res, { needCode: true, email: b.email }); });
     if (p === '/api/auth/code') return read((b) => { const u = users[b.email]; if (!u || b.code !== '123456') { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Неверный код — проверьте цифры' })); } u.verified = true; enter(u); });

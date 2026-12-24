@@ -1,9 +1,8 @@
 import XCTest
 
-/// Вход и регистрация целиком, как у человека (23.12, владелец: «проверь, можно ли зарегистрироваться и сразу ли
-/// выполняется вход»). Демо-сервер в режиме AUTH_FLOW=1 (ci/demo-server.js, порт 8788) ведёт себя как torgana.ru:
-/// без куки tg_sid никто не вошёл, регистрация просит код из письма (там он 123456), код ставит куку.
-/// Проверяем: регистрация → код → экран входа закрылся сам и приложение знает человека (вкладка «Профиль» без входа).
+/// Вход паролем пальцем и клавиатурой: неверный пароль → ошибка → верный → экран входа закрылся сам. Демо-сервер в режиме
+/// AUTH_FLOW=1 (ci/demo-server.js, порт 8788) ведёт себя как torgana.ru. Долгий тест: ночью, при правке экранов входа и
+/// по галочке «auth». Регистрацию и вход целиком каждый раз проверяет сам экран (LoginView.autopilot, шаг в ios.yml).
 final class AuthFlowTests: XCTestCase {
     @MainActor
     private func launch(_ route: String) -> XCUIApplication {
@@ -68,38 +67,6 @@ final class AuthFlowTests: XCTestCase {
         }
         print("AUTH-FLOW-DUMP \(app.debugDescription.prefix(6000))")
         XCTFail(message)
-    }
-
-    @MainActor
-    func testRegisterThenEntersByItself() throws {
-        let app = launch("/register")
-        let name = app.textFields["auth-name"]
-        expect(name, app, "экран регистрации не открылся", timeout: 150)
-        type("Анна", into: name, app)
-        tapGo(app)
-
-        let email = app.textFields["auth-email"]
-        expect(email, app, "нет шага «Почта»")
-        type("anna.\(Int(Date().timeIntervalSince1970))@test.local", into: email, app)
-        tapGo(app)
-
-        let password = app.secureTextFields["auth-password"]
-        expect(password, app, "нет шага «Пароль»")
-        type("Password123", into: password, app, secure: true)
-        let consent = app.buttons["auth-consent"]
-        for _ in 0..<20 where !consent.isHittable { sleep(1) }
-        XCTAssertTrue(consent.isHittable, "согласие спрятано под клавиатурой")
-        for _ in 0..<3 where (consent.value as? String) != "отмечено" { consent.tap(); sleep(1) }
-        XCTAssertEqual(consent.value as? String, "отмечено")
-        tapGo(app)
-
-        let code = app.textFields["auth-code"]
-        expect(code, app, "после пароля не появился шаг кода из письма")
-        code.tap()
-        code.typeText("123456")   // шесть цифр — дальше само
-
-        // Вход выполняется сам: «Готово!», загрузка «Открываем Торгану», экран входа закрывается.
-        waitEntered(app, "регистрация")
     }
 
     @MainActor

@@ -245,7 +245,7 @@ struct RouteView: View {
 
 /// Место под нижнее меню внизу прокрутки.
 struct TabBarSpace: View {
-    var body: some View { Color.clear.frame(height: 104) } // 1.83.0: панель 64 + шарик над ней
+    var body: some View { Color.clear.frame(height: 90) } // панель 64 + шарик над ней
 }
 
 // Нижнее меню — TabBar.swift (шарик с вырезом, как на сайте).

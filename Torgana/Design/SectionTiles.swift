@@ -19,39 +19,33 @@ enum SectionPic {
     }
 }
 
-/// Широкая плитка раздела (24.12, владелец; на сайте — .hb-shelf и .sc-t): название слева вверху, под ним число
-/// объявлений, предмет справа внизу — виден целиком. Одна на главной и на странице раздела.
+/// Широкая плитка раздела (24.12, владелец; на сайте — .hb-shelf и .sc-t): название слева вверху, предмет
+/// справа внизу — виден целиком. Одна на главной и на странице раздела (там ниже).
 struct SectionTile: View {
     let name: String
     let pic: UIImage?
-    /// nil — без строки с числом (главная); .some(nil) — число ещё не пришло.
-    var count: Int?? = nil
     var on = false
-    let width: CGFloat
+    /// nil — по названию, но не уже 124.
+    var width: CGFloat? = nil
     let height: CGFloat
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        VStack(alignment: .leading, spacing: 1) {
-            Text(name).font(.on(14, .bold)).foregroundStyle(on ? T.accent : T.text).lineLimit(1).minimumScaleFactor(0.8)
-            if let count {
-                Text(count.map { Fmt.number($0) } ?? " ").font(.on(12.5)).foregroundStyle(on ? T.accent : T.muted)
-                    .contentTransition(.numericText()).animation(.snappy, value: count)
+        Text(name).font(.on(14, .bold)).foregroundStyle(on ? T.accent : T.text).lineLimit(1).minimumScaleFactor(0.8)
+            .fixedSize(horizontal: width == nil, vertical: false)
+            .padding(.horizontal, 13).padding(.top, 11)
+            .frame(minWidth: width ?? 124, maxWidth: width, minHeight: height, maxHeight: height, alignment: .topLeading)
+            .background(alignment: .bottomTrailing) {
+                if let pic {
+                    Image(uiImage: pic).resizable().scaledToFit()
+                        .frame(width: min(112, (width ?? 124) - 30), height: height - 36, alignment: .bottomTrailing)
+                        .padding(.trailing, 7).padding(.bottom, 6)
+                        .accessibilityHidden(true)
+                }
             }
-        }
-        .padding(.horizontal, 13).padding(.top, 11)
-        .frame(width: width, height: height, alignment: .topLeading)
-        .background(alignment: .bottomTrailing) {
-            if let pic {
-                Image(uiImage: pic).resizable().scaledToFit()
-                    .frame(width: min(112, width - 30), height: count == nil ? 72 : 74, alignment: .bottomTrailing)
-                    .padding(.trailing, 7).padding(.bottom, 6)
-                    .accessibilityHidden(true)
-            }
-        }
-        .background(shape.fill(T.raisedSm))
-        .overlay { if on { shape.strokeBorder(T.accent, lineWidth: 2.5) } }
-        .contentShape(shape)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .background(shape.fill(T.raisedSm))
+            .overlay { if on { shape.strokeBorder(T.accent, lineWidth: 2.5) } }
+            .contentShape(shape)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }

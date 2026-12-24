@@ -90,7 +90,7 @@ struct SearchView: View {
                 }
                 .padding(.top, 4)
                 if let section {
-                    SectionTop(category: section, query: $query, total: feed.total, onFilters: { filters = true }, onSort: { sortOpen = true }, onCity: { cityPicker = true })
+                    SectionTop(category: section, query: $query, onFilters: { filters = true }, onSort: { sortOpen = true }, onCity: { cityPicker = true })
                         .padding(.top, 14)
                 } else { head }
                 if section != nil && query.q.isEmpty && query.city.isEmpty && query.filterCount == 0 {

@@ -28,6 +28,8 @@ struct TabBar: View {
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
+            // 24.12 (владелец: «пониже»): панель заходит в полосу «Домой»; без полосы (iPhone SE) — чуть за край. На сайте — --bn-b.
+            let drop: CGFloat = geo.safeAreaInsets.bottom > 0 ? 18 : 6
             // крайние значки — в 54 точках от края: вырез под шариком доходит ровно до края экрана
             let step = (w - 108) / CGFloat(items.count - 1)
             let center = { (i: Int) -> CGFloat in 54 + step * CGFloat(i) }
@@ -66,6 +68,7 @@ struct TabBar: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
+            .offset(y: drop)
         }
         .frame(height: Self.barHeight + 26)
         .dynamicTypeSize(...DynamicTypeSize.large)

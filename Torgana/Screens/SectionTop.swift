@@ -1,230 +1,291 @@
 import SwiftUI
 
-// Страница раздела (23.12, вариант А — выбор владельца; на сайте — section-page.js): плитка на главной открывает раздел.
-// Сверху — шапка с объёмной картинкой и числом объявлений, «Быстрый подбор» (поля — из /api/config sectionPicks,
-// общие с сайтом; там же все подразделы — полки на странице нет, 23.12), ниже — «Все объявления» (SearchView).
-// Подборок нет (23.12, владелец): повторяли сортировку и фильтры и отодвигали объявления вниз.
-// 24.12 (владелец): по умолчанию «Все подразделы»; подбор сразу правит ленту ниже (query) — выбрали «Автомобили»,
-// ниже только автомобили, и появляются их поля (марка, год…). Поля — с сервера, для каждого подраздела свои.
+// Страница раздела (24.12, вариант А — выбор владельца; на сайте — section-page.js). Сверху — название, число и город,
+// под ними все подразделы плитками (название, сколько объявлений, картинка), под плитками одна строка кнопок: «Фильтры»,
+// цена, главные характеристики выбранного подраздела, доставка, сортировка. Ниже сразу лента (SearchView).
+// Всё правит query — нажали, лента перечиталась.
 struct SectionTop: View {
     let category: Category
     @Binding var query: SearchQuery
     let total: Int?
+    let onFilters: () -> Void
+    let onSort: () -> Void
+    let onCity: () -> Void
     @EnvironmentObject private var app: AppState
-    @EnvironmentObject private var nav: Nav
-    @State private var st: [String: String] = [:]
-    @State private var found: Int?
-    @State private var seq = 0
-    /// Число в шапке — по всему разделу, а не по выбранному в подборе.
-    @State private var sectionTotal: Int?
+    @State private var tiles: Tiles?
+    @State private var pick: Pick?
 
-    private var cfg: SectionPicks { app.config?.sectionPicks?[category.id] ?? .fallback }
+    private struct Tiles: Decodable { let total: Int; let subs: [Sub]; struct Sub: Decodable { let id: String; let n: Int } }
+    private enum Pick: Identifiable {
+        case price, field(FieldDef)
+        var id: String { switch self { case .price: "price"; case .field(let f): f.key } }
+    }
+    private static let noDelivery: Set<String> = ["realty", "jobs", "services"]
+
     private var subs: [Subcategory] { app.config?.subs(category.id) ?? [] }
-    private var sub: String { st["sub"] ?? "" }
-    private var city: String { query.city }
+    private var sub: Subcategory? { subs.first { $0.id == query.sub } }
+    private var priceName: String { category.id == "jobs" ? "Зарплата" : "Цена" }
+    /// Характеристики в строку кнопок — не больше четырёх, остальные в «Фильтрах» (как на сайте, chipFields).
+    private var fields: [FieldDef] {
+        Array((sub?.fields ?? []).filter { $0.nofilter != true && $0.key != "color" && ($0.type == "select" || $0.type == "number") }.prefix(4))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            hero
-            pick.padding(.top, 14)
-            Text(subs.first { $0.id == sub }?.name ?? "Все объявления").font(.on(20, .heavy)).foregroundStyle(T.text).padding(.top, 22)
-                .contentTransition(.opacity).animation(.smooth, value: sub)
+            head
+            tileRow.padding(.top, 14)
+            chips.padding(.top, 12)
         }
-        .onAppear { pull(); keepTotal(total) }
-        .onChange(of: total) { _, t in keepTotal(t) }
-        // поменяли в «Фильтрах» — подбор показывает то же
-        .onChange(of: query) { _, _ in pull() }
-        .task(id: st) { await count() }
-    }
-
-    // MARK: - Шапка
-
-    private var hero: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(category.name).font(.on(26, .heavy)).foregroundStyle(T.text).kerning(-0.4).lineLimit(1).minimumScaleFactor(0.8)
-                Text("\(sectionTotal.map { "\(Fmt.number($0)) \(Fmt.plural($0, "объявление", "объявления", "объявлений"))" } ?? " ") · \(city.isEmpty ? "Вся Россия" : city)")
-                    .font(.on(13.5, .semibold)).foregroundStyle(T.muted)
-                    .contentTransition(.numericText()).animation(.snappy, value: sectionTotal)
-            }
-            Spacer(minLength: 8)
-            if UIImage(named: "Cat-\(category.id)") != nil {
-                Image("Cat-\(category.id)").resizable().scaledToFit().frame(width: 92, height: 74)
-            }
+        .task(id: tileParams) {
+            if let d: Tiles = try? await API.shared.get("/api/sections/tiles", query: tileParams) { tiles = d }
         }
-        .padding(.leading, 20).padding(.trailing, 14).padding(.vertical, 14)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raisedSm))
-    }
-
-    // MARK: - Быстрый подбор
-
-    private var pick: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Быстрый подбор").font(.on(17, .heavy)).foregroundStyle(T.text).padding(.leading, 4)
-            // нажали горящую вкладку — снова все подразделы
-            if let tabs = cfg.tabs { Seg(items: tabs.compactMap { t in t.count == 2 ? (t[1], t[0]) : nil }, value: Binding(get: { sub }, set: { setSub($0 == sub ? "" : $0) })) }
-            let fields = cfg.fields.filter { $0.when == nil || $0.when == sub }
-            // «Что ищете» — во всю ширину, дальше по два в ряд; последнее без пары — тоже во всю ширину.
-            if let f = fields.first { field(f) }
-            let rest = Array(fields.dropFirst())
-            ForEach(Array(stride(from: 0, to: rest.count, by: 2)), id: \.self) { i in
-                HStack(alignment: .top, spacing: 8) {
-                    field(rest[i]).frame(maxWidth: .infinity)
-                    if i + 1 < rest.count { field(rest[i + 1]).frame(maxWidth: .infinity) }
+        .sheet(item: $pick) { p in
+            switch p {
+            case .price: RangeSheet(title: priceName, unit: "₽", whole: true, lo: query.min, hi: query.max) { query.min = $0; query.max = $1 }
+            case .field(let f) where f.type == "number":
+                RangeSheet(title: f.short, unit: f.unit, lo: attr(f, "_min"), hi: attr(f, "_max")) { lo, hi in
+                    query.attrs["a_\(f.key)_min"] = lo
+                    query.attrs["a_\(f.key)_max"] = hi
                 }
-                .id(rest[i].key ?? rest[i].type)
+            case .field(let f):
+                OptionPicker(title: f.short, options: f.options ?? [], value: Binding(get: { attr(f) }, set: { query.attrs["a_\(f.key)"] = $0 }), any: "Не важно")
             }
-            Button { open(params) } label: {
-                Text(buttonTitle).font(.on(16, .heavy)).foregroundStyle(T.onInk)
-                    .frame(maxWidth: .infinity).frame(height: 52)
-                    .background(Capsule().fill(T.ink))
-                    .contentTransition(.numericText())
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 4)
-        }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raisedSm))
-        .animation(.smooth(duration: 0.3), value: sub)
-    }
-
-    private var buttonTitle: String {
-        guard let n = found else { return "Показать объявления" }
-        return n > 0 ? "Показать \(Fmt.number(n)) \(Fmt.plural(n, "объявление", "объявления", "объявлений"))" : "Пока ничего нет — показать раздел"
-    }
-
-    @ViewBuilder private func field(_ f: SectionPicks.Field) -> some View {
-        let label = f.label ?? ""
-        switch f.type {
-        case "sub":
-            menu(label, value: subs.first { $0.id == sub }?.name, any: "Все подразделы", options: subs.map { ($0.id, $0.name) }) { setSub($0) }
-        case "attr":
-            if let k = f.key, let opts = subs.first(where: { $0.id == sub })?.fields?.first(where: { $0.key == k })?.options {
-                menu(label, value: st[k].flatMap { $0.isEmpty ? nil : $0 }, any: "Любой", options: opts.map { ($0, $0) }) { st[k] = $0 }
-            }
-        default:
-            let key = f.type == "attrMin" ? (f.key ?? "") : f.type
-            number(label, key: key, placeholder: f.type == "attrMin" ? "любой" : "₽")
         }
     }
 
-    private func menu(_ label: String, value: String?, any: String, options: [(String, String)], set: @escaping (String) -> Void) -> some View {
+    // MARK: - Название, число, город
+
+    private var head: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.on(12, .bold)).foregroundStyle(T.faint).padding(.leading, 4)
-            Menu {
-                Button(any) { set("") }
-                ForEach(options, id: \.0) { o in Button(o.1) { set(o.0) } }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(value ?? any).font(.on(15.5, value == nil ? .medium : .semibold)).foregroundStyle(value == nil ? T.muted : T.text).lineLimit(1)
-                    Spacer(minLength: 4)
-                    Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(T.faint)
+            Text(!query.q.isEmpty ? "«\(query.q)»" : sub?.name ?? category.name)
+                .font(.on(26, .heavy)).foregroundStyle(T.text).kerning(-0.4).lineLimit(2).minimumScaleFactor(0.8)
+                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 10) {
+                Text(total.map { "\(Fmt.number($0)) \(Fmt.plural($0, "объявление", "объявления", "объявлений"))" } ?? " ")
+                    .foregroundStyle(T.muted).contentTransition(.numericText()).animation(.snappy, value: total)
+                Button(action: onCity) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "mappin.and.ellipse").font(.system(size: 13, weight: .medium))
+                        Text(query.city.isEmpty ? "Вся Россия" : query.city).font(.on(14, .semibold)).lineLimit(1)
+                        Image(systemName: "chevron.down").font(.system(size: 10, weight: .heavy))
+                    }
+                    .foregroundStyle(T.accent).frame(minHeight: 32).contentShape(Rectangle())
                 }
-                .padding(.horizontal, 14).frame(height: 50)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.raisedSm))
+                .buttonStyle(.plain)
+                .accessibilityLabel("Город: \(query.city.isEmpty ? "Вся Россия" : query.city)")
             }
-            .accessibilityLabel("\(label): \(value ?? any)")
+            .font(.on(14))
         }
     }
 
-    private func number(_ label: String, key: String, placeholder: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.on(12, .bold)).foregroundStyle(T.faint).padding(.leading, 4)
-            TextField(placeholder, text: Binding(get: { st[key] ?? "" }, set: { st[key] = String($0.filter(\.isNumber).prefix(10)) }))
-                .keyboardType(.numberPad).font(.on(15.5, .semibold)).foregroundStyle(T.text)
-                .padding(.horizontal, 14).frame(height: 50)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.sunken))
-                .accessibilityLabel(label)
+    // MARK: - Плитки подразделов
+
+    /// Числа на плитках — с теми же фильтрами, кроме подраздела и его характеристик.
+    private var tileParams: [String: String] {
+        query.params.filter { !$0.key.hasPrefix("a_") && $0.key != "sub" && $0.key != "sort" }
+    }
+
+    /// Пустые подразделы — в конце, порядок остальных прежний.
+    private var ordered: [Subcategory] {
+        guard let tiles else { return subs }
+        let filled = Set(tiles.subs.filter { $0.n > 0 }.map(\.id))
+        return subs.filter { filled.contains($0.id) } + subs.filter { !filled.contains($0.id) }
+    }
+
+    private var tileRow: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 8) {
+                    tile("", "Все", full: "Все: \(category.name)", n: tiles?.total, pic: SectionPic.category(category.id))
+                    ForEach(ordered) { s in
+                        tile(s.id, SubName.short[s.id] ?? s.name, full: s.name, n: tiles.map { t in t.subs.first { $0.id == s.id }?.n ?? 0 }, pic: SectionPic.sub(s.id))
+                    }
+                }
+                .padding(.horizontal, 20)
+            }
+            .frame(height: 112)
+            .scrollClipDisabled()
+            .padding(.horizontal, -20)
+            // выбранная плитка всегда видна: ссылка сразу на подраздел, числа переставили плитки
+            .onAppear { if !query.sub.isEmpty { proxy.scrollTo(query.sub, anchor: .center) } }
+            .onChange(of: tiles?.total) { _, _ in if !query.sub.isEmpty { proxy.scrollTo(query.sub, anchor: .center) } }
         }
     }
 
-    private func keepTotal(_ t: Int?) {
-        if let t, query.sub.isEmpty, query.min.isEmpty, query.max.isEmpty, query.attrs.isEmpty { sectionTotal = t }
+    private func tile(_ id: String, _ name: String, full: String, n: Int?, pic: UIImage?) -> some View {
+        Button {
+            guard id != query.sub else { return }
+            Haptic.select()
+            query.sub = id
+            query.attrs = [:]   // у подразделов свои характеристики
+        } label: {
+            SectionTile(name: name, pic: pic, count: .some(n), on: id == query.sub, width: 150, height: 112)
+        }
+        .buttonStyle(.plain)
+        .id(id)
+        .accessibilityLabel(full)
+        .accessibilityValue(n.map { "\($0) \(Fmt.plural($0, "объявление", "объявления", "объявлений"))" } ?? "")
+        .accessibilityAddTraits(id == query.sub ? .isSelected : [])
     }
 
-    private func setSub(_ id: String) {
-        guard id != sub else { return }
-        for f in cfg.fields where f.type == "attr" || f.type == "attrMin" { if let k = f.key { st[k] = nil } }
-        st["sub"] = id
+    // MARK: - Строка кнопок
+
+    private var chips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                FiltersPill(count: query.filterCount, action: onFilters)
+                chip(range(query.min, query.max, "₽"), name: priceName) { pick = .price }
+                ForEach(fields) { f in chip(value(f), name: f.short) { pick = .field(f) } }
+                if !Self.noDelivery.contains(category.id) {
+                    chip(query.delivery ? "С доставкой" : nil, name: "С доставкой", icon: "truck.box", arrow: false) { query.delivery.toggle() }
+                }
+                chip(nil, name: SortOption.of(query.sort).title, spoken: "Сортировка", action: onSort)
+            }
+            .padding(.horizontal, 20)
+        }
+        .scrollClipDisabled()
+        .padding(.horizontal, -20)
+        .animation(.smooth(duration: 0.25), value: query)
     }
 
-    /// Состояние подбора → параметры поиска (как у фильтров: sub, min, max, a_<ключ>, a_<ключ>_min).
-    private var params: [String: String] {
-        var p = ["category": category.id]
-        if !city.isEmpty { p["city"] = city }
-        if !sub.isEmpty { p["sub"] = sub }
-        for f in cfg.fields where f.when == nil || f.when == sub {
-            switch f.type {
-            case "attr": if let k = f.key, let v = st[k], !v.isEmpty { p["a_\(k)"] = v }
-            case "attrMin": if let k = f.key, let v = st[k], !v.isEmpty { p["a_\(k)_min"] = v }
-            case "max", "min": if let v = st[f.type], !v.isEmpty { p[f.type] = v }
-            default: break
+    private func chip(_ value: String?, name: String, icon: String? = nil, arrow: Bool = true, spoken: String? = nil, action: @escaping () -> Void) -> some View {
+        let on = value != nil
+        return Button { Haptic.select(); action() } label: {
+            HStack(spacing: 6) {
+                if let icon { Image(systemName: icon).font(.system(size: 14, weight: .medium)) }
+                Text(value ?? name).font(.on(14, .semibold)).lineLimit(1)
+                if arrow { Image(systemName: "chevron.down").font(.system(size: 10, weight: .heavy)).foregroundStyle(on ? T.accent : T.muted) }
+            }
+            .foregroundStyle(on ? T.accent : T.text)
+            .padding(.horizontal, 13).frame(height: 40)
+            .background { if on { Capsule().fill(T.accentSoft).strokeBorder(T.accent, lineWidth: 1.5) } else { Capsule().fill(T.raisedSm) } }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(spoken ?? name)
+        .accessibilityValue(spoken != nil ? name : value ?? "")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func attr(_ f: FieldDef, _ end: String = "") -> String { query.attrs["a_\(f.key)\(end)"] ?? "" }
+
+    private func value(_ f: FieldDef) -> String? {
+        if f.type == "number" { return range(attr(f, "_min"), attr(f, "_max"), f.unit).map { "\(f.short): \($0)" } }
+        let v = attr(f)
+        return v.isEmpty ? nil : f.spoken(v)
+    }
+
+    /// «от 5 000 ₽», «до 90 ₽», «5–90 м²»; пусто — nil. Числа до 10 000 — без пробела (годы).
+    private func range(_ lo: String, _ hi: String, _ unit: String?) -> String? {
+        guard !(lo.isEmpty && hi.isEmpty) else { return nil }
+        let num = { (s: String) -> String in if let n = Int(s), n >= 10000 { Fmt.number(n) } else { s.replacingOccurrences(of: ".", with: ",") } }
+        let t = !lo.isEmpty && !hi.isEmpty ? "\(num(lo))–\(num(hi))" : lo.isEmpty ? "до \(num(hi))" : "от \(num(lo))"
+        return unit.map { "\(t) \($0)" } ?? t
+    }
+}
+
+private extension FieldDef {
+    /// «Что продаёте» покупателю не подходит — «Тип».
+    var short: String { label.hasPrefix("Что продаёте") || label.hasPrefix("Что делаете") ? "Тип" : label }
+    /// Значение на кнопке: «3-комн.», «размер M» (как attrText сайта).
+    func spoken(_ v: String) -> String {
+        switch key {
+        case "rooms": v == "Студия" ? "студия" : "\(v)-комн."
+        case "size": "размер \(v)"
+        case "shoeSize": "\(v) размер"
+        case "guests": "до \(v) гостей"
+        case "owners": "владельцев: \(v)"
+        default: v
+        }
+    }
+}
+
+/// «Фильтры» с числом включённых — на странице раздела и в поиске.
+struct FiltersPill: View {
+    let count: Int
+    let action: () -> Void
+    var body: some View {
+        SoftPill(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: "slider.horizontal.3").font(.system(size: 14, weight: .semibold))
+                Text("Фильтры")
+                if count > 0 {
+                    Text("\(count)").font(.on(11, .bold)).foregroundStyle(.white)
+                        .frame(minWidth: 18, minHeight: 18).background(Capsule().fill(T.accentFill))
+                }
             }
         }
-        return p
+    }
+}
+
+/// Шторка «от — до»: цена, пробег, площадь…
+struct RangeSheet: View {
+    let title: String
+    let unit: String?
+    var whole = false          // цена — без копеек
+    @State var lo: String
+    @State var hi: String
+    let onPick: (String, String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    init(title: String, unit: String?, whole: Bool = false, lo: String, hi: String, onPick: @escaping (String, String) -> Void) {
+        self.title = title
+        self.unit = unit
+        self.whole = whole
+        _lo = State(initialValue: lo)
+        _hi = State(initialValue: hi)
+        self.onPick = onPick
     }
 
-    private struct Count: Decodable { let total: Int? }
+    var body: some View {
+        VStack(spacing: 14) {
+            Text(unit.map { "\(title), \($0)" } ?? title).font(.on(18, .bold)).foregroundStyle(T.text).padding(.top, 24)
+            HStack(spacing: 10) { field("От", $lo); field("До", $hi) }
+            HStack(spacing: 10) {
+                if !lo.isEmpty || !hi.isEmpty { Button("Сбросить") { onPick("", ""); dismiss() }.buttonStyle(TButton(kind: .soft, height: 50)) }
+                Button("Применить", action: apply).buttonStyle(TButton(kind: .dark, height: 50))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 20)
+        .background(T.bg.ignoresSafeArea())
+        .presentationBackground(T.bg)
+        .presentationDetents([.height(230)])
+        .presentationDragIndicator(.visible)
+    }
 
-    /// Число на кнопке — живое: поменяли поле, через четверть секунды пересчитали.
-    private func count() async {
-        seq += 1
-        let n = seq
-        try? await Task.sleep(for: .milliseconds(250))
-        guard n == seq, !Task.isCancelled else { return }
-        var q = params
-        q["limit"] = "1"
-        apply()
-        if let r: Count = try? await API.shared.get("/api/listings", query: q), n == seq {
-            withAnimation(.snappy) { found = r.total }
+    private func field(_ name: String, _ v: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(name).font(.on(13)).foregroundStyle(T.muted).padding(.leading, 4)
+            TextField("", text: v).keyboardType(whole ? .numberPad : .decimalPad).modifier(InputBox()).accessibilityLabel("\(title) \(name.lowercased())")
         }
     }
 
-    /// Ключ поля подбора в адресе поиска (a_brand, a_year_min, max…).
-    private func paramKey(_ f: SectionPicks.Field) -> String? {
-        switch f.type {
-        case "attr": return f.key.map { "a_\($0)" }
-        case "attrMin": return f.key.map { "a_\($0)_min" }
-        case "max", "min": return f.type
-        default: return nil
-        }
-    }
-
-    /// Подбор → лента ниже: те же подраздел, цена и характеристики, что и на кнопке. Чего в подборе нет
-    /// (пробег, доставка из «Фильтров»), остаётся; сменили подраздел — его характеристики сбрасываются.
     private func apply() {
-        let p = params
-        var nq = query
-        let managed = Set(cfg.fields.compactMap(paramKey))
-        nq.attrs = nq.sub == sub ? nq.attrs.filter { !managed.contains($0.key) } : [:]
-        nq.sub = sub
-        for (k, v) in p where k.hasPrefix("a_") { nq.attrs[k] = v }
-        for f in cfg.fields where f.type == "max" || f.type == "min" {
-            if f.type == "max" { nq.max = p["max"] ?? "" } else { nq.min = p["min"] ?? "" }
+        let clean = { (s: String) -> String in
+            let t = s.replacingOccurrences(of: ",", with: ".").filter { $0.isNumber || ($0 == "." && !whole) }
+            return Double(t) == nil ? "" : t
         }
-        if nq != query { query = nq }
+        var a = clean(lo), b = clean(hi)
+        if let x = Double(a), let y = Double(b), x > y { swap(&a, &b) }
+        onPick(a, b)
+        dismiss()
     }
+}
 
-    /// Лента → подбор: то, что выбрано в поиске (в том числе в «Фильтрах»).
-    private func pull() {
-        var n: [String: String] = ["sub": query.sub]
-        for f in cfg.fields where f.when == nil || f.when == query.sub {
-            switch f.type {
-            case "attr": if let k = f.key, let v = query.attrs["a_\(k)"] { n[k] = v }
-            case "attrMin": if let k = f.key, let v = query.attrs["a_\(k)_min"] { n[k] = v }
-            case "max": if !query.max.isEmpty { n["max"] = query.max }
-            case "min": if !query.min.isEmpty { n["min"] = query.min }
-            default: break
-            }
-        }
-        let cur = st.filter { !$0.value.isEmpty }
-        if cur != n.filter({ !$0.value.isEmpty }) { st = n }
-    }
-
-    private func open(_ p: [String: String]) {
-        Haptic.tap()
-        var base = ["category": category.id]
-        if !city.isEmpty { base["city"] = city }
-        nav.push(.search(SearchQuery(params: base.merging(p) { _, new in new })))
-    }
+/// Короткие названия подразделов для плиток (те же, что на сайте, — SHORT в section-page.js).
+enum SubName {
+    static let short: [String: String] = [
+        "moto": "Мото", "trucks": "Грузовики", "water": "Водный", "parts": "Запчасти", "flats": "Купить квартиру", "flats_rent": "Снять квартиру",
+        "houses": "Дома и дачи", "land": "Участки", "garages": "Гаражи", "commercial": "Коммерческая", "abroad": "За рубежом", "tablets": "Планшеты",
+        "computers": "Компьютеры", "audio": "Аудио и видео", "games": "Игры, приставки", "office": "Оргтехника", "gadgets": "Часы и гаджеты", "women": "Женская",
+        "men": "Мужская", "kids_wear": "Детская одежда", "kids": "Игрушки", "bags": "Сумки", "jewelry": "Украшения", "furniture": "Мебель", "appliances": "Техника",
+        "build": "Стройка", "kitchen": "Кухня", "garden": "Сад и дача", "food": "Продукты", "tickets": "Билеты", "books": "Книги", "music": "Музыка",
+        "hunting": "Охота, рыбалка", "envelopes": "Конверты", "badges": "Значки, медали", "models": "Модели", "letters": "Фото, письма", "autographs": "Автографы",
+        "plastic_cards": "Карточки", "sport_cards": "Спорткарточки", "labels": "Этикетки", "lighters": "Зажигалки", "other_pets": "Другие", "pet_goods": "Товары",
+        "equipment": "Оборудование", "repair": "Ремонт", "beauty_s": "Красота", "moving": "Грузчики", "it": "IT и дизайн", "education": "Обучение",
+        "household": "Уборка и быт", "events": "Праздники", "auto_s": "Авто-услуги", "tech_repair": "Ремонт техники", "photo_s": "Фото и видео", "nanny": "Няни, сиделки",
+        "pets_s": "Для питомцев", "garden_s": "Сад", "business_s": "Деловые", "security": "Охрана", "food_s": "Кейтеринг", "print": "Полиграфия", "courier": "Курьеры",
+        "production": "Производство", "rental": "Прокат", "other_s": "Другие"
+    ]
 }

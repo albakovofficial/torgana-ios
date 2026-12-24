@@ -56,52 +56,49 @@ enum CatTone {
     }
 }
 
-/// 18.12 «На полке»: разделы серыми плитками с объёмной картинкой (`ShelfTile`), над ними «Все разделы»;
-/// 24.12 — две строки со свайпом вправо вместо «Ещё N ⌄».
-/// 23.12 (вариант А, выбор владельца): нажали раздел — открывается страница раздела (SectionTop: шапка, «Быстрый подбор»,
-/// лента), как на сайте.
+/// Разделы на главной (24.12, владелец; на сайте — .hb-shelves): широкие плитки в две строки, остальные — свайпом вправо.
+/// Ширина плитки — по длине названия, обе строки заполнены до края. Нажали — страница раздела (SectionTop).
 struct HomeCategories: View {
     let categories: [Category]
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     private static let short = ["realty": "Жильё", "electronics": "Техника", "personal": "Вещи", "home": "Для дома",
                                 "hobby": "Хобби", "collectibles": "Коллекции", "business": "Бизнес"]
+    private static let row: CGFloat = 900, gap: CGFloat = 8
 
-    // 24.12 (владелец): разделы — в две строки, видно четыре столбца и край пятого, остальные — свайпом вправо
-    // (раньше кнопка «Ещё N»). Как на сайте (home.js, .hb-shelves).
     var body: some View {
         let half = (categories.count + 1) / 2
-        let rows = [Array(categories.prefix(half)), Array(categories.dropFirst(half))]
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 12) {
             Text("Все разделы").font(.on(19, .heavy)).foregroundStyle(T.text)
             ScrollView(.horizontal, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(rows.indices, id: \.self) { r in
-                        HStack(alignment: .bottom, spacing: 8) {
-                            ForEach(rows[r]) { c in tile(c) }
-                        }
-                    }
+                VStack(alignment: .leading, spacing: Self.gap) {
+                    line(Array(categories.prefix(half)))
+                    line(Array(categories.dropFirst(half)))
                 }
-                .padding(.horizontal, 20).padding(.bottom, 8)
+                .padding(.horizontal, 20)
             }
             .scrollClipDisabled()
             .padding(.horizontal, -20)
         }
     }
 
-    private func tile(_ c: Category) -> some View {
+    private func line(_ list: [Category]) -> some View {
+        let weight = { (c: Category) -> CGFloat in CGFloat(9 + (Self.short[c.id] ?? c.name).count) }
+        let unit = (Self.row - Self.gap * CGFloat(max(0, list.count - 1))) / max(1, list.map(weight).reduce(0, +))
+        return HStack(spacing: Self.gap) { ForEach(list) { c in tile(c, width: (weight(c) * unit).rounded(.down)) } }
+    }
+
+    private func tile(_ c: Category, width: CGFloat) -> some View {
         Button {
             Haptic.select()
             var q = SearchQuery()
             q.category = c.id
             q.city = app.city
-            q.section = true
             nav.push(.search(q))
         } label: {
-            ShelfTile(id: c.id, name: Self.short[c.id] ?? c.name, on: false)
+            SectionTile(name: Self.short[c.id] ?? c.name, pic: SectionPic.category(c.id), width: width, height: 108)
         }
         .buttonStyle(.plain)
-        .containerRelativeFrame(.horizontal) { w, _ in min((w - 64) / 4.35, 120) }
         .accessibilityLabel(c.name)
         .accessibilityHint("Открыть раздел")
     }
@@ -115,13 +112,13 @@ struct HomeSellBanner: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Продайте ненужное").font(.on(18, .heavy))
-                    Text("Бесплатно и за пару минут").font(.on(13.5)).foregroundStyle(T.muted)
+                    Text("Продайте ненужное").font(.on(18, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text("Бесплатно и за пару минут").font(.on(13.5)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Label("Разместить", systemImage: "plus").font(.on(14.5, .heavy)).foregroundStyle(.white)
                     .labelStyle(TightLabel())
-                    .padding(.horizontal, 16).frame(height: 42).background(Capsule().fill(T.accentRaised))
+                    .fixedSize().padding(.horizontal, 16).frame(height: 42).background(Capsule().fill(T.accentRaised))
             }
             .foregroundStyle(T.text)
             .padding(16)

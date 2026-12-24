@@ -65,7 +65,8 @@ struct CountBadge: View {
 struct SearchCapsule: View {
     var text: Binding<String>? = nil
     var focus: FocusState<Bool>.Binding? = nil
-    let city: String
+    /// nil — без кнопки города (на странице раздела город — под названием).
+    let city: String?
     var onField: () -> Void = {}
     let onCity: () -> Void
     let onGo: () -> Void
@@ -85,16 +86,18 @@ struct SearchCapsule: View {
                 }
                 .buttonStyle(.plain)
             }
-            Button(action: onCity) {
-                HStack(spacing: 5) {
-                    Image(systemName: "mappin.and.ellipse").font(.system(size: 13, weight: .medium)).foregroundStyle(T.accent)
-                    Text(city.isEmpty ? "Вся Россия" : city).font(.on(13.5, .semibold)).foregroundStyle(T.text).lineLimit(1)
+            if let city {
+                Button(action: onCity) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "mappin.and.ellipse").font(.system(size: 13, weight: .medium)).foregroundStyle(T.accent)
+                        Text(city.isEmpty ? "Вся Россия" : city).font(.on(13.5, .semibold)).foregroundStyle(T.text).lineLimit(1)
+                    }
+                    .padding(.horizontal, 12).frame(height: 36)
+                    .background(Capsule().fill(T.raisedSm))
                 }
-                .padding(.horizontal, 12).frame(height: 36)
-                .background(Capsule().fill(T.raisedSm))
+                .buttonStyle(.plain)
+                .accessibilityLabel("Город: \(city.isEmpty ? "Вся Россия" : city)")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Город: \(city.isEmpty ? "Вся Россия" : city)")
             Button(action: onGo) {
                 Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 36, height: 36).background(Circle().fill(T.accentFill))

@@ -18,8 +18,6 @@ struct SearchQuery: Hashable {
     var attrs: [String: String] = [:]
     /// Открыть поиск сразу с клавиатурой.
     var focus = false
-    /// 23.12 (вариант А): страница раздела — плитка с главной; сверху шапка, «Быстрый подбор» (SectionTop.swift).
-    var section = false
 
     init() {}
 
@@ -57,9 +55,9 @@ struct SearchQuery: Hashable {
         return p
     }
 
-    /// Сколько фильтров включено (для значка на кнопке «Фильтры»).
+    /// Сколько фильтров включено (для значка на кнопке «Фильтры»); подраздел виден плиткой и не считается.
     var filterCount: Int {
-        [!sub.isEmpty, !min.isEmpty || !max.isEmpty, delivery, bargain, exchange, trusted].filter { $0 }.count + attrs.values.filter { !$0.isEmpty }.count
+        [!min.isEmpty || !max.isEmpty, delivery, bargain, exchange, trusted].filter { $0 }.count + attrs.values.filter { !$0.isEmpty }.count
     }
 
     // focus не влияет на выдачу
@@ -70,6 +68,7 @@ struct SearchQuery: Hashable {
 struct SearchView: View {
     @State var query: SearchQuery
     @EnvironmentObject private var app: AppState
+    @EnvironmentObject private var nav: Nav
     @StateObject private var feed = Feed()
     @State private var text = ""
     @State private var filters = false
@@ -87,51 +86,20 @@ struct SearchView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
                     BackButton()
-                    SearchCapsule(text: $text, focus: $focused, city: query.city, onCity: { cityPicker = true }, onGo: { query.q = text.trimmingCharacters(in: .whitespaces) })
+                    SearchCapsule(text: $text, focus: $focused, city: section == nil ? query.city : nil, onCity: { cityPicker = true }, onGo: { query.q = text.trimmingCharacters(in: .whitespaces) })
                 }
                 .padding(.top, 4)
-                if query.section, let c = app.config?.category(query.category) {
-                    SectionTop(category: c, query: $query, total: feed.total).padding(.top, 14)
+                if let section {
+                    SectionTop(category: section, query: $query, total: feed.total, onFilters: { filters = true }, onSort: { sortOpen = true }, onCity: { cityPicker = true })
+                        .padding(.top, 14)
+                } else { head }
+                if section != nil && query.q.isEmpty && query.city.isEmpty && query.filterCount == 0 {
+                    FeedView(feed: feed, emptyTitle: "Здесь пока нет объявлений", emptyText: "Станьте первым: разместить объявление можно бесплатно.",
+                             emptyButton: "Разместить", onEmpty: { nav.reselect(.post) }).padding(.top, 18)
                 } else {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(title).font(.on(24, .bold)).foregroundStyle(T.text).lineLimit(2)
-                    if let total = feed.total {
-                        Text("\(Fmt.number(total)) \(Fmt.plural(total, "объявление", "объявления", "объявлений"))").font(.on(14)).foregroundStyle(T.muted)
-                            .contentTransition(.numericText()).animation(.snappy, value: total)
-                    }
+                    FeedView(feed: feed, emptyIcon: "magnifyingglass", emptyTitle: "Ничего не нашлось", emptyText: "Попробуйте другие слова, уберите фильтры или выберите всю Россию.")
+                        .padding(.top, 18)
                 }
-                .padding(.top, 16)
-                }
-                HStack(spacing: 6) {
-                    SoftPill(action: { filters = true }) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "slider.horizontal.3").font(.system(size: 14, weight: .semibold))
-                            Text("Фильтры")
-                            if query.filterCount > 0 {
-                                Text("\(query.filterCount)").font(.on(11, .bold)).foregroundStyle(.white)
-                                    .frame(minWidth: 18, minHeight: 18).background(Capsule().fill(T.accentFill))
-                            }
-                        }
-                    }
-                    Button { sortOpen = true } label: {
-                        HStack(spacing: 4) {
-                            Text(SortOption.of(query.sort).title)
-                            Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold))
-                        }
-                        .font(.on(14, .semibold)).foregroundStyle(T.text)
-                        .frame(maxWidth: .infinity).frame(height: 40)
-                        .background(Capsule().fill(T.sunken))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Сортировка: \(SortOption.of(query.sort).title)")
-                }
-                .padding(.top, 12)
-                // 21.12 «Полка раскрывается»: подразделы плашками вместо строки, которую надо листать вбок
-                if !query.section, let c = app.config?.category(query.category), let subs = app.config?.subs(c.id), !subs.isEmpty {
-                    SubShelf(category: c, subs: subs, selected: subBinding, first: 5).padding(.top, 16)
-                }
-                FeedView(feed: feed, emptyIcon: "magnifyingglass", emptyTitle: "Ничего не нашлось", emptyText: "Попробуйте другие слова, уберите фильтры или выберите всю Россию.")
-                    .padding(.top, 20)
             }
             .padding(.horizontal, 20)
             TabBarSpace()
@@ -152,16 +120,35 @@ struct SearchView: View {
         .sheet(isPresented: $sortOpen) { SortSheet(sort: $query.sort) }
     }
 
-    /// Как на сайте: «запрос» в кавычках-ёлочках, иначе раздел.
-    /// Другой подраздел — характеристики прежнего сбрасываем (у подразделов свои поля).
-    private var subBinding: Binding<String> {
-        Binding(get: { query.sub }, set: { v in if v != query.sub { query.sub = v; query.attrs = [:] } })
-    }
+    /// Выбран раздел — страница раздела (24.12, вариант А): плитки подразделов и строка кнопок-фильтров.
+    private var section: Category? { app.config?.category(query.category) }
 
-    private var title: String {
-        if !query.q.isEmpty { return "«\(query.q)»" }
-        if !query.sub.isEmpty, let s = app.config?.subs(query.category).first(where: { $0.id == query.sub }) { return s.name }
-        return app.config?.category(query.category)?.name ?? "Все объявления"
+    /// Поиск по всем разделам: «запрос» в кавычках-ёлочках, число, «Фильтры» и сортировка.
+    private var head: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(query.q.isEmpty ? "Все объявления" : "«\(query.q)»").font(.on(24, .bold)).foregroundStyle(T.text).lineLimit(2)
+                if let total = feed.total {
+                    Text("\(Fmt.number(total)) \(Fmt.plural(total, "объявление", "объявления", "объявлений"))").font(.on(14)).foregroundStyle(T.muted)
+                        .contentTransition(.numericText()).animation(.snappy, value: total)
+                }
+            }
+            HStack(spacing: 6) {
+                FiltersPill(count: query.filterCount) { filters = true }
+                Button { sortOpen = true } label: {
+                    HStack(spacing: 4) {
+                        Text(SortOption.of(query.sort).title)
+                        Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold))
+                    }
+                    .font(.on(14, .semibold)).foregroundStyle(T.text)
+                    .frame(maxWidth: .infinity).frame(height: 40)
+                    .background(Capsule().fill(T.sunken))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Сортировка: \(SortOption.of(query.sort).title)")
+            }
+        }
+        .padding(.top, 16)
     }
 }
 

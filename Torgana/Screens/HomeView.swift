@@ -18,7 +18,7 @@ struct HomeView: View {
                 header.padding(.top, 2)
                 searchBar.padding(.top, 14)
                 HomeTabs(tab: $tab, onNearWithoutCity: { nearAfterCity = true; cityPicker = true }, city: app.city).padding(.top, 14)
-                HomeCategories(categories: app.config?.categories ?? []).padding(.top, 10)
+                HomeCategories(categories: app.config?.categories ?? []).padding(.top, 20)
                     .zIndex(1)   // поверх баннера: нажатия рядом с плитками достаются плиткам
                 HomeSellBanner { nav.open(path: "/new") }.padding(.top, 12)
                 if app.me != nil { ReviewAskBanner() }   // 21.12: «Оцените продавца» — сделка без отзыва
@@ -210,12 +210,14 @@ struct FeedView: View {
     var emptyTitle = "Здесь появятся первые объявления"
     var emptyText = "Разместите своё — это бесплатно и займёт пару минут."
     var seller = true
+    var emptyButton: String? = nil
+    var onEmpty: (() -> Void)? = nil
 
     var body: some View {
         if feed.items.isEmpty {
             if feed.loading { SkeletonGrid() }
             else if let e = feed.error { LoadFailed(error: e) { feed.retry() } }
-            else { EmptyState(icon: emptyIcon, title: emptyTitle, text: emptyText) }
+            else { EmptyState(icon: emptyIcon, title: emptyTitle, text: emptyText, button: emptyButton, action: onEmpty) }
         } else {
             ListingGrid(items: feed.items, seller: seller) { feed.more() }
                 .opacity(feed.refreshing ? 0.45 : 1)

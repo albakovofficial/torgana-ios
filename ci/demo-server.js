@@ -167,7 +167,10 @@ http.createServer((req, res) => {
     daily: Array.from({ length: n }, (_, i) => ({ day: `d${i}`, impressions: 500, views: 20 + Math.round(30 * Math.abs(Math.sin(i / 3))), favs: 1 })), active: 6,
     listings: items.slice(0, 5).map((x, i) => ({ id: x.id, title: x.title, photo: x.photo, views: 412 - i * 60, favs: 31 - i * 4, impressions: 4000 })) }); }
   if (p === '/api/me') return json(res, { user: me, unread: 2, notices: 2, fresh: { price: 1, follow: 0 } });
-  if (p === '/api/listings') { const q = (u.searchParams.get('q') || '').toLowerCase(); const cat = u.searchParams.get('category'); const list = items.filter((x) => (!u.searchParams.get('user') || x.seller.id === Number(u.searchParams.get('user')) || u.searchParams.get('user') === '4') && (!cat || x.category === cat) && (!q || q === 'а' || x.title.toLowerCase().includes(q))); return json(res, { items: list, total: list.length }); }
+  if (p === '/api/listings') { const q = (u.searchParams.get('q') || '').toLowerCase(); const cat = u.searchParams.get('category'); const sb = u.searchParams.get('sub'); const list = items.filter((x) => (!sb || x.subcategory === sb) && (!u.searchParams.get('user') || x.seller.id === Number(u.searchParams.get('user')) || u.searchParams.get('user') === '4') && (!cat || x.category === cat) && (!q || q === 'а' || x.title.toLowerCase().includes(q))); return json(res, { items: list, total: list.length }); }
+  // Числа на плитках подразделов (сайт 1.122.0)
+  if (p === '/api/sections/tiles') { const c = u.searchParams.get('category'); const list = items.filter((x) => x.category === c);
+    return json(res, { total: list.length, subs: ((config.subcategories || {})[c] || []).map((s) => ({ id: s.id, n: list.filter((x) => x.subcategory === s.id).length })) }); }
   let m = /^\/api\/listings\/(\d+)$/.exec(p);
   if (m && (m[1] === '9' || m[1] === '10')) return json(res, coatListing(m[1] === '10'));
   m = /^\/api\/listings\/(\d+)\/stock$/.exec(p);

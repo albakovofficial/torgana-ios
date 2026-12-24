@@ -90,8 +90,7 @@ struct EditorCategoryTiles: View {
                     }
                 }
                 if let c = rows[r].first(where: { $0.id == m.category }), !m.subs.isEmpty {
-                    SubShelf(category: c, subs: m.subs, selected: Binding(get: { m.sub }, set: { pickSub($0) }), home: true,
-                             column: rows[r].firstIndex(of: c), first: 100, cols: 3, allItem: false, note: "Выберите подраздел")
+                    SubShelf(category: c, subs: m.subs, selected: m.sub, column: rows[r].firstIndex(of: c), onPick: pickSub)
                         .padding(.top, 14).padding(.bottom, 10)
                         .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
                 }
@@ -105,7 +104,7 @@ struct EditorCategoryTiles: View {
             m.pick(category: c.id)
             if m.subs.isEmpty { onDone() }
         } label: {
-            ShelfTile(id: c.id, name: Self.short[c.id] ?? c.name, on: m.category == c.id, mark: .ink, tile: 84)
+            ShelfTile(id: c.id, name: Self.short[c.id] ?? c.name, on: m.category == c.id)
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)

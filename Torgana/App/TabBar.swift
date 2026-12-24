@@ -35,7 +35,7 @@ struct TabBar: View {
             let x = center(sel)
             ZStack(alignment: .topLeading) {
                 NotchBar(x: x)
-                    .fill(T.raised)
+                    .fill(T.card.shadow(.drop(color: T.shDark, radius: 9, y: -3)))
                     .frame(height: Self.barHeight + 60)   // продолжается под полосу «Домой»
                     .offset(y: 26)
                 ForEach(Array(items.enumerated()), id: \.offset) { i, item in

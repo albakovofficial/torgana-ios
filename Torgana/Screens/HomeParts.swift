@@ -112,13 +112,13 @@ struct HomeSellBanner: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Продайте ненужное").font(.on(18, .heavy))
-                    Text("Бесплатно и за пару минут").font(.on(13.5)).foregroundStyle(T.muted)
+                    Text("Продайте ненужное").font(.on(18, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text("Бесплатно и за пару минут").font(.on(13.5)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Label("Разместить", systemImage: "plus").font(.on(14.5, .heavy)).foregroundStyle(.white)
                     .labelStyle(TightLabel())
-                    .padding(.horizontal, 16).frame(height: 42).background(Capsule().fill(T.accentRaised))
+                    .fixedSize().padding(.horizontal, 16).frame(height: 42).background(Capsule().fill(T.accentRaised))
             }
             .foregroundStyle(T.text)
             .padding(16)

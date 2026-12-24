@@ -122,7 +122,6 @@ jobs:
             UDID=$(xcrun simctl create "Shots $DEVICE" "$TYPE" "$RT")
           fi
           echo "UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID" || true   # грузится, пока идёт сборка, — тесты не ждут
           xcrun simctl list devices | grep "$UDID"
 
       - name: Собрать

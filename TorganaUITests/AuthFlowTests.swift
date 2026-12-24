@@ -5,6 +5,7 @@ import XCTest
 /// без куки tg_sid никто не вошёл, регистрация просит код из письма (там он 123456), код ставит куку.
 /// Проверяем: регистрация → код → экран входа закрылся сам и приложение знает человека (вкладка «Профиль» без входа).
 final class AuthFlowTests: XCTestCase {
+    @MainActor
     private func launch(_ route: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-base", "http://127.0.0.1:8788", "-route", route, "-freshSession", "YES", "-calmRing", "YES"]

@@ -327,7 +327,7 @@ jobs:
         if: ${{ matrix.part == 'moderation' }}
         timeout-minutes: 60
         run: |
-          for try in 1 2 3; do   # временно: три прогона подряд, ищем зависание
+          for try in 1 2 3; do   # первый запуск на холодном Mac (нагрузка до 800) иногда не дожидается экрана — до трёх попыток
             node ci/demo-server.js > mod-demo.log 2>&1 &
             SERVER=$!
             sleep 2
@@ -342,10 +342,11 @@ jobs:
               CODE_SIGNING_ALLOWED=NO 2>&1 | tee mod.log | grep -E "MOD|error:|Test Case .* (passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Button|StaticText|Sheet" || true
             kill $SERVER $WATCH || true
             grep -E "MOD:|Test Case|error:" mod.log | cut -c1-220 | sed "s/^/[$try] /" >> all.log; echo "[$try] ------" >> cpu.log
+            grep -qE "TEST (EXECUTE )?SUCCEEDED" mod.log && break
           done
           echo "=== запросы к серверу"; grep POST mod-demo.log | tail -20 || true
           echo "=== итог"; cat all.log || true
-          echo "=== нагрузка"; tail -260 cpu.log || true
+          echo "=== нагрузка"; tail -90 cpu.log || true
           for f in sample-*.txt; do [ -f "$f" ] || continue; echo "=== $f"; sed -n '/Call graph/,/Total number/p' "$f" | head -70 | cut -c1-200; done
           grep -qE "TEST (EXECUTE )?SUCCEEDED" mod.log
 

@@ -47,7 +47,7 @@ struct NearView: View {
             }
             .padding(.horizontal, 18)
             Group {
-                if map { NearMap(ask: m.ask(city: app.city), origin: m.here ?? m.data?.place.at, km: m.km).padding(.top, 12).padding(.bottom, 4) }
+                if map { NearMap(ask: m.ask(city: app.city), origin: m.here ?? m.data?.place.at, me: m.here != nil, km: m.km).padding(.top, 12).padding(.bottom, 4) }
                 else if let r = m.data?.radar { NearCircle(r: r) { town in openCity(town) } }
                 else { Color.clear.aspectRatio(350.0 / 244.0, contentMode: .fit) }
             }

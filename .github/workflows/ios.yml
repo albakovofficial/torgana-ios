@@ -86,14 +86,14 @@ jobs:
           if git diff --name-only origin/main...HEAD | grep -qE '^(Torgana/Screens/Login/|TorganaUITests/AuthFlow)'; then auth=true; fi
           [ "$AUTH" = true ] && auth=true
           parts='"tests","auth"'
-          if [ "$SHOTS" != none ] && [ "$EVENT" != schedule ]; then parts="$parts,\"shots\""; fi
+          if [ "$SHOTS" != none ] && [ "$EVENT" != schedule ]; then parts="$parts,\"shots-light\",\"shots-dark\""; fi
           if [ "$auth" = true ]; then parts="$parts,\"finger\""; fi
           if [ "$AUDIT" = true ]; then parts="$parts,\"audit\""; fi
           echo "go=$go" >> "$GITHUB_OUTPUT"; echo "parts=[$parts]" >> "$GITHUB_OUTPUT"
           echo "Проверять: $go, части: $parts" | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
-    name: ${{ matrix.part == 'tests' && 'Сборка и тесты' || matrix.part == 'auth' && 'Регистрация и вход' || matrix.part == 'shots' && 'Снимки экранов' || matrix.part == 'finger' && 'Вход пальцем' || 'Аудит' }}
+    name: ${{ matrix.part == 'tests' && 'Сборка и тесты' || matrix.part == 'auth' && 'Регистрация и вход' || matrix.part == 'shots-light' && 'Снимки, светлая тема' || matrix.part == 'shots-dark' && 'Снимки, тёмная тема' || matrix.part == 'finger' && 'Вход пальцем' || 'Аудит' }}
     # Для выгрузки в TestFlight отдельная проверочная сборка не нужна: архив и так всё собирает (и Mac на GitHub бывает в дефиците).
     needs: plan
     if: ${{ needs.plan.outputs.go == 'true' }}
@@ -205,8 +205,8 @@ jobs:
           path: shots/
           retention-days: 5
 
-      - name: Снимки экранов (светлая и тёмная тема)
-        if: ${{ matrix.part == 'shots' }}
+      - name: Снимки экранов
+        if: ${{ startsWith(matrix.part, 'shots') }}
         env:
           MIN_SHOT: ${{ contains(inputs.device, 'SE') && '60000' || '150000' }}   # у SE экран меньше — и снимок легче
         run: |
@@ -222,7 +222,7 @@ jobs:
           ROUTES="${{ inputs.shots }}"
           [ -n "$ROUTES" ] || ROUTES="/ /c/electronics /l/5"
           [ "$ROUTES" != all ] || ROUTES="/ /l/5 /l/5#bottom /search?q=%D0%B0 /favorites /messages /messages/1 /messages/1#attach /profile /profile?status=active#bottom /profile?status=scheduled#bottom /profile?status=rejected#bottom /profile/stats/1 /profile/reviews#bottom /profile/following /profile/settings#sf /profile/settings#sn /profile/settings#sp /menu /logout /new /new#step1 /new#step2 /new#step3 /new#step4 /profile/business /profile/business/shop /profile/settings#s-biz /profile/business/stats /accounts /u/2 /u/3 /u/4#bottom /u/5 /page/help /page/safety /page/rules /page/contacts /forgot /reset?token=demo /login /register /ask"
-          for mode in light dark; do
+          for mode in ${{ matrix.part == 'shots-dark' && 'dark' || 'light' }}; do
             xcrun simctl ui "$UDID" appearance $mode
             for r in $ROUTES; do
               n=$((n+1))
@@ -280,13 +280,16 @@ jobs:
           ls shots
           echo "--- запросы к демо-серверу ---"; cat demo.log
 
-      - name: Снимки — в ветку shots
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'shots' }}
+      # Светлые — в ветку shots, тёмные — в shots-dark.
+      - name: Снимки — в ветку
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && startsWith(matrix.part, 'shots') }}
+        env:
+          BRANCH: ${{ matrix.part == 'shots-dark' && 'shots-dark' || 'shots' }}
         run: |
           cd shots
-          git init -q && git checkout -q -b shots
+          git init -q && git checkout -q -b "$BRANCH"
           git add . && git -c user.name=ci -c user.email=ci@torgana.ru commit -qm "снимки ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$BRANCH"
 
       # Сбой здесь — красный запуск (24.12: раньше сбой не был виден).
       - name: Вход пальцем и клавиатурой (UI-тест)

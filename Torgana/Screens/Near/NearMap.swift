@@ -6,6 +6,8 @@ import SwiftUI
 struct NearMap: View {
     let ask: NearAsk
     let origin: Spot?
+    /// Место определили по геопозиции — показываем точку «я здесь»; от центра города или метро хватает круга.
+    let me: Bool
     let km: Int
     @State private var points: [NearPoint] = []
     @State private var camera: MapCameraPosition = .automatic
@@ -22,14 +24,14 @@ struct NearMap: View {
         var single: Bool { Set(points.map { Spot(lat: $0.lat, lng: $0.lng) }).count == 1 }
     }
 
-    private struct Cell: Hashable { let x: Int, y: Int }
-
-    /// Ячейка — шестая часть ширины карты: точки не налезают друг на друга при любом приближении.
+    /// Точка входит в ближайшую группу, если их метки на экране налезли бы друг на друга (цена — до пятой части ширины карты).
     private var clusters: [Cluster] {
-        let size = max(span / 6, 0.0001)
-        return Dictionary(grouping: points) { Cell(x: Int(($0.lng / size).rounded(.down)), y: Int(($0.lat / size * 1.8).rounded(.down))) }
-            .map { Cluster(points: $0.value) }
-            .sorted { $0.id < $1.id }
+        var groups: [[NearPoint]] = []
+        for p in points {
+            let k = cos(p.lat * .pi / 180)
+            if let i = groups.firstIndex(where: { abs($0[0].lng - p.lng) < span * 0.21 && abs($0[0].lat - p.lat) < span * k * 0.11 }) { groups[i].append(p) } else { groups.append([p]) }
+        }
+        return groups.map(Cluster.init)
     }
 
     var body: some View {
@@ -38,14 +40,17 @@ struct NearMap: View {
                 if let origin {
                     MapCircle(center: origin.coordinate, radius: CLLocationDistance(km * 1000))
                         .foregroundStyle(T.accentFill.opacity(0.07)).stroke(T.accentFill.opacity(0.4), lineWidth: 1.5)
-                    Annotation("", coordinate: origin.coordinate) {
-                        Circle().fill(T.accentFill).frame(width: 16, height: 16).overlay(Circle().strokeBorder(.white, lineWidth: 3)).accessibilityHidden(true)
+                    if me {
+                        Annotation("", coordinate: origin.coordinate) {
+                            Circle().fill(T.orange).frame(width: 16, height: 16).overlay(Circle().strokeBorder(.white, lineWidth: 3)).accessibilityHidden(true)
+                        }
                     }
                 }
                 ForEach(clusters) { c in
                     Annotation("", coordinate: c.at) { Button { tap(c) } label: { pin(c) }.buttonStyle(.plain) }
                 }
             }
+            .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
             .mapControlVisibility(.hidden)
             .onMapCameraChange(frequency: .onEnd) { ctx in span = ctx.region.span.longitudeDelta }
             .frame(height: 330)

@@ -56,6 +56,8 @@ struct AppConfig: Codable {
     let mail: Bool?
     /// Частые вопросы для «Помощи»: [вопрос, ответ].
     let supportFaq: [[String]]?
+    /// «Идеи и предложения»: о чём идея (сайт 1.129.0).
+    let ideaTopics: [String]?
     /// 1.106.0: требования к объявлению — цена (кроме loose-разделов), описание от minDesc символов, от minPhotos фото.
     let listingRules: ListingRules?
 
@@ -67,7 +69,7 @@ struct AppConfig: Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case categories, cities, priceUnits, subcategories, supportEmail, mail, supportFaq, listingRules
+        case categories, cities, priceUnits, subcategories, supportEmail, mail, supportFaq, listingRules, ideaTopics
         case operatorInfo = "operator"
     }
 

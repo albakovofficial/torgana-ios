@@ -70,6 +70,7 @@ final class Nav: ObservableObject {
     func openExternal(path: String) {
         let app = AppState.shared
         app.menuOpen = false
+        app.ideaOpen = false
         app.accountsOpen = false
         app.askLogout = false
         open(path: path)
@@ -147,6 +148,7 @@ struct MainView: View {
         .modifier(ToastHost())
         .sheet(isPresented: $app.accountsOpen) { AccountSheet() }
         .sheet(isPresented: $app.menuOpen) { SiteMenu().presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
+        .sheet(isPresented: $app.ideaOpen) { IdeaSheet() }
         .overlay { LogoutCard() }
         .overlay { VeilOverlay() }
         .fullScreenCover(item: Binding(get: { app.loginFull.map(LoginFull.init) }, set: { app.loginFull = $0?.mode }),

@@ -95,7 +95,11 @@ final class ChatModel: ObservableObject {
         guard let id = convId else { return false }
         do {
             let r: DealResult = try await API.shared.post("/api/conversations/\(id)/\(what)", body)
-            if let d = r.deal { deal = d }
+            if let d = r.deal {
+                if what == "deal", d.confirmed == true, deal?.confirmed != true { RateAsk.dealDone() }
+                if what == "issue" { RateAsk.bad() }
+                deal = d
+            }
             return true
         } catch {
             AppState.shared.show(error.userMessage(), bad: true)

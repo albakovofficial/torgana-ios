@@ -111,7 +111,7 @@ final class MyListingsStore: ObservableObject {
     @Published var tab: MyStatus = .active
 
     func load() async {
-        do { items = (try await API.shared.get("/api/my/listings") as MyListings).items; error = nil }
+        do { items = (try await API.shared.get("/api/my/listings") as MyListings).items; error = nil; RateAsk.listings(active: count(.active), rejected: toFix.count) }
         catch is CancellationError {} catch { if items.isEmpty { self.error = error.userMessage() } }
         loading = false
     }

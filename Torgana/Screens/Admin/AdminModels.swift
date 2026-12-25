@@ -22,6 +22,7 @@ struct AdminUserRow: Decodable, Identifiable, Hashable {
     let reports: Int?
     let bizPending: Bool?
     let tmPending: Bool?
+    let shopPending: Bool?
 }
 
 struct AdminUsersPage: Decodable {
@@ -86,7 +87,17 @@ struct AdminUser: Decodable {
     let tmReview: TmReview?
     let plan: Plan?
     let shop: Shop?
+    /// Пункты проверки бизнеса: без всех отметок сервер не подтвердит (1.108.0).
+    let bizChecks: [String: String]?
+    let shopReview: ShopReview?
+    let company: Company?
 
+    struct ShopReview: Decodable {
+        let status: String; let note: String?; let at: Double?; let diff: [Diff]
+        struct Diff: Decodable { let key: String; let label: String; let was: String?; let now: String? }
+    }
+    /// Подтверждение почты и сайта компании — без него галочку бренда не выдать (1.109.0).
+    struct Company: Decodable { let emailOk: Bool?; let domainOk: Bool?; let email: String?; let domain: String? }
     struct Fraud: Decodable { let until: Double; let note: String? }
     struct Business: Decodable { let status: String; let kind: String?; let name: String; let inn: String; let ogrn: String?; let note: String?; let at: Double? }
     struct Trademark: Decodable { let status: String; let number: String; let name: String; let until: Double?; let note: String?; let live: Bool? }

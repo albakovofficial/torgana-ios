@@ -341,7 +341,7 @@ http.createServer((req, res) => {
       { id: 1, at: now - 20 * 60000, action: 'approved', data: {}, admin: who(1, 'Иван Тестов'), listing: { id: 31, title: 'Пальто шерстяное' }, user: null },
       { id: 2, at: now - 2 * H, action: 'rejected', data: { reason: 'Телефон в описании — уберите, покупатели напишут в чат' }, admin: who(5, 'Ирина'), listing: { id: 22, title: 'Кроссовки Nike Air Max' }, user: null },
       { id: 3, at: now - 26 * H, action: 'user-blocked', data: { reason: 'Спам в сообщениях' }, admin: who(1, 'Иван Тестов'), listing: null, user: who(3, 'Олег Смирнов') }] });
-    const people = [{ id: 2, name: 'Мария Кузнецова', avatar: null, email: 'maria@example.com', blocked: false, isAdmin: false, emailVerified: true, listings: 14, active: 9, reports: 1, bizPending: true, tmPending: false },
+    const people = [{ id: 2, name: 'Мария Кузнецова', avatar: null, email: 'maria@example.com', blocked: false, isAdmin: false, emailVerified: true, listings: 14, active: 9, reports: 1, bizPending: true, tmPending: false, shopPending: true },
       { id: 3, name: 'Олег Смирнов', avatar: null, email: 'oleg@example.com', blocked: true, isAdmin: false, emailVerified: true, listings: 3, active: 0, reports: 0 },
       { id: 1, name: 'Иван Тестов', avatar: null, email: 'ivan@example.com', blocked: false, isAdmin: true, isOwner: true, emailVerified: true, listings: 6, active: 5, reports: 0 }];
     if (p === '/api/admin/users') {
@@ -352,7 +352,9 @@ http.createServer((req, res) => {
     const um = p.match(/^\/api\/admin\/users\/(\d+)$/);
     if (um) return json(res, { user: { ...people[0], phone: '+7 900 000-00-00', rep: { deals: 6, rating: { avg: 4.9, n: 8 } }, fraud: null, blockReason: null,
         business: { status: 'pending', kind: 'ip', name: 'ИП Кузнецова М. А.', inn: '772012345678', ogrn: '320774600123456', note: null, at: now - 26 * H }, trademark: null, tmReview: null,
-        plan: { name: 'Магазин', until: now + 20 * 24 * H, trial: false }, shop: { about: 'Одежда и обувь из Европы', cover: null, site: null } },
+        plan: { name: 'Магазин', until: now + 20 * 24 * H, trial: false }, shop: { about: 'Одежда и обувь из Европы', cover: null, site: null },
+        bizChecks: { egrul: 'Нашёл ИНН в выписке ФНС (ЕГРЮЛ/ЕГРИП), статус — действующее', name: 'Название в заявке совпадает с выпиской', ogrn: 'ОГРН или ОГРНИП в выписке тот же, что в заявке' },
+        shopReview: { status: 'pending', note: '', at: now - 3 * H, diff: [{ key: 'about', label: 'Описание', was: 'Одежда и обувь из Европы', now: 'Одежда и обувь из Европы, доставка по всей России' }, { key: 'hours', label: 'Часы работы', was: '', now: 'Пн–Сб 10:00–20:00' }] } },
       counts: { total: 3, active: 2, pending: 1 },
       listings: [{ id: 31, title: 'Пальто шерстяное', price: 18500, city: 'Москва', photo: null, status: 'active', reports: 1 }, { id: 32, title: 'Ботинки кожаные', price: 9900, city: 'Москва', photo: null, status: 'pending' }],
       reports: { against: [{ id: 5, reason: 'Подозрение на подделку', text: 'Бирка не та', at: now - 30 * H, resolvedAt: null, listing: { id: 31, title: 'Пальто шерстяное' }, from: who(5, 'Ирина') }], by: [] },

@@ -127,7 +127,7 @@ struct AdminUserRowView: View {
                 Text(u.name).font(.on(15, .bold)).foregroundStyle(T.text).lineLimit(1)
                 if let e = u.email { Text(e).font(.on(13)).foregroundStyle(T.muted).lineLimit(1) }
                 AdminBadges(isAdmin: u.isAdmin == true, isOwner: u.isOwner == true, blocked: u.blocked == true, reports: u.reports ?? 0,
-                            biz: u.bizPending == true, tm: u.tmPending == true).padding(.top, 3)
+                            biz: u.bizPending == true, tm: u.tmPending == true, shop: u.shopPending == true).padding(.top, 3)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.faint)
@@ -141,7 +141,7 @@ struct AdminUserRowView: View {
 struct AdminBadges: View {
     var isAdmin = false, isOwner = false, blocked = false
     var reports = 0
-    var biz = false, tm = false
+    var biz = false, tm = false, shop = false
     var mailOk: Bool? = nil
 
     var body: some View {
@@ -159,6 +159,7 @@ struct AdminBadges: View {
         if reports > 0 { b.append(B(text: "Жалоб: \(reports)", icon: "flag.fill", tone: T.warn)) }
         if biz { b.append(B(text: "Заявка бизнеса", icon: "building.2.fill", tone: T.warn)) }
         if tm { b.append(B(text: "Заявка на бренд", icon: "checkmark.seal.fill", tone: T.warn)) }
+        if shop { b.append(B(text: "Витрина на проверке", icon: "storefront.fill", tone: T.warn)) }
         if mailOk == true { b.append(B(text: "Почта подтверждена", icon: "checkmark", tone: T.good)) }
         return b
     }

@@ -156,7 +156,7 @@ enum InboxBuilder {
                                  quote: i.appealText.map { "«\($0)»" }))
         }
         for u in biz.items {
-            let what = [u.bizPending == true ? "Проверка ИП или компании" : nil, u.tmPending == true ? "Галочка бренда" : nil].compactMap { $0 }.joined(separator: " · ")
+            let what = [u.bizPending == true ? "Проверка ИП или компании" : nil, u.tmPending == true ? "Галочка бренда" : nil, u.shopPending == true ? "Витрина магазина" : nil].compactMap { $0 }.joined(separator: " · ")
             out.append(InboxTask(kind: .biz, at: 0, title: u.name, meta: what, actions: [InboxAction(title: "Проверить", kind: .accent, path: "/admin/u/\(u.id)")]))
         }
         // По срочности — вид задачи, внутри — кто дольше ждёт.

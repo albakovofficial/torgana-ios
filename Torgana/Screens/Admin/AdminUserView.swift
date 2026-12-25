@@ -1,7 +1,7 @@
 import SwiftUI
 
-// Карточка пользователя в модерации (viewAdminUser сайта): кто это, плашки, проверки бизнеса и бренда, тариф,
-// предупреждения, факты, действия плитками и зона удаления, вкладки «Объявления / Жалобы / История».
+// Карточка пользователя в модерации (viewAdminUser сайта, вариант «Б» 25.12): кто это и цифры, предупреждения,
+// проверки бизнеса, бренда и витрины, контакты, реклама, действия плитками, вкладки «Объявления / Жалобы / История».
 struct AdminUserView: View {
     let id: Int
     @EnvironmentObject private var nav: Nav
@@ -10,12 +10,14 @@ struct AdminUserView: View {
     @State private var error: String?
     @State private var ask: ReasonAsk?
     @State private var erase = false
+    @State private var deleting = false
+    @State private var chosen: AdminUserAction?   // что выбрали в окне «Удалить профиль» — откроем, когда оно закроется
     @State private var confirm: AdminConfirm?
     @State private var pane = 0
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 12) {
                 PageCover(title: "Пользователь", icon: "person.2.fill", tone: .blue)
                 if let d {
                     card(d)
@@ -34,6 +36,9 @@ struct AdminUserView: View {
         .refreshable { await load() }
         .task { await load() }
         .sheet(item: $ask) { a in ReasonSheet(ask: a) { await load() } }
+        .sheet(isPresented: $deleting, onDismiss: { if let a = chosen, let d { chosen = nil; act(a, d) } }) {
+            if let u = d?.user { AdminDeleteSheet(name: u.name, off: u.deactivatedAt != nil) { chosen = $0; deleting = false } }
+        }
         .sheet(isPresented: $erase) {
             if let u = d?.user {
                 AdminEraseSheet(name: u.name) { word in
@@ -52,46 +57,15 @@ struct AdminUserView: View {
 
     // MARK: карточка
 
-    private func card(_ d: AdminUserData) -> some View {
+    @ViewBuilder private func card(_ d: AdminUserData) -> some View {
         let u = d.user
-        let blockedBy = d.log.first { $0.action == "user-blocked" }?.admin?.name
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 14) {
-                Avatar(name: u.name, url: u.avatar, size: 64)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(u.name).font(.on(24, .heavy)).foregroundStyle(T.text).lineLimit(2)
-                    Text("№ \(u.id)").font(.on(14)).foregroundStyle(T.muted)
-                    if let r = u.rep {
-                        Button { nav.push(.user(u.id)) } label: {
-                            RatingLine(rating: r.rating, size: 14, empty: true)   // 21.12: оценка по отзывам
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    AdminBadges(isAdmin: u.isAdmin == true, isOwner: u.isOwner == true, blocked: u.blocked == true,
-                                reports: d.reports.against.filter { $0.resolvedAt == nil }.count, mailOk: u.emailVerified)
-                }
-            }
+        AdminUserHead(d: d) { act($0, d) }
+        AdminUserAlerts(d: d)
+        if u.business != nil || u.trademark != nil || u.shopReview != nil || u.plan != nil {
             AdminUserTrust(d: d, reload: { await load() }, ask: $ask)
-            if let r = u.fraud {
-                AdminBanner(title: "Оценка скрыта за накрутку до \(Fmt.day(r.until)).", text: r.note)
-            }
-            if u.blocked == true {
-                AdminBanner(title: "Заблокирован\(u.blockedAt.map { " \(Fmt.dayTime($0))" } ?? "")\(blockedBy.map { " · \($0)" } ?? "").",
-                            text: u.blockReason?.isEmpty == false ? u.blockReason : "Причина не указана.")
-            }
-            AdminFacts(items: facts(d))
-            AdminUserActions(d: d) { act($0, d) }
         }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raised))
-    }
-
-    private func facts(_ d: AdminUserData) -> [(String, String)] {
-        let u = d.user
-        let names = ["active": "активные", "pending": "на проверке", "rejected": "на исправлении", "sold": "проданные", "archived": "архив"]
-        let listings = ["active", "pending", "rejected", "sold", "archived"].compactMap { k in d.counts[k].flatMap { $0 > 0 ? "\(names[k]!) \($0)" : nil } }
-        let support = d.support.map { "\($0.messages) \(Fmt.plural($0.messages, "сообщение", "сообщения", "сообщений"))\($0.waiting ? " · ждёт ответа" : "")" } ?? "не писал"
-        return [("Email", u.email ?? "—"), ("Телефон", u.phone ?? "—"), ("Объявления", listings.isEmpty ? "нет" : listings.joined(separator: " · ")), ("Поддержка", support)]
+        AdminUserInfo(d: d)
+        AdminUserActions(d: d) { act($0, d) }
     }
 
     // MARK: действия
@@ -124,6 +98,7 @@ struct AdminUserView: View {
             if u.blocked == true {
                 confirm = .unblock(u.id) { await load() }
             } else { ask = AdminAsk.block(u.id) }
+        case .delete: deleting = true
         case .deactivate:
             ask = ReasonAsk(title: "Удалить профиль \(u.name) временно?",
                             hint: "Профиль и объявления скроются, пользователь выйдет на всех устройствах. Вернуть можно здесь же или сам пользователь — войдя и нажав «Восстановить».",

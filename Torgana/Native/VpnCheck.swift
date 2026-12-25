@@ -1,0 +1,65 @@
+import CFNetwork
+import SwiftUI
+
+// «Выключите VPN» (решение владельца 25.12): с включённым VPN Торгана не открывается — поверх всего экран
+// с кнопкой «Повторить попытку» (Screens/VpnView.swift). VPN виден по самому iPhone, без запросов в сеть, поэтому экран
+// появляется и тогда, когда VPN мешает связаться с сервером. Проверяем при запуске, при возвращении в приложение и когда
+// меняется сеть (Connectivity). Сервер может выключить экран для всех: /api/config, vpnWall: false.
+@MainActor
+final class VpnCheck: ObservableObject {
+    static let shared = VpnCheck()
+
+    /// Экран «Выключите VPN» показан. Убирает его только кнопка «Повторить попытку».
+    @Published private(set) var blocked = false
+
+    private static let key = "vpnWall"
+    private static let mailKey = "supportEmail"
+    private init() {}
+
+    /// Ответ сервера запоминаем: в следующий раз он может быть недоступен.
+    func remember(_ c: AppConfig) {
+        UserDefaults.standard.set(c.vpnWall ?? true, forKey: Self.key)
+        UserDefaults.standard.set(c.supportEmail, forKey: Self.mailKey)
+        if c.vpnWall == false { blocked = false }
+    }
+
+    /// Чат поддержки — внутри Торганы, с VPN до него не дойти: письмо на почту поддержки, без неё — ВКонтакте.
+    static let vk = URL(string: "https://vk.com/torganaofficial")
+    static var mail: URL? {
+        guard let to = UserDefaults.standard.string(forKey: mailKey), !to.isEmpty else { return nil }
+        var c = URLComponents(); c.scheme = "mailto"; c.path = to
+        c.queryItems = [URLQueryItem(name: "subject", value: "Торгана не открывается")]
+        return c.url
+    }
+
+    func check() {
+        guard UserDefaults.standard.object(forKey: Self.key) as? Bool ?? true, Self.isOn else { return }
+        blocked = true
+    }
+
+    /// «Повторить попытку»: VPN выключен — пускаем и заново загружаем то, что не загрузилось.
+    func retry() -> Bool {
+        guard !Self.isOn else { return false }
+        blocked = false
+        Connectivity.shared.reload()
+        return true
+    }
+
+    static var isOn: Bool {
+        #if DEBUG
+        // Снимки экрана: -vpn YES
+        if UserDefaults.standard.bool(forKey: "vpn") { return true }
+        #endif
+        #if targetEnvironment(simulator)
+        return false   // симулятор видит подключения самого Mac
+        #else
+        let all = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any]
+        return hasTunnel((all?["__SCOPED__"] as? [String: Any]).map { Array($0.keys) } ?? [])
+        #endif
+    }
+
+    /// Сетевые подключения iPhone: en0 — Wi-Fi, pdp_ip0 — мобильная сеть, остальные из списка — VPN.
+    nonisolated static func hasTunnel(_ interfaces: [String]) -> Bool {
+        interfaces.contains { name in ["utun", "tun", "tap", "ppp", "ipsec"].contains { name.lowercased().hasPrefix($0) } }
+    }
+}

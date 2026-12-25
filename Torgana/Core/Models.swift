@@ -53,6 +53,8 @@ struct AppConfig: Codable {
     let supportEmail: String?
     /// 1.109.0: галочку бренда выдаём только после подтверждения почты и сайта компании.
     let companyCheck: Bool?
+    /// 25.12: с включённым VPN приложение не открывается (Native/VpnCheck.swift); false — выключено с сервера.
+    let vpnWall: Bool?
     let operatorInfo: Operator?
     /// Письма включены на сервере — тогда в настройках есть переключатели «Почта».
     let mail: Bool?
@@ -71,7 +73,7 @@ struct AppConfig: Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case categories, cities, priceUnits, subcategories, supportEmail, mail, supportFaq, listingRules, ideaTopics, companyCheck
+        case categories, cities, priceUnits, subcategories, supportEmail, mail, supportFaq, listingRules, ideaTopics, companyCheck, vpnWall
         case operatorInfo = "operator"
     }
 

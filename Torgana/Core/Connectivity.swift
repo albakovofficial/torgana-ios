@@ -27,10 +27,13 @@ final class Connectivity: ObservableObject {
         #endif
         // Сообщения монитора — на главном потоке по порядку: последнее состояние всегда верное.
         monitor.pathUpdateHandler = { [weak self] path in
-            MainActor.assumeIsolated { self?.update(path.status == .satisfied) }
+            MainActor.assumeIsolated { self?.update(path.status == .satisfied); VpnCheck.shared.check() }
         }
         monitor.start(queue: .main)
     }
+
+    /// Сеть та же, но связь появилась (выключили VPN): повторить всё, что не загрузилось.
+    func reload() { restored += 1 }
 
     private func update(_ up: Bool) {
         onlineFlag.withLock { $0 = up }

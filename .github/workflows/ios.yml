@@ -260,6 +260,7 @@ jobs:
                   *"#sheet-"*) route="${rr%%#sheet-*}"; extra="-sheet ${rr##*#sheet-}" ;;  # поиск с открытой шторкой: filters|city
                   *"#swipe") route="${rr%#swipe}"; extra="-swipe YES" ;;     # сообщения: у первой переписки открыта «Удалить»
                   *"#update") route="${rr%#update}"; extra="-update YES" ;;   # экран «Пора обновиться»
+                  *"#vpn") route="${rr%#vpn}"; extra="-vpn YES" ;;   # экран «Выключите VPN»
                   *"#offline") route="${rr%#offline}"; extra="-offline YES" ;;  # без сети: полоса «Нет интернета», экраны «Нет связи»
                   *"#intro"*) route="${rr%%#intro*}"; extra="-introAt ${rr##*#intro}" ;;  # заставка при запуске (загрузка), остановленная на N-й секунде
                   *"#veil"*) route="${rr%%#veil*}"; extra="-veil YES -loaderAt ${rr##*#veil}" ;;  # вуаль «Входим в аккаунт», кадр загрузки на N-й секунде

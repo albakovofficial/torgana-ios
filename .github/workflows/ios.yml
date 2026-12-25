@@ -238,6 +238,13 @@ jobs:
               name=$(printf "%s-%02d-%s" "$mode" "$n" "$(echo "$r" | tr -c 'a-z0-9' '-' | sed 's/^-*//;s/-*$//')")
               echo "$(date -u +%H:%M:%S.000) === $mode $r" >> demo.log
               f="shots/${name:-home}.png"
+              # «/login#film», «/register#film» — видео: экран сам проходит вход или регистрацию (-autoAuth, демо-сервер с AUTH_FLOW=1)
+              if [[ "$r" == *"#film" ]]; then
+                curl -s -o /dev/null http://127.0.0.1:8788/api/config || { AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js >> film.log 2>&1 & sleep 2; }
+                xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8788 -route "${r%#film}" -freshSession YES -autoAuth YES > /dev/null
+                xcrun simctl io "$UDID" recordVideo --codec=h264 --force "${f%.png}.mp4" & REC=$!
+                sleep 50; kill -INT $REC; wait $REC || true; continue
+              fi
               # Медленный симулятор иногда показывает пустой экран (снимок ~76 КБ) — ждём и снимаем ещё, при надобности перезапускаем.
               for try in 1 2 3; do
                 # «…#attach» — тот же экран с открытыми плитками «+» (-attach YES); «#bottom» — объявление у блока продавца; «/new#stepN» — шаг подачи с примером (-step N)

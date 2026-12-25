@@ -24,10 +24,13 @@ struct PasswordSettings: View {
                 }
             }
             SettingsGroup(title: "Пароль") {
-                SettingsRow(icon: "lock.fill", color: Tint.blue, title: "Сменить пароль", sub: "На других устройствах потребуется войти заново", last: true) { figureOpen { change = PasswordChange() } }
+                SettingsRow(icon: "lock.fill", color: Tint.sky, title: "Сменить пароль", sub: "На других устройствах потребуется войти заново", last: true) { figureOpen { change = PasswordChange() } }
             }
         }
         .figureSheet(item: $change) { _, close in FigureSteps.passwordCard(close: close) }
+        #if DEBUG
+        .task { if UserDefaults.standard.string(forKey: "sheet") == "pass" { try? await Task.sleep(for: .seconds(1)); figureOpen { change = PasswordChange() } } }   // снимки CI: «#sheet-pass»
+        #endif
     }
 
     // Строка Apple ID: значок, название, «Привязан» и кнопка справа.

@@ -88,12 +88,13 @@ jobs:
           parts='"tests"'
           if [ "$SHOTS" != none ] && [ "$EVENT" != schedule ]; then parts="$parts,\"shots-light\",\"shots-dark\""; fi
           if [ "$auth" = true ]; then parts="$parts,\"finger\""; fi
+          if [ "$auth" = true ] || git diff --name-only origin/main...HEAD | grep -qE '^(Torgana/Screens/Admin/|TorganaUITests/Moderation)'; then parts="$parts,\"moderation\""; fi
           if [ "$AUDIT" = true ]; then parts="$parts,\"audit\""; fi
           echo "go=$go" >> "$GITHUB_OUTPUT"; echo "parts=[$parts]" >> "$GITHUB_OUTPUT"
           echo "Проверять: $go, части: $parts" | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
-    name: ${{ matrix.part == 'tests' && 'Сборка, тесты и вход' || matrix.part == 'shots-light' && 'Снимки, светлая тема' || matrix.part == 'shots-dark' && 'Снимки, тёмная тема' || matrix.part == 'finger' && 'Вход пальцем' || 'Аудит' }}
+    name: ${{ matrix.part == 'tests' && 'Сборка, тесты и вход' || matrix.part == 'shots-light' && 'Снимки, светлая тема' || matrix.part == 'shots-dark' && 'Снимки, тёмная тема' || matrix.part == 'finger' && 'Вход пальцем' || matrix.part == 'moderation' && 'Модерация пальцем' || 'Аудит' }}
     # Для выгрузки в TestFlight отдельная проверочная сборка не нужна: архив и так всё собирает (и Mac на GitHub бывает в дефиците).
     needs: plan
     if: ${{ needs.plan.outputs.go == 'true' }}
@@ -140,7 +141,7 @@ jobs:
         run: |
           set -o pipefail
           # Тесты собираем только там, где их запускаем.
-          case "${{ matrix.part }}" in tests|finger|audit) what=build-for-testing ;; *) what=build ;; esac
+          case "${{ matrix.part }}" in tests|finger|moderation|audit) what=build-for-testing ;; *) what=build ;; esac
           xcodebuild $what \
             -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build \
@@ -321,6 +322,25 @@ jobs:
           kill $SERVER || true
           echo "=== запросы к серверу"; grep -E "auth|/api/me" auth-demo.log | tail -30 || true
           grep -qE "TEST (EXECUTE )?SUCCEEDED" auth.log
+
+      - name: Модерация пальцем (UI-тест)
+        if: ${{ matrix.part == 'moderation' }}
+        timeout-minutes: 40
+        run: |
+          for try in 1 2; do
+            node ci/demo-server.js > mod-demo.log 2>&1 &
+            SERVER=$!
+            sleep 2
+            xcodebuild test-without-building \
+              -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
+              -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -only-testing:TorganaUITests/ModerationTests \
+              CODE_SIGNING_ALLOWED=NO 2>&1 | tee mod.log | grep -E "MOD|error:|Test Case .* (passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Button|StaticText|Sheet" || true
+            kill $SERVER || true
+            grep -qE "TEST (EXECUTE )?SUCCEEDED" mod.log && break
+            echo "=== попытка $try не прошла"; xcrun simctl shutdown "$UDID" || true; xcrun simctl boot "$UDID" || true; xcrun simctl bootstatus "$UDID" -b > /dev/null || true
+          done
+          echo "=== запросы к серверу"; grep POST mod-demo.log | tail -20 || true
+          grep -qE "TEST (EXECUTE )?SUCCEEDED" mod.log
 
       - name: Доступность (аудит Xcode) и утечки памяти
         if: ${{ matrix.part == 'audit' }}

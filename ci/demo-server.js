@@ -349,12 +349,24 @@ http.createServer((req, res) => {
       const items = f === 'biz' ? people.slice(0, 1) : f === 'blocked' ? people.slice(1, 2) : people;
       return json(res, { total: items.length, counts: { all: 3, new: 1, reported: 1, biz: 1, blocked: 1, admins: 1 }, items });
     }
+    // Решения по карточке пользователя запоминаются (UI-тест ModerationTests); бизнес — только со всеми пунктами, как на сервере.
+    const did = global.modDid || (global.modDid = {});
+    const ua = p.match(/^\/api\/admin\/users\/\d+\/(business|shop\/review|deactivate|restore)$/);
+    if (ua && req.method === 'POST') {
+      let b = ''; req.on('data', (d) => { b += d; });
+      return req.on('end', () => {
+        const q = JSON.parse(b || '{}'); const c = q.checks || {};
+        if (ua[1] === 'business' && q.decision === 'approve' && !(c.egrul && c.name && c.ogrn)) { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Отметьте все пункты проверки' })); }
+        if (ua[1] === 'restore') delete did.deactivate; else did[ua[1]] = true;
+        return json(res, { ok: true });
+      });
+    }
     const um = p.match(/^\/api\/admin\/users\/(\d+)$/);
     if (um) return json(res, { user: { ...people[0], phone: '+7 900 000-00-00', rep: { deals: 6, rating: { avg: 4.9, n: 8 } }, fraud: null, blockReason: null,
-        business: { status: 'pending', kind: 'ip', name: 'ИП Кузнецова М. А.', inn: '772012345678', ogrn: '320774600123456', note: null, at: now - 26 * H }, trademark: null, tmReview: null,
+        deactivatedAt: did.deactivate ? now : null, business: { status: did.business ? 'verified' : 'pending', kind: 'ip', name: 'ИП Кузнецова М. А.', inn: '772012345678', ogrn: '320774600123456', note: null, at: now - 26 * H }, trademark: null, tmReview: null,
         plan: { name: 'Магазин', until: now + 20 * 24 * H, trial: false }, shop: { about: 'Одежда и обувь из Европы', cover: null, site: null },
         bizChecks: { egrul: 'Нашёл ИНН в выписке ФНС (ЕГРЮЛ/ЕГРИП), статус — действующее', name: 'Название в заявке совпадает с выпиской', ogrn: 'ОГРН или ОГРНИП в выписке тот же, что в заявке' },
-        shopReview: { status: 'pending', note: '', at: now - 3 * H, diff: [{ key: 'about', label: 'Описание', was: 'Одежда и обувь из Европы', now: 'Одежда и обувь из Европы, доставка по всей России' }, { key: 'hours', label: 'Часы работы', was: '', now: 'Пн–Сб 10:00–20:00' }] } },
+        shopReview: did['shop/review'] ? null : { status: 'pending', note: '', at: now - 3 * H, diff: [{ key: 'about', label: 'Описание', was: 'Одежда и обувь из Европы', now: 'Одежда и обувь из Европы, доставка по всей России' }, { key: 'hours', label: 'Часы работы', was: '', now: 'Пн–Сб 10:00–20:00' }] } },
       counts: { total: 3, active: 2, pending: 1 },
       listings: [{ id: 31, title: 'Пальто шерстяное', price: 18500, city: 'Москва', photo: null, status: 'active', reports: 1 }, { id: 32, title: 'Ботинки кожаные', price: 9900, city: 'Москва', photo: null, status: 'pending' }],
       reports: { against: [{ id: 5, reason: 'Подозрение на подделку', text: 'Бирка не та', at: now - 30 * H, resolvedAt: null, listing: { id: 31, title: 'Пальто шерстяное' }, from: who(5, 'Ирина') }], by: [] },

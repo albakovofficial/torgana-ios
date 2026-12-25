@@ -52,10 +52,6 @@ struct SiteMenu: View {
                     }
                     .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
                 }
-                if let page = RateAsk.reviewPage {
-                    Link(destination: page) { rowLabel("star.fill", .yellow, "Оценить в App Store", "Откроется страница отзывов") }
-                        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
-                }
                 Text("Торгана \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
                     .font(.on(12)).foregroundStyle(T.faint).frame(maxWidth: .infinity).padding(.top, 4)
             }

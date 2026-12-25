@@ -7,9 +7,6 @@ import UIKit
 /// Apple сама показывает его не больше трёх раз в год; в TestFlight оно не появляется.
 @MainActor
 enum RateAsk {
-    /// Страница отзывов — строка «Оценить в App Store» в меню.
-    static let reviewPage = URL(string: "https://apps.apple.com/app/id6833858954?action=write-review")
-
     private static let store = UserDefaults.standard
     nonisolated static let day: Double = 24 * 3600
 

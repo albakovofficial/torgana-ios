@@ -31,6 +31,7 @@ final class AppState: ObservableObject {
     @Published var accountsOpen = false
     /// Меню из шапки (≡) и карточка «Выйти из профиля?» (решение 27.11, вариант B) — одни на всё приложение.
     @Published var menuOpen = false
+    @Published var ideaOpen = false   // «Что улучшить в Торгане?» (IdeaSheet)
     @Published var askLogout = false
     /// «Входим…» со знаком-монетой поверх размытого экрана (1.83, холст «Торгана — меню и код из письма», версия 3).
     /// Вуаль загрузки (Design/Veil.swift): с какого момента идёт и когда работа закончилась.
@@ -53,6 +54,7 @@ final class AppState: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+        RateAsk.launched()
         // Вошли или вышли (на странице сайта или в родном экране) — обновляем профиль.
         CookieSync.shared.onChange = { [weak self] in Task { await self?.refreshMe() } }
         CookieSync.shared.start()
@@ -73,11 +75,17 @@ final class AppState: ObservableObject {
                     Nav.shared.tab = .profile
                     accountsOpen = true
                 }
-            } else if r == "/menu" || r == "/logout" {
+            } else if r.hasPrefix("/menu") || r == "/logout" {
                 Task {
                     try? await Task.sleep(nanoseconds: 3_000_000_000)
                     Nav.shared.tab = .profile
-                    if r == "/menu" { menuOpen = true } else { askLogout = true }
+                    if r.hasPrefix("/menu") { menuOpen = true } else { askLogout = true }
+                }
+            } else if r == "/ideas" || r == "/rate" {
+                Task {
+                    while !meKnown { try? await Task.sleep(nanoseconds: 300_000_000) }   // загрузка профиля закрывает окна
+                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    if r == "/ideas" { ideaOpen = true } else { RateAsk.show() }
                 }
             } else if r == "/login" || r == "/register" || r == "/ask" {
                 // окно входа — когда профиль уже загружен (иначе его загрузка закроет окно)

@@ -8,6 +8,15 @@ struct SiteMenu: View {
     @Environment(\.dismiss) private var dismiss
     @State private var admin: AdminStats?
 
+    /// Снимки CI: «-route /menu#end» — меню на весь экран, прокрученное вниз.
+    static var toEnd: Bool {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "route") == "/menu#end"
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -30,6 +39,7 @@ struct SiteMenu: View {
                     // 16.12: то же, что было в профиле, — инструменты тарифа (со стрелкой), разделы, помощь, выход.
                     if let plan = me.plan { AirTools(pro: plan.id == "pro", run: then) }
                     AirNavTiles(run: then)
+                    IdeaCard { then { app.ideaOpen = true } }   // 25.12, владелец: под белым блоком
                 } else {
                     guest
                 }
@@ -47,6 +57,7 @@ struct SiteMenu: View {
             }
             .padding(20)
         }
+        .defaultScrollAnchor(Self.toEnd ? .bottom : .top)
         .background(T.bg)
         .task { if app.me?.isAdmin == true { admin = try? await API.shared.get("/api/admin/stats") } }
     }
@@ -94,20 +105,22 @@ struct SiteMenu: View {
     }
 
     private func helpRow(_ icon: String, _ tone: Tone, _ title: String, _ sub: String, _ path: String, line: Bool = false) -> some View {
-        Button { go(path) } label: {
-            HStack(spacing: 12) {
-                ToneTile(icon: icon, tone: tone, size: 32)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.on(15, .semibold)).foregroundStyle(T.text)
-                    Text(sub).font(.on(12.5)).foregroundStyle(T.muted)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.faint)
+        Button { go(path) } label: { rowLabel(icon, tone, title, sub) }
+            .buttonStyle(.plain)
+            .overlay(alignment: .top) { if line { T.line.frame(height: 1) } }
+    }
+
+    private func rowLabel(_ icon: String, _ tone: Tone, _ title: String, _ sub: String) -> some View {
+        HStack(spacing: 12) {
+            ToneTile(icon: icon, tone: tone, size: 32)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.on(15, .semibold)).foregroundStyle(T.text)
+                Text(sub).font(.on(12.5)).foregroundStyle(T.muted)
             }
-            .padding(.horizontal, 14).padding(.vertical, 11).contentShape(Rectangle())
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.faint)
         }
-        .buttonStyle(.plain)
-        .overlay(alignment: .top) { if line { T.line.frame(height: 1) } }
+        .padding(.horizontal, 14).padding(.vertical, 11).contentShape(Rectangle())
     }
 
     // Модерация — только администраторам: синяя плашка с тем, что ждёт решения.

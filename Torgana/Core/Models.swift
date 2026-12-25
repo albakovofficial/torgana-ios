@@ -150,6 +150,7 @@ struct Me: Codable, Hashable {
     let pushMessages: Bool?
     let pushSearches: Bool?
     let pushPrices: Bool?
+    var pushHints: Bool? = nil   // «Подсказки» — сайт 1.127.0
     let pushModeration: Bool?
     let pushDeals: Bool?
     let pushMoney: Bool?

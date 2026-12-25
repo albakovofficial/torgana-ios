@@ -46,6 +46,8 @@ final class Nav: ObservableObject {
     func open(path: String) {
         switch SiteLink.resolve(path) {
         case .tab(let t, let stack, let list):
+            // Push «Как прошла сделка?» — /messages/5#review: форма отзыва открывается сразу.
+            if case .chat(let id) = stack.last, path.hasSuffix("#review") { ReviewAskBanner.openFor = id }
             if t == .profile { profileList = list }
             tab = t
             paths[t] = stack

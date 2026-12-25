@@ -15,6 +15,7 @@ final class LinkTests: XCTestCase {
         XCTAssertEqual(SiteLink.resolve("/messages"), tab(.messages))
         XCTAssertEqual(SiteLink.resolve("/messages/support"), tab(.messages, [.support]))
         XCTAssertEqual(SiteLink.resolve("/messages/42"), tab(.messages, [.chat(42)]))
+        XCTAssertEqual(SiteLink.resolve("/messages/42#review"), tab(.messages, [.chat(42)]))
         XCTAssertEqual(SiteLink.resolve("/confirm"), tab(.home))
     }
 

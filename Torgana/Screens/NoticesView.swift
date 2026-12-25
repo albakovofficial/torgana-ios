@@ -168,6 +168,8 @@ private struct NoticeCard: View {
         case "clock": return "clock"
         case "handshake": return "asset:Handshake"
         case "star": return "star.fill"   // 21.12: отзывы
+        case "edit": return "square.and.pencil"   // подсказки: черновик
+        case "eye": return "eye"
         case "user", "follow": return "person"
         default: return "bell"
         }

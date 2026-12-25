@@ -103,6 +103,7 @@ private struct NotifySettings: View {
         ("Бизнес и оплата", "Оплаты и возвраты, тариф, продвижение, проверка бизнеса", "pushMoney", nil),
         ("Подписки", "Новые объявления продавцов, на которых вы подписаны", "pushSearches", nil),
         ("Снижение цены", "Подешевело то, что у вас в избранном", "pushPrices", nil),
+        ("Подсказки", "Черновик ждёт, покупателю не ответили, пора оставить отзыв. Не чаще раза в день", "pushHints", nil),
         ("Подборка за день", "Новое у продавцов и снижение цен — одним письмом", nil, "notifyDigest")
     ]
 
@@ -135,6 +136,7 @@ private struct NotifySettings: View {
         case "pushMessages": return me.pushMessages ?? false
         case "pushSearches": return me.pushSearches ?? false
         case "pushPrices": return me.pushPrices ?? false
+        case "pushHints": return me.pushHints ?? true
         case "pushModeration": return me.pushModeration ?? false
         case "pushDeals": return me.pushDeals ?? false
         case "pushMoney": return me.pushMoney ?? false

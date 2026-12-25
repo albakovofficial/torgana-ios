@@ -325,21 +325,28 @@ jobs:
 
       - name: Модерация пальцем (UI-тест)
         if: ${{ matrix.part == 'moderation' }}
-        timeout-minutes: 40
+        timeout-minutes: 60
         run: |
-          for try in 1 2; do
+          for try in 1 2 3; do   # временно: три прогона подряд, ищем зависание
             node ci/demo-server.js > mod-demo.log 2>&1 &
             SERVER=$!
             sleep 2
+            # Если приложение надолго занято (процессор больше 85 % дважды подряд) — записать, чем именно: зависание или медленный Mac.
+            ( hot=0; n=0; while sleep 6; do P=$(pgrep -x Torgana | head -1); [ -n "$P" ] || continue; C=$(ps -o %cpu= -p "$P" | tr -d ' ' | cut -d. -f1); echo "$(date -u +%H:%M:%S) приложение ${C:-0} %, загрузка $(sysctl -n vm.loadavg)" >> cpu.log
+                if [ "${C:-0}" -gt 85 ]; then hot=$((hot+1)); else hot=0; fi
+                if [ $hot = 2 ] && [ $n -lt 4 ]; then n=$((n+1)); sample "$P" 2 -file "sample-$n.txt" > /dev/null 2>&1 || true; fi; done ) &
+            WATCH=$!
             xcodebuild test-without-building \
               -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
               -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -only-testing:TorganaUITests/ModerationTests \
               CODE_SIGNING_ALLOWED=NO 2>&1 | tee mod.log | grep -E "MOD|error:|Test Case .* (passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Button|StaticText|Sheet" || true
-            kill $SERVER || true
-            grep -qE "TEST (EXECUTE )?SUCCEEDED" mod.log && break
-            echo "=== попытка $try не прошла"; xcrun simctl shutdown "$UDID" || true; xcrun simctl boot "$UDID" || true; xcrun simctl bootstatus "$UDID" -b > /dev/null || true
+            kill $SERVER $WATCH || true
+            grep -E "MOD:|Test Case|error:" mod.log | cut -c1-220 | sed "s/^/[$try] /" >> all.log; echo "[$try] ------" >> cpu.log
           done
           echo "=== запросы к серверу"; grep POST mod-demo.log | tail -20 || true
+          echo "=== итог"; cat all.log || true
+          echo "=== нагрузка"; tail -260 cpu.log || true
+          for f in sample-*.txt; do [ -f "$f" ] || continue; echo "=== $f"; sed -n '/Call graph/,/Total number/p' "$f" | head -70 | cut -c1-200; done
           grep -qE "TEST (EXECUTE )?SUCCEEDED" mod.log
 
       - name: Доступность (аудит Xcode) и утечки памяти

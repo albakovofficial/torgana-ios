@@ -165,10 +165,13 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           mkdir -p shots; bad=0
           for r in register login; do
-            from=$(($(wc -l < flow.log) + 1)); ok=0; t=$SECONDS
+            # Засчитываем только «своего»: 25.12 вход проходил вхолостую — за вошедшего принимали человека от шага регистрации.
+            [ $r = register ] && who='ВОШЁЛ anna\.' || who='ВОШЁЛ ivan@'
+            xcrun simctl terminate "$UDID" ru.torgana.app 2> /dev/null || true
+            sleep 1; from=$(($(wc -l < flow.log) + 1)); ok=0; t=$SECONDS
             xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8788 -route "/$r" -freshSession YES -calmRing YES -autoAuth YES > /dev/null
             # медленный Mac запускает приложение до минуты — ждём до пяти, но выходим сразу, как человек вошёл
-            while [ $((SECONDS - t)) -lt 300 ]; do sleep 2; tail -n "+$from" flow.log | grep -aq "ВОШЁЛ" && { ok=1; break; }; done
+            while [ $((SECONDS - t)) -lt 300 ]; do sleep 2; tail -n "+$from" flow.log | grep -aq "$who" && { ok=1; break; }; done
             sleep 5; xcrun simctl io "$UDID" screenshot "shots/auth-$r.png" > /dev/null 2>&1 || true
             echo "=== $r: $([ $ok = 1 ] && echo прошло || echo НЕ ПРОШЛО), $((SECONDS - t)) с"; tail -n "+$from" flow.log | grep -aE "/api/auth|/api/me|ВОШЁЛ" | head -20 || true
             [ $ok = 1 ] || { bad=1; echo "::error::Не проходит: $r"; }

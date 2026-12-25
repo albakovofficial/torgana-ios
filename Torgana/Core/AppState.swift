@@ -110,14 +110,21 @@ final class AppState: ObservableObject {
     /// Вернулись в приложение или вернулась сеть: счётчики, значок и «кто вошёл» — сразу, а не через полминуты.
     /// Справочники, не загрузившиеся при запуске без сети, — тоже.
     func resume() async {
-        if config == nil { await loadConfig() }
+        if config == nil || towns.isEmpty { await loadConfig() }
         guard Date().timeIntervalSince(lastMe) > 3 else { return }
         await refreshMe()
         if !Accounts.shared.others.isEmpty { await Accounts.shared.refreshUnread() }
     }
 
+    /// Все города России (сайт 1.128.0, /api/cities, большие первыми); пока не пришли — крупные из настроек сайта.
+    @Published private var towns: [String] = []
+    var cities: [String] { towns.isEmpty ? (config?.cities ?? []) : towns }
+
+    private struct Towns: Decodable { let cities: [String] }
+
     func loadConfig() async {
         if let c: AppConfig = try? await API.shared.get("/api/config") { config = c }
+        if towns.isEmpty, let r: Towns = try? await API.shared.get("/api/cities") { towns = r.cities }
     }
 
     func refreshMe() async {

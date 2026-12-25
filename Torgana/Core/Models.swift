@@ -150,6 +150,7 @@ struct Me: Codable, Hashable {
     let pushMessages: Bool?
     let pushSearches: Bool?
     let pushPrices: Bool?
+    var pushHints: Bool? = nil   // «Подсказки» — сайт 1.127.0
     let pushModeration: Bool?
     let pushDeals: Bool?
     let pushMoney: Bool?
@@ -253,6 +254,18 @@ struct ListingCard: Codable, Identifiable, Hashable {
     let demo: Bool?
     /// Цвета и размеры (сайт 1.70.0): кружки, «S–XL», «от …».
     let variants: CardVariants?
+    /// Только в «Рядом»: километров до метро или центра города продавца.
+    var km: Double? = nil
+
+    /// «рядом», «≈ 900 м», «≈ 7,4 км»: точка объявления — не точный адрес, поэтому «≈».
+    var kmText: String? {
+        guard let km else { return nil }
+        if km < 0.3 { return "рядом" }
+        if km < 1 { return "≈ \(Int((km * 10).rounded()) * 100) м" }
+        if km >= 10 { return "≈ \(Int(km.rounded())) км" }
+        let tenths = Int((km * 10).rounded())
+        return tenths % 10 == 0 ? "≈ \(tenths / 10) км" : "≈ \(tenths / 10),\(tenths % 10) км"
+    }
 }
 
 struct ListingsPage: Codable {

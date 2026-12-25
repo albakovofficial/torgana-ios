@@ -55,7 +55,7 @@ struct EditorView: View {
         .sheet(item: $listField) { f in
             OptionPicker(title: f.label, options: m.listOptions(f) ?? [], value: m.attrBinding(f))
         }
-        .sheet(isPresented: $cityPicker) { OptionPicker(title: "Город", options: app.config?.cities ?? [], value: $m.city) }
+        .sheet(isPresented: $cityPicker) { OptionPicker(title: "Город", options: app.cities, value: $m.city) }
     }
 
     /// Изменение: пока объявление не пришло — загрузка; не пришло — понятная ошибка, а не пустая форма.

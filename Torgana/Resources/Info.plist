@@ -33,6 +33,8 @@
 	<false/>
 	<key>TorganaBaseURL</key>
 	<string>https://torgana.ru</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Место нужно, чтобы показать объявления рядом с вами. Мы его не сохраняем.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Доступ к фото нужен, чтобы добавить снимки в объявление или отправить их в чат.</string>
 	<key>UILaunchScreen</key>

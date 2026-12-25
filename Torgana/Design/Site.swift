@@ -209,6 +209,13 @@ struct TabScroll<Content: View>: View {
                 Color.clear.frame(height: 0).id("tab-top")
                 content()
             }
+            #if DEBUG
+            .task {   // снимки CI: «-nearList YES» — «Рядом», прокрученное к объявлениям
+                guard tab == .home, UserDefaults.standard.bool(forKey: "nearList") else { return }
+                try? await Task.sleep(for: .seconds(6))
+                proxy.scrollTo("near-list", anchor: .top)
+            }
+            #endif
             .onChange(of: nav.toTop[tab]) { _, _ in withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { proxy.scrollTo("tab-top", anchor: .top) } }
         }
     }

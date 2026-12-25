@@ -10,11 +10,13 @@ final class LinkTests: XCTestCase {
     func testTabs() {
         XCTAssertEqual(SiteLink.resolve("/"), tab(.home))
         XCTAssertEqual(SiteLink.resolve(""), tab(.home))
+        XCTAssertEqual(SiteLink.resolve("/?tab=near"), .tab(.home, [], list: "near"))
         XCTAssertEqual(SiteLink.resolve("/favorites"), tab(.favorites))
         XCTAssertEqual(SiteLink.resolve("/new"), tab(.post))
         XCTAssertEqual(SiteLink.resolve("/messages"), tab(.messages))
         XCTAssertEqual(SiteLink.resolve("/messages/support"), tab(.messages, [.support]))
         XCTAssertEqual(SiteLink.resolve("/messages/42"), tab(.messages, [.chat(42)]))
+        XCTAssertEqual(SiteLink.resolve("/messages/42#review"), tab(.messages, [.chat(42)]))
         XCTAssertEqual(SiteLink.resolve("/confirm"), tab(.home))
     }
 

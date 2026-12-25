@@ -23,7 +23,7 @@ const reviewsList = [
 const reviewState = { can: true, until: now + 25 * 24 * H, words: ['', 'Плохо', 'Так себе', 'Нормально', 'Хорошо', 'Отлично'],
   tagsGood: ['Всё как на фото', 'Быстро отвечает', 'Честный торг', 'Пришёл вовремя', 'Хорошо упаковал', 'Вежливый'], tagsBad: ['Не как на фото', 'Долго отвечал', 'Опоздал или не пришёл', 'Грубил', 'Просил предоплату'], mine: null };
 const me = { id: 1, name: 'Иван Тестов', email: 'ivan@example.com', avatar: null, isAdmin: true, phone: '', emailVerified: true,
-  pushMessages: true, pushSearches: true, pushPrices: false, pushModeration: true, pushDeals: true, pushMoney: true, notifyMessages: true, notifyDigest: false, notifyModeration: true, createdAt: now - 20 * 24 * H,
+  pushMessages: true, pushSearches: true, pushPrices: false, pushHints: true, pushModeration: true, pushDeals: true, pushMoney: true, notifyMessages: true, notifyDigest: false, notifyModeration: true, createdAt: now - 20 * 24 * H,
   rep: { deals: 3, rating: { avg: 4.9, n: 8 } }, badges: { official: false, shop: false }, deactivatedAt: null,
   oauth: ['apple', 'yandex'], phoneVia: 'yandex', shop: { plan: 'pro', official: false, pins: [1], name: 'Иван Тестов' } };
 // Объявления — с объёмными фото примеров сайта (1.67.0, demo/photos в репозитории сайта): снимки годятся для App Store.
@@ -38,6 +38,12 @@ const items = [
   summary: '', photo: `/demo/x${i + 1}-1.jpg`, photos: [1, 2, 3].map((n) => `/demo/x${i + 1}-${n}.jpg`), createdAt: now - i * 5 * H, isFav: i === 1 || i === 4, goodPrice: i === 4, delivery: i % 2 === 0, hasVideo: i === 4,
   status: 'active', boost: i === 1 ? { xl: false, frame: true, tags: [] } : null, seller
 }));
+const nearCards = items.map((x, i) => ({ ...x, ...[{ city: 'Казань', metro: 'Площадь Тукая', km: 0.9 }, { city: 'Казань', metro: 'Кремлёвская', km: 1.4 }, { city: 'Казань', metro: 'Горки', km: 5.1 }, { city: 'Казань', metro: '', km: null },
+  { city: 'Иннополис', metro: '', km: 23.3 }, { city: 'Зеленодольск', metro: '', km: 38.7 }, { city: 'Зеленодольск', metro: '', km: 38.7 }, { city: 'Высокая Гора', metro: '', km: 18.2 }][i % 8] }));
+const nearSpots = [[55.787, 49.122], [55.795, 49.106], [55.761, 49.19], [55.794, 49.111], [55.752, 48.745], [55.847, 48.518], [55.847, 48.518], [55.913, 49.309]].map(([lat, lng]) => ({ lat, lng }));
+const nearPage = { place: { city: 'Казань', metro: 'Площадь Тукая', by: 'metro', known: true, at: { lat: 55.787, lng: 49.122 } }, km: 50, stops: [3, 10, 25, 50, 100], total: 48, cities: 4,
+  radar: { w: 350, h: 244, rx: 156, ry: 111, rings: [0.25, 0.5, 0.75, 1], towns: [{ name: 'Зеленодольск', n: 14, km: 39, dx: 47, dy: 106, x: 70, y: 84, w: 132 }, { name: 'Иннополис', n: 9, km: 23, dx: 69, dy: 137, x: 69, y: 159, w: 103 }, { name: 'Высокая Гора', n: 11, km: 18, dx: 241, dy: 72, x: 241, y: 50, w: 132 }] },
+  groups: [{ id: 'walk', total: 2, items: nearCards.slice(0, 2) }, { id: 'city', total: 12, items: nearCards.slice(2, 4) }, { id: 'towns', total: 34, items: nearCards.slice(4, 8) }] };
 const SPECS = {
   2: [{ label: 'Производитель', value: 'Apple' }, { label: 'Модель', value: 'iPhone 15 Pro' }, { label: 'Память', value: '256 ГБ' }, { label: 'Цвет', value: 'Натуральный титан' }, { label: 'Аккумулятор', value: '92%' }],
   1: [{ label: 'Тип', value: 'Горный' }, { label: 'Колёса', value: '27,5″' }, { label: 'Размер рамы', value: 'M' }]
@@ -168,6 +174,10 @@ http.createServer((req, res) => {
     daily: Array.from({ length: n }, (_, i) => ({ day: `d${i}`, impressions: 500, views: 20 + Math.round(30 * Math.abs(Math.sin(i / 3))), favs: 1 })), active: 6,
     listings: items.slice(0, 5).map((x, i) => ({ id: x.id, title: x.title, photo: x.photo, views: 412 - i * 60, favs: 31 - i * 4, impressions: 4000 })) }); }
   if (p === '/api/me') return json(res, { user: me, unread: 2, notices: 2, fresh: { price: 1, follow: 0 } });
+  // «Рядом» (сайт 1.128.0, lib/near.js): Казань и соседние города
+  if (p === '/api/cities') return json(res, { cities: [...config.cities, 'Иннополис', 'Зеленодольск', 'Назрань', 'Магас'] });
+  if (p === '/api/near/map') return json(res, { items: nearCards.map((c, i) => ({ id: c.id, ...nearSpots[i], title: c.title, price: c.price, priceUnit: '', photo: c.photo, place: c.metro ? `м. ${c.metro}` : c.city })), total: 8, shown: 8 });
+  if (p === '/api/near') return json(res, nearPage);
   if (p === '/api/listings') { const q = (u.searchParams.get('q') || '').toLowerCase(); const cat = u.searchParams.get('category'); const sb = u.searchParams.get('sub'); const list = items.filter((x) => (!sb || x.subcategory === sb) && (!u.searchParams.get('user') || x.seller.id === Number(u.searchParams.get('user')) || u.searchParams.get('user') === '4') && (!cat || x.category === cat) && (!q || q === 'а' || x.title.toLowerCase().includes(q))); return json(res, { items: list, total: list.length }); }
   // Числа на плитках подразделов (сайт 1.122.0)
   if (p === '/api/sections/tiles') { const c = u.searchParams.get('category'); const list = items.filter((x) => x.category === c);

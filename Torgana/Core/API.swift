@@ -230,6 +230,12 @@ final class CookieSync: NSObject, WKHTTPCookieStoreObserver {
         if sid == nil, let saved = SessionVault.load(host: host) { HTTPCookieStorage.shared.setCookie(saved) }
         store.add(self)
         Task {
+            #if DEBUG
+            // …и без сессии страниц сайта: 25.12 она успевала вернуть прошлого человека, и проверка входа не засчитывалась.
+            if UserDefaults.standard.bool(forKey: "freshSession") {
+                for c in await atMost(5, { [store] in await store.allCookies() }) ?? [] where c.name == name && ours(c) && c.value != sid?.value { await store.deleteCookie(c) }
+            }
+            #endif
             if sid != nil { await adoptNative() }
             await pullFromWeb()
         }

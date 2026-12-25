@@ -67,8 +67,10 @@ final class NearModel: ObservableObject {
     @Published var km: Int { didSet { Self.store.set(km, forKey: "nearKm") } }
     @Published var category = ""
     @Published private(set) var metro: String { didSet { Self.store.set(metro, forKey: "nearMetro") } }
-    /// Геопозиция — только в памяти: после перезапуска определяем заново.
-    @Published private(set) var here: Spot?
+    /// Место определяют один раз (владелец, 26.12): помним на этом iPhone, заново — только по кнопке «Уточнить». На сервере не хранится.
+    @Published private(set) var here: Spot? {
+        didSet { Self.store.set(here.map { [$0.lat, $0.lng] }, forKey: "nearHere") }
+    }
     @Published private(set) var data: NearResponse?
     @Published private(set) var groups: [NearResponse.Group] = []
     @Published private(set) var loading = false
@@ -82,6 +84,7 @@ final class NearModel: ObservableObject {
         let saved = Self.store.integer(forKey: "nearKm")
         km = Self.stops.contains(saved) ? saved : 50
         metro = Self.store.string(forKey: "nearMetro") ?? ""
+        if let p = Self.store.array(forKey: "nearHere") as? [Double], p.count == 2 { here = Spot(lat: p[0], lng: p[1]) }
     }
 
     func ask(city: String) -> NearAsk {
@@ -93,8 +96,8 @@ final class NearModel: ObservableObject {
     func load(city: String) async {
         if !triedHere {
             triedHere = true
-            // Место определяли раньше и доступ открыт — определяем снова молча.
-            if Self.store.bool(forKey: "nearGeo"), OneShotLocation.shared.allowed { here = try? await OneShotLocation.shared.spot() }
+            // Определяли в прежней сборке, когда место не запоминалось, — молча в последний раз.
+            if here == nil, Self.store.bool(forKey: "nearGeo"), OneShotLocation.shared.allowed { here = try? await OneShotLocation.shared.spot() }
         }
         guard here != nil || !city.isEmpty else { data = nil; groups = []; return }
         if data != nil {

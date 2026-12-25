@@ -341,6 +341,8 @@ struct Listing: Codable, Identifiable, Hashable {
     var variants: ListingVariants?
     /// Видео (до минуты, адрес /uploads/…): на странице объявления — первым слайдом, играет само без звука (ListingVideo.swift).
     var video: String? = nil
+    /// Место на карте (сайт 1.132.0) — только автору, для правки.
+    var point: Spot? = nil
     /// Что сервер сделал с видео: поток с несколькими качествами, обложка, «ещё обрабатывается». Нет видео — nil.
     /// Когда видео готово, video — адрес общего плейлиста (/uploads/hls/…/master.m3u8), пока готовится — nil.
     var videoInfo: VideoInfo? = nil

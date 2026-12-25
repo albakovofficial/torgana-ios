@@ -50,7 +50,7 @@ struct EditorReviewStep: View {
             Row(step: 1, title: m.photos.isEmpty ? "Фото не добавлены" : "Фото: \(m.photos.count)"),
             Row(step: 2, title: m.check(2) == nil ? "Характеристики заполнены" : "Характеристики"),
             Row(step: 3, title: price.isEmpty ? "Цена и описание" : "Цена: \(Fmt.price(Int(price)))"),
-            Row(step: 3, title: m.city.isEmpty ? "Город не указан" : "Город: \(m.city)")
+            Row(step: 3, title: m.city.isEmpty ? "Город не указан" : "Город: \([m.city, m.place.text].filter { !$0.isEmpty }.joined(separator: ", "))")
         ]
     }
 

@@ -288,7 +288,7 @@ struct ListingView: View {
     private func offerable(_ l: Listing) -> Bool { l.bargain == true && l.price != nil }
     private func dockNote(_ l: Listing) -> String? { offerable(l) ? "торг уместен" : l.delivery == true ? "доставка по России" : nil }
     private func placeText(_ l: Listing) -> String {
-        let place = [l.metro?.name.map { "м. \($0)" }, l.city].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        let place = [l.metro?.name.map { "м. \($0)" }, l.city, l.district].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
         return [place, Fmt.dayTime(l.createdAt)].filter { !$0.isEmpty }.joined(separator: ", ")
     }
     private func specPath(_ l: Listing) -> String {

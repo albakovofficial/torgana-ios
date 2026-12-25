@@ -251,6 +251,7 @@ jobs:
                 route="$rr"; extra=""
                 case "$rr" in
                   "/?tab=near"*) route="/?tab=near"; extra="-city Казань"; [[ "$rr" != *"#map" ]] || extra="$extra -nearMap YES"; [[ "$rr" != *"#list" ]] || extra="$extra -nearList YES" ;;  # «Рядом»: круг, карта (#map) или объявления (#list)
+                  "/new#place") route="/new"; extra="-step 3 -sheet place" ;;   # подача: «Где товар?» с картой
                   *"#attach") route="${rr%#attach}"; extra="-attach YES" ;;
                   *"#help") route="${rr%#help}"; extra="-helpSheet YES" ;;    # переписка с окном «Позвать поддержку»
                   *"#bottom") route="${rr%#bottom}"; extra="-bottom YES" ;;   # объявление — у блока продавца, профиль и «Для бизнеса» — внизу

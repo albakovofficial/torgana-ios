@@ -177,6 +177,7 @@ http.createServer((req, res) => {
   if (p === '/api/me') return json(res, { user: me, unread: 2, notices: 2, fresh: { price: 1, follow: 0 } });
   // «Рядом» (сайт 1.128.0, lib/near.js): Казань и соседние города
   if (p === '/api/cities') return json(res, { cities: [...config.cities, 'Иннополис', 'Зеленодольск', 'Назрань', 'Магас'] });
+  if (p === '/api/cities/center') return json(res, { at: { lat: 55.756, lng: 37.617 } });
   if (p === '/api/near/map') return json(res, { items: nearCards.map((c, i) => ({ id: c.id, ...nearSpots[i], title: c.title, price: c.price, priceUnit: '', photo: c.photo, place: c.metro ? `м. ${c.metro}` : c.city })), total: 8, shown: 8 });
   if (p === '/api/near') return json(res, nearPage);
   if (p === '/api/listings') { const q = (u.searchParams.get('q') || '').toLowerCase(); const cat = u.searchParams.get('category'); const sb = u.searchParams.get('sub'); const list = items.filter((x) => (!sb || x.subcategory === sb) && (!u.searchParams.get('user') || x.seller.id === Number(u.searchParams.get('user')) || u.searchParams.get('user') === '4') && (!cat || x.category === cat) && (!q || q === 'а' || x.title.toLowerCase().includes(q))); return json(res, { items: list, total: list.length }); }

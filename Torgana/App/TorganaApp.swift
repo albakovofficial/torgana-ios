@@ -12,6 +12,8 @@ struct TorganaApp: App {
     @StateObject private var age = AgeCheck.shared
     /// Вышла новая версия в App Store — экран «Пора обновиться» поверх всего (Native/UpdateCheck.swift).
     @StateObject private var update = UpdateCheck.shared
+    /// Включён VPN — экран «Выключите VPN» поверх всего (Native/VpnCheck.swift).
+    @StateObject private var vpn = VpnCheck.shared
     @Environment(\.scenePhase) private var phase
     /// Заставка «Сборка и слово» — один раз за запуск с нуля (Design/LaunchIntro.swift).
     @State private var intro = LaunchIntro.plan
@@ -19,13 +21,14 @@ struct TorganaApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                MainView()
+                MainView().accessibilityHidden(vpn.blocked)
                 if age.stage != .hidden {
                     AgeGateView(check: age).transition(.opacity)
                 }
                 if let r = update.release {
                     UpdateView(release: r).transition(.opacity).zIndex(0.5)
                 }
+                if vpn.blocked { VpnView(check: vpn).transition(.opacity).zIndex(0.7) }
                 if intro.play {
                     LaunchIntro(frozenAt: intro.frozenAt) { intro.play = false }
                         .zIndex(1)
@@ -38,11 +41,12 @@ struct TorganaApp: App {
             // Крупный шрифт — до второго «крупного» размера Универсального доступа: дальше карточки ленты в две колонки
             // и строки форм перестают помещаться (шапка и нижнее меню ограничены сильнее — как панели iOS).
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-            .onAppear { app.start(); LookSettings.apply(); Haptic.warmUp() }
+            .onAppear { vpn.check(); app.start(); LookSettings.apply(); Haptic.warmUp() }
             .task { await age.start() }
             .task { await update.check() }
-            .onChange(of: phase) { _, p in if p == .active { Task { await update.check() } } }
+            .onChange(of: phase) { _, p in if p == .active { vpn.check(); Task { await update.check() } } }
             .animation(.easeOut(duration: 0.25), value: update.release)
+            .animation(.easeOut(duration: 0.25), value: vpn.blocked)
             .onOpenURL { Router.shared.open($0) }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let url = activity.webpageURL { Router.shared.open(url) }

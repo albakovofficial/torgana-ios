@@ -1,7 +1,7 @@
 # Сборка приложения Торгана для iPhone на GitHub (Mac не нужен).
 # 1) Проверка под симулятор, без подписи: сборка без предупреждений, тесты, снимки экранов.
 #    Запускается вручную на ветке, на pull request (если этот же код ещё не проверен) и ночью, если за сутки были правки.
-#    25.12 (владелец: «может что-то запустить одновременно»): тесты, вход, снимки и вход пальцем идут одновременно, каждый на
+#    25.12 (владелец: «может что-то запустить одновременно»): тесты со входом, снимки светлой и тёмной темы и вход пальцем идут одновременно, каждый на
 #    своём Mac со своей сборкой (передавать готовую между ними дольше, чем собрать): ждём самую длинную часть, а не сумму.
 #    Регистрацию и вход экран проходит сам каждый раз (минута). Вход пальцем и клавиатурой (до 15 минут) — когда менялись
 #    экраны входа, ночью и по галочке «auth» (перед отправкой версии в App Store ставить обязательно).
@@ -85,7 +85,7 @@ jobs:
           esac
           if git diff --name-only origin/main...HEAD | grep -qE '^(Torgana/Screens/Login/|TorganaUITests/AuthFlow)'; then auth=true; fi
           [ "$AUTH" = true ] && auth=true
-          parts='"tests","auth"'
+          parts='"tests"'
           if [ "$SHOTS" != none ] && [ "$EVENT" != schedule ]; then parts="$parts,\"shots-light\",\"shots-dark\""; fi
           if [ "$auth" = true ]; then parts="$parts,\"finger\""; fi
           if [ "$AUDIT" = true ]; then parts="$parts,\"audit\""; fi
@@ -93,7 +93,7 @@ jobs:
           echo "Проверять: $go, части: $parts" | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
-    name: ${{ matrix.part == 'tests' && 'Сборка и тесты' || matrix.part == 'auth' && 'Регистрация и вход' || matrix.part == 'shots-light' && 'Снимки, светлая тема' || matrix.part == 'shots-dark' && 'Снимки, тёмная тема' || matrix.part == 'finger' && 'Вход пальцем' || 'Аудит' }}
+    name: ${{ matrix.part == 'tests' && 'Сборка, тесты и вход' || matrix.part == 'shots-light' && 'Снимки, светлая тема' || matrix.part == 'shots-dark' && 'Снимки, тёмная тема' || matrix.part == 'finger' && 'Вход пальцем' || 'Аудит' }}
     # Для выгрузки в TestFlight отдельная проверочная сборка не нужна: архив и так всё собирает (и Mac на GitHub бывает в дефиците).
     needs: plan
     if: ${{ needs.plan.outputs.go == 'true' }}
@@ -171,8 +171,9 @@ jobs:
           grep -qE "TEST (EXECUTE )?SUCCEEDED" test.log || { grep -vE "^ *(builtin|/Applications|cd |export )" test.log | tail -60 | cut -c1-400; exit 1; }
 
       # Каждый раз, около минуты: экран сам проходит регистрацию и вход, демо-сервер подтверждает, что человек вошёл.
+      # После тестов, на том же Mac: симулятор уже прогрет (отдельно вход шёл 16 минут вместо трёх-четырёх, 25.12).
       - name: Регистрация и вход
-        if: ${{ matrix.part == 'auth' }}
+        if: ${{ matrix.part == 'tests' }}
         run: |
           APP=$(ls -d build/Build/Products/Debug-iphonesimulator/Torgana.app | head -1)
           AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js >> flow.log 2>&1 &
@@ -205,7 +206,7 @@ jobs:
           exit $bad
 
       - name: Снимки входа
-        if: ${{ !cancelled() && matrix.part == 'auth' }}
+        if: ${{ !cancelled() && matrix.part == 'tests' }}
         uses: actions/upload-artifact@v4
         with:
           name: auth-shots

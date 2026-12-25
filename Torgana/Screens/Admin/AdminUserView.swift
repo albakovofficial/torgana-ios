@@ -16,12 +16,13 @@ struct AdminUserView: View {
     @State private var pane = 0
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 PageCover(title: "Пользователь", icon: "person.2.fill", tone: .blue)
                 if let d {
                     card(d)
-                    tabs(d)
+                    tabs(d).id("adm-tabs")
                     panes(d)
                 } else if let error {
                     LoadFailed(error: error) { await load() }
@@ -31,6 +32,14 @@ struct AdminUserView: View {
             }
             .padding(.horizontal, 20)
             TabBarSpace()
+        }
+        #if DEBUG
+        .task(id: d == nil) {   // снимок «/admin/u/…#bottom» — контакты, действия и вкладки
+            guard d != nil, UserDefaults.standard.bool(forKey: "bottom") else { return }
+            try? await Task.sleep(for: .seconds(1))
+            proxy.scrollTo("adm-tabs", anchor: .bottom)
+        }
+        #endif
         }
         .sitePage()
         .refreshable { await load() }

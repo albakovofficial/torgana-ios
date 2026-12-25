@@ -121,7 +121,7 @@ struct AdminActionsView: View {
             .buttonStyle(.plain)
         } else {
             let kind: TButton.Kind = switch a.kind { case .accent: .accent; case .danger: .red; case .dangerLine: .danger; default: .soft }
-            Button { run(a) } label: { if busy == a.id { ProgressView() } else { Text(a.title).minimumScaleFactor(0.85) } }
+            Button { run(a) } label: { if busy == a.id { ProgressView() } else { Text(a.title).lineLimit(1).minimumScaleFactor(0.7) } }
                 .buttonStyle(TButton(kind: kind, height: 42)).disabled(busy != nil)
         }
     }

@@ -8,44 +8,53 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var phase
     @StateObject private var feed = Feed()
     @StateObject private var near = Feed()
+    @StateObject private var nearby = NearModel()   // вкладка «Рядом» — своя страница (NearView)
     @State private var tab: HomeTab = .forYou
     @State private var cityPicker = false
-    @State private var nearAfterCity = false   // нажали «Рядом» без города — после выбора города открыть её
 
     var body: some View {
         TabScroll(tab: .home) {
             VStack(alignment: .leading, spacing: 0) {
                 header.padding(.top, 2)
                 searchBar.padding(.top, 14)
-                HomeTabs(tab: $tab, onNearWithoutCity: { nearAfterCity = true; cityPicker = true }, city: app.city).padding(.top, 14)
-                HomeCategories(categories: app.config?.categories ?? []).padding(.top, 20)
-                    .zIndex(1)   // поверх баннера: нажатия рядом с плитками достаются плиткам
-                HomeSellBanner { nav.open(path: "/new") }.padding(.top, 12)
-                if app.me != nil { ReviewAskBanner() }   // 21.12: «Оцените продавца» — сделка без отзыва
-                if showNear {
-                    HomeNearRow(feed: near) { var q = SearchQuery(); q.city = app.city; q.sort = "new"; nav.push(.search(q)) }
-                        .padding(.top, 22)
-                }
-                Text(title).font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 22)
-                FeedView(feed: feed, emptyIcon: "square.grid.2x2", emptyTitle: emptyTitle, emptyText: emptyText)
-                    .padding(.top, 14)   // 16.12, карточка C: продавец и оценка — и на главной
+                HomeTabs(tab: $tab).padding(.top, 14)
+                if tab == .near { NearView(m: nearby) { cityPicker = true }.padding(.top, 18) } else { feedPart }
             }
             .padding(.horizontal, 20)
             TabBarSpace()
         }
-        .refreshable { await feed.reload(query); if showNear { await near.reload(nearQuery) } }
-        .task(id: query) { await feed.reload(query); app.feedReady = true }
+        .refreshable {
+            if tab == .near { await nearby.load(city: app.city); return }
+            await feed.reload(query)
+            if showNear { await near.reload(nearQuery) }
+        }
+        .task(id: tab == .near ? nil : query) {
+            if tab != .near { await feed.reload(query) }
+            app.feedReady = true
+        }
         .task(id: showNear ? nearQuery : nil) { if showNear { await near.reload(nearQuery) } }
         // Как на сайте: вернулись на главную (с другой вкладки, из объявления, из фона) — свежие объявления сверху.
         .onAppear { feed.freshen() }
         .onChange(of: phase) { _, p in if p == .active { feed.freshen() } }
-        .onChange(of: app.city) { _, c in
-            if nearAfterCity { nearAfterCity = false; if !c.isEmpty { tab = .near } }
-            if c.isEmpty && tab == .near { tab = .forYou }
-        }
+        // Ссылка «/?tab=near» (новость, push) — сразу нужная вкладка.
+        .onChange(of: nav.homeTab, initial: true) { _, t in if let t { tab = HomeTab(rawValue: t) ?? .forYou; nav.homeTab = nil } }
         .sitePage()
-        .sheet(isPresented: $cityPicker, onDismiss: { nearAfterCity = false }) { OptionPicker(title: "Город", options: app.config?.cities ?? [], value: $app.city, any: "Вся Россия") }
+        .sheet(isPresented: $cityPicker) { OptionPicker(title: "Город", options: app.cities, value: $app.city, any: "Вся Россия") }
+    }
+
+    @ViewBuilder private var feedPart: some View {
+        HomeCategories(categories: app.config?.categories ?? []).padding(.top, 20)
+            .zIndex(1)   // поверх баннера: нажатия рядом с плитками достаются плиткам
+        HomeSellBanner { nav.open(path: "/new") }.padding(.top, 12)
+        if app.me != nil { ReviewAskBanner() }   // 21.12: «Оцените продавца» — сделка без отзыва
+        if showNear {
+            HomeNearRow(feed: near) { var q = SearchQuery(); q.city = app.city; q.sort = "new"; nav.push(.search(q)) }
+                .padding(.top, 22)
+        }
+        Text(title).font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 22)
+        FeedView(feed: feed, emptyIcon: "square.grid.2x2", emptyTitle: emptyTitle, emptyText: emptyText)
+            .padding(.top, 14)   // 16.12, карточка C: продавец и оценка — и на главной
     }
 
     private var showNear: Bool { tab == .forYou && !app.city.isEmpty }
@@ -53,7 +62,7 @@ struct HomeView: View {
     private var query: SearchQuery {
         var q = SearchQuery()
         q.city = app.city
-        if tab == .new || tab == .near { q.sort = "new" }
+        if tab == .new { q.sort = "new" }
         if tab == .free { q.max = "0" }
         return q
     }
@@ -79,8 +88,7 @@ struct HomeView: View {
     private var title: String {
         let city = app.city.isEmpty ? "" : " · \(app.city)"
         switch tab {
-        case .forYou: return "Для вас"
-        case .near: return "Рядом" + city
+        case .forYou, .near: return "Для вас"
         case .new: return "Новые" + city
         case .free: return "Даром" + city
         }
@@ -283,7 +291,9 @@ struct OptionPicker: View {
     private var filtered: [String] {
         let k = { (x: String) in x.lowercased().replacingOccurrences(of: "-", with: "").replacingOccurrences(of: " ", with: "") }
         let t = k(q.trimmingCharacters(in: .whitespaces))
-        return t.isEmpty ? options : options.filter { k($0).contains(t) }
+        guard !t.isEmpty else { return options }
+        // Сначала те, что начинаются с набранного: городов больше тысячи.
+        return options.filter { k($0).hasPrefix(t) } + options.filter { !k($0).hasPrefix(t) && k($0).contains(t) }
     }
 
     private func row(_ title: String, value: String) -> some View {

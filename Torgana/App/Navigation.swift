@@ -22,6 +22,8 @@ final class Nav: ObservableObject {
     @Published var toTop: [Tab: Int] = [:]
     /// Что открыть в профиле по ссылке: статус своих объявлений («/profile?status=sold») или «reviews» — «Отзывы и сделки».
     @Published var profileList: String?
+    /// Вкладка главной по ссылке: «/?tab=near» — «Рядом».
+    @Published var homeTab: String?
     /// Вкладка профиля «Объявления» / «Отзывы и сделки» — здесь, а не в экране: он пересобирается при смене аккаунта.
     @Published var profileTab = "ads"
     var barVisible: Bool { barHidden <= 0 && !(tab == .post && editorDock) }
@@ -49,6 +51,7 @@ final class Nav: ObservableObject {
             // Push «Как прошла сделка?» — /messages/5#review: форма отзыва открывается сразу.
             if case .chat(let id) = stack.last, path.hasSuffix("#review") { ReviewAskBanner.openFor = id }
             if t == .profile { profileList = list }
+            if t == .home { homeTab = list }
             tab = t
             paths[t] = stack
         case .push(let route):

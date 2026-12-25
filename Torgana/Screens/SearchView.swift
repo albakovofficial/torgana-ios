@@ -116,7 +116,7 @@ struct SearchView: View {
             }
         }
         .sheet(isPresented: $filters) { FiltersSheet(query: $query) }
-        .sheet(isPresented: $cityPicker) { OptionPicker(title: "Город", options: app.config?.cities ?? [], value: $query.city, any: "Вся Россия") }
+        .sheet(isPresented: $cityPicker) { OptionPicker(title: "Город", options: app.cities, value: $query.city, any: "Вся Россия") }
         .sheet(isPresented: $sortOpen) { SortSheet(sort: $query.sort) }
     }
 

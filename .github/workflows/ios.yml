@@ -230,6 +230,7 @@ jobs:
                   *"#veil"*) route="${rr%%#veil*}"; extra="-veil YES -loaderAt ${rr##*#veil}" ;;  # вуаль «Входим в аккаунт», кадр загрузки на N-й секунде
                   *"#age-"*) route="${rr%%#age-*}"; extra="-ageGate ${rr##*#age-}" ;;  # подтверждение возраста: ask|ok|declined|minor
                   *"#xl") route="${rr%#xl}"; extra="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXL" ;;  # самый крупный шрифт
+                  "/?tab=near"*) route="/?tab=near"; extra="-city Казань"; [[ "$rr" != *"#map" ]] || extra="$extra -nearMap YES" ;;  # «Рядом»: круг или карта (#map)
                   "/new#step"*) route="/new"; extra="-step ${rr##*#step}" ;;
                 esac
                 # ждём, пока экран сходит за данными и запросы к демо-серверу затихнут: иначе на медленном симуляторе снимаются крутилка и «Пока пусто»

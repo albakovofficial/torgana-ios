@@ -20,6 +20,13 @@ struct ListingCardView: View {
                     .zoomSource(item.id)     // из фото карточки «вырастает» объявление
                     .overlay(alignment: .topLeading) {
                         VStack(alignment: .leading, spacing: 5) {
+                            if let km = item.kmText {
+                                HStack(spacing: 3) {
+                                    Image(systemName: "mappin").font(.system(size: 11, weight: .bold)).foregroundStyle(Color(hex: 0x2A47C9))
+                                    Text(km).font(.on(12, .bold)).foregroundStyle(Color(hex: 0x15171C))
+                                }
+                                .padding(.horizontal, 9).frame(height: 24).background(Capsule().fill(.white))
+                            }
                             if item.demo == true { DemoBadge() }
                             if let s = sale { SaleBadge(pct: s.pct) }
                             else if let d = item.drop, d > 0 { CardTag(text: "−\(Fmt.price(d))", fill: T.good, icon: "arrow.down") }   // 1.108.0

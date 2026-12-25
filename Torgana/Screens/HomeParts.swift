@@ -12,9 +12,6 @@ enum HomeTab: String, CaseIterable {
 
 struct HomeTabs: View {
     @Binding var tab: HomeTab
-    /// «Рядом» без выбранного города — сначала выбрать город.
-    var onNearWithoutCity: (() -> Void)? = nil
-    var city: String
 
     var body: some View {
         // Мягкий стиль: вдавленная дорожка, выбранная вкладка — приподнята.
@@ -23,7 +20,7 @@ struct HomeTabs: View {
                 let on = tab == t
                 Button {
                     Haptic.select()
-                    if t == .near && city.isEmpty { onNearWithoutCity?() } else { tab = t }
+                    tab = t
                 } label: {
                     Text(t.title).font(.on(14, on ? .bold : .semibold)).foregroundStyle(on ? T.text : T.muted)
                         .lineLimit(1).minimumScaleFactor(0.85)

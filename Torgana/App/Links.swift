@@ -81,7 +81,7 @@ enum SiteLink: Equatable {
         let id = parts.count > 1 ? Int(parts[1].split(separator: "-").first ?? "") : nil
 
         switch parts.first ?? "" {
-        case "": return .tab(.home, [])
+        case "": return .tab(.home, [], list: q["tab"])
         case "favorites": return .tab(.favorites, [])
         case "notices": return .tab(.profile, [.notices])  // уведомления: адрес приложения (у сайта своей страницы нет)
         case "new": return .tab(.post, [])

@@ -3,7 +3,6 @@ import SwiftUI
 // Плашки в несколько строк.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
-    var center = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
@@ -19,7 +18,6 @@ struct FlowLayout: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        // Раскладываем по строкам; center — строки по центру (плашки категорий на экране входа).
         // 21.12: переносим по той же ширине, что и в sizeThatFits (+0,5 pt на округление). Иначе, когда ряд впритык,
         // bounds.width после округления до пикселя меньше, ряд переносится, а высота посчитана на один ряд —
         // метки наезжали на соседний блок («Отзывы»: «Всё как на фото» под фильтрами).
@@ -34,8 +32,7 @@ struct FlowLayout: Layout {
         }
         var y = bounds.minY
         for r in rows {
-            let w = r.map(\.1.width).reduce(0, +) + spacing * CGFloat(max(r.count - 1, 0))
-            var x = bounds.minX + (center ? (bounds.width - w) / 2 : 0)
+            var x = bounds.minX
             for (v, s) in r { v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s)); x += s.width + spacing }
             y += (r.map(\.1.height).max() ?? 0) + spacing
         }

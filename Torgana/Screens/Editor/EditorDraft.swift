@@ -13,6 +13,8 @@ struct EditorDraft: Codable, Equatable {
     var step = 0
     /// Цвета и размеры (1.70.0). Необязательное: черновики прежних версий без этого поля тоже читаются.
     var variants: VariantDraft?
+    /// Место на карте (26.12) — тоже необязательное.
+    var place: EditorPlace?
     /// Когда сохранён (мс) — из двух черновиков, iPhone и сервера, берём новее. Старые черновики без поля читаются.
     var at: Double?
 
@@ -76,6 +78,8 @@ enum EditorDrafts {
         d.price = str("price").filter(\.isNumber); d.priceUnit = str("priceUnit"); d.condition = str("condition"); d.city = str("city")
         if case .object(let a)? = x["attrs"] { for (k, v) in a { if let t = EditorModel.attrText(v) { d.attrs[k] = t } } }
         d.delivery = flag("delivery", false); d.bargain = flag("bargain", true); d.exchange = flag("exchange", false)
+        let p = EditorPlace(json: x)
+        d.place = p.isEmpty ? nil : p
         if case .number(let n)? = x["step"] { d.step = max(0, min(EditorModel.stepCount - 1, Int(n))) }
         if case .number(let n)? = x["updatedAt"] { d.at = n }
         if d.isEmpty { return nil }
@@ -90,17 +94,17 @@ extension EditorModel {
         EditorDraft(photos: photos.compactMap { p in p.file.map { EditorDraft.Photo(file: $0, url: p.url?.absoluteString) } },
                     category: category, sub: sub, text: text, price: price, priceUnit: priceUnit,
                     condition: condition, city: city, attrs: attrs, delivery: delivery, bargain: bargain, exchange: exchange, step: step,
-                    variants: variants.on ? variants : nil)
+                    variants: variants.on ? variants : nil, place: place.isEmpty ? nil : place)
     }
 
     /// То же для сервера — в формате сайта (тело POST /api/listings): сайт откроет его на том же шаге.
     var serverDraft: [String: JSONValue] {
-        [
+        place.json.merging([
             "category": .string(category), "subcategory": .string(sub), "description": .string(text), "attrs": .object(attrsJSON),
             "price": .string(price.filter(\.isNumber)), "priceUnit": .string(priceUnit), "condition": .string(condition), "city": .string(city),
             "delivery": .bool(delivery), "bargain": .bool(bargain), "exchange": .bool(exchange), "step": .number(Double(step)),
             "photos": .array(photos.compactMap { p in p.file.map { JSONValue.object(["file": .string($0)]) } })
-        ]
+        ]) { $1 }
     }
 
     /// Вернуть черновик в форму (новое объявление, форма пустая).
@@ -110,6 +114,7 @@ extension EditorModel {
         condition = d.condition; city = d.city.isEmpty ? city : d.city; attrs = d.attrs
         delivery = d.delivery; bargain = d.bargain; exchange = d.exchange
         variants = d.variants ?? VariantDraft()
+        place = d.place ?? EditorPlace()
         jumpTo(step: d.step)
     }
 }

@@ -26,4 +26,24 @@ final class NearTests: XCTestCase {
         let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(NearAsk(city: "Казань", km: 50, category: ""))) as? [String: Any]
         XCTAssertEqual(Set(body?.keys.map { $0 } ?? []), ["city", "km", "category"])
     }
+
+    /// 26.12: место определяют один раз — новый запуск берёт его с iPhone и сразу спрашивает сервер по нему.
+    @MainActor func testPlaceIsRemembered() {
+        let d = UserDefaults.standard, was = d.array(forKey: "nearHere")
+        defer { d.set(was, forKey: "nearHere") }
+        d.set([59.86, 30.27], forKey: "nearHere")
+        let m = NearModel()
+        XCTAssertEqual(m.here, Spot(lat: 59.86, lng: 30.27))
+        XCTAssertEqual(m.ask(city: "Москва").lat, 59.86)
+        m.cityChanged()
+        XCTAssertNil(NearModel().here)
+    }
+
+    /// Место объявления: туда и обратно, как на сервере; без места — null, а не пропуск (иначе сервер оставил бы прежнее).
+    func testEditorPlaceJSON() {
+        let p = EditorPlace(text: "Невский проспект", spot: Spot(lat: 59.934, lng: 30.335))
+        XCTAssertEqual(EditorPlace(json: p.json), p)
+        XCTAssertEqual(EditorPlace().json["point"], .null)
+        XCTAssertTrue(EditorPlace(json: ["district": .null]).isEmpty)
+    }
 }

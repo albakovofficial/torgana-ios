@@ -16,7 +16,9 @@ final class EditorModel: ObservableObject {
     @Published var price = ""
     @Published var priceUnit = ""
     @Published var condition = ""
-    @Published var city = ""
+    /// Другой город — прежнее место на карте не подходит.
+    @Published var city = "" { didSet { if loaded, !oldValue.isEmpty, oldValue != city { place = EditorPlace() } } }
+    @Published var place = EditorPlace()
     @Published var delivery = false
     @Published var bargain = true
     @Published var exchange = false
@@ -213,7 +215,7 @@ final class EditorModel: ObservableObject {
             return Spec(label: f.label, value: [v, f.type == "number" ? f.unit : nil].compactMap { $0 }.joined(separator: " "))
         }
         let l = Listing(id: editId ?? 0, title: autoName.isEmpty ? (subName ?? "Ваше объявление") : autoName, description: text, category: category, subcategory: sub,
-                        price: Int(price.filter(\.isNumber)), priceUnit: priceUnit, sale: nil, city: city, metro: nil, district: nil, condition: condition,
+                        price: Int(price.filter(\.isNumber)), priceUnit: priceUnit, sale: nil, city: city, metro: nil, district: place.text, condition: condition,
                         delivery: delivery, bargain: bargain, exchange: exchange, status: nil, views: nil, favCount: nil,
                         createdAt: Date().timeIntervalSince1970 * 1000, updatedAt: nil, photos: photos.map { $0.url?.absoluteString ?? "" },
                         isFav: nil, isOwner: true, specs: specs, rejectReason: nil, rejectFinal: nil, attrs: nil, demo: nil, publishAt: nil, expiresAt: nil,
@@ -293,6 +295,7 @@ final class EditorModel: ObservableObject {
             priceUnit = l.priceUnit ?? ""
             condition = l.condition ?? ""
             city = l.city ?? city
+            place = EditorPlace(text: l.district ?? "", spot: l.point)
             delivery = l.delivery ?? false
             bargain = l.bargain ?? true
             exchange = l.exchange ?? false
@@ -326,6 +329,7 @@ final class EditorModel: ObservableObject {
             "delivery": .bool(delivery), "bargain": .bool(bargain), "exchange": .bool(exchange),
             "photos": .array(photos.compactMap { $0.file }.map { JSONValue.string($0) })
         ]
+        body.merge(place.json) { $1 }
         // Варианты — только когда раздел их знает: настройки сервера могли устареть (приложение открыто давно),
         // и тогда пустые варианты стёрли бы настоящие. Без поля сервер оставляет варианты как были.
         if variantAxis != nil { body["variants"] = variantsJSON }
@@ -384,7 +388,7 @@ final class EditorModel: ObservableObject {
     func reset() {
         if editId == nil { EditorDrafts.clear() }
         waitingNet = false
-        photos = []; category = ""; sub = ""; attrs = [:]; variants = VariantDraft(); text = ""; price = ""; priceUnit = ""; condition = ""
+        photos = []; category = ""; sub = ""; attrs = [:]; variants = VariantDraft(); text = ""; price = ""; priceUnit = ""; condition = ""; place = EditorPlace()
         videoTask?.cancel(); video = nil; videoTouched = false
         autoName = ""; autoCut = []; autoError = nil
         delivery = false; bargain = true; exchange = false; done = nil; stepError = nil; step = 0
@@ -405,6 +409,7 @@ final class EditorModel: ObservableObject {
         if UserDefaults.standard.bool(forKey: "variants") { demoVariants(); if n == 1 { jump = "variants" } }
         text = "Телефон в идеальном состоянии, носил в чехле и со стеклом с первого дня. Аккумулятор 98%. Полный комплект: коробка, кабель, чек."
         if UserDefaults.standard.bool(forKey: "furniture") { demoFurniture() }
+        if UserDefaults.standard.string(forKey: "sheet") == "where" { place = EditorPlace(text: "Тверская улица", spot: Spot(lat: 55.765, lng: 37.605)); jump = "city" }
         go(min(n, Self.stepCount - 1))
     }
 

@@ -8,6 +8,7 @@ struct EditorPriceStep: View {
     @EnvironmentObject private var app: AppState
     @State private var hint: PriceHint?   // 1.108.0: шкала похожих под ценой
     @FocusState private var textFocus: Bool
+    @State private var placeOpen = UserDefaults.standard.string(forKey: "sheet") == "place"   // снимки CI: «/new#place»
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -35,7 +36,9 @@ struct EditorPriceStep: View {
             .padding(.top, 4)
             description.padding(.top, 8)
             city.padding(.top, 8)
+            if !m.city.isEmpty { placeRow.padding(.top, 8) }
         }
+        .sheet(isPresented: $placeOpen) { EditorPlaceSheet(city: m.city, place: $m.place) }
         .task(id: "\(m.category)|\(m.autoName)|\(m.priceUnit)") { await loadHint() }
     }
 
@@ -91,19 +94,33 @@ struct EditorPriceStep: View {
     private var city: some View {
         VStack(alignment: .leading, spacing: 8) {
             EditorFieldHead(label: "Город", required: true, done: !m.city.isEmpty)
-            Button { cityPicker = true } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "mappin").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.accent)
-                    Text(m.city.isEmpty ? "Выбрать город" : m.city).font(.on(16, .semibold)).foregroundStyle(m.city.isEmpty ? T.faint : T.text)
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(T.muted)
-                }
-                .padding(.horizontal, 16).frame(height: 52)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.raisedSm))
-            }
-            .buttonStyle(.plain)
-            .id("city")
+            pickRow("mappin", m.city, "Выбрать город") { cityPicker = true }.id("city")
         }
+    }
+
+    /// Место на карте — улица или район: по нему объявление стоит на карте и в «Рядом».
+    private var placeRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                EditorFieldHead(label: "Место на карте", required: false, done: !m.place.isEmpty)
+                if !m.place.isEmpty { Button("Убрать") { Haptic.select(); m.place = EditorPlace() }.font(.on(13, .bold)).foregroundStyle(T.accent).buttonStyle(.plain) }
+            }
+            pickRow("map", m.place.isEmpty ? "" : m.place.title, "Улица или район") { placeOpen = true }
+        }
+    }
+
+    private func pickRow(_ icon: String, _ value: String, _ hint: String, _ open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).font(.system(size: 15, weight: .semibold)).foregroundStyle(T.accent)
+                Text(value.isEmpty ? hint : value).font(.on(16, .semibold)).foregroundStyle(value.isEmpty ? T.faint : T.text).lineLimit(1)
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(T.muted)
+            }
+            .padding(.horizontal, 16).frame(height: 52)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.raisedSm))
+        }
+        .buttonStyle(.plain)
     }
 
     private func toggle(_ t: String, _ icon: String, _ on: Binding<Bool>, last: Bool = false) -> some View {

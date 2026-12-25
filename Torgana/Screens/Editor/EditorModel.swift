@@ -409,6 +409,7 @@ final class EditorModel: ObservableObject {
         if UserDefaults.standard.bool(forKey: "variants") { demoVariants(); if n == 1 { jump = "variants" } }
         text = "Телефон в идеальном состоянии, носил в чехле и со стеклом с первого дня. Аккумулятор 98%. Полный комплект: коробка, кабель, чек."
         if UserDefaults.standard.bool(forKey: "furniture") { demoFurniture() }
+        if UserDefaults.standard.string(forKey: "sheet") == "where" { place = EditorPlace(text: "Тверская улица", spot: Spot(lat: 55.765, lng: 37.605)); jump = "city" }
         go(min(n, Self.stepCount - 1))
     }
 

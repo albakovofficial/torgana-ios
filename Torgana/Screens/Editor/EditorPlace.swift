@@ -82,7 +82,8 @@ struct EditorPlaceSheet: View {
     @State private var spot: Spot?
     @State private var center: Spot?      // центр города — откуда искать
     @State private var camera: MapCameraPosition = .automatic
-    @State private var target: Spot?      // куда карту двигаем мы сами
+    @State private var aimed: Spot?       // куда карту поставили мы сами
+    @State private var arrived = false    // и она туда доехала
     @State private var ready = false
     @State private var typed = false      // написали сами и ещё не искали
     @State private var lost = false       // на карте не нашлось
@@ -167,8 +168,9 @@ struct EditorPlaceSheet: View {
     }
 
     private func aim(_ s: Spot, km: Double) {
-        target = s
-        Task { try? await Task.sleep(for: .seconds(1.5)); if target == s { target = nil } }   // карта уже стояла там — ждать нечего
+        aimed = s
+        arrived = false
+        Task { try? await Task.sleep(for: .seconds(1.5)); if aimed == s { arrived = true } }   // карта уже стояла там — ждать нечего
         withAnimation { camera = .region(MKCoordinateRegion(center: s.coordinate, latitudinalMeters: km * 1000, longitudinalMeters: km * 1000)) }
     }
 
@@ -188,8 +190,10 @@ struct EditorPlaceSheet: View {
 
     /// Карта остановилась: если двигал человек — место его, и название по точке.
     private func moved(_ s: Spot) {
-        guard target == nil else { return }
-        guard ready, s != spot else { return }
+        // Карта доложила о месте, куда её поставили мы (иногда с опозданием), — это не выбор человека.
+        if let a = aimed, abs(a.lat - s.lat) < 0.0015, abs(a.lng - s.lng) < 0.0025 { arrived = true; return }
+        guard ready, arrived, s != spot else { return }
+        aimed = nil
         lost = false; typed = false
         spot = s
         Task { if let n = await PlaceFinder.name(s), spot == s, !focus { text = n } }

@@ -185,45 +185,13 @@ struct ListingView: View {
                         } else if case .note(let failed)? = slide {
                             VideoNote(failed: failed).tag(0)
                         }
-                        ForEach(Array(list.enumerated()), id: \.offset) { i, p in
-                            Group {
-                                // Фото целиком (как на сайте): по краям — оно же, размытое, а не обрезка.
-                                if let img = draft?.images[safe: i] ?? nil {
-                                    FullLocalPhoto(image: img)
-                                } else {
-                                    FullPhoto(url: API.shared.media(p))
-                                }
-                            }
-                            .clipped()
-                            .contentShape(Rectangle())
-                            .onTapGesture { if let draft { draft.edit(.photos) } else { photoPage = i; gallery = true } }
-                            // VoiceOver: фото — кнопка «Фото 2 из 5», двойное касание открывает на весь экран.
-                            .accessibilityElement()
-                            .accessibilityLabel("Фото \(i + 1) из \(list.count)")
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityHint(draft == nil ? "Открыть на весь экран" : "Изменить фото")
-                            .tag(i + shift)
-                        }
+                        ForEach(Array(list.enumerated()), id: \.offset) { i, p in photoPane(i, p, of: list.count).tag(i + shift) }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
                     .onChange(of: page) { _, _ in Haptic.select() }
                 }
             }
-            .overlay(alignment: .bottom) {
-                if total > 1 {
-                    Text("\(page + 1) из \(total)")
-                        .font(.on(13, .semibold)).monospacedDigit()
-                        .accessibilityHidden(true)   // номер фото VoiceOver читает у самого фото
-                        .contentTransition(.numericText())
-                        .animation(.snappy, value: page)
-                        .padding(.horizontal, 12).frame(height: 28)
-                        .foregroundStyle(.white)
-                        .background(Capsule().fill(Color(hex: 0x1C1B19).opacity(0.58)))
-                        .padding(.bottom, 12)
-                        .opacity(playerBar ? 0 : 1)
-                        .animation(.easeOut(duration: 0.2), value: playerBar)
-                }
-            }
+            .overlay(alignment: .bottom) { if total > 1 { photoCounter(total, hidden: playerBar) } }
             .overlay(alignment: .topLeading) { if l.demo == true { DemoBadge(big: true) } }
             .overlay(alignment: .topTrailing) {
                 if let draft {
@@ -239,6 +207,40 @@ struct ListingView: View {
             // Мягкий стиль: фото во вдавленной рамке.
             .padding(7)
             .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(T.sunken))
+    }
+
+    /// Одно фото галереи. Отдельно от photos(_:) — иначе выражение слишком велико для компилятора.
+    private func photoPane(_ i: Int, _ path: String, of count: Int) -> some View {
+        Group {
+            // Фото целиком (как на сайте): по краям — оно же, размытое, а не обрезка.
+            if let img = draft?.images[safe: i] ?? nil {
+                FullLocalPhoto(image: img)
+            } else {
+                FullPhoto(url: API.shared.media(path))
+            }
+        }
+        .clipped()
+        .contentShape(Rectangle())
+        .onTapGesture { if let draft { draft.edit(.photos) } else { photoPage = i; gallery = true } }
+        // VoiceOver: фото — кнопка «Фото 2 из 5», двойное касание открывает на весь экран.
+        .accessibilityElement()
+        .accessibilityLabel("Фото \(i + 1) из \(count)")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(draft == nil ? "Открыть на весь экран" : "Изменить фото")
+    }
+
+    private func photoCounter(_ total: Int, hidden: Bool) -> some View {
+        Text("\(page + 1) из \(total)")
+            .font(.on(13, .semibold)).monospacedDigit()
+            .accessibilityHidden(true)   // номер фото VoiceOver читает у самого фото
+            .contentTransition(.numericText())
+            .animation(.snappy, value: page)
+            .padding(.horizontal, 12).frame(height: 28)
+            .foregroundStyle(.white)
+            .background(Capsule().fill(Color(hex: 0x1C1B19).opacity(0.58)))
+            .padding(.bottom, 12)
+            .opacity(hidden ? 0 : 1)
+            .animation(.easeOut(duration: 0.2), value: hidden)
     }
 
     @ViewBuilder private func priceButtons(_ l: Listing) -> some View {

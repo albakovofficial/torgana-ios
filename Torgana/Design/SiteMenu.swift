@@ -8,6 +8,15 @@ struct SiteMenu: View {
     @Environment(\.dismiss) private var dismiss
     @State private var admin: AdminStats?
 
+    /// Снимки CI: «-route /menu#end» — меню на весь экран, прокрученное вниз.
+    static var toEnd: Bool {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "route") == "/menu#end"
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -52,6 +61,7 @@ struct SiteMenu: View {
             }
             .padding(20)
         }
+        .defaultScrollAnchor(Self.toEnd ? .bottom : .top)
         .background(T.bg)
         .task { if app.me?.isAdmin == true { admin = try? await API.shared.get("/api/admin/stats") } }
     }

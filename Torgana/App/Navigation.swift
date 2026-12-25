@@ -147,7 +147,7 @@ struct MainView: View {
         .animation(.easeOut(duration: 0.2), value: keyboard.visible)
         .modifier(ToastHost())
         .sheet(isPresented: $app.accountsOpen) { AccountSheet() }
-        .sheet(isPresented: $app.menuOpen) { SiteMenu().presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
+        .sheet(isPresented: $app.menuOpen) { SiteMenu().presentationDetents(SiteMenu.toEnd ? [.large] : [.medium, .large]).presentationDragIndicator(.visible) }
         .sheet(isPresented: $app.ideaOpen) { IdeaSheet() }
         .overlay { LogoutCard() }
         .overlay { VeilOverlay() }

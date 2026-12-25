@@ -75,15 +75,16 @@ final class AppState: ObservableObject {
                     Nav.shared.tab = .profile
                     accountsOpen = true
                 }
-            } else if r == "/menu" || r == "/logout" {
+            } else if r.hasPrefix("/menu") || r == "/logout" {
                 Task {
                     try? await Task.sleep(nanoseconds: 3_000_000_000)
                     Nav.shared.tab = .profile
-                    if r == "/menu" { menuOpen = true } else { askLogout = true }
+                    if r.hasPrefix("/menu") { menuOpen = true } else { askLogout = true }
                 }
             } else if r == "/ideas" || r == "/rate" {
                 Task {
-                    try? await Task.sleep(nanoseconds: 4_000_000_000)
+                    while !meKnown { try? await Task.sleep(nanoseconds: 300_000_000) }   // загрузка профиля закрывает окна
+                    try? await Task.sleep(nanoseconds: 2_000_000_000)
                     if r == "/ideas" { ideaOpen = true } else { RateAsk.show() }
                 }
             } else if r == "/login" || r == "/register" || r == "/ask" {

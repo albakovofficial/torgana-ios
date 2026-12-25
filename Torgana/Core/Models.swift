@@ -71,7 +71,7 @@ struct AppConfig: Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case categories, cities, priceUnits, subcategories, supportEmail, mail, supportFaq, listingRules, ideaTopics
+        case categories, cities, priceUnits, subcategories, supportEmail, mail, supportFaq, listingRules, ideaTopics, companyCheck
         case operatorInfo = "operator"
     }
 

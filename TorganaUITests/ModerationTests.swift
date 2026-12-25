@@ -56,6 +56,14 @@ final class ModerationTests: XCTestCase {
         for _ in 0..<4 where !del.isHittable { app.swipeUp() }
         del.tap()
         let back = app.buttons["Восстановить"]
+        let t = Date()
         expect(back, app, "профиль удалён временно, есть «Восстановить»")
+        print("MOD: карточка обновилась за \(Int(Date().timeIntervalSince(t))) с")
+        tap(back, app, "Восстановить")
+        let yes = app.alerts.buttons["Восстановить"]
+        expect(yes, app, "окно «Восстановить профиль?» открылось")
+        yes.tap()
+        XCTAssertTrue(app.buttons["Восстановить"].waitForNonExistence(timeout: 60), "профиль восстановлен")
+        print("MOD: профиль восстановлен — да")
     }
 }

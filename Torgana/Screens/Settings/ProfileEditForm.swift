@@ -13,7 +13,7 @@ struct ProfileEditForm: View {
     @State private var saving = false
     @State private var askOff = false
     @State private var askErase = false
-    @State private var verifyEmail: String?
+    @State private var verify: VerifyTarget?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -92,15 +92,7 @@ struct ProfileEditForm: View {
                 }
             }
         }
-        .sheet(item: Binding(get: { verifyEmail.map(VerifyTarget.init) }, set: { verifyEmail = $0?.email })) { t in
-            CodeStep(email: t.email, back: { verifyEmail = nil }, done: {
-                await app.refreshMe()
-                verifyEmail = nil
-                Haptic.success()
-                app.show("Почта подтверждена")
-            }, resendCode: { _ = try await API.shared.post("/api/me/verify") }, canChange: false)
-            .presentationDragIndicator(.visible)
-        }
+        .figureSheet(item: $verify) { t, close in FigureSteps.verifyCard(email: t.email, close: close) }
         // Профиль может прийти с сервера позже, чем открылся экран, — заполнить поля, как только он есть.
         .onChange(of: app.me?.id, initial: true) { _, _ in
             guard let me = app.me, name.isEmpty else { return }
@@ -139,7 +131,8 @@ struct ProfileEditForm: View {
         do {
             let r: JSONValue = try await API.shared.post("/api/me/verify")
             if r["already"] != nil { await app.refreshMe(); app.show("Почта уже подтверждена"); return }
-            verifyEmail = r["email"]?.string ?? app.me?.email ?? ""
+            let to = r["email"]?.string ?? app.me?.email ?? ""
+            figureOpen { verify = VerifyTarget(email: to) }
         } catch { app.fail(error) }
     }
 

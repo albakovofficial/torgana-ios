@@ -285,6 +285,7 @@ http.createServer((req, res) => {
   if (p === '/api/my/trades') return json(res, { rep: { deals: 6, total: 6, complaints: 0, regulars: 1, reply: { time: 'hours' }, rating: { avg: 4.9, n: 8 }, tags: [{ tag: 'Вежливый', n: 5 }] }, reset: null,
     against: [{ id: 3, title: 'Диван угловой, раскладной', reason: 'Не пришёл на встречу', status: 'open', reply: null, note: '', at: now - 30 * H, canReply: true }],
     mine: [{ id: 2, title: 'Куртка зимняя Columbia', reason: 'Товар не как на фото', status: 'dismissed', reply: null, note: 'Продавец показал фото товара до отправки', at: now - 9 * 24 * H, canReply: false }] });
+  if (p === '/api/me/password/check') return json(res, { ok: true });
   if (p === '/api/auth/reset') return json(res, { valid: true });
   if (p === '/api/admin/stats') return json(res, { pending: 4, reports: 2, support: 1, appeals: 0, biz: 0, rep: 0, chats: 0, inbox: 7 });
   // Модерация в приложении (1.5): пульт «Ждут решения», «Люди», карточка пользователя — для снимков.

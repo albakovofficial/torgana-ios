@@ -1,0 +1,61 @@
+import XCTest
+
+/// Карточка пользователя в модерации (25.12): решения нажимаются пальцем — подтвердить бизнес по пунктам, одобрить витрину,
+/// удалить профиль временно и восстановить. Демо-сервер (ci/demo-server.js, порт 8787) запоминает решения и, как настоящий,
+/// не подтверждает бизнес без отметки на каждом пункте. Запускается, когда меняли экраны модерации, или по «auth».
+final class ModerationTests: XCTestCase {
+    /// Прокрутить до кнопки: она должна быть целиком выше нижнего меню.
+    @MainActor
+    private func tap(_ el: XCUIElement, _ app: XCUIApplication, _ what: String) {
+        XCTAssertTrue(el.waitForExistence(timeout: 40), "нет кнопки «\(what)»")
+        let limit = app.windows.firstMatch.frame.height - 130
+        for _ in 0..<14 where !(el.isHittable && el.frame.maxY < limit) { app.swipeUp(velocity: .slow) }
+        print("MOD: нажимаем «\(what)» \(el.frame)")
+        el.tap()
+    }
+
+    @MainActor
+    private func expect(_ el: XCUIElement, _ app: XCUIApplication, _ message: String) {
+        if el.waitForExistence(timeout: 40) { print("MOD: \(message) — да"); return }
+        print("MOD-DUMP \(app.debugDescription.prefix(7000))")
+        XCTFail(message)
+    }
+
+    @MainActor
+    private func button(_ app: XCUIApplication, starts text: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
+    }
+
+    @MainActor
+    func testUserCardDecisions() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-base", "http://127.0.0.1:8787", "-route", "/admin/u/2"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Мария Кузнецова"].waitForExistence(timeout: 150), "карточка не открылась")
+
+        tap(app.buttons["Проверить и подтвердить"], app, "Проверить и подтвердить")
+        let ok = app.buttons["Подтвердить"]
+        expect(ok, app, "окно проверки бизнеса открылось")
+        XCTAssertFalse(ok.isEnabled, "без отметок подтвердить нельзя")
+        for t in ["Нашёл ИНН", "Название в заявке", "ОГРН или ОГРНИП"] { button(app, starts: t).tap() }
+        XCTAssertTrue(ok.isEnabled, "после всех отметок кнопка включается")
+        ok.tap()
+        expect(app.staticTexts["подтверждён"], app, "бизнес подтверждён")
+
+        tap(app.buttons["Одобрить витрину"], app, "Одобрить витрину")
+        XCTAssertTrue(app.buttons["Одобрить витрину"].waitForNonExistence(timeout: 40), "витрина одобрена — блок ушёл")
+        print("MOD: витрина одобрена — да")
+
+        tap(app.buttons["Удалить"], app, "Удалить")
+        let soft = button(app, starts: "Временно")
+        expect(soft, app, "окно «Удалить профиль» открылось")
+        soft.tap()
+        let del = app.buttons["Удалить временно"]
+        expect(del, app, "окно с причиной открылось после выбора")
+        for _ in 0..<4 where !del.isHittable { app.swipeUp() }
+        del.tap()
+        let back = app.buttons["Восстановить"]
+        expect(back, app, "профиль удалён временно, есть «Восстановить»")
+    }
+}

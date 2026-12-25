@@ -1,7 +1,7 @@
 import SwiftUI
 import QuickLook
 
-// Карточка пользователя в модерации: проверка бизнеса, галочка бренда, тариф и витрина, реклама и тариф —
+// Карточка пользователя в модерации: проверка бизнеса, галочка бренда, витрина на проверке, тариф —
 // как блоки adm-biz сайта (admin-users.js). Решения — теми же запросами.
 struct AdminUserTrust: View {
     let d: AdminUserData
@@ -9,20 +9,22 @@ struct AdminUserTrust: View {
     @Binding var ask: ReasonAsk?
     @EnvironmentObject private var nav: Nav
     @Environment(\.openURL) private var openURL
-    @State private var tmOpen = false
+    @State private var checking: AdminChecks?
     @State private var doc: URL?
 
     private var u: AdminUser { d.user }
+    /// Почта и сайт компании подтверждены (без этого сервер галочку не выдаст); проверка может быть выключена.
+    private var companyOk: Bool { AppState.shared.config?.companyCheck == false || (u.company?.emailOk == true && u.company?.domainOk == true) }
     private let egrul = URL(string: "https://egrul.nalog.ru/index.html")!
 
     var body: some View {
         VStack(spacing: 12) {
             if let b = u.business { business(b) }
             if let t = u.trademark { trademark(t) }
+            if let r = u.shopReview { AdminShopReview(uid: u.id, r: r, reload: reload, ask: $ask) }
             if let p = u.plan { plan(p) }
-            services
         }
-        .sheet(isPresented: $tmOpen) { if let t = u.trademark { TrademarkSheet(uid: u.id, tm: t, review: u.tmReview) { await reload() } } }
+        .sheet(item: $checking) { c in AdminChecksSheet(c: c) { await reload() } }
         .quickLookPreview($doc)
     }
 
@@ -35,9 +37,10 @@ struct AdminUserTrust: View {
             if let n = b.note, !n.isEmpty { Text("Причина отказа: \(n)").font(.on(14)).foregroundStyle(T.muted) }
             FlowLayout(spacing: 8) {
                 AdminSmallButton(title: "Проверить в ЕГРЮЛ/ЕГРИП", icon: "magnifyingglass") { openURL(egrul) }
-                if b.status != "verified" {
-                    AdminSmallButton(title: "Подтвердить", kind: .accent) {
-                        Task { await AdminAct.post("/api/admin/users/\(u.id)/business", ["decision": .string("approve")], ok: "Бизнес подтверждён") { await reload() } }
+                if b.status == "pending" {
+                    AdminSmallButton(title: "Проверить и подтвердить", kind: .accent) {
+                        checking = AdminChecks(title: "Подтвердить «\(b.name)»", text: "ИНН \(b.inn), \(b.kind == "ip" ? "ОГРНИП" : "ОГРН") \(b.ogrn ?? "—"). Откройте выписку ФНС и отметьте каждый пункт — только после того, как сами проверили.",
+                                               list: u.bizChecks ?? [:], link: egrul, url: "/api/admin/users/\(u.id)/business", button: "Подтвердить", done: "Бизнес подтверждён — продавец получил уведомление")
                     }
                 }
                 if b.status != "rejected" {
@@ -76,7 +79,11 @@ struct AdminUserTrust: View {
                 if let f = r?.fips, let url = URL(string: f) { AdminSmallButton(title: "Реестр Роспатента", icon: "magnifyingglass") { openURL(url) } }
                 AdminSmallButton(title: "ЕГРЮЛ/ЕГРИП", icon: "magnifyingglass") { openURL(egrul) }
                 if t.status == "pending" {
-                    AdminSmallButton(title: "Проверить и выдать галочку", kind: .accent, disabled: u.business?.status != "verified") { tmOpen = true }
+                    AdminSmallButton(title: "Проверить и выдать галочку", kind: .accent, disabled: u.business?.status != "verified" || !companyOk) {
+                        checking = AdminChecks(title: "Выдать галочку «\(t.name)»", text: "Свидетельство № \(t.number), код заявки \(r?.code ?? "—"). Отметьте каждый пункт — только после того, как сами проверили.",
+                                               list: r?.checks ?? [:], until: t.until.map { Date(timeIntervalSince1970: $0 / 1000) } ?? Date(), url: "/api/admin/users/\(u.id)/trademark",
+                                               button: "Выдать галочку", done: "Галочка выдана — продавец получил уведомление")
+                    }
                 }
                 if t.status != "rejected" {
                     AdminSmallButton(title: t.live == true ? "Снять галочку" : "Вернуть на исправление", kind: .line) {
@@ -91,6 +98,8 @@ struct AdminUserTrust: View {
             }
             if u.business?.status != "verified" && t.status == "pending" {
                 Text("Сначала подтвердите ИНН — потом можно выдать галочку.").font(.on(13)).foregroundStyle(T.muted)
+            } else if !companyOk && t.status == "pending" {
+                Text("Компания ещё не подтвердила \(u.company?.emailOk == true ? "сайт" : "почту и сайт") — галочку пока не выдать.").font(.on(13)).foregroundStyle(T.muted)
             }
         }
     }
@@ -139,35 +148,24 @@ struct AdminUserTrust: View {
             }
         }
     }
-
-    private var services: some View {
-        let sv = d.services
-        let parts = [u.plan.map { "\($0.trial == true ? "бесплатный тариф" : "тариф") «\($0.name)» до \(Fmt.day($0.until))" },
-                     (sv?.promos.isEmpty == false) ? "реклама над поиском: \(sv?.promos.count ?? 0)" : nil,
-                     (sv?.boosts.isEmpty == false) ? "продвижение: \(sv?.boosts.count ?? 0)" : nil].compactMap { $0 }
-        return Button { nav.open(path: "/admin?status=ads&u=\(u.id)") } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "megaphone.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(T.accent)
-                    .frame(width: 38, height: 38).background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.accentSoft))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Реклама и тариф").font(.on(15, .bold)).foregroundStyle(T.text)
-                    Text(parts.isEmpty ? "ничего не подключено" : parts.joined(separator: " · ")).font(.on(13)).foregroundStyle(T.muted).lineLimit(2)
-                }
-                Spacer(minLength: 8)
-                Text(u.blocked == true ? "Открыть" : "Подарить или отключить").font(.on(13, .semibold)).foregroundStyle(T.text).multilineTextAlignment(.trailing)
-            }
-            .padding(14)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.sunken))
-        }
-        .buttonStyle(PressStyle())
-    }
 }
 
-/// «Выдать галочку»: отметить каждый пункт проверки и срок по реестру (как окно сайта).
-struct TrademarkSheet: View {
-    let uid: Int
-    let tm: AdminUser.Trademark
-    let review: AdminUser.TmReview?
+/// Что проверить перед подтверждением: пункты, ссылка на реестр, срок (у галочки бренда).
+struct AdminChecks: Identifiable {
+    let id = UUID()
+    let title: String
+    let text: String
+    let list: [String: String]
+    var link: URL? = nil
+    var until: Date? = nil
+    let url: String
+    let button: String
+    let done: String
+}
+
+/// Окно проверки (бизнес, галочка бренда): кнопка включается, когда отмечен каждый пункт, — сервер проверит то же.
+struct AdminChecksSheet: View {
+    let c: AdminChecks
     let after: () async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var checked: Set<String> = []
@@ -175,44 +173,51 @@ struct TrademarkSheet: View {
     @State private var busy = false
 
     var body: some View {
-        let checks = (review?.checks ?? [:]).sorted { $0.key < $1.key }
+        let checks = c.list.sorted { $0.key < $1.key }
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Выдать галочку «\(tm.name)»").font(.on(22, .heavy)).foregroundStyle(T.text)
-                Text("Свидетельство № \(tm.number), код заявки \(review?.code ?? "—"). Отметьте каждый пункт — только после того, как сами проверили.")
-                    .font(.on(14.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-                VStack(spacing: 0) {
-                    ForEach(checks, id: \.key) { k, text in
-                        Button { if checked.contains(k) { checked.remove(k) } else { checked.insert(k) }; Haptic.select() } label: {
-                            HStack(alignment: .top, spacing: 12) {
-                                Image(systemName: checked.contains(k) ? "checkmark.square.fill" : "square").font(.system(size: 20)).foregroundStyle(checked.contains(k) ? T.accent : T.faint)
-                                Text(text).font(.on(14.5)).foregroundStyle(T.text).multilineTextAlignment(.leading)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(12).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
+                Text(c.title).font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+                Text(c.text).font(.on(14.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+                if let link = c.link { Link(destination: link) { Label("Открыть ЕГРЮЛ/ЕГРИП", systemImage: "magnifyingglass") }.buttonStyle(TButton(kind: .soft, height: 40, full: false)) }
+                VStack(spacing: 0) { ForEach(checks, id: \.key) { k, text in row(k, text) } }
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.sunken))
+                if c.until != nil {
+                    DatePicker("Действует до (по реестру)", selection: $until, displayedComponents: .date)
+                        .font(.on(14.5)).environment(\.locale, Locale(identifier: "ru_RU"))
                 }
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.sunken))
-                DatePicker("Действует до (по реестру)", selection: $until, displayedComponents: .date)
-                    .font(.on(14.5)).environment(\.locale, Locale(identifier: "ru_RU"))
-                Button { Task { await send(checks.map(\.key)) } } label: { if busy { ProgressView().tint(.white) } else { Text("Выдать галочку") } }
+                Button { Task { await send(checks.map(\.key)) } } label: { if busy { ProgressView().tint(.white) } else { Text(c.button) } }
                     .buttonStyle(TButton(kind: .accent)).disabled(busy || checked.count < checks.count)
                 Button("Отмена") { dismiss() }.buttonStyle(TButton(kind: .soft))
             }
             .padding(20)
         }
+        .background(T.bg.ignoresSafeArea())
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .onAppear { if let t = tm.until { until = Date(timeIntervalSince1970: t / 1000) } }
+        .onAppear { if let d = c.until { until = d } }
+    }
+
+    private func row(_ k: String, _ text: String) -> some View {
+        Button { if checked.contains(k) { checked.remove(k) } else { checked.insert(k) }; Haptic.select() } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: checked.contains(k) ? "checkmark.square.fill" : "square").font(.system(size: 20)).foregroundStyle(checked.contains(k) ? T.accent : T.faint)
+                Text(text).font(.on(14.5)).foregroundStyle(T.text).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .padding(12).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(checked.contains(k) ? .isSelected : [])
     }
 
     private func send(_ keys: [String]) async {
         busy = true; defer { busy = false }
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
-        let body: [String: JSONValue] = ["decision": .string("approve"), "until": .string(f.string(from: until)),
+        var body: [String: JSONValue] = ["decision": .string("approve"),
                                          "checks": .object(Dictionary(uniqueKeysWithValues: keys.map { ($0, JSONValue.bool(checked.contains($0))) }))]
-        await AdminAct.post("/api/admin/users/\(uid)/trademark", body, ok: "Галочка выдана — продавец получил уведомление") { dismiss(); await after() }
+        if c.until != nil {
+            let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+            body["until"] = .string(f.string(from: until))
+        }
+        await AdminAct.post(c.url, body, ok: c.done) { dismiss(); await after() }
     }
 }

@@ -1,11 +1,11 @@
 import SwiftUI
 
-// Части карточки пользователя в модерации: действия плитками (вариант «А» владельца 15.12, как userActions сайта),
-// зона удаления в красном пунктире, карточки бизнеса и галочки бренда, факты.
+// Части карточки пользователя в модерации: действия короткими плитками (вариант «Б» владельца 25.12, как userActions
+// сайта), окно «Удалить профиль» с выбором, карточки бизнеса и галочки бренда, факты.
 
 /// Что делать с пользователем — родитель решает (окна и запросы живут в AdminUserView).
 enum AdminUserAction {
-    case write, profile, removePhoto, fraud, block, deactivate, restore, erase
+    case write, profile, removePhoto, fraud, block, delete, deactivate, restore, erase
 }
 
 struct AdminUserActions: View {
@@ -13,109 +13,81 @@ struct AdminUserActions: View {
     let run: (AdminUserAction) -> Void
 
     private var u: AdminUser { d.user }
-    private var can: Bool { u.isAdmin != true && u.deletedAt == nil }
 
-    var body: some View {
-        VStack(spacing: 8) {
-            Button { run(.write) } label: {
-                HStack(spacing: 12) {
-                    ToneTile(icon: "headphones", tone: .blue, size: 38)
-                    Text("Написать").font(.on(16, .bold)).foregroundStyle(T.text)
-                    Spacer(minLength: 8)
-                    Text(supportNote).font(.on(13, .semibold)).foregroundStyle(d.support?.waiting == true ? T.accent : T.muted).lineLimit(1)
-                }
-                .padding(.leading, 12).padding(.trailing, 16).frame(minHeight: 60)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
-            }
-            .buttonStyle(PressStyle())
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                HStack(spacing: 8) { ForEach(row, id: \.title) { t in tile(t, wide: row.count == 1) } }
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if u.isAdmin != true {
-                if let at = u.deletedAt {
-                    AdminBanner(title: "Профиль удалён навсегда \(Fmt.dayTime(at)).", text: "Личные данные стёрты, объявления удалены; платежи сохранены обезличенно.")
-                } else {
-                    dangerZone
-                }
-            }
-        }
-    }
-
-    private var supportNote: String {
-        guard let s = d.support else { return "ещё не писал" }
-        return s.waiting ? "ждёт ответа" : "\(s.messages) \(Fmt.plural(s.messages, "сообщение", "сообщения", "сообщений"))"
-    }
-
-    private struct Tile { let action: AdminUserAction; let icon: String; let tone: Tone; let title: String; let sub: String; var red = false }
+    private struct Tile { let action: AdminUserAction; let icon: String; let tone: Tone; let title: String; var red = false }
     private var tiles: [Tile] {
-        var t = [Tile(action: .profile, icon: "eye.fill", tone: .teal, title: "Публичный профиль", sub: "как видят другие")]
-        if u.avatar != nil { t.append(Tile(action: .removePhoto, icon: "photo.fill", tone: .purple, title: "Убрать фото", sub: "аватар нарушает правила")) }
-        if can {
-            t.append(Tile(action: .fraud, icon: "exclamationmark.triangle.fill", tone: .yellow, title: u.fraud == nil ? "Накрутка" : "Снять сброс",
-                          sub: u.fraud == nil ? "скрыть оценку" : "вернуть оценку"))
-            t.append(u.blocked == true
-                     ? Tile(action: .block, icon: "checkmark", tone: .green, title: "Разблокировать", sub: "вернуть доступ")
-                     : Tile(action: .block, icon: "lock.fill", tone: .red, title: "Заблокировать", sub: "с причиной", red: true))
-        }
+        var t: [Tile] = []
+        if u.avatar != nil { t.append(Tile(action: .removePhoto, icon: "photo.fill", tone: .teal, title: "Убрать фото")) }
+        guard u.isAdmin != true, u.deletedAt == nil else { return t }
+        t.append(Tile(action: .fraud, icon: "exclamationmark.triangle.fill", tone: .yellow, title: u.fraud == nil ? "Накрутка" : "Вернуть оценку"))
+        t.append(u.blocked == true ? Tile(action: .block, icon: "checkmark", tone: .green, title: "Разблокировать")
+                 : Tile(action: .block, icon: "lock.fill", tone: .red, title: "Заблокировать", red: true))
+        if u.deactivatedAt != nil { t.append(Tile(action: .restore, icon: "arrow.clockwise", tone: .green, title: "Восстановить")) }
+        t.append(Tile(action: .delete, icon: "trash.fill", tone: .gray, title: "Удалить"))
         return t
     }
 
-    /// Плитки по две в ряд; последняя без пары — во всю ширину, значок слева.
-    private var rows: [[Tile]] { stride(from: 0, to: tiles.count, by: 2).map { Array(tiles[$0..<min($0 + 2, tiles.count)]) } }
-
-    @ViewBuilder private func tile(_ t: Tile, wide: Bool) -> some View {
-        Button { run(t.action) } label: {
-            Group {
-                if wide {
-                    HStack(spacing: 12) { ToneTile(icon: t.icon, tone: t.tone, size: 38); texts(t); Spacer(minLength: 0) }
-                } else {
-                    VStack(alignment: .leading, spacing: 10) { ToneTile(icon: t.icon, tone: t.tone, size: 38); texts(t) }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+    var body: some View {
+        let list = tiles
+        if !list.isEmpty {
+            VStack(alignment: .leading, spacing: 9) {
+                Text("Действия").font(.on(14, .bold)).foregroundStyle(T.muted).padding(.leading, 6).padding(.top, 4)
+                // По две в ряд; последняя без пары — во всю ширину.
+                ForEach(Array(stride(from: 0, to: list.count, by: 2)), id: \.self) { i in
+                    HStack(spacing: 9) { ForEach(list[i..<min(i + 2, list.count)], id: \.title) { tile($0) } }
                 }
             }
-            .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
+        }
+    }
+
+    private func tile(_ t: Tile) -> some View {
+        Button { run(t.action) } label: {
+            HStack(spacing: 9) {
+                ToneTile(icon: t.icon, tone: t.tone, size: 34)
+                Text(t.title).font(.on(14, .bold)).foregroundStyle(t.red ? T.sale : T.text).lineLimit(1).minimumScaleFactor(0.75)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12).frame(minHeight: 62)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raisedSm))
         }
         .buttonStyle(PressStyle())
     }
+}
 
-    private func texts(_ t: Tile) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(t.title).font(.on(14.5, .bold)).foregroundStyle(t.red ? T.sale : T.text).lineLimit(2)
-            Text(t.sub).font(.on(12.5)).foregroundStyle(T.muted).lineLimit(2)
+/// «Удалить профиль»: временно (можно восстановить) или навсегда. off — уже удалён временно.
+struct AdminDeleteSheet: View {
+    let name: String
+    let off: Bool
+    let pick: (AdminUserAction) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Удалить профиль \(name)?").font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true).padding(.bottom, 6)
+            if !off { row(.deactivate, "clock.fill", .gray, "Временно", "Профиль скроется, его можно восстановить") }
+            row(.erase, "trash.fill", .red, "Навсегда", "Личные данные и объявления сотрутся", red: true)
+            Button("Отмена") { dismiss() }.buttonStyle(TButton(kind: .soft)).padding(.top, 6)
+            Spacer(minLength: 0)
         }
+        .padding(20).padding(.top, 8)
+        .background(T.bg.ignoresSafeArea())
+        .presentationDetents([.height(off ? 270 : 350)])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(28)
     }
 
-    private var dangerZone: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("УДАЛЕНИЕ ПРОФИЛЯ").font(.on(11.5, .bold)).kerning(1).foregroundStyle(T.muted).padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 4)
-            if let at = u.deactivatedAt {
-                zoneRow(.restore, icon: "clock.fill", tone: .gray, title: "Восстановить", sub: "временно удалён \(Fmt.dayTime(at))")
-            } else {
-                zoneRow(.deactivate, icon: "clock.fill", tone: .gray, title: "Удалить временно", sub: "можно восстановить")
-            }
-            Divider().overlay(T.line).padding(.horizontal, 10)
-            zoneRow(.erase, icon: "trash.fill", tone: .red, title: "Удалить навсегда", sub: "личные данные стираются", red: true)
-        }
-        .padding(6)
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(Color(hex: 0xD23F33).opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
-        .padding(.top, 8)
-    }
-
-    private func zoneRow(_ a: AdminUserAction, icon: String, tone: Tone, title: String, sub: String, red: Bool = false) -> some View {
-        Button { run(a) } label: {
+    private func row(_ a: AdminUserAction, _ icon: String, _ tone: Tone, _ title: String, _ sub: String, red: Bool = false) -> some View {
+        Button { pick(a) } label: {
             HStack(spacing: 12) {
                 ToneTile(icon: icon, tone: tone, size: 38)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.on(14.5, .bold)).foregroundStyle(red ? T.sale : T.text)
-                    Text(sub).font(.on(12.5)).foregroundStyle(T.muted)
+                    Text(title).font(.on(15, .bold)).foregroundStyle(red ? T.sale : T.text)
+                    Text(sub).font(.on(13)).foregroundStyle(T.muted)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(T.faint)
             }
-            .padding(10).contentShape(Rectangle())
+            .padding(12).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.raisedSm))
         }
         .buttonStyle(PressStyle())
     }
@@ -166,8 +138,7 @@ struct AdminTrustCard<Content: View>: View {
             }
             content()
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
+        .modifier(AdminCard())
     }
 }
 

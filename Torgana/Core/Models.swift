@@ -51,6 +51,8 @@ struct AppConfig: Codable {
     let priceUnits: [String]?
     let subcategories: [String: [Subcategory]]?
     let supportEmail: String?
+    /// 1.109.0: галочку бренда выдаём только после подтверждения почты и сайта компании.
+    let companyCheck: Bool?
     let operatorInfo: Operator?
     /// Письма включены на сервере — тогда в настройках есть переключатели «Почта».
     let mail: Bool?
@@ -69,7 +71,7 @@ struct AppConfig: Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case categories, cities, priceUnits, subcategories, supportEmail, mail, supportFaq, listingRules, ideaTopics
+        case categories, cities, priceUnits, subcategories, supportEmail, mail, supportFaq, listingRules, ideaTopics, companyCheck
         case operatorInfo = "operator"
     }
 

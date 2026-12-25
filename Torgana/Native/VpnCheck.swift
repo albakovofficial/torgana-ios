@@ -39,8 +39,12 @@ final class VpnCheck: ObservableObject {
         // Снимки экрана: -vpn YES
         if UserDefaults.standard.bool(forKey: "vpn") { return true }
         #endif
+        #if targetEnvironment(simulator)
+        return false   // симулятор видит подключения самого Mac
+        #else
         let all = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any]
         return hasTunnel((all?["__SCOPED__"] as? [String: Any]).map { Array($0.keys) } ?? [])
+        #endif
     }
 
     /// Сетевые подключения iPhone: en0 — Wi-Fi, pdp_ip0 — мобильная сеть, остальные из списка — VPN.

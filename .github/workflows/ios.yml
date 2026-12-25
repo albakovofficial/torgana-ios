@@ -1,6 +1,8 @@
 # Сборка приложения Торгана для iPhone на GitHub (Mac не нужен).
 # 1) Проверка под симулятор, без подписи: сборка без предупреждений, тесты, снимки экранов.
 #    Запускается вручную на ветке, на pull request (если этот же код ещё не проверен) и ночью, если за сутки были правки.
+#    25.12 (владелец: «может что-то запустить одновременно»): тесты, вход, снимки и вход пальцем идут одновременно, каждый на
+#    своём Mac со своей сборкой (передавать готовую между ними дольше, чем собрать): ждём самую длинную часть, а не сумму.
 #    Регистрацию и вход экран проходит сам каждый раз (минута). Вход пальцем и клавиатурой (до 15 минут) — когда менялись
 #    экраны входа, ночью и по галочке «auth» (перед отправкой версии в App Store ставить обязательно).
 # 2) Тег V1.0.1 (или v1.0.1) либо ручной запуск с галочкой «TestFlight» — подписанная сборка и выгрузка в App Store Connect.
@@ -58,7 +60,7 @@ jobs:
       actions: read
     outputs:
       go: ${{ steps.plan.outputs.go }}
-      auth: ${{ steps.plan.outputs.auth }}
+      parts: ${{ steps.plan.outputs.parts }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,6 +71,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           AUTH: ${{ inputs.auth }}
+          SHOTS: ${{ inputs.shots }}
+          AUDIT: ${{ inputs.audit }}
         run: |
           go=true; auth=false; sha=$(git rev-parse HEAD)
           case "$EVENT" in
@@ -81,14 +85,22 @@ jobs:
           esac
           if git diff --name-only origin/main...HEAD | grep -qE '^(Torgana/Screens/Login/|TorganaUITests/AuthFlow)'; then auth=true; fi
           [ "$AUTH" = true ] && auth=true
-          echo "go=$go" >> "$GITHUB_OUTPUT"; echo "auth=$auth" >> "$GITHUB_OUTPUT"
-          echo "Проверять: $go, вход и регистрация: $auth" | tee -a "$GITHUB_STEP_SUMMARY"
+          parts='"tests","auth"'
+          if [ "$SHOTS" != none ] && [ "$EVENT" != schedule ]; then parts="$parts,\"shots\""; fi
+          if [ "$auth" = true ]; then parts="$parts,\"finger\""; fi
+          if [ "$AUDIT" = true ]; then parts="$parts,\"audit\""; fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"; echo "parts=[$parts]" >> "$GITHUB_OUTPUT"
+          echo "Проверять: $go, части: $parts" | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
-    name: Сборка (симулятор) и снимки экранов
+    name: ${{ matrix.part == 'tests' && 'Сборка и тесты' || matrix.part == 'auth' && 'Регистрация и вход' || matrix.part == 'shots' && 'Снимки экранов' || matrix.part == 'finger' && 'Вход пальцем' || 'Аудит' }}
     # Для выгрузки в TestFlight отдельная проверочная сборка не нужна: архив и так всё собирает (и Mac на GitHub бывает в дефиците).
     needs: plan
     if: ${{ needs.plan.outputs.go == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 110  # снимки ждут загрузки каждого экрана — 82 экрана идут ~60 минут
     permissions:
@@ -127,17 +139,20 @@ jobs:
         id: build
         run: |
           set -o pipefail
-          xcodebuild build-for-testing \
+          # Тесты собираем только там, где их запускаем.
+          case "${{ matrix.part }}" in tests|finger|audit) what=build-for-testing ;; *) what=build ;; esac
+          xcodebuild $what \
             -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|TEST BUILD (SUCCEEDED|FAILED)" || true
-          grep -q "TEST BUILD SUCCEEDED" build.log
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
 
       - name: Ошибки сборки
         if: failure()
         run: grep -E "error:" build.log | sort -u | head -80 || true
 
       - name: Предупреждения Swift
+        if: ${{ matrix.part == 'tests' }}
         run: |
           grep -E "\.swift:[0-9]+:[0-9]+: warning:" build.log | sed -E "s|^.*/(Torgana(Tests)?/)|\1|" | sort -u > warnings.txt || true
           echo "Предупреждений в коде приложения: $(wc -l < warnings.txt | tr -d ' ')"
@@ -145,6 +160,7 @@ jobs:
           test ! -s warnings.txt   # правило плана: 0 предупреждений
 
       - name: Тесты
+        if: ${{ matrix.part == 'tests' }}
         run: |
           xcrun simctl boot "$UDID" || true   # запущенный здесь симулятор не выключится после тестов — дальше не грузим второй раз
           set -o pipefail
@@ -156,6 +172,7 @@ jobs:
 
       # Каждый раз, около минуты: экран сам проходит регистрацию и вход, демо-сервер подтверждает, что человек вошёл.
       - name: Регистрация и вход
+        if: ${{ matrix.part == 'auth' }}
         run: |
           APP=$(ls -d build/Build/Products/Debug-iphonesimulator/Torgana.app | head -1)
           AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js >> flow.log 2>&1 &
@@ -180,8 +197,16 @@ jobs:
           kill $SERVER || true
           exit $bad
 
+      - name: Снимки входа
+        if: ${{ !cancelled() && matrix.part == 'auth' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: auth-shots
+          path: shots/
+          retention-days: 5
+
       - name: Снимки экранов (светлая и тёмная тема)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.shots != 'none' && github.event_name != 'schedule' }}
+        if: ${{ matrix.part == 'shots' }}
         env:
           MIN_SHOT: ${{ contains(inputs.device, 'SE') && '60000' || '150000' }}   # у SE экран меньше — и снимок легче
         run: |
@@ -256,16 +281,16 @@ jobs:
           echo "--- запросы к демо-серверу ---"; cat demo.log
 
       - name: Снимки — в ветку shots
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'schedule' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'shots' }}
         run: |
           cd shots
           git init -q && git checkout -q -b shots
           git add . && git -c user.name=ci -c user.email=ci@torgana.ru commit -qm "снимки ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots
 
-      # После снимков: они готовы раньше, а сбой здесь — красный запуск (24.12: раньше сбой не был виден).
+      # Сбой здесь — красный запуск (24.12: раньше сбой не был виден).
       - name: Вход пальцем и клавиатурой (UI-тест)
-        if: ${{ needs.plan.outputs.auth == 'true' }}
+        if: ${{ matrix.part == 'finger' }}
         timeout-minutes: 45
         run: |
           AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js > auth-demo.log 2>&1 &
@@ -287,7 +312,7 @@ jobs:
           grep -qE "TEST (EXECUTE )?SUCCEEDED" auth.log
 
       - name: Доступность (аудит Xcode) и утечки памяти
-        if: ${{ inputs.audit }}
+        if: ${{ matrix.part == 'audit' }}
         timeout-minutes: 40
         run: |
           node ci/demo-server.js > audit-demo.log 2>&1 &

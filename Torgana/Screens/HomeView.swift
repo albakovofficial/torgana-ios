@@ -9,15 +9,15 @@ struct HomeView: View {
     @StateObject private var feed = Feed()
     @StateObject private var near = Feed()
     @StateObject private var nearby = NearModel()   // вкладка «Рядом» — своя страница (NearView)
-    @State private var tab: HomeTab = .forYou
     @State private var cityPicker = false
+    private var tab: HomeTab { nav.homeTab }
 
     var body: some View {
         TabScroll(tab: .home) {
             VStack(alignment: .leading, spacing: 0) {
                 header.padding(.top, 2)
                 searchBar.padding(.top, 14)
-                HomeTabs(tab: $tab).padding(.top, 14)
+                HomeTabs(tab: $nav.homeTab).padding(.top, 14)
                 if tab == .near { NearView(m: nearby) { cityPicker = true }.padding(.top, 18) } else { feedPart }
             }
             .padding(.horizontal, 20)
@@ -36,8 +36,6 @@ struct HomeView: View {
         // Как на сайте: вернулись на главную (с другой вкладки, из объявления, из фона) — свежие объявления сверху.
         .onAppear { feed.freshen() }
         .onChange(of: phase) { _, p in if p == .active { feed.freshen() } }
-        // Ссылка «/?tab=near» (новость, push) — сразу нужная вкладка.
-        .onChange(of: nav.homeTab, initial: true) { _, t in if let t { tab = HomeTab(rawValue: t) ?? .forYou; nav.homeTab = nil } }
         .sitePage()
         .sheet(isPresented: $cityPicker) { OptionPicker(title: "Город", options: app.cities, value: $app.city, any: "Вся Россия") }
     }

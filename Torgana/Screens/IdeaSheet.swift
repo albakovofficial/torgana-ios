@@ -48,6 +48,8 @@ struct IdeaSheet: View {
     @State private var error: String?
 
     private struct Idea: Encodable { let topics: [String]; let text: String }
+    /// Тема → иконка на плитке (на сайте те же — ideas.js).
+    private static let icons = ["Поиск": "magnifyingglass", "Подача": "plus.circle", "Чат": "bubble.left", "Фото и видео": "camera", "Скорость": "bolt", "Внешний вид": "eye"]
     private var all: [String] { app.config?.ideaTopics ?? [] }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -57,7 +59,7 @@ struct IdeaSheet: View {
                 IdeaBulb(height: 84)
                 Text("Что улучшить в Торгане?").font(.on(23, .heavy)).foregroundStyle(T.text).multilineTextAlignment(.center).padding(.top, 8)
                 Text("Выберите темы и расскажите, чего не хватает").font(.on(15)).foregroundStyle(T.muted).multilineTextAlignment(.center).padding(.top, 4)
-                FlowLayout(spacing: 8, center: true) { ForEach(all, id: \.self) { t in chip(t) } }.padding(.top, 18)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: 3), spacing: 9) { ForEach(all, id: \.self) { t in tile(t) } }.padding(.top, 18)
                 TextField("Например: хочу сохранять поиск по району", text: $text, axis: .vertical)
                     .lineLimit(4...8)
                     .modifier(InputBox(multiline: true))
@@ -78,14 +80,19 @@ struct IdeaSheet: View {
         .presentationCornerRadius(28)
     }
 
-    private func chip(_ t: String) -> some View {
-        let on = topics.contains(t)
+    private func tile(_ t: String) -> some View {
+        let on = topics.contains(t), shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         return Button { Haptic.select(); if on { topics.remove(t) } else { topics.insert(t) } } label: {
-            Text(t).font(.on(14.5, .semibold)).foregroundStyle(on ? .white : T.text)
-                .padding(.horizontal, 16).frame(height: 42)
-                .background { if on { Capsule().fill(T.accentFill) } else { Capsule().fill(T.raisedSm) } }
+            VStack(spacing: 8) {
+                Image(systemName: Self.icons[t] ?? "sparkles").font(.system(size: 22, weight: .semibold)).foregroundStyle(on ? .white : T.accent).frame(height: 26)
+                Text(t).font(.on(13.5, .semibold)).foregroundStyle(on ? .white : T.text).lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .padding(.horizontal, 4).frame(maxWidth: .infinity).frame(height: 88)
+            .background { if on { shape.fill(T.accentFill) } else { shape.fill(T.raisedSm) } }
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 

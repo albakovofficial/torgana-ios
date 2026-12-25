@@ -17,7 +17,7 @@ struct NearView: View {
             if app.city.isEmpty && m.here == nil { askPanel } else {
                 panel
                 chips.padding(.top, 14)
-                content
+                content.id("near-list")
             }
         }
         .task(id: Key(ask: m.ask(city: app.city), city: app.city)) { await m.load(city: app.city) }

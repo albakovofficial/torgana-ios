@@ -181,16 +181,23 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b > /dev/null
           xcrun simctl install "$UDID" "$APP"
           mkdir -p shots; bad=0
+          # Прогрев: на только что загруженном симуляторе первый запуск идёт минуты, и запросы не дожидаются ответа (25.12).
+          t=$SECONDS; xcrun simctl launch "$UDID" ru.torgana.app -base http://127.0.0.1:8788 -route / > /dev/null || true
+          while [ $((SECONDS - t)) -lt 240 ]; do sleep 3; grep -aq "/api/listings" flow.log && break; done
+          sleep 20; echo "=== прогрев: $((SECONDS - t)) с"
           for r in register login; do
             # Засчитываем только «своего»: 25.12 вход проходил вхолостую — за вошедшего принимали человека от шага регистрации.
             [ $r = register ] && who='ВОШЁЛ anna\.' || who='ВОШЁЛ ivan@'
-            xcrun simctl terminate "$UDID" ru.torgana.app 2> /dev/null || true
-            sleep 1; from=$(($(wc -l < flow.log) + 1)); ok=0; t=$SECONDS
-            xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8788 -route "/$r" -freshSession YES -calmRing YES -autoAuth YES > /dev/null
-            # медленный Mac запускает приложение до минуты — ждём до пяти, но выходим сразу, как человек вошёл
-            while [ $((SECONDS - t)) -lt 300 ]; do sleep 2; tail -n "+$from" flow.log | grep -aq "$who" && { ok=1; break; }; done
-            sleep 5; xcrun simctl io "$UDID" screenshot "shots/auth-$r.png" > /dev/null 2>&1 || true
-            echo "=== $r: $([ $ok = 1 ] && echo прошло || echo НЕ ПРОШЛО), $((SECONDS - t)) с"; tail -n "+$from" flow.log | grep -aE "/api/auth|/api/me|ВОШЁЛ" | head -20 || true
+            for try in 1 2; do
+              xcrun simctl terminate "$UDID" ru.torgana.app 2> /dev/null || true
+              sleep 1; from=$(($(wc -l < flow.log) + 1)); ok=0; t=$SECONDS
+              xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8788 -route "/$r" -freshSession YES -calmRing YES -autoAuth YES > /dev/null
+              # ждём до двух с половиной минут, но выходим сразу, как человек вошёл
+              while [ $((SECONDS - t)) -lt 150 ]; do sleep 2; tail -n "+$from" flow.log | grep -aq "$who" && { ok=1; break; }; done
+              sleep 5; xcrun simctl io "$UDID" screenshot "shots/auth-$r-$try.png" > /dev/null 2>&1 || true
+              echo "=== $r, попытка $try: $([ $ok = 1 ] && echo прошло || echo НЕ ПРОШЛО), $((SECONDS - t)) с"; tail -n "+$from" flow.log | grep -aE "/api/auth|/api/me|ВОШЁЛ" | head -20 || true
+              if [ $ok = 1 ]; then break; fi
+            done
             [ $ok = 1 ] || { bad=1; echo "::error::Не проходит: $r"; }
           done
           xcrun simctl terminate "$UDID" ru.torgana.app || true
@@ -241,6 +248,7 @@ jobs:
                 if [[ "$rr" == *"#furniture"* ]]; then vx="$vx -furniture YES"; rr="${rr/\#furniture/}"; fi
                 route="$rr"; extra=""
                 case "$rr" in
+                  "/?tab=near"*) route="/?tab=near"; extra="-city Казань"; [[ "$rr" != *"#map" ]] || extra="$extra -nearMap YES"; [[ "$rr" != *"#list" ]] || extra="$extra -nearList YES" ;;  # «Рядом»: круг, карта (#map) или объявления (#list)
                   *"#attach") route="${rr%#attach}"; extra="-attach YES" ;;
                   *"#help") route="${rr%#help}"; extra="-helpSheet YES" ;;    # переписка с окном «Позвать поддержку»
                   *"#bottom") route="${rr%#bottom}"; extra="-bottom YES" ;;   # объявление — у блока продавца, профиль и «Для бизнеса» — внизу
@@ -255,7 +263,6 @@ jobs:
                   *"#veil"*) route="${rr%%#veil*}"; extra="-veil YES -loaderAt ${rr##*#veil}" ;;  # вуаль «Входим в аккаунт», кадр загрузки на N-й секунде
                   *"#age-"*) route="${rr%%#age-*}"; extra="-ageGate ${rr##*#age-}" ;;  # подтверждение возраста: ask|ok|declined|minor
                   *"#xl") route="${rr%#xl}"; extra="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXL" ;;  # самый крупный шрифт
-                  "/?tab=near"*) route="/?tab=near"; extra="-city Казань"; [[ "$rr" != *"#map" ]] || extra="$extra -nearMap YES" ;;  # «Рядом»: круг или карта (#map)
                   "/new#step"*) route="/new"; extra="-step ${rr##*#step}" ;;
                 esac
                 # ждём, пока экран сходит за данными и запросы к демо-серверу затихнут: иначе на медленном симуляторе снимаются крутилка и «Пока пусто»

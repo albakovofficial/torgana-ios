@@ -271,10 +271,16 @@ jobs:
           SERVER=$!
           sleep 2
           set -o pipefail
-          xcodebuild test-without-building \
-            -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 3 -only-testing:TorganaUITests/AuthFlowTests \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee auth.log | grep -E "AUTH-FLOW|error:|Test Case .* (passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Button|StaticText|Window|Alert|Sheet" || true
+          # Симулятор на медленном Mac изредка не запускает сам тест (ни одного «Test Case») — это не ошибка входа: пробуем ещё раз.
+          for try in 1 2; do
+            xcodebuild test-without-building \
+              -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
+              -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 3 -only-testing:TorganaUITests/AuthFlowTests \
+              CODE_SIGNING_ALLOWED=NO 2>&1 | tee auth.log | grep -E "AUTH-FLOW|error:|Test Case .* (passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Button|StaticText|Window|Alert|Sheet" || true
+            grep -q "Test Case .* started" auth.log && break
+            echo "=== попытка $try: тест не запустился"; grep -vE "^ *(builtin|/Applications|cd |export )" auth.log | tail -25 | cut -c1-400
+            xcrun simctl shutdown "$UDID" || true; xcrun simctl boot "$UDID" || true; xcrun simctl bootstatus "$UDID" -b > /dev/null || true
+          done
           kill $SERVER || true
           echo "=== запросы к серверу"; grep -E "auth|/api/me" auth-demo.log | tail -30 || true
           grep -qE "TEST (EXECUTE )?SUCCEEDED" auth.log

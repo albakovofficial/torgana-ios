@@ -131,7 +131,7 @@ final class AppState: ObservableObject {
     private struct Towns: Decodable { let cities: [String] }
 
     func loadConfig() async {
-        if let c: AppConfig = try? await API.shared.get("/api/config") { config = c; VpnCheck.shared.allow(c.vpnWall) }
+        if let c: AppConfig = try? await API.shared.get("/api/config") { config = c; VpnCheck.shared.remember(c) }
         if towns.isEmpty, let r: Towns = try? await API.shared.get("/api/cities") { towns = r.cities }
     }
 

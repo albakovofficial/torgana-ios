@@ -13,12 +13,23 @@ final class VpnCheck: ObservableObject {
     @Published private(set) var blocked = false
 
     private static let key = "vpnWall"
+    private static let mailKey = "supportEmail"
     private init() {}
 
     /// Ответ сервера запоминаем: в следующий раз он может быть недоступен.
-    func allow(_ wall: Bool?) {
-        UserDefaults.standard.set(wall ?? true, forKey: Self.key)
-        if wall == false { blocked = false }
+    func remember(_ c: AppConfig) {
+        UserDefaults.standard.set(c.vpnWall ?? true, forKey: Self.key)
+        UserDefaults.standard.set(c.supportEmail, forKey: Self.mailKey)
+        if c.vpnWall == false { blocked = false }
+    }
+
+    /// Чат поддержки — внутри Торганы, с VPN до него не дойти: письмо на почту поддержки, без неё — ВКонтакте.
+    static let vk = URL(string: "https://vk.com/torganaofficial")
+    static var mail: URL? {
+        guard let to = UserDefaults.standard.string(forKey: mailKey), !to.isEmpty else { return nil }
+        var c = URLComponents(); c.scheme = "mailto"; c.path = to
+        c.queryItems = [URLQueryItem(name: "subject", value: "Торгана не открывается")]
+        return c.url
     }
 
     func check() {

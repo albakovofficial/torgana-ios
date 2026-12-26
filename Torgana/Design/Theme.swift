@@ -35,6 +35,11 @@ enum T {
     static let faint = Color.dyn(0x8C919C, 0x8A867F)   // подсказки в полях: ≥ 3,5:1
     static let accent = Color.dyn(0x2A47C9, 0x9AACFF)
     static let accentFill = Color.dyn(0x2A47C9, 0x3D5BE0)   // заливки с белым текстом
+    /// 26.12 (владелец: «плохо видны кнопки»): второстепенная кнопка — свой цвет, видна и на белой карточке, и на фоне (--btn сайта).
+    static let btn = Color.dyn(0xE4E7EE, 0x3A3D45)
+    static let btnOn = Color.dyn(0xD8DCE5, 0x474B55)
+    static let btnTint = Color.dyn(0xDFE3F3, 0x343F6E)
+    static let btnTintOn = Color.dyn(0xCDD4EE, 0x3E4A80)
     static let accentSoft = Color.dyn(0xDFE3F3, 0x222944)
     static let accentSoft2 = Color.dyn(0xCDD4EE, 0x2B3459)
     static let hot = Color.dyn(0xE5533D, 0xFF7A66)
@@ -141,13 +146,13 @@ struct TButton: ButtonStyle {
         }
     }
 
-    /// Мягкие кнопки при нажатии «вдавливаются», залитые — слегка тускнеют.
+    /// Второстепенные кнопки при нажатии темнее, залитые — слегка тускнеют.
     @ViewBuilder private func bg(_ pressed: Bool) -> some View {
         switch kind {
         case .dark: Capsule().fill(T.ink.shadow(.drop(color: T.shDark, radius: 7, x: 4, y: 4))).opacity(pressed ? 0.85 : 1)
         case .accent: Capsule().fill(T.accentRaised).opacity(pressed ? 0.88 : 1)
-        case .soft, .line, .tint:
-            if pressed { Capsule().fill(T.sunken) } else { Capsule().fill(T.raisedSm) }
+        case .soft, .line: Capsule().fill(pressed ? T.btnOn : T.btn)
+        case .tint: Capsule().fill(pressed ? T.btnTintOn : T.btnTint)
         case .danger: Capsule().fill(T.dangerSoft)
         case .red: Capsule().fill(LinearGradient(colors: [Color(hex: 0xEC6A55), Color(hex: 0xD9442F)], startPoint: .top, endPoint: .bottom)).opacity(pressed ? 0.88 : 1)
         }

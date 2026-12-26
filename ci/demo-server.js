@@ -343,13 +343,14 @@ http.createServer((req, res) => {
       { id: 1, at: now - 20 * 60000, action: 'approved', data: {}, admin: who(1, 'Иван Тестов'), listing: { id: 31, title: 'Пальто шерстяное' }, user: null },
       { id: 2, at: now - 2 * H, action: 'rejected', data: { reason: 'Телефон в описании — уберите, покупатели напишут в чат' }, admin: who(5, 'Ирина'), listing: { id: 22, title: 'Кроссовки Nike Air Max' }, user: null },
       { id: 3, at: now - 26 * H, action: 'user-blocked', data: { reason: 'Спам в сообщениях' }, admin: who(1, 'Иван Тестов'), listing: null, user: who(3, 'Олег Смирнов') }] });
-    const people = [{ id: 2, name: 'Мария Кузнецова', avatar: null, email: 'maria@example.com', blocked: false, isAdmin: false, emailVerified: true, listings: 14, active: 9, reports: 1, bizPending: true, tmPending: false, shopPending: true },
+    const people = [{ id: 2, name: 'Мария Кузнецова', avatar: null, email: 'maria@example.com', blocked: false, isAdmin: false, emailVerified: true, listings: 14, active: 9, pending: 2, createdAt: now - 3 * 24 * H, reports: 1, bizPending: true, tmPending: false, shopPending: true },
       { id: 3, name: 'Олег Смирнов', avatar: null, email: 'oleg@example.com', blocked: true, isAdmin: false, emailVerified: true, listings: 3, active: 0, reports: 0 },
       { id: 1, name: 'Иван Тестов', avatar: null, email: 'ivan@example.com', blocked: false, isAdmin: true, isOwner: true, emailVerified: true, listings: 6, active: 5, reports: 0 }];
     if (p === '/api/admin/users') {
       const f = u.searchParams.get('f') || 'all';
-      const items = f === 'biz' ? people.slice(0, 1) : f === 'blocked' ? people.slice(1, 2) : people;
-      return json(res, { total: items.length, counts: { all: 3, new: 1, reported: 1, biz: 1, blocked: 1, admins: 1 }, items });
+      const gone = [{ id: 4, name: 'Удалённый пользователь', avatar: null, email: 'deleted-4@deleted.torgana', emailVerified: false, listings: 0, active: 0, pending: 0, reports: 0, createdAt: now - 40 * 24 * H, deletedAt: now - 2 * 24 * H }];
+      const items = f === 'biz' ? people.slice(0, 1) : f === 'blocked' ? people.slice(1, 2) : f === 'deleted' ? gone : people;
+      return json(res, { total: items.length, counts: { all: 3, new: 1, selling: 2, nomail: 1, reported: 1, biz: 1, blocked: 1, hidden: 0, admins: 1, deleted: 1, demo: 25 }, items });
     }
     // Решения по карточке пользователя запоминаются (UI-тест ModerationTests); бизнес — только со всеми пунктами, как на сервере.
     const did = global.modDid || (global.modDid = {});

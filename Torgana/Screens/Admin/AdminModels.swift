@@ -23,6 +23,10 @@ struct AdminUserRow: Decodable, Identifiable, Hashable {
     let bizPending: Bool?
     let tmPending: Bool?
     let shopPending: Bool?
+    let pending: Int?
+    let createdAt: Double?
+    let deletedAt: Double?
+    let deactivatedAt: Double?
 }
 
 struct AdminUsersPage: Decodable {
@@ -31,18 +35,36 @@ struct AdminUsersPage: Decodable {
     let items: [AdminUserRow]
 }
 
-/// Фильтры списка людей — как USER_FILTERS сайта.
+/// Фильтры списка людей — как USER_TILES и USER_CHIPS сайта (admin-users.js): главные числа — плитками, редкие списки — кнопками.
+/// «Бизнес» — вкладка раздела, а не фильтр.
 enum AdminUserFilter: String, CaseIterable, Identifiable {
-    case all, new, reported, biz, blocked, admins
+    case all, new, selling, nomail, reported, blocked, hidden, admins, deleted, demo, biz
+    static let tiles: [AdminUserFilter] = [.all, .new, .selling, .nomail]
+    static let chips: [AdminUserFilter] = [.reported, .blocked, .hidden, .admins, .deleted, .demo]
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .all: "Все"
-        case .new: "Новые за неделю"
+        case .all: "Всего людей"
+        case .new: "Новые"
+        case .selling: "Продают сейчас"
+        case .nomail: "Не подтвердили"
+        case .hidden: "Скрыли профиль"
+        case .deleted: "Удалённые"
+        case .demo: "Примеры"
         case .reported: "С жалобами"
         case .biz: "Заявки бизнеса"
         case .blocked: "Заблокированные"
         case .admins: "Модераторы"
+        }
+    }
+    /// Подпись под числом на плитке.
+    var sub: String {
+        switch self {
+        case .all: "без удалённых"
+        case .new: "за 7 дней"
+        case .selling: "на сайте"
+        case .nomail: "свою почту"
+        default: ""
         }
     }
 }

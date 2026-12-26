@@ -9,7 +9,7 @@ private struct FigurePage: View {
 
     var body: some View {
         FigureScroll(card: card) { TabBarSpace() }
-            .safeAreaInset(edge: .top) { PageHeader(back: card.step.prev == nil ? nil : { _ = card.back() }).padding(.horizontal, 16).padding(.bottom, 6) }
+            .safeAreaInset(edge: .top) { PageHeader(back: card.step.prev == nil ? nil : { _ = card.back() }).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.bottom, 6) }
             .sitePage()
     }
 }

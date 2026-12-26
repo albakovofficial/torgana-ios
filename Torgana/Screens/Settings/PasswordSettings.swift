@@ -24,7 +24,7 @@ struct PasswordSettings: View {
                 }
             }
             SettingsGroup(title: "Пароль") {
-                SettingsRow(icon: "lock.fill", color: Tint.sky, title: "Сменить пароль", sub: "На других устройствах потребуется войти заново", last: true) { figureOpen { change = PasswordChange() } }
+                SettingsRow(icon: "lock.fill", color: Tint.sky, title: "Сменить пароль", sub: "Другие устройства выйдут из аккаунта", last: true) { figureOpen { change = PasswordChange() } }
             }
         }
         .figureSheet(item: $change) { _, close in FigureSteps.passwordCard(close: close) }

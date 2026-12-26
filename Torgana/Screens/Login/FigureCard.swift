@@ -219,6 +219,7 @@ struct FigureCard: View {
                 if card.step.kind == .password { eye }
             }
         }
+        .frame(height: 58)
         .modifier(FigKick(t: card.shake, keys: [(0, 0), (0.14, -10), (0.28, 9), (0.43, -7), (0.57, 5), (0.71, -3), (0.86, 1.5), (1, 0)], how: .slide))
         .animation(.linear(duration: 0.56), value: card.shake)
         .padding(.horizontal, Self.pad)

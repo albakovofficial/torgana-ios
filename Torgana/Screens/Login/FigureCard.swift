@@ -209,7 +209,7 @@ struct FigureCard: View {
             FigureRipples(run: card.ripple)
             if !card.step.user.isEmpty {
                 // «Связке ключей» нужна почта рядом с паролем — тогда она предложит сохранить и подставить его.
-                TextField("", text: .constant(card.step.user)).textContentType(.username).frame(width: 1, height: 1).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true)
+                TextField("", text: .constant(card.step.user)).textContentType(.username).foregroundStyle(.clear).frame(width: 1, height: 1).clipped().opacity(0.01).allowsHitTesting(false).accessibilityHidden(true)
             }
             if !card.over {
                 FigureInput(step: card.step, value: $card.value, focused: $card.focused, raw: $raw, shown: shown, locked: card.busy, resign: card.over, grab: grab || card.turn > 0) { Task { await card.advance() } }

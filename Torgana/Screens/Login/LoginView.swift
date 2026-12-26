@@ -102,7 +102,9 @@ struct FigureScroll<Below: View>: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         FigureCard(card: card, seg: seg, openDoc: openDoc).padding(.horizontal, 18).padding(.top, 10)
-                        Color.clear.frame(height: 8).id("card-bottom")
+                            // Поднимаем до кнопки, а не до края карточки: верх не задевает «назад».
+                            .overlay(alignment: .bottom) { Color.clear.frame(height: 1).id("card-bottom").padding(.bottom, 26) }
+                        Color.clear.frame(height: 8)
                         below()
                         Spacer(minLength: 24)
                     }

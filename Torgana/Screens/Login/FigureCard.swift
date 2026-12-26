@@ -211,6 +211,11 @@ struct FigureCard: View {
                 // «Связке ключей» нужна почта рядом с паролем — тогда она предложит сохранить и подставить его.
                 TextField("", text: .constant(card.step.user)).textContentType(.username).foregroundStyle(.clear).frame(width: 1, height: 1).clipped().opacity(0.01).allowsHitTesting(false).accessibilityHidden(true)
             }
+            if let side = card.step.side {
+                // Выбрали аккаунт из «Связки ключей» на шаге почты — она заполняет и пароль; он подставится на следующем шаге.
+                SecureField("", text: Binding(get: { "" }, set: { if !$0.isEmpty { side($0) } })).textContentType(.password).foregroundStyle(.clear)
+                    .frame(width: 1, height: 1).clipped().opacity(0.01).accessibilityHidden(true)
+            }
             if !card.over {
                 FigureInput(step: card.step, value: $card.value, focused: $card.focused, raw: $raw, shown: shown, locked: card.busy, resign: card.over, grab: grab || card.turn > 0) { Task { await card.advance() } }
                     .frame(height: 58)

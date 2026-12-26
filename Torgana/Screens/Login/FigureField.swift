@@ -201,6 +201,9 @@ struct FigureInput: UIViewRepresentable {
     final class Field: UITextField {
         var grab = false
         var bare = false              // видно само поле
+        /// Текст поменял сам iPhone (автозаполнение, «Связка ключей») — без события о вводе.
+        var filled: (() -> Void)?
+        override var text: String? { didSet { if text != oldValue { filled?() } } }
         override func didMoveToWindow() {
             super.didMoveToWindow()
             if grab, window != nil { grab = false; becomeFirstResponder() }
@@ -214,19 +217,28 @@ struct FigureInput: UIViewRepresentable {
     @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: FigureInput
         var quiet = false             // меняем поле сами — не сообщать
+        var known = ""                // значение, которое поле и модель уже согласовали
         init(_ p: FigureInput) { parent = p }
 
         @objc func changed(_ f: UITextField) {
             guard !quiet else { return }
             var t = f.text ?? ""
             if parent.step.kind == .code { t = String(t.filter { $0.isASCII && $0.isNumber }.prefix(6)) } else if parent.step.kind != .password { t = String(t.prefix(120)) }
-            if t != f.text { f.text = t }
+            if t != f.text { quiet = true; f.text = t; quiet = false }
+            known = t
             if t != parent.value { parent.value = t }
             look(f)
         }
+        /// Поле заполнил iPhone: забираем текст, даже если события о вводе не было (или оно придёт позже).
+        func pull(_ f: UITextField) {
+            guard !quiet else { return }
+            Task { @MainActor [weak f] in if let f, (f.text ?? "") != self.known { self.changed(f) } }
+        }
+        @objc func noticed(_ n: Notification) { if let f = n.object as? UITextField { pull(f) } }
         func textField(_ f: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String) -> Bool { !parent.locked }
         func textFieldDidBeginEditing(_ f: UITextField) { later { $0.focused = true } }
         func textFieldDidEndEditing(_ f: UITextField) {
+            pull(f)
             // Шаг сменился — курсор уже в следующем поле: фокус остаётся.
             Task { @MainActor [weak f] in
                 try? await Task.sleep(for: .milliseconds(120))
@@ -234,7 +246,7 @@ struct FigureInput: UIViewRepresentable {
             }
         }
         func textFieldShouldReturn(_ f: UITextField) -> Bool { parent.submit(); return false }
-        func textFieldDidChangeSelection(_ f: UITextField) { look(f) }
+        func textFieldDidChangeSelection(_ f: UITextField) { pull(f); look(f) }
 
         private func later(_ act: @escaping @MainActor (FigureInput) -> Void) { Task { @MainActor in act(self.parent) } }
 
@@ -276,6 +288,9 @@ struct FigureInput: UIViewRepresentable {
         f.accessibilityIdentifier = step.access
         f.accessibilityLabel = step.kind == .code ? "Код из письма" : step.label
         f.text = value
+        context.coordinator.known = value
+        f.filled = { [weak f, weak c = context.coordinator] in if let f { c?.pull(f) } }
+        NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Coordinator.noticed(_:)), name: UITextField.textDidChangeNotification, object: f)
         f.grab = grab
         f.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return f
@@ -285,7 +300,9 @@ struct FigureInput: UIViewRepresentable {
         let c = context.coordinator
         c.parent = self
         c.quiet = true
-        if f.text != value { f.text = value }
+        // Значение сменила карточка (очистка, следующий шаг) — ставим его; иначе главнее то, что уже стоит в поле:
+        // раньше перерисовка стирала пароль, который подставил iPhone.
+        if value != c.known { c.known = value; f.text = value } else if (f.text ?? "") != value { c.quiet = false; c.pull(f); c.quiet = true }
         let secure = step.kind == .password && !shown
         if f.isSecureTextEntry != secure {
             f.isSecureTextEntry = secure

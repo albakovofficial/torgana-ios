@@ -241,7 +241,7 @@ jobs:
               # «/login#film», «/register#film» — видео: экран сам проходит вход или регистрацию (-autoAuth, демо-сервер с AUTH_FLOW=1)
               if [[ "$r" == *"#film" ]]; then
                 curl -s -o /dev/null http://127.0.0.1:8788/api/config || { AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js >> film.log 2>&1 & sleep 2; }
-                xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8788 -route "${r%#film}" -freshSession YES -autoAuth YES > /dev/null
+                xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8788 -route "${r%#film}" -freshSession YES -autoAuth YES -intro YES > /dev/null
                 xcrun simctl io "$UDID" recordVideo --codec=h264 --force "${f%.png}.mp4" & REC=$!
                 sleep 50; kill -INT $REC; wait $REC || true; continue
               fi

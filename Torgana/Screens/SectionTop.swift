@@ -177,7 +177,7 @@ struct SectionTop: View {
     }
 }
 
-private extension FieldDef {
+extension FieldDef {
     /// «Что продаёте» покупателю не подходит — «Тип».
     var short: String { label.hasPrefix("Что продаёте") || label.hasPrefix("Что делаете") ? "Тип" : label }
     /// Значение на кнопке: «3-комн.», «размер M» (как attrText сайта).

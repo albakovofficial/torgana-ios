@@ -41,7 +41,7 @@ struct AdminListingView: View {
         }
         .sitePage()
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let l = d?.listing, l.status == "pending" { AdminDecisionBar(id: l.id, ask: $ask) { await decided() } }
+            if let l = d?.listing, l.status == "pending" { AdminDecisionBar(id: l.id, risky: !l.matches.isEmpty, ask: $ask) { await decided() } }
         }
         .hidesTabBar()
         .refreshable { await load() }

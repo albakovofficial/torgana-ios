@@ -168,7 +168,10 @@ struct ListingDock: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             if offer {
-                Button(action: onOffer) { RoundIcon(icon: "tag", size: 52, fill: T.accentSoft, tint: T.accent) }
+                Button(action: onOffer) {
+                    Text("Торг").font(.on(16, .bold)).foregroundStyle(T.accent).fixedSize()
+                        .padding(.horizontal, 16).frame(height: 52).background(Capsule().fill(T.btnTint))
+                }
                     .buttonStyle(.plain).accessibilityLabel("Предложить свою цену")
             }
             Button(action: onWrite) {

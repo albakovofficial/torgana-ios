@@ -45,17 +45,26 @@ struct AdminTradesView: View {
     var body: some View {
         AdminPage(title: "Сделки и отзывы", icon: "person.2.fill", load: { try await API.shared.get("/api/admin/trades") }) { d, ctx in
             AdminPeopleTabs(current: "rep")
-            AdminPanel(title: "Отзывы и ответы на проверке · \(d["reviews"].arr.count)", sub: "Опубликуйте или отклоните с причиной — её увидит автор.") {
-                if d["reviews"].arr.isEmpty { Text("Всё проверено.").font(.on(14)).foregroundStyle(T.muted) }
-                ForEach(d["reviews"].arr.indices, id: \.self) { i in review(d["reviews"].arr[i], ctx) }
+            // Как на сайте: сначала то, что ждёт решения; пустые списки — одной строкой.
+            let issues = d["issues"].arr, reviews = d["reviews"].arr, deals = d["deals"].arr
+            if !issues.isEmpty {
+                AdminPanel(title: "Жалобы по сделкам · \(issues.count)") { ForEach(issues.indices, id: \.self) { i in issue(issues[i], ctx) } }
             }
-            AdminPanel(title: "Жалобы по сделкам · \(d["issues"].arr.count)") {
-                if d["issues"].arr.isEmpty { Text("Жалоб нет.").font(.on(14)).foregroundStyle(T.muted) }
-                ForEach(d["issues"].arr.indices, id: \.self) { i in issue(d["issues"].arr[i], ctx) }
+            if !reviews.isEmpty {
+                AdminPanel(title: "Отзывы и ответы на проверке · \(reviews.count)", sub: "Опубликуйте или отклоните с причиной — её увидит автор.") {
+                    ForEach(reviews.indices, id: \.self) { i in review(reviews[i], ctx) }
+                }
             }
-            AdminPanel(title: "Подозрительные сделки · \(d["deals"].arr.count)", sub: "Подтверждены обеими сторонами, но пока не засчитаны.") {
-                if d["deals"].arr.isEmpty { Text("Подозрительных нет.").font(.on(14)).foregroundStyle(T.muted) }
-                ForEach(d["deals"].arr.indices, id: \.self) { i in deal(d["deals"].arr[i], ctx) }
+            if !deals.isEmpty {
+                AdminPanel(title: "Подозрительные сделки · \(deals.count)", sub: "Обе стороны подтвердили сделку, но она пока не засчитана в оценку продавца.") {
+                    ForEach(deals.indices, id: \.self) { i in deal(deals[i], ctx) }
+                }
+            }
+            let none = [issues.isEmpty ? "жалобы по сделкам" : nil, reviews.isEmpty ? "отзывы и ответы" : nil, deals.isEmpty ? "подозрительные сделки" : nil].compactMap { $0 }
+            if none.count == 3 {
+                EmptyState(icon: "checkmark.circle", title: "Всё разобрано", text: "Жалобы по сделкам, отзывы и подозрительные сделки появятся здесь.")
+            } else if !none.isEmpty {
+                Label("Разобрано: \(none.joined(separator: ", "))", systemImage: "checkmark").labelStyle(TightLabel()).font(.on(14)).foregroundStyle(T.muted)
             }
         }
     }
@@ -78,7 +87,7 @@ struct AdminTradesView: View {
             if !x["reply"].s.isEmpty { Text("\(Text("Объяснение:").bold()) \(x["reply"].s)").font(.on(14)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true) }
             else { Text("Вторая сторона ещё не объяснилась").font(.on(13)).foregroundStyle(T.muted) }
             VStack(spacing: 8) {
-                Button("Подтвердить") {
+                Button("Жалоба верна") {
                     ctx.ask.wrappedValue = ReasonAsk(title: "Подтвердить жалобу", hint: "Увидят обе стороны. Жалоба появится в профиле на год.", url: "/api/admin/issues/\(id)",
                                                      ok: "Подтвердить", reasons: ["Подтверждено перепиской", "Подтверждено фото", "Повторные жалобы на одно и то же"], placeholder: "Что подтвердилось",
                                                      extra: ["decision": .string("confirm")], done: "Жалоба подтверждена")
@@ -128,7 +137,7 @@ struct AdminTradesView: View {
             HStack(spacing: 4) { Text("Покупатель:").font(.on(13.5)).foregroundStyle(T.muted); who(x["buyer"]) }
             VStack(spacing: 8) {
                 Button("Засчитать") { Task { await ctx.act("/api/admin/deals/\(id)", ["decision": .string("count")], ok: "Сделка засчитана") } }
-                    .buttonStyle(TButton(kind: .soft, height: 40))
+                    .buttonStyle(TButton(kind: .accent, height: 40))
                 Button("Не засчитывать") { Task { await ctx.act("/api/admin/deals/\(id)", ["decision": .string("drop")], ok: "Не засчитана") } }
                     .buttonStyle(TButton(kind: .line, height: 40))
             }

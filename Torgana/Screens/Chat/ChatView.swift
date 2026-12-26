@@ -431,10 +431,14 @@ struct ChatView: View {
         // 1.1: продавцу (и сотруднику магазина) — его шаблоны ответов, пока поле пустое
         if chat.data?.conversation?.role == "seller" { return text.isEmpty ? templates : [] }
         guard let l = chat.data?.listing, chat.data?.conversation?.role == "buyer", l.status == "active", !asksUsed, text.isEmpty else { return [] }
-        return ["Здравствуйте! Ещё актуально?", "Где и когда можно посмотреть?"]
+        // «Ещё актуально?» — только в начале; уже заданные вопросы не повторяем, а когда дошло до сделки — вопросов нет.
+        if chat.deal?.ready == true || chat.deal?.confirmed == true { return [] }
+        let said = (chat.messages + chat.outbox).filter(\.mine).compactMap(\.body)
+        let all = (said.isEmpty ? ["Здравствуйте! Ещё актуально?"] : []) + ["Где и когда можно посмотреть?"]
             + (l.price != nil && l.bargain == true ? ["Торг возможен?"] : [])
             + (l.delivery == true ? ["Отправите по России?"] : [])
             + ["Пришлёте ещё фото?"]
+        return all.filter { !said.contains($0) }
     }
 
     private var showMeet: Bool { chat.data?.conversation?.role == "seller" && text.isEmpty && !meetPlace.isEmpty }

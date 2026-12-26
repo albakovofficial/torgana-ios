@@ -37,7 +37,11 @@ struct AdminUserHead: View {
                 if let p = u.phone, let url = URL(string: "tel:\(p.filter { $0.isNumber || $0 == "+" })") {
                     round("phone", "Позвонить") { openURL(url) }
                 }
-                round("eye", "Публичный профиль") { run(.profile) }
+                Button { run(.profile) } label: {
+                    Label("Профиль", systemImage: "eye").labelStyle(TightLabel()).font(.on(16, .bold)).foregroundStyle(T.accent).fixedSize()
+                        .padding(.horizontal, 16).frame(height: 50).background(Capsule().fill(T.btnTint))
+                }
+                .buttonStyle(PressStyle())
             }
         }
         .modifier(AdminCard())
@@ -45,8 +49,9 @@ struct AdminUserHead: View {
 
     private var byStatus: String {
         let names = ["active": "активные", "pending": "на проверке", "rejected": "на исправлении", "sold": "проданные", "archived": "сняты"]
-        return ["active", "pending", "rejected", "sold", "archived"]
-            .compactMap { k in d.counts[k].flatMap { $0 > 0 ? "\(names[k] ?? k) \($0)" : nil } }.joined(separator: " · ")
+        let own = d.counts["deleted"] ?? 0   // удалённые автором в число объявлений не входят
+        return (["active", "pending", "rejected", "sold", "archived"].compactMap { k in d.counts[k].flatMap { $0 > 0 ? "\(names[k] ?? k) \($0)" : nil } }
+            + (own > 0 ? ["удалил сам \(own)"] : [])).joined(separator: " · ")
     }
 
     private var stats: some View {

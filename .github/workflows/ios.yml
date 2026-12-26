@@ -265,6 +265,7 @@ jobs:
                   *"#bottom") route="${rr%#bottom}"; extra="-bottom YES" ;;   # объявление — у блока продавца, профиль и «Для бизнеса» — внизу
                   *"#slow") route="${rr%#slow}"; extra="-slow YES" ;;        # скелетоны: данные экрана задерживаются
                   *"#kb") route="${rr%#kb}"; extra="-kb YES" ;;              # с клавиатурой: курсор в поле экрана
+                  *"#thanks") route="${rr%#thanks}"; extra="-review YES -sheet thanks" ;;   # форма отзыва после отправки: «Спасибо!»
                   *"#review") route="${rr%#review}"; extra="-review YES" ;;   # переписка с открытой формой «Оцените продавца»
                   *"#sheet-"*) route="${rr%%#sheet-*}"; extra="-sheet ${rr##*#sheet-}" ;;  # поиск с открытой шторкой: filters|city
                   *"#swipe") route="${rr%#swipe}"; extra="-swipe YES" ;;     # сообщения: у первой переписки открыта «Удалить»

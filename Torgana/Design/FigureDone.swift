@@ -89,7 +89,7 @@ struct FigureDoneView: View {
                 .modifier(FigKick(t: cheer, keys: [(0, 1), (0.3, 1.14), (0.68, 0.965), (1, 1)], how: .zoom, anchor: .bottom)).animation(.linear(duration: 0.78), value: cheer)
                 .scaleEffect(on ? 1 : 0.7)
             }
-            .frame(height: 112).accessibilityHidden(true)
+            .frame(height: 112, alignment: .top).accessibilityHidden(true)   // сверху: вспышка выше места фигуры и сдвигала бы её
             Text(title).font(.on(26, .heavy)).kerning(-0.7).foregroundStyle(T.text).multilineTextAlignment(.center).padding(.top, 22).modifier(Rise(on: on, wait: 0.08))
                 .accessibilityAddTraits(.isHeader)
             Text(sub).font(.on(15.5)).foregroundStyle(T.muted).lineSpacing(3).multilineTextAlignment(.center).frame(maxWidth: 300).padding(.top, 10).modifier(Rise(on: on, wait: 0.14))

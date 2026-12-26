@@ -54,7 +54,7 @@ struct FigDone {
 }
 
 enum FigOutcome {
-    case step(String, mid: String? = nil)   // следующий шаг; mid — «Код принят» с галочкой на фигуре
+    case step(String, mid: String = "Готово")   // следующий шаг; mid — что получилось («Код отправлен»), с галочкой на фигуре
     case done(FigDone)
 }
 
@@ -103,6 +103,7 @@ final class FigureModel: ObservableObject {
     @Published private(set) var check: CGFloat = 0
     @Published private(set) var cross: CGFloat = 0
     @Published private(set) var mark = false
+    @Published private(set) var signed = false      // дуга в кнопке замкнулась — галочка
     @Published private(set) var wave = false        // зелёный пробежал по полю
     @Published private(set) var red = false
     @Published private(set) var busy = false
@@ -127,6 +128,7 @@ final class FigureModel: ObservableObject {
     @Published private(set) var until = Date.distantPast
     @Published private(set) var fails = 0
     private(set) var ended: FigDone?
+    private var failed = false                      // показана ошибка: начали вводить заново — возвращаем обычные слова
 
     init(start: String, make: @escaping @MainActor (String) -> FigStep) {
         let s = make(start)
@@ -146,7 +148,7 @@ final class FigureModel: ObservableObject {
     private var calm: Bool { UIAccessibility.isReduceMotionEnabled }
     private func pause(_ ms: Double) async { try? await Task.sleep(for: .milliseconds(calm ? min(ms, 60) : ms)) }
     /// Круг загрузки виден хотя бы столько: кнопка успевает сжаться. Ответ пришёл позже — не ждём ни мгновения.
-    private static let morph = 480.0
+    private static let morph = 640.0
     static let soft = Animation.spring(response: 0.62, dampingFraction: 1)
     static let pop = Animation.spring(response: 0.5, dampingFraction: 0.6)
 
@@ -163,6 +165,13 @@ final class FigureModel: ObservableObject {
         Task { await go(id, id == first ? -1 : 1) }
     }
 
+    /// Ошибку прочитали и вводят заново — заголовок и подсказка снова обычные.
+    func typed() {
+        guard failed, !busy, !value.isEmpty else { return }
+        failed = false
+        withAnimation(Self.soft) { title = step.title; sub = step.sub; change = step.change; note = step.note }
+    }
+
     func say(_ n: FigNote) { withAnimation(Self.soft) { note = n } }
 
     func resend() async {
@@ -174,6 +183,7 @@ final class FigureModel: ObservableObject {
 
     private func go(_ id: String, _ d: CGFloat) async {
         busy = true
+        failed = false
         let s = make(id), same = s.fig == step.fig
         dir = d
         bump += 1
@@ -184,7 +194,7 @@ final class FigureModel: ObservableObject {
             value = d < 0 || s.kind == .password ? s.initial : ""
             title = s.title; sub = s.sub; change = s.change; note = s.note
             until = s.until
-            phase = .idle; narrow = false; wave = false; red = false; tint = .blue; mark = false
+            phase = .idle; narrow = false; signed = false; wave = false; red = false; tint = .blue; mark = false
         }
         withAnimation(Self.pop.delay(same ? 0.08 : 0)) { glyph = true; open = s.shut }
         await pause(240)
@@ -196,6 +206,7 @@ final class FigureModel: ObservableObject {
         guard !busy, !over, step.valid(value) else { return }
         if step.consent && !agreed { nudge += 1; Haptic.warning(); return }
         busy = true
+        failed = false
         if step.instant {
             if case .step(let id, _)? = try? await step.submit(value) { await go(id, 1) } else { busy = false }
             return
@@ -223,6 +234,7 @@ final class FigureModel: ObservableObject {
         withAnimation(.easeInOut(duration: 0.3)) { phase = .ok }
         withAnimation(.timingCurve(0.4, 0.1, 0.3, 1, duration: 0.48)) { wave = true }
         hop += 1
+        signed = true
         if step.fig == .lock { withAnimation(Self.pop) { open = !step.shut } }
     }
 
@@ -235,27 +247,24 @@ final class FigureModel: ObservableObject {
         await pause(330)
     }
 
-    private func pass(_ id: String, _ mid: String?) async {
-        if let mid {
-            green()
-            await pause(470)
-            await tick()
-            say(.safe(mid))
-            bump += 1
-            await pause(700)
-        } else {
-            withAnimation(.easeInOut(duration: 0.24)) { phase = .ok }
-            if step.fig == .lock { withAnimation(Self.pop) { open = !step.shut } }
-            await pause(380)
-        }
+    /// Следующий шаг — только после полной анимации: поле зеленеет, фигура получает галочку, внизу — что получилось.
+    private func pass(_ id: String, _ mid: String) async {
+        green()
+        say(.safe(mid))
+        await pause(470)
+        await tick()
+        bump += 1
+        await pause(720)
         await go(id, 1)
     }
 
     private func success(_ f: FigDone) async {
         green()
+        say(.none)
         await pause(470)
         await tick()
         cheer += 1
+        withAnimation(Self.soft) { title = f.title; sub = f.sub; change = false }
         await pause(170)
         withAnimation(.easeOut(duration: 0.28)) { haloOk = 1 }
         if !calm { burstAt = .now }
@@ -264,12 +273,12 @@ final class FigureModel: ObservableObject {
         await pause(300)
         ended = f
         focused = false
-        withAnimation(.spring(response: 0.7, dampingFraction: 1)) { over = true; title = f.title; sub = f.sub; change = false; note = .none }
+        withAnimation(.spring(response: 0.7, dampingFraction: 1)) { over = true }
         await pause(90)
         withAnimation(.timingCurve(0.5, 0, 0.6, 1, duration: 0.4)) { gather = true }
         await pause(320)
         withAnimation(Self.soft) { pill = true; note = .safe(f.safe) }
-        await pause(850)
+        await pause(1500)     // дать прочитать и доиграть вспышке
         await finish()
     }
 
@@ -306,6 +315,7 @@ final class FigureModel: ObservableObject {
         await pause(140)
         withAnimation(Self.soft) { phase = .idle; narrow = false }
         fails += 1
+        failed = true
         busy = false
     }
 }

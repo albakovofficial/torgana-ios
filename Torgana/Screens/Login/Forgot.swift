@@ -26,23 +26,13 @@ struct ResetView: View {
 
     var body: some View {
         Group {
-            if valid == true { FigurePage(card: FigureSteps.resetCard(token: token)) } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        PageHeader()
-                        AuthCard {
-                            if valid == nil {
-                                AuthHead(title: "Новый пароль", sub: "Проверяем ссылку…")
-                                LoadingView()
-                            } else {
-                                AuthHead(title: "Ссылка устарела", sub: "Она действует 1 час и срабатывает один раз. Запросите новый код — это займёт минуту.")
-                                Button("Получить новый код") { nav.push(.forgot) }.buttonStyle(TButton(kind: .accent))
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 16)
+            switch valid {
+            case .some(true): FigurePage(card: FigureSteps.resetCard(token: token))
+            case .some(false):
+                NoticePage(fig: .key, look: .no, title: "Ссылка устарела", text: "Она действует час и только один раз. Запросите новый код — это займёт минуту.") {
+                    Button("Получить новый код") { nav.push(.forgot) }.buttonStyle(TButton(kind: .accent, height: 52))
                 }
-                .sitePage()
+            case .none: NoticePage(fig: .key, title: "Новый пароль", text: "Проверяем ссылку…") { LoadingView() }
             }
         }
         .task {

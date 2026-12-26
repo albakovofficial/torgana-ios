@@ -10,7 +10,11 @@ extension Fig {
     static let grid = CGSize(width: 80, height: 92)
 
     /// Контур в сетке 80 × 92 (у ключа внутри — отверстие, заливка «чёт-нечет»).
-    var outline: Path {
+    var outline: Path { shape(hole: true) }
+    /// Зелёная и красная фигура: у ключа отверстия нет — галочка и крестик встают в головку.
+    var solid: Path { shape(hole: false) }
+
+    private func shape(hole: Bool) -> Path {
         var p = Path()
         switch self {
         case .user:
@@ -43,7 +47,7 @@ extension Fig {
             p.addQuadCurve(to: CGPoint(x: 40, y: 91), control: CGPoint(x: 47, y: 91))
             p.addQuadCurve(to: CGPoint(x: 33, y: 84), control: CGPoint(x: 33, y: 91))
             p.closeSubpath()
-            p.addEllipse(in: CGRect(x: 30.5, y: 12.5, width: 19, height: 19))
+            if hole { p.addEllipse(in: CGRect(x: 30.5, y: 12.5, width: 19, height: 19)) }
         case .net: p.addEllipse(in: box)
         case .card: p.addRoundedRect(in: box, cornerSize: CGSize(width: 20, height: 20))
         case .star: p = Self.starPath
@@ -86,7 +90,9 @@ extension Fig {
     }
 
     /// Середина галочки и крестика.
-    var markY: CGFloat { switch self { case .user: return 47; case .mail: return 58; case .lock: return 64; case .key, .badge, .card: return 46; case .net: return 47; case .star: return 48 } }
+    var markY: CGFloat { switch self { case .user: return 47; case .mail: return 58; case .lock: return 64; case .key: return 26; case .badge, .card: return 46; case .net: return 47; case .star: return 48 } }
+    /// Размер галочки и крестика: в головку ключа — меньше.
+    var markScale: CGFloat { self == .key ? 0.78 : 1 }
 }
 
 extension Fig {
@@ -154,8 +160,8 @@ struct FigureView: View {
                 .animation(.easeInOut(duration: 0.36), value: sheen)
                 .frame(width: 80, height: 92).clipShape(FigShape(line: fig.outline), style: FillStyle(eoFill: true))
             details.opacity(glyph ? 1 : 0).scaleEffect(glyph ? 1 : 0.6)
-            FigShape(line: tick).trim(from: 0, to: check).stroke(.white, style: line(6)).opacity(mark ? 1 : 0).scaleEffect(mark ? 1 : 0.5)
-            FigCross(t: cross, dy: fig.markY - 47.5).stroke(.white, style: line(6)).opacity(mark ? 1 : 0).scaleEffect(mark ? 1 : 0.5)
+            FigShape(line: tick).trim(from: 0, to: check).stroke(.white, style: line(6)).opacity(mark ? 1 : 0).scaleEffect((mark ? 1 : 0.5) * fig.markScale, anchor: UnitPoint(x: 0.5, y: fig.markY / 92))
+            FigCross(t: cross, dy: fig.markY - 47.5).stroke(.white, style: line(6)).opacity(mark ? 1 : 0).scaleEffect((mark ? 1 : 0.5) * fig.markScale, anchor: UnitPoint(x: 0.5, y: fig.markY / 92))
         }
         .frame(width: 80, height: 92)
         .rotationEffect(.degrees(fig == .key && !here ? -28 : 0)).scaleEffect(fig == .key && !here ? 0.5 : 1)
@@ -182,11 +188,11 @@ struct FigureView: View {
     }
 
     private func skin(_ t: FigTint) -> some View {
-        let c = colors(t), b = fig.box, g = fig.gloss
+        let c = colors(t), b = fig.box, g = fig.gloss, body = t == .blue ? fig.outline : fig.solid
         let from = UnitPoint(x: (b.minX + b.width * 0.25) / 80, y: b.minY / 92), to = UnitPoint(x: (b.minX + b.width * 0.8) / 80, y: b.maxY / 92)
         return ZStack {
             behind(c[1])
-            FigShape(line: fig.outline).fill(LinearGradient(colors: c, startPoint: from, endPoint: to), style: FillStyle(eoFill: true))
+            FigShape(line: body).fill(LinearGradient(colors: c, startPoint: from, endPoint: to), style: FillStyle(eoFill: true))
             ZStack(alignment: .topLeading) {
                 Ellipse().fill(LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom))
                     .frame(width: g.width, height: g.height).offset(x: g.minX, y: g.minY)
@@ -194,8 +200,8 @@ struct FigureView: View {
                     .frame(width: 80, height: 92)
             }
             .frame(width: 80, height: 92, alignment: .topLeading)
-            .clipShape(FigShape(line: fig.outline), style: FillStyle(eoFill: true))
-            FigShape(line: fig.outline).stroke(.white.opacity(0.3), lineWidth: 1)
+            .clipShape(FigShape(line: body), style: FillStyle(eoFill: true))
+            FigShape(line: body).stroke(.white.opacity(0.3), lineWidth: 1)
         }
     }
 
@@ -207,7 +213,7 @@ struct FigureView: View {
                 Capsule().fill(Color(hex: 0x2A47C9, alpha: 0.42)).frame(width: 27.4, height: 3.4).offset(x: 8.3, y: 8.8)
                 Capsule().fill(Color(hex: 0x2A47C9, alpha: 0.42)).frame(width: 39.4, height: 3.4).offset(x: 8.3, y: 16.3)
             }
-            .frame(width: 56, height: 56).offset(y: -11 + (here ? 0 : 34))
+            .frame(width: 56, height: 56).offset(y: -11 + (here ? 0 : 22))
         } else if fig == .lock {
             let up = open && here
             ZStack {

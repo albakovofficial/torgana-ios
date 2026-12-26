@@ -22,7 +22,7 @@ struct FigureCard: View {
         ZStack(alignment: .top) {
             halo(FigFX.green, card.haloOk)
             halo(FigFX.crimson, card.haloNo)
-            RoundedRectangle(cornerRadius: 38, style: .continuous).fill(T.raised)
+            RoundedRectangle(cornerRadius: 38, style: .continuous).fill(FigFX.plate).overlay(RoundedRectangle(cornerRadius: 38, style: .continuous).strokeBorder(T.edge, lineWidth: 1))
             if let at = card.burstAt { FigureBurst(start: at).offset(y: -157 + (segOn ? 50 : 0)).id(at) }
             if !seg.isEmpty { switcher }
             bars
@@ -30,10 +30,11 @@ struct FigureCard: View {
         }
         .frame(maxWidth: .infinity).frame(height: height, alignment: .top)
         .animation(.spring(response: 0.52, dampingFraction: 1), value: segOn)
-        .animation(.spring(response: 0.52, dampingFraction: 1), value: low)
+        .animation(.spring(response: 0.52, dampingFraction: 1).delay(card.step.consent ? 0 : 0.1), value: low)   // согласие сначала гаснет, потом кнопка встаёт на его место
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .onChange(of: card.turn) { _, _ in raw = false; shown = false }
         .onChange(of: card.value) { _, v in
+            card.typed()
             guard card.step.kind == .code, v.count == 6, !card.busy else { return }
             let turn = card.turn
             Task { try? await Task.sleep(for: .milliseconds(420)); if card.turn == turn, card.value.count == 6 { await card.advance() } }
@@ -41,7 +42,7 @@ struct FigureCard: View {
     }
 
     private func halo(_ c: Color, _ o: Double) -> some View {
-        RoundedRectangle(cornerRadius: 38, style: .continuous).fill(c.opacity(0.55)).padding(-6).blur(radius: 34).opacity(o).allowsHitTesting(false)
+        RoundedRectangle(cornerRadius: 38, style: .continuous).fill(c.opacity(0.4)).padding(-2).blur(radius: 14).opacity(o).allowsHitTesting(false)
     }
 
     private var content: some View {
@@ -52,7 +53,7 @@ struct FigureCard: View {
             if card.pill { done.padding(.top, 228).transition(.opacity) }
             row.padding(.top, 228)
             note.padding(.top, 301)
-            if card.step.consent && !card.over { consent.padding(.top, 331).transition(.opacity) }
+            if card.step.consent && !card.over { consent.padding(.top, 331).transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.26).delay(0.3)), removal: .opacity.animation(.easeOut(duration: 0.12)))) }
             button.padding(.top, 336 + low)
         }
     }
@@ -87,6 +88,7 @@ struct FigureCard: View {
             }
         }
         .padding(.top, 15).opacity(segOn || card.over ? 0 : 1)
+        .animation(.easeOut(duration: 0.13).delay(segOn ? 0 : 0.13), value: segOn)   // полоски и переключатель не накладываются
         .accessibilityElement(children: .ignore).accessibilityLabel("Шаг \(n) из \(all)").accessibilityHidden(all == 0)
     }
 
@@ -104,8 +106,8 @@ struct FigureCard: View {
                 }
             }
         }
-        .padding(4).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.sunken))
-        .padding(.top, 17).opacity(segOn ? 1 : 0).allowsHitTesting(segOn).accessibilityHidden(!segOn)
+        .padding(4).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(FigFX.well).overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(FigFX.rim, lineWidth: 1)))
+        .padding(.top, 17).opacity(segOn ? 1 : 0).animation(.easeOut(duration: 0.13).delay(segOn ? 0.13 : 0), value: segOn).allowsHitTesting(segOn).accessibilityHidden(!segOn)
     }
 
     // MARK: - Тексты
@@ -153,7 +155,7 @@ struct FigureCard: View {
                 case .resend: resend
                 }
             }
-            .font(.on(13.5)).id("\(card.note)").transition(.figText(card.dir))
+            .font(.on(13.5)).id("\(card.note)").transition(.figNote(card.dir))
         }
         .frame(maxWidth: .infinity).padding(.horizontal, 16)
     }
@@ -253,8 +255,8 @@ struct FigureCard: View {
     private var consent: some View {
         HStack(spacing: 11) {
             Button { card.agreed.toggle(); Haptic.tap() } label: {
-                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(card.agreed ? AnyShapeStyle(T.accentFill) : AnyShapeStyle(T.sunken))
-                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(T.muted.opacity(card.agreed ? 0 : 0.7), lineWidth: 1.3))
+                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(card.agreed ? AnyShapeStyle(T.accentFill) : AnyShapeStyle(FigFX.well))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(T.muted.opacity(card.agreed ? 0 : 0.85), lineWidth: 1.3))
                     .overlay { Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy)).foregroundStyle(.white).scaleEffect(card.agreed ? 1 : 0.3).opacity(card.agreed ? 1 : 0) }
                     .frame(width: 24, height: 24).frame(width: 44, height: 44).contentShape(Rectangle()).padding(-10)
                     .animation(.spring(response: 0.35, dampingFraction: 0.6), value: card.agreed)
@@ -280,14 +282,26 @@ struct FigureCard: View {
             Button { Task { await card.advance() } } label: {
                 ZStack {
                     Capsule().fill(FigFX.pale)
-                    Capsule().fill(T.accentFill).shadow(color: Color(hex: 0x2A47C9, alpha: 0.28), radius: 9, y: 9).opacity(card.phase == .busy || (card.phase == .idle && card.ready) ? 1 : 0)
+                    Capsule().fill(T.accentFill).opacity(card.phase == .busy || (card.phase == .idle && card.ready) ? 1 : 0)
                     Capsule().fill(LinearGradient(colors: [Color(hex: 0x45D176), Color(hex: 0x27BB58), Color(hex: 0x1FA34A)], startPoint: .top, endPoint: .bottom))
                         .shadow(color: FigFX.green.opacity(0.34), radius: 9, y: 9).opacity(card.phase == .ok ? 1 : 0)
                     Capsule().fill(LinearGradient(colors: [Color(hex: 0xEE5059), Color(hex: 0xDC3540), Color(hex: 0xC32934)], startPoint: .top, endPoint: .bottom))
                         .shadow(color: FigFX.crimson.opacity(0.3), radius: 9, y: 9).opacity(card.phase == .bad ? 1 : 0)
-                    Text(card.step.cta).font(.on(16, .semibold)).foregroundStyle(.white).fixedSize().frame(width: 1).opacity(card.narrow ? 0 : 1)   // ширина 1: длинная подпись не мешает сжаться в круг
+                    Text(card.step.cta).font(.on(16, .semibold)).foregroundStyle(.white).fixedSize().frame(width: 1)   // ширина 1: длинная подпись не мешает сжаться в круг
+                        .animation(.easeOut(duration: 0.13).delay(card.narrow ? 0 : 0.2)) { $0.opacity(card.narrow ? 0 : 1) }   // гаснет раньше, чем кнопка станет кругом
                         .id(card.step.cta).transition(.figText(card.dir))
-                    if card.phase == .busy || card.phase == .ok { FigureSpinner(full: card.phase == .ok).opacity(card.narrow ? 1 : 0).transition(.opacity) }
+                    // Отдельная группа: у галочки и дуги своя скорость, но место они меняют вместе с кнопкой — иначе выезжали из круга.
+                    ZStack {
+                        if card.phase == .busy || card.phase == .ok {
+                            FigureSpinner(full: card.phase == .ok).opacity(card.narrow && !card.signed ? 1 : 0)
+                                .animation(.easeOut(duration: 0.13).delay(card.signed ? 0.3 : 0), value: card.signed).transition(.opacity)
+                        }
+                        // верно: дуга замкнулась в кольцо, кольцо сменяет галочка
+                        AuthCheck().trim(from: 0, to: card.signed ? 1 : 0).stroke(.white, style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round)).frame(width: 24, height: 24)
+                            .opacity(card.signed ? 1 : 0)
+                            .animation(card.signed ? .timingCurve(0.3, 0.7, 0.3, 1, duration: 0.26).delay(0.34) : .easeOut(duration: 0.1), value: card.signed)
+                    }
+                    .frame(width: 52, height: 52).geometryGroup()
                     Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
                         .opacity(card.phase == .bad ? 1 : 0).scaleEffect(card.phase == .bad ? 1 : 0.5).rotationEffect(.degrees(card.phase == .bad ? 0 : -90))
                 }

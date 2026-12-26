@@ -280,7 +280,7 @@ struct FigureCard: View {
                         .shadow(color: FigFX.green.opacity(0.34), radius: 9, y: 9).opacity(card.phase == .ok ? 1 : 0)
                     Capsule().fill(LinearGradient(colors: [Color(hex: 0xEE5059), Color(hex: 0xDC3540), Color(hex: 0xC32934)], startPoint: .top, endPoint: .bottom))
                         .shadow(color: FigFX.crimson.opacity(0.3), radius: 9, y: 9).opacity(card.phase == .bad ? 1 : 0)
-                    Text(card.step.cta).font(.on(16, .semibold)).foregroundStyle(.white).fixedSize().opacity(card.narrow ? 0 : 1)
+                    Text(card.step.cta).font(.on(16, .semibold)).foregroundStyle(.white).fixedSize().frame(width: 1).opacity(card.narrow ? 0 : 1)   // ширина 1: длинная подпись не мешает сжаться в круг
                         .id(card.step.cta).transition(.figText(card.dir))
                     if card.phase == .busy || card.phase == .ok { FigureSpinner(full: card.phase == .ok).opacity(card.narrow ? 1 : 0).transition(.opacity) }
                     Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)

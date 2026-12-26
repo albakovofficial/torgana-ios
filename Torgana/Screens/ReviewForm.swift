@@ -15,12 +15,33 @@ struct ReviewFormSheet: View {
     @State private var stars = 0
     @State private var picked: [String] = []
     @State private var text = ""
-    @State private var busy = false
+    @State private var phase = SendButton.Phase.idle
+    @State private var sent = false
+    @State private var pops = [CGFloat](repeating: 0, count: 6)   // каждый +1 — звезда выпрыгивает
     @State private var error: String?
 
     private var tags: [String] { stars >= 4 ? state.tagsGood : stars > 0 ? state.tagsBad : [] }
 
     var body: some View {
+        ZStack {
+            if sent {
+                FigureDoneView(fig: .star, title: "Спасибо!", sub: text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Отзыв уже виден в профиле продавца." : "Отзыв появится после проверки.",
+                               buttons: [("Готово", { dismiss() })])
+                    .transition(.opacity)
+            } else { form.transition(.opacity) }
+        }
+        .background(T.bg)
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .onAppear {
+            if let m = state.mine { stars = m.stars; picked = m.tags; text = m.text }
+            #if DEBUG
+            if UserDefaults.standard.string(forKey: "sheet") == "thanks" { stars = 5; sent = true }   // снимки CI
+            #endif
+        }
+    }
+
+    private var form: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
@@ -37,9 +58,11 @@ struct ReviewFormSheet: View {
                 }
                 HStack(spacing: 10) {
                     ForEach(1...5, id: \.self) { i in
-                        Button { stars = i; picked = picked.filter { tags.contains($0) }; Haptic.select() } label: {
+                        Button { choose(i) } label: {
                             Image(systemName: "star.fill").font(.system(size: 38, weight: .semibold))
                                 .foregroundStyle(i <= stars ? Stars.gold : Stars.off)
+                                .modifier(FigKick(t: pops[i], keys: [(0, 1), (0.02, 0.3), (0.55, 1.18), (0.8, 0.96), (1, 1)], how: .zoom))
+                                .animation(.linear(duration: 0.42), value: pops[i])
                                 .frame(width: 50, height: 50).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -77,34 +100,30 @@ struct ReviewFormSheet: View {
                 Text("Пишите о продавце, а не о товаре. Текст проверит модератор. Отзыв можно изменить в течение 30 дней после сделки.")
                     .font(.on(13)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
                 if let error { Text(error).font(.on(13, .medium)).foregroundStyle(T.danger) }
-                Button {
-                    busy = true
-                    Task { await send(); busy = false }
-                } label: {
-                    if busy { ProgressView().tint(.white) } else { Text(state.mine == nil ? "Отправить отзыв" : "Сохранить") }
-                }
-                .buttonStyle(TButton(kind: .accent))
-                .disabled(stars == 0 || busy)
+                SendButton(title: state.mine == nil ? "Отправить отзыв" : "Сохранить", phase: phase) { Task { await send() } }
+                    .disabled(stars == 0)
             }
             .padding(20)
         }
-        .background(T.bg)
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .onAppear {
-            if let m = state.mine { stars = m.stars; picked = m.tags; text = m.text }
-        }
+    }
+
+    /// Звёзды загораются по очереди, до выбранной.
+    private func choose(_ i: Int) {
+        let was = stars
+        stars = i
+        picked = picked.filter { tags.contains($0) }
+        Haptic.select()
+        guard i > was else { return }
+        for k in (was + 1)...i { Task { try? await Task.sleep(for: .milliseconds((k - was - 1) * 50)); pops[k] += 1 } }
     }
 
     private func send() async {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let body: [String: JSONValue] = ["stars": .number(Double(stars)), "tags": .array(picked.map { .string($0) }), "text": .string(t)]
         do {
-            _ = try await API.shared.post("/api/conversations/\(conversationId)/review", body, as: JSONValue.self)
-            Haptic.success()
-            AppState.shared.show(t.isEmpty ? "Спасибо за отзыв!" : "Спасибо! Отзыв появится после проверки")
+            try await SendButton.run($phase) { _ = try await API.shared.post("/api/conversations/\(conversationId)/review", body, as: JSONValue.self) }
             done()
-            dismiss()
+            withAnimation(.easeInOut(duration: 0.25)) { sent = true }
         } catch {
             if !error.isCancellation { self.error = error.userMessage() }
         }

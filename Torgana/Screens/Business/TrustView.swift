@@ -8,7 +8,8 @@ struct TrustView: View {
     @State private var name = ""
     @State private var inn = ""
     @State private var ogrn = ""
-    @State private var busy = false
+    @State private var phase = SendButton.Phase.idle
+    @State private var accepted = false
 
     static func status(of b: BizCheck?) -> RowStatus {
         switch b?.status {
@@ -34,6 +35,13 @@ struct TrustView: View {
                 }
             }
         }
+        // «Отправлено на проверку» — поверх раздела; под ней уже новое состояние заявки.
+        .fullScreenCover(isPresented: $accepted) {
+            FigureDoneView(fig: .badge, title: "Отправлено на проверку", sub: "Обычно проверяем за день — пришлём уведомление.", buttons: [("Готово", { accepted = false })])
+        }
+        #if DEBUG
+        .task { if UserDefaults.standard.string(forKey: "sheet") == "biz" { accepted = true } }   // снимки CI
+        #endif
         .onAppear { if name.isEmpty, let b = h.biz { name = b.name ?? ""; inn = b.inn ?? ""; ogrn = b.ogrn ?? "" } }
     }
 
@@ -81,19 +89,16 @@ struct TrustView: View {
                 LabeledField(label: "ОГРН или ОГРНИП") { TextField("13 или 15 цифр", text: $ogrn).keyboardType(.numberPad).modifier(InputBox()) }
             }
             Text("ИНН видит только модератор.").font(.on(12.5)).foregroundStyle(T.muted)
-            Button { Task { await send() } } label: { if busy { ProgressView().tint(T.onInk) } else { Text("Отправить на проверку") } }
-                .buttonStyle(TButton(kind: .dark, height: 52)).disabled(busy)
+            SendButton(title: "Отправить на проверку", phase: phase, kind: .dark) { Task { await send() } }
         }
     }
 
     private func send() async {
-        busy = true
-        defer { busy = false }
         do {
-            let _: JSONValue = try await API.shared.post("/api/me/business", ["name": name, "inn": inn, "ogrn": ogrn])
+            try await SendButton.run($phase) { let _: JSONValue = try await API.shared.post("/api/me/business", ["name": name, "inn": inn, "ogrn": ogrn]) }
+            accepted = true
             await BizStore.shared.load()
-            Haptic.success()
-            app.show("Отправлено на проверку")
+            phase = .idle
         } catch { app.fail(error, "Не получилось отправить") }
     }
 

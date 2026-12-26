@@ -1,17 +1,14 @@
 import SwiftUI
 import AuthenticationServices
 
-// «Пароль и вход» (#sp сайта): Apple ID — системным окном Apple, смена пароля. Отвязать можно всегда: пароль у профиля
+// «Пароль и вход» (#sp сайта): Apple ID — системным окном Apple, смена пароля — карточкой с фигурой (FigureSteps.passwordCard). Отвязать можно всегда: пароль у профиля
 // есть всегда. 1.2: вход через Яндекс ID и VK ID убран (решение владельца 13 декабря).
 struct PasswordSettings: View {
     @EnvironmentObject private var app: AppState
-    @State private var current = ""
-    @State private var fresh = ""
-    @State private var saving = false
     @State private var busy: String?
-    @FocusState private var focus: Field?
+    @State private var change: PasswordChange?
 
-    private enum Field { case current, fresh }
+    private struct PasswordChange: Identifiable { let id = UUID() }
 
     /// Подпись раздела: чем можно войти — «Пароль, Apple».
     @MainActor static func summary(_ me: Me) -> String { me.oauth?.contains("apple") == true ? "Пароль, Apple" : "Пароль" }
@@ -26,8 +23,14 @@ struct PasswordSettings: View {
                         .frame(width: 32, height: 32).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.dyn(0x000000, 0xFFFFFF)))
                 }
             }
-            passwordForm
+            SettingsGroup(title: "Пароль") {
+                SettingsRow(icon: "lock.fill", color: Tint.sky, title: "Сменить пароль", sub: "Другие устройства выйдут из аккаунта", last: true) { figureOpen { change = PasswordChange() } }
+            }
         }
+        .figureSheet(item: $change) { _, close in FigureSteps.passwordCard(close: close) }
+        #if DEBUG
+        .task { if UserDefaults.standard.string(forKey: "sheet") == "pass" { try? await Task.sleep(for: .seconds(1)); figureOpen { change = PasswordChange() } } }   // снимки CI: «#sheet-pass»
+        #endif
     }
 
     // Строка Apple ID: значок, название, «Привязан» и кнопка справа.
@@ -56,45 +59,6 @@ struct PasswordSettings: View {
         }
         .padding(.horizontal, 14).frame(minHeight: 62)
         .overlay(alignment: .bottom) { if !last { T.line.opacity(0.6).frame(height: 1).padding(.leading, 58) } }
-    }
-
-    // Смена пароля: текущий и новый; «Связка ключей» предложит сохранить новый.
-    private var passwordForm: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("СМЕНИТЬ ПАРОЛЬ").font(.on(12, .semibold)).kerning(0.5).foregroundStyle(T.muted).padding(.horizontal, 4)
-            VStack(alignment: .leading, spacing: 12) {
-                SecureField("Текущий пароль", text: $current)
-                    .textContentType(.password).focused($focus, equals: .current).submitLabel(.next)
-                    .onSubmit { focus = .fresh }
-                    .modifier(InputBox())
-                    // Логин рядом с паролем — чтобы «Связка ключей» знала, для какого аккаунта пароль.
-                    .background(TextField("", text: .constant(app.me?.email ?? "")).textContentType(.username)
-                        .opacity(0).allowsHitTesting(false).accessibilityHidden(true))
-                SecureField("Новый пароль", text: $fresh)
-                    .textContentType(.newPassword).focused($focus, equals: .fresh).submitLabel(.done)
-                    .onSubmit { Task { await change() } }
-                    .modifier(InputBox())
-                Text(PasswordRule.hint + ". На других устройствах потребуется войти заново.").font(.on(12.5)).foregroundStyle(T.muted)
-                Button { Task { await change() } } label: { if saving { ProgressView().tint(.white) } else { Text("Сменить пароль") } }
-                    .buttonStyle(TButton(kind: .accent, height: 50))
-                    .disabled(saving || current.isEmpty || PasswordRule.problem(fresh) != nil)
-            }
-            .panel(radius: 20, padding: 14)
-        }
-    }
-
-    private func change() async {
-        guard !current.isEmpty, PasswordRule.problem(fresh) == nil, !saving else { return }
-        saving = true
-        defer { saving = false }
-        do {
-            let r: JSONValue = try await API.shared.post("/api/me/password", ["current": current, "password": fresh])
-            current = ""; fresh = ""; focus = nil
-            Haptic.success()
-            if case .number(let n) = r["signedOut"] ?? .null, n > 0 {
-                app.show("Пароль изменён. Вышли на других устройствах: \(Int(n))")
-            } else { app.show("Пароль изменён") }
-        } catch { app.fail(error, "Не получилось сменить пароль") }
     }
 
     private func link(_ key: String) async {

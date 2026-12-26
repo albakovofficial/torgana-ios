@@ -12,7 +12,7 @@ final class AuthFlowTests: XCTestCase {
         return app
     }
 
-    /// Круглая кнопка «дальше»: она должна быть видна над клавиатурой (карточка приподнимается сама).
+    /// Кнопка карточки: она должна быть видна над клавиатурой (карточка приподнимается сама).
     @MainActor
     private func tapGo(_ app: XCUIApplication) {
         let go = app.buttons["auth-go"]
@@ -81,7 +81,7 @@ final class AuthFlowTests: XCTestCase {
         expect(password, app, "нет шага «Пароль»")
         type("wrong-pass", into: password, app, secure: true)
         tapGo(app)
-        expect(app.staticTexts["Неверный email или пароль"], app, "ошибка пароля не показана")
+        expect(app.staticTexts["Неверный пароль"], app, "ошибка пароля не показана")
 
         type("Password123", into: password, app, secure: true)
         tapGo(app)

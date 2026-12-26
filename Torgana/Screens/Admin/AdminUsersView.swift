@@ -80,7 +80,10 @@ struct AdminUsersView: View {
 
     /// Главные числа — крупно, плитка сразу и фильтр. С поиском первая плитка — «Найдено».
     private func tiles(_ page: AdminUsersPage) -> some View {
-        let list = AdminUserFilter.tiles.filter { $0 == filter || page.counts[$0.rawValue].map { n in $0 != .nomail || n > 0 } == true }
+        let list = AdminUserFilter.tiles.filter { f in
+            guard let n = page.counts[f.rawValue] else { return f == filter }   // старый сервер таких чисел не присылает
+            return f == filter || f != .nomail || n > 0
+        }
         return LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
             ForEach(list) { f in
                 let on = filter == f

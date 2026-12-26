@@ -38,7 +38,6 @@ final class AppState: ObservableObject {
     struct Veil: Equatable {
         let id = UUID()
         let title: String?
-        let start = Date.now
     }
     @Published var veil: Veil?
     /// Первая страница ленты пришла (или не пришла) — заставка при запуске может таять (Design/LaunchIntro.swift).

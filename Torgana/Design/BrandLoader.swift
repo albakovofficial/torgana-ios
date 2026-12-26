@@ -24,7 +24,6 @@ enum LoaderArc {
 /// Логотип, дуга и подпись (смена аккаунта). Прозрачностью управляет владелец.
 struct BrandLoader: View {
     var caption: String?
-    let start: Date
 
     /// Остановленный кадр для снимков экрана: -loaderAt 0.6 (вуаль) или -introAt 0.6 (заставка) — только в отладочной сборке.
     static var frozenAt: Double? {
@@ -44,14 +43,8 @@ struct BrandLoader: View {
             VStack(spacing: 22) {
                 Spacer()
                 if let caption { Text(caption).font(.on(15, .semibold)).foregroundStyle(T.muted).multilineTextAlignment(.center).lineLimit(2).padding(.horizontal, 32) }
-                TimelineView(.animation(paused: frozen != nil)) { ctx in
-                    let a = LoaderArc.at(frozen ?? ctx.date.timeIntervalSince(start))
-                    Circle().trim(from: 0, to: a.length / 360)
-                        .stroke(T.text, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                        .frame(width: 32, height: 32)
-                        .rotationEffect(.degrees(a.start - 90))
-                }
-                .frame(width: 36, height: 36)
+                LoaderRing(offset: frozen ?? 0, frozen: frozen != nil)
+                    .frame(width: 36, height: 36)
                 .padding(.bottom, 66)       // как на видео: середина дуги — 84 точки от низа экрана
             }
         }
@@ -60,4 +53,58 @@ struct BrandLoader: View {
         .accessibilityLabel(caption ?? "Открываем Торгану")
         .accessibilityAddTraits(.updatesFrequently)
     }
+}
+
+/// Дуга на Core Animation: её крутит система, а не главный поток, — плавно, даже пока приложение запускается.
+private struct LoaderRing: UIViewRepresentable {
+    let offset: Double
+    let frozen: Bool
+
+    final class Ring: UIView {
+        override class var layerClass: AnyClass { CAShapeLayer.self }
+        private var shape: CAShapeLayer? { layer as? CAShapeLayer }
+        var frozenAt: Double?
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard let shape else { return }
+            shape.path = UIBezierPath(arcCenter: CGPoint(x: bounds.midX, y: bounds.midY), radius: bounds.width / 2 - 2, startAngle: 0, endAngle: 2 * .pi, clockwise: true).cgPath
+            shape.fillColor = nil
+            shape.lineWidth = 4
+            shape.lineCap = .round
+            shape.strokeColor = UIColor(T.text).resolvedColor(with: traitCollection).cgColor
+        }
+
+        // Возвращение на экран (и из фона) — анимации заводим заново: система их убирает.
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            NotificationCenter.default.removeObserver(self)
+            NotificationCenter.default.addObserver(self, selector: #selector(run), name: UIApplication.willEnterForegroundNotification, object: nil)
+            run()
+        }
+
+        @objc private func run() {
+            layer.removeAllAnimations()
+            func add(_ key: String, _ values: [Double], _ duration: Double) {
+                let a = CAKeyframeAnimation(keyPath: key)
+                a.values = values
+                a.duration = duration
+                a.repeatCount = .infinity
+                a.isRemovedOnCompletion = false
+                if let frozenAt { a.speed = 0; a.timeOffset = frozenAt.truncatingRemainder(dividingBy: duration) }
+                layer.add(a, forKey: key)
+            }
+            add("transform.rotation.z", LoaderArc.turn.map { ($0 - 84) * .pi / 180 }, 1.5)
+            add("strokeEnd", (LoaderArc.span + [LoaderArc.span[0]]).map { ($0 - 12) / 360 }, 6)
+        }
+    }
+
+    func makeUIView(context: Context) -> Ring {
+        let v = Ring()
+        v.isUserInteractionEnabled = false
+        v.frozenAt = frozen ? offset : nil
+        return v
+    }
+    func updateUIView(_ v: Ring, context: Context) { v.setNeedsLayout() }
 }

@@ -9,11 +9,10 @@ struct LaunchIntro: View {
     var finish: () -> Void
 
     @EnvironmentObject private var app: AppState
-    @State private var start = Date.now
     @State private var gone = false
 
     var body: some View {
-        BrandLoader(start: start)
+        BrandLoader()
             .opacity(gone ? 0 : 1)
             .allowsHitTesting(!gone)
             .onAppear { if app.feedReady { leave() } }

@@ -9,7 +9,7 @@ struct VeilOverlay: View {
 
     var body: some View {
         ZStack {
-            if let v = app.veil { BrandLoader(caption: v.title, start: v.start).id(v.id).transition(.opacity) }
+            if let v = app.veil { BrandLoader(caption: v.title).id(v.id).transition(.opacity) }
         }
         .animation(.easeOut(duration: LoaderArc.fade), value: app.veil?.id)
         .allowsHitTesting(app.veil != nil)

@@ -9,13 +9,19 @@ struct FigureBurst: View {
 
     private struct Dot { let a, r, s, d: Double; let kind: Int; let color: Color }
     private static let dots: [Dot] = {
-        var seed = 7.0
-        func rnd() -> Double { seed = (seed * 16807).truncatingRemainder(dividingBy: 2147483647); return seed / 2147483647 }
+        var seed = 7
+        func rnd() -> Double { seed = seed * 16807 % 2147483647; return Double(seed) / 2147483647 }
         let colors: [UInt32] = [0x1F9D49, 0x37C46A, 0x6FE59A, 0x27C08F, 0x178238]
-        return (0..<34).map { i in
-            Dot(a: Double(i) * 2.399 + rnd() * 0.5, r: 78 + rnd() * 108, s: 2 + rnd() * 2.6, d: 70 + rnd() * 170,
-                kind: i % 6 == 1 ? 1 : i % 9 == 4 ? 2 : 0, color: Color(hex: colors[i % 5]))
+        var list: [Dot] = []
+        for i in 0..<34 {
+            let a: Double = Double(i) * 2.399 + rnd() * 0.5
+            let r: Double = 78 + rnd() * 108
+            let s: Double = 2 + rnd() * 2.6
+            let d: Double = 70 + rnd() * 170
+            let kind: Int = i % 6 == 1 ? 1 : (i % 9 == 4 ? 2 : 0)
+            list.append(Dot(a: a, r: r, s: s, d: d, kind: kind, color: Color(hex: colors[i % 5])))
         }
+        return list
     }()
     private static let rings: [(from: Double, w: Double, max: Double, a: Double)] = [(0, 5, 200, 0.5), (110, 2.4, 192, 0.75), (230, 1.6, 184, 0.6)]
 
@@ -47,23 +53,31 @@ struct FigureBurst: View {
         for x in rings {
             let u = unit((t - x.from) / 1250)
             guard u > 0, u < 1 else { continue }
-            let o = unit(u * 9) * pow(1 - u, 1.25) * x.a, p = circle(0, 0, 34 + (x.max - 34) * out(u, 2.6))
+            let o: Double = unit(u * 9) * pow(1 - u, 1.25) * x.a
+            let wide: Double = 34 + (x.max - 34) * out(u, 2.6)
+            let p = circle(0, 0, wide)
             g.stroke(p, with: .color(Color(hex: 0x34C468).opacity(o * 0.22)), lineWidth: x.w * 4.5)
             g.stroke(p, with: .color(Color(hex: 0x2BBA5E).opacity(o)), lineWidth: x.w * (1 - u * 0.3))
         }
         for d in dots {
             let u = unit((t - d.d) / 1350)
             guard u > 0, u < 1 else { continue }
-            let r = 30 + (d.r - 30) * out(u, 3.2), x = cos(d.a) * r, y = sin(d.a) * r + u * u * 10
-            let s = d.s * (1 - 0.45 * unit((u - 0.4) / 0.6)), o = unit(u * 8) * (1 - unit((u - 0.45) / 0.55))
+            let r: Double = 30 + (d.r - 30) * out(u, 3.2)
+            let x: Double = cos(d.a) * r
+            let y: Double = sin(d.a) * r + u * u * 10
+            let s: Double = d.s * (1 - 0.45 * unit((u - 0.4) / 0.6))
+            let o: Double = unit(u * 8) * (1 - unit((u - 0.45) / 0.55))
             switch d.kind {
             case 1:
                 var p = Path()
                 let q = s * 2.1, m = CGPoint(x: c.x + x, y: c.y + y)
                 for i in 0..<4 {
-                    let a = Double(i) * .pi / 2, b = a + .pi / 2, from = CGPoint(x: m.x + cos(a) * q, y: m.y + sin(a) * q)
+                    let a: Double = Double(i) * Double.pi / 2
+                    let b: Double = a + Double.pi / 2
+                    let from = CGPoint(x: m.x + cos(a) * q, y: m.y + sin(a) * q)
+                    let to = CGPoint(x: m.x + cos(b) * q, y: m.y + sin(b) * q)
                     if i == 0 { p.move(to: from) } else { p.addLine(to: from) }
-                    p.addQuadCurve(to: CGPoint(x: m.x + cos(b) * q, y: m.y + sin(b) * q), control: m)
+                    p.addQuadCurve(to: to, control: m)
                 }
                 g.fill(p, with: .color(d.color.opacity(o)))
             case 2: g.stroke(circle(x, y, s * 1.15), with: .color(d.color.opacity(o)), lineWidth: 1.7)

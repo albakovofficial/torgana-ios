@@ -7,7 +7,7 @@ import SwiftUI
 enum AdminRisk {
     case bad, warn, ok
     var color: Color { switch self { case .bad: T.danger; case .warn: Color(hex: 0xE08A1E); case .ok: Color(hex: 0x1F8E5A) } }
-    var ink: Color { switch self { case .bad: T.danger; case .warn: Color(hex: 0x9A5B00); case .ok: Color(hex: 0x1F8E5A) } }
+    var ink: Color { switch self { case .bad: T.danger; case .warn: Color.dyn(0x9A5B00, 0xF2B45C); case .ok: Color.dyn(0x1F7F50, 0x6CCB97) } }
 
     /// flags — разделы запрещённого через запятую ("" — ничего); checks — замечания автопроверки.
     static func of(flags: String?, checks: [String]) -> (AdminRisk, String) {

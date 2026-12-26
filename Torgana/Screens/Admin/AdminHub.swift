@@ -83,7 +83,7 @@ struct AdminHub: View {
     private func card(_ x: InboxTask) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text(x.kind.title).font(.on(12, .bold)).foregroundStyle(x.kind.tone.color)
+                Text(x.kind.title).font(.on(12, .bold)).foregroundStyle(x.kind.tone.ink)
                     .padding(.horizontal, 9).frame(height: 24).background(Capsule().fill(x.kind.tone.color.opacity(0.12)))
                 if x.at > 0 { Text(adminAgo(x.at)).font(.on(12.5)).foregroundStyle(T.muted) }
             }

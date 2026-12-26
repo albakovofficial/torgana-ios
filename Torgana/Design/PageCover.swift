@@ -21,6 +21,9 @@ enum Tone: String {
     /// Ровный цвет тона — для маленьких значков строк настроек.
     var color: Color { Color(hex: stops.1) }
 
+    /// Цвет подписи этого тона: читается и на светлом, и на тёмном.
+    var ink: Color { self == .yellow ? Color.dyn(0x9A5B00, 0xF6C453) : Color.dyn(stops.1, stops.0) }
+
     private var stops: (UInt32, UInt32) {
         switch self {
         case .blue: (0x3654D6, 0x2A47C9)

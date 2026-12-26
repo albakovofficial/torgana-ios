@@ -33,7 +33,9 @@ struct AdminUserHead: View {
             stats
             if !byStatus.isEmpty { Text(byStatus).font(.on(13)).foregroundStyle(T.muted).multilineTextAlignment(.center) }
             HStack(spacing: 9) {
-                Button { run(.write) } label: { Label("Написать", systemImage: "bubble.left") }.buttonStyle(TButton(kind: .accent, height: 50))
+                Button { run(.write) } label: {
+                    if u.phone?.isEmpty == false { Text("Написать").lineLimit(1).fixedSize() } else { Label("Написать", systemImage: "bubble.left") }   // с телефоном в ряду три кнопки — без значка
+                }.buttonStyle(TButton(kind: .accent, height: 50))
                 if let p = u.phone, let url = URL(string: "tel:\(p.filter { $0.isNumber || $0 == "+" })") {
                     round("phone", "Позвонить") { openURL(url) }
                 }

@@ -83,17 +83,3 @@ struct BrandWordmark: View {
         .accessibilityLabel("Торгана")
     }
 }
-
-/// Знак на белой плитке — как иконка приложения (шапка входа, «О приложении»).
-struct BrandTile: View {
-    var size: CGFloat = 40
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
-            .fill(.white)
-            .overlay(BrandMark(width: size * 0.456).offset(y: size * 0.006))
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
-    }
-}
-

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// «Люди» модерации (renderUsersAdmin сайта): поиск по имени, почте, телефону и №, фильтры с числами, список,
+// «Люди» модерации (renderUsersAdmin сайта): крупные числа-фильтры, поиск по имени, почте, телефону и №, редкие списки кнопками,
 // «Показать ещё» по 30. Нажали — карточка пользователя (AdminUserView).
 struct AdminUsersView: View {
     var initial: AdminUserFilter = .all
@@ -11,21 +11,22 @@ struct AdminUsersView: View {
     @State private var items: [AdminUserRow] = []
     @State private var error: String?
     @State private var more = false
+    /// Запрос, по которому показан список (поле уже может быть другим).
+    @State private var found = ""
     @FocusState private var focused: Bool
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
                 PageCover(title: filter == .biz ? "Проверка бизнеса" : "Люди", icon: "person.2.fill", tone: .blue)
-                if let page {
-                    Text("\(Fmt.number(page.total)) \(Fmt.plural(page.total, "человек", "человека", "человек"))").font(.on(14)).foregroundStyle(T.muted)
-                }
                 tabs
+                if filter != .biz, let page { tiles(page) }
                 search
-                filters
+                if filter != .biz, let page { chips(page) }
                 if page != nil {
                     if items.isEmpty {
-                        EmptyState(icon: "person.crop.circle.badge.questionmark", title: "Никого не нашли", text: "Проверьте написание или уберите фильтр.")
+                        EmptyState(icon: "person.crop.circle.badge.questionmark", title: found.isEmpty ? (filter == .biz ? "Заявок нет" : "Здесь пусто") : "Никого не нашли",
+                                   text: found.isEmpty ? (filter == .biz ? "Новые заявки появятся здесь и в «Ждут решения»." : "В этом списке пока никого.") : "Проверьте написание или сбросьте поиск.")
                     } else {
                         VStack(spacing: 0) {
                             ForEach(Array(items.enumerated()), id: \.element.id) { i, u in
@@ -35,7 +36,7 @@ struct AdminUsersView: View {
                         }
                         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
                         if let page, items.count < page.total {
-                            Button { Task { await loadMore() } } label: { if more { ProgressView() } else { Text("Показать ещё") } }
+                            Button { Task { await loadMore() } } label: { if more { ProgressView() } else { Text("Показать ещё — осталось \(Fmt.number(page.total - items.count))") } }
                                 .buttonStyle(TButton(kind: .soft)).disabled(more)
                         }
                     }
@@ -56,7 +57,7 @@ struct AdminUsersView: View {
     private var search: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium)).foregroundStyle(T.muted)
-            TextField("Имя, email, телефон или № пользователя", text: $query)
+            TextField("Имя, почта, телефон или №", text: $query)
                 .font(.on(16)).focused($focused).submitLabel(.search)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .onSubmit { Task { await load() } }
@@ -77,25 +78,56 @@ struct AdminUsersView: View {
         }
     }
 
-    /// Фильтры — капсулы с числом (chip сайта): выбранный — синий градиент.
-    private var filters: some View {
-        FlowLayout(spacing: 8) {
-            ForEach(AdminUserFilter.allCases) { f in
+    /// Главные числа — крупно, плитка сразу и фильтр. С поиском первая плитка — «Найдено».
+    private func tiles(_ page: AdminUsersPage) -> some View {
+        let list = AdminUserFilter.tiles.filter { $0 == filter || page.counts[$0.rawValue].map { n in $0 != .nomail || n > 0 } == true }
+        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+            ForEach(list) { f in
                 let on = filter == f
-                Button { filter = f; Haptic.select(); Task { await load() } } label: {
-                    HStack(spacing: 6) {
-                        Text(f.title).font(.on(14, on ? .semibold : .medium))
-                        if let n = page?.counts[f.rawValue] { Text("\(n)").font(.on(12, .bold)).opacity(0.65) }
+                Button { pick(f) } label: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(Fmt.number(page.counts[f.rawValue] ?? 0)).font(.on(28, .heavy)).monospacedDigit().foregroundStyle(on ? T.accent : T.text)
+                        Text(f == .all && !found.isEmpty ? "Найдено" : f.title).font(.on(14, .bold)).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.85)
+                        Text(f == .all && !found.isEmpty ? "по запросу «\(found)»" : f.sub).font(.on(13)).foregroundStyle(T.muted).lineLimit(1)
                     }
-                    .foregroundStyle(on ? .white : T.text2)
-                    .padding(.horizontal, 16).frame(height: 40)
-                    .background(Capsule().fill(on ? AnyShapeStyle(T.grad) : AnyShapeStyle(T.card)))
-                    .overlay(Capsule().strokeBorder(on ? .clear : T.line, lineWidth: 1))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14).padding(.vertical, 11)
+                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raisedSm))
+                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(on ? T.accent : .clear, lineWidth: 2))
                 }
                 .buttonStyle(.plain)
+                .accessibilityElement(children: .combine).accessibilityAddTraits(on ? .isSelected : [])
             }
         }
     }
+
+    /// Редкие списки — кнопками с числом, только если там кто-то есть.
+    @ViewBuilder private func chips(_ page: AdminUsersPage) -> some View {
+        let list = AdminUserFilter.chips.filter { $0 == filter || (page.counts[$0.rawValue] ?? 0) > 0 }
+        if !list.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) { ForEach(list) { chip($0, count: page.counts[$0.rawValue] ?? 0) } }.padding(.vertical, 2)
+            }
+            .scrollClipDisabled()
+        }
+    }
+
+    private func chip(_ f: AdminUserFilter, count: Int) -> some View {
+        let on = filter == f
+        return Button { pick(on ? .all : f) } label: {
+            HStack(spacing: 8) {
+                Text(f.title).font(.on(14, on ? .semibold : .medium)).foregroundStyle(on ? .white : T.text2)
+                Text(Fmt.number(count)).font(.on(13.5, .bold)).monospacedDigit().foregroundStyle(on ? Color(hex: 0x2A47C9) : T.text)
+                    .padding(.horizontal, 7).frame(minWidth: 24, minHeight: 24).background(Capsule().fill(on ? .white : T.btn))
+            }
+            .padding(.leading, 16).padding(.trailing, 8).frame(height: 40)
+            .background(Capsule().fill(on ? AnyShapeStyle(T.grad) : AnyShapeStyle(T.card)))
+            .overlay(Capsule().strokeBorder(on ? .clear : T.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func pick(_ f: AdminUserFilter) { filter = f; Haptic.select(); Task { await load() } }
 
     private func params(_ offset: Int) -> [String: String] {
         ["f": filter.rawValue, "q": query.trimmingCharacters(in: .whitespaces), "offset": String(offset)]
@@ -104,7 +136,7 @@ struct AdminUsersView: View {
     private func load() async {
         do {
             let p: AdminUsersPage = try await API.shared.get("/api/admin/users", query: params(0))
-            page = p; items = p.items; error = nil
+            page = p; items = p.items; error = nil; found = params(0)["q"] ?? ""
         } catch { if !error.isCancellation { self.error = error.userMessage("Не получилось загрузить людей") } }
     }
 
@@ -117,23 +149,41 @@ struct AdminUsersView: View {
     }
 }
 
-/// Строка человека: аватар, имя и почта, сколько объявлений, плашки (модератор, блок, жалобы, заявки).
+/// Строка человека: аватар, имя и почта, что с объявлениями, плашки (модератор, блок, жалобы, заявки, удалён).
 struct AdminUserRowView: View {
     let u: AdminUserRow
+    private var gone: Bool { u.deletedAt != nil }
     var body: some View {
         HStack(spacing: 12) {
-            Avatar(name: u.name, url: u.avatar, size: 44)
+            Avatar(name: u.name, url: u.avatar, size: 44).saturation(gone ? 0 : 1).opacity(gone ? 0.5 : 1)
             VStack(alignment: .leading, spacing: 3) {
-                Text(u.name).font(.on(15, .bold)).foregroundStyle(T.text).lineLimit(1)
-                if let e = u.email { Text(e).font(.on(13)).foregroundStyle(T.muted).lineLimit(1) }
+                Text(u.name).font(.on(15, .bold)).foregroundStyle(gone ? T.muted : T.text).lineLimit(1)
+                if let e = gone ? "данные стёрты" : u.email { Text(e).font(.on(13)).foregroundStyle(T.muted).lineLimit(1) }
+                ads
                 AdminBadges(isAdmin: u.isAdmin == true, isOwner: u.isOwner == true, blocked: u.blocked == true, reports: u.reports ?? 0,
-                            biz: u.bizPending == true, tm: u.tmPending == true, shop: u.shopPending == true).padding(.top, 3)
+                            biz: u.bizPending == true, tm: u.tmPending == true, shop: u.shopPending == true,
+                            hidden: u.deactivatedAt != nil, deleted: gone).padding(.top, 3)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.faint)
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
         .contentShape(Rectangle())
+    }
+
+    /// «1 на сайте · 2 на проверке · всего 5» — как userAds сайта.
+    @ViewBuilder private var ads: some View {
+        let all = u.listings ?? 0, live = u.active ?? 0, wait = u.pending ?? 0
+        if all == 0 {
+            Text("Нет объявлений").font(.on(13)).foregroundStyle(T.muted)
+        } else {
+            let more = [wait > 0 ? "\(wait) на проверке" : nil, all > live + wait ? "всего \(Fmt.number(all))" : nil].compactMap { $0 }.joined(separator: " · ")
+            HStack(spacing: 8) {
+                Text(live > 0 ? "\(Fmt.number(live)) на сайте" : "Нет на сайте").font(.on(13.5, .semibold)).foregroundStyle(live > 0 ? T.good : T.text)
+                if !more.isEmpty { Text(more).font(.on(13)).foregroundStyle(T.muted) }
+            }
+            .lineLimit(1)
+        }
     }
 }
 
@@ -143,6 +193,7 @@ struct AdminBadges: View {
     var reports = 0
     var biz = false, tm = false, shop = false
     var mailOk: Bool? = nil
+    var hidden = false, deleted = false
 
     var body: some View {
         let list = items
@@ -160,6 +211,8 @@ struct AdminBadges: View {
         if biz { b.append(B(text: "Заявка бизнеса", icon: "building.2.fill", tone: T.warn)) }
         if tm { b.append(B(text: "Заявка на бренд", icon: "checkmark.seal.fill", tone: T.warn)) }
         if shop { b.append(B(text: "Витрина на проверке", icon: "storefront.fill", tone: T.warn)) }
+        if hidden { b.append(B(text: "Профиль скрыт", icon: "eye.slash.fill", tone: T.text2)) }
+        if deleted { b.append(B(text: "Удалён", icon: "trash.fill", tone: T.text2)) }
         if mailOk == true { b.append(B(text: "Почта подтверждена", icon: "checkmark", tone: T.good)) }
         return b
     }

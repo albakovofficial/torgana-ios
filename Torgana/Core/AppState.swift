@@ -37,9 +37,7 @@ final class AppState: ObservableObject {
     /// Вуаль загрузки (Design/Veil.swift): с какого момента идёт и когда работа закончилась.
     struct Veil: Equatable {
         let id = UUID()
-        let title: String
-        let start = Date.now
-        var doneAt: Date?
+        let title: String?
     }
     @Published var veil: Veil?
     /// Первая страница ленты пришла (или не пришла) — заставка при запуске может таять (Design/LaunchIntro.swift).
@@ -63,7 +61,7 @@ final class AppState: ObservableObject {
         if UserDefaults.standard.bool(forKey: "veil") {
             Task {
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
-                veil = Veil(title: "Входим в аккаунт")
+                veil = Veil(title: nil)
             }
         }
         // Снимки экранов: запуск с -route /l/5 сразу открывает нужный экран (данные он грузит сам).

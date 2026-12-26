@@ -154,11 +154,8 @@ struct EditorView: View {
                 }
                 .buttonStyle(TButton(kind: .dark, height: 50))
             } else {
-                Button { Task { await m.submit() } } label: {
-                    if m.busy { ProgressView().tint(.white) } else { Text(editId == nil ? "Опубликовать" : "Сохранить") }
-                }
-                .buttonStyle(TButton(kind: .accent, height: 50))
-                .disabled(m.busy || m.uploading)
+                SendButton(title: editId == nil ? "Опубликовать" : "Сохранить", phase: m.sentOk ? .ok : m.busy ? .busy : .idle, height: 50) { Task { await m.submit() } }
+                .disabled(m.uploading)
             }
         }
         .padding(8)
@@ -168,19 +165,14 @@ struct EditorView: View {
     }
 
     private func success(_ id: Int) -> some View {
-        VStack(spacing: 16) {
-            Image(systemName: "checkmark").font(.system(size: 34, weight: .bold)).foregroundStyle(.white)
-                .frame(width: 84, height: 84).background(Circle().fill(T.grad))
-            Text(editId == nil ? "Отправили на проверку" : "Изменения отправлены").font(.on(26, .heavy)).foregroundStyle(T.text)
-            Text("Модератор проверит объявление и опубликует его. Мы пришлём уведомление.")
-                .font(.on(16)).foregroundStyle(T.muted).multilineTextAlignment(.center)
-            // Отправленное — «На проверке» в своих объявлениях.
-            Button("Мои объявления") { reset(); nav.open(path: "/profile?status=pending") }.buttonStyle(TButton(kind: .dark))
-            if editId == nil { Button("Подать ещё") { reset() }.buttonStyle(TButton(kind: .soft)) }
-        }
-        .padding(28)
-        .frame(maxHeight: .infinity)
+        var buttons: [(title: String, action: () -> Void)] = [("Мои объявления", { reset(); nav.open(path: "/profile?status=pending") })]   // отправленное — «На проверке»
+        if editId == nil { buttons.append(("Подать ещё", { reset() })) }
+        return FigureDoneView(fig: .card, photo: cover, title: editId == nil ? "Отправили на проверку" : "Изменения отправлены",
+                              sub: "Модератор проверит объявление и опубликует его. Мы пришлём уведомление.", buttons: buttons)
     }
+
+    /// Первое фото — на плитке, которая перевернётся в зелёную.
+    private var cover: Image? { m.photos.first?.image.map { Image(uiImage: $0) } }
 
     private func reset() {
         m.reset()

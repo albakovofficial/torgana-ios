@@ -237,13 +237,15 @@ final class WebPage: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         top.present(alert, animated: true)
     }
 
-    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
-                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable (Bool) -> Void) {
-        let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Отмена", style: .cancel) { _ in completionHandler(false) })
-        alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
-        guard let top = UIApplication.shared.topController else { return completionHandler(false) }
-        top.present(alert, animated: true)
+    // Через async: подпись с completionHandler в разных Xcode разная, и вопрос мог бы не показаться.
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool {
+        guard let top = UIApplication.shared.topController else { return false }
+        return await withCheckedContinuation { answer in
+            let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Отмена", style: .cancel) { _ in answer.resume(returning: false) })
+            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in answer.resume(returning: true) })
+            top.present(alert, animated: true)
+        }
     }
 }
 

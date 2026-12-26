@@ -37,6 +37,7 @@ struct FigStep {
     var shut = false                  // замок открыт и защёлкнется при успехе
     var instant = false               // без запроса к серверу
     var initial = ""
+    var side: (@MainActor (String) -> Void)?   // «Связка ключей» на шаге почты отдаёт и пароль — запоминаем для следующего шага
     let valid: @MainActor (String) -> Bool
     var resend: (@MainActor () async throws -> Date)?
     let submit: @MainActor (String) async throws -> FigOutcome
@@ -144,6 +145,8 @@ final class FigureModel: ObservableObject {
     var ready: Bool { step.valid(value) && (!step.consent || agreed) }
     private var calm: Bool { UIAccessibility.isReduceMotionEnabled }
     private func pause(_ ms: Double) async { try? await Task.sleep(for: .milliseconds(calm ? min(ms, 60) : ms)) }
+    /// Круг загрузки виден хотя бы столько: кнопка успевает сжаться. Ответ пришёл позже — не ждём ни мгновения.
+    private static let morph = 480.0
     static let soft = Animation.spring(response: 0.62, dampingFraction: 1)
     static let pop = Animation.spring(response: 0.5, dampingFraction: 0.6)
 
@@ -178,7 +181,7 @@ final class FigureModel: ObservableObject {
         withAnimation(Self.soft) {
             step = s
             turn += 1
-            value = d < 0 ? s.initial : ""
+            value = d < 0 || s.kind == .password ? s.initial : ""
             title = s.title; sub = s.sub; change = s.change; note = s.note
             until = s.until
             phase = .idle; narrow = false; wave = false; red = false; tint = .blue; mark = false
@@ -204,13 +207,13 @@ final class FigureModel: ObservableObject {
         let from = Date()
         do {
             let r = try await step.submit(v)
-            await pause(max(0, 1180 - Date().timeIntervalSince(from) * 1000))
+            await pause(max(0, Self.morph - Date().timeIntervalSince(from) * 1000))
             switch r {
             case .done(let f): await success(f)
             case .step(let id, let mid): await pass(id, mid)
             }
         } catch {
-            await pause(max(0, 1180 - Date().timeIntervalSince(from) * 1000))
+            await pause(max(0, Self.morph - Date().timeIntervalSince(from) * 1000))
             await fail(error)
         }
     }
@@ -266,7 +269,7 @@ final class FigureModel: ObservableObject {
         withAnimation(.timingCurve(0.5, 0, 0.6, 1, duration: 0.4)) { gather = true }
         await pause(320)
         withAnimation(Self.soft) { pill = true; note = .safe(f.safe) }
-        await pause(1500)
+        await pause(850)
         await finish()
     }
 

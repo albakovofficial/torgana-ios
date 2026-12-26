@@ -338,15 +338,14 @@ final class EditorModel: ObservableObject {
         do {
             if let id = editId {
                 _ = try await API.shared.send("PATCH", "/api/listings/\(id)", body: body) as JSONValue
-                done = id
+                await finish(id)
             } else {
                 // Отправку могло оборвать уже после того, как сервер принял объявление: прежде чем отправлять снова, проверить —
                 // иначе вышло бы второе такое же объявление.
-                if waitingNet, let id = await alreadyCreated() { finish(id); return }
+                if waitingNet, let id = await alreadyCreated() { await finish(id); return }
                 let r: IdResult = try await API.shared.post("/api/listings", body)
-                done = r.id
+                await finish(r.id)
             }
-            finish(done)
         } catch {
             waitingNet = error.isOffline
             stepError = waitingNet ? "Нет связи — отправим сами, как только появится интернет" : error.userMessage("Не получилось отправить")
@@ -363,11 +362,16 @@ final class EditorModel: ObservableObject {
         if waitingNet && !busy { Task { await submit() } }
     }
 
-    private func finish(_ id: Int?) {
-        done = id
+    /// Приняли: кнопка показывает галочку, затем — экран «Отправили на проверку».
+    @Published private(set) var sentOk = false
+    private func finish(_ id: Int?) async {
         waitingNet = false
         if editId == nil { EditorDrafts.clear() }
         Haptic.success()
+        sentOk = true
+        try? await Task.sleep(for: .milliseconds(420))
+        done = id
+        sentOk = false
     }
 
     /// Своё объявление, созданное только что с тем же названием и обложкой: значит, прошлая отправка дошла.
@@ -397,6 +401,7 @@ final class EditorModel: ObservableObject {
     #if DEBUG
     /// Снимки экрана: «-step 1/2» — открыть шаг с примером объявления.
     func demoStep() {
+        if UserDefaults.standard.string(forKey: "sheet") == "sent" { done = 1; return }
         // «/new#sheet-cats» — шаг «Что продаёте» с открытой полкой подразделов «Услуг»
         if UserDefaults.standard.string(forKey: "sheet") == "cats", step == 0, app.config != nil {
             photos = (1...3).map { EditorPhoto(image: nil, url: API.shared.media("/demo/x3-\($0).jpg"), file: "x3-\($0).jpg") }

@@ -3,7 +3,7 @@ import SwiftUI
 // Фигуры входа (26.12, выбор владельца «вместо щита — своя фигура на каждом экране»): человек, конверт, замок, ключ.
 // Каждая — в трёх цветах: синяя, зелёная (получилось), красная (не подошло). Контуры — те же, что на сайте
 // (public/assets/js/figures.js, сетка 80 × 92): правите здесь — поправьте и там. Движение даёт FigureCard.
-enum Fig: String { case user, mail, lock, key }
+enum Fig: String { case user, mail, lock, key, net, star, badge, card }
 enum FigTint: Int { case blue, green, red }
 
 extension Fig {
@@ -44,6 +44,15 @@ extension Fig {
             p.addQuadCurve(to: CGPoint(x: 33, y: 84), control: CGPoint(x: 33, y: 91))
             p.closeSubpath()
             p.addEllipse(in: CGRect(x: 30.5, y: 12.5, width: 19, height: 19))
+        case .net: p.addEllipse(in: box)
+        case .card: p.addRoundedRect(in: box, cornerSize: CGSize(width: 20, height: 20))
+        case .star: p = Self.starPath
+        case .badge:
+            func at(_ a: Double, _ r: Double) -> CGPoint { CGPoint(x: 40 + sin(a) * r, y: 46 - cos(a) * r) }
+            let w = 2 * Double.pi / 12
+            p.move(to: at(-0.5 * w, 35.5))
+            for i in 0..<12 { p.addQuadCurve(to: at((Double(i) + 0.5) * w, 35.5), control: at(Double(i) * w, 43.5)) }
+            p.closeSubpath()
         }
         return p
     }
@@ -55,6 +64,10 @@ extension Fig {
         case .mail: return CGRect(x: 1, y: 27, width: 78, height: 59)
         case .lock: return CGRect(x: 6, y: 38, width: 68, height: 52)
         case .key: return CGRect(x: 15, y: 1, width: 50, height: 90)
+        case .net: return CGRect(x: 1, y: 8, width: 78, height: 78)
+        case .star: return CGRect(x: 1, y: 6, width: 78, height: 77)
+        case .badge: return CGRect(x: 0.5, y: 6.5, width: 79, height: 79)
+        case .card: return CGRect(x: 0, y: 0, width: 80, height: 92)
         }
     }
 
@@ -65,11 +78,32 @@ extension Fig {
         case .mail: return CGRect(x: -20, y: 10, width: 100, height: 44)
         case .lock: return CGRect(x: -16, y: 24, width: 88, height: 38)
         case .key: return CGRect(x: -1, y: -7, width: 64, height: 40)
+        case .net: return CGRect(x: -7, y: 4, width: 72, height: 48)
+        case .star: return CGRect(x: 0, y: 4, width: 60, height: 44)
+        case .badge: return CGRect(x: -5, y: 4, width: 68, height: 44)
+        case .card: return CGRect(x: -17, y: -14, width: 92, height: 52)
         }
     }
 
     /// Середина галочки и крестика.
-    var markY: CGFloat { switch self { case .user: return 47; case .mail: return 58; case .lock: return 64; case .key: return 46 } }
+    var markY: CGFloat { switch self { case .user: return 47; case .mail: return 58; case .lock: return 64; case .key, .badge, .card: return 46; case .net: return 47; case .star: return 48 } }
+}
+
+extension Fig {
+    /// Звезда со скруглёнными лучами: точки сглаживания, как в контуре сайта (Q и T).
+    static let starPath: Path = {
+        func c(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
+        var p = Path()
+        p.move(to: c(40, 6)); p.addQuadCurve(to: c(45.5, 10), control: c(43.5, 6)); p.addLine(to: c(53.5, 27.5)); p.addQuadCurve(to: c(57, 30), control: c(54.5, 29.5))
+        p.addLine(to: c(74, 32)); p.addQuadCurve(to: c(79, 36), control: c(78, 32.5)); p.addQuadCurve(to: c(77, 42.5), control: c(80, 39.5))
+        p.addLine(to: c(64.5, 54.5)); p.addQuadCurve(to: c(63, 59), control: c(62.5, 56.5)); p.addLine(to: c(66.5, 76.5))
+        p.addQuadCurve(to: c(64, 82.5), control: c(67, 80.5)); p.addQuadCurve(to: c(57, 82.5), control: c(61, 84.5)); p.addLine(to: c(42.5, 74.5))
+        p.addQuadCurve(to: c(37.5, 74.5), control: c(40, 73)); p.addLine(to: c(23, 82.5)); p.addQuadCurve(to: c(16, 82.5), control: c(19, 84.5)); p.addQuadCurve(to: c(13.5, 76.5), control: c(13, 80.5))
+        p.addLine(to: c(17, 59)); p.addQuadCurve(to: c(15.5, 54.5), control: c(17.5, 56.5)); p.addLine(to: c(3, 42.5)); p.addQuadCurve(to: c(1, 36), control: c(0, 39.5)); p.addQuadCurve(to: c(6, 32), control: c(2, 32.5))
+        p.addLine(to: c(23, 30)); p.addQuadCurve(to: c(26.5, 27.5), control: c(25.5, 29.5)); p.addLine(to: c(34.5, 10)); p.addQuadCurve(to: c(40, 6), control: c(36.5, 6))
+        p.closeSubpath()
+        return p
+    }()
 }
 
 /// Любая линия из сетки 80 × 92, растянутая на место фигуры.
@@ -140,6 +174,7 @@ struct FigureView: View {
 
     private func colors(_ t: FigTint) -> [Color] {
         switch t {
+        case .blue where fig == .star: return [Color(hex: 0xFFD766), Color(hex: 0xF6B21B), Color(hex: 0xD98A06)]
         case .blue: return [Color(hex: 0x5F7CF0), Color(hex: 0x2F4FD8), Color(hex: 0x1F379F)]
         case .green: return [Color(hex: 0x5FD487), Color(hex: 0x25B553), Color(hex: 0x17833A)]
         case .red: return [Color(hex: 0xF0666E), Color(hex: 0xDC3540), Color(hex: 0xA51F2B)]
@@ -210,7 +245,24 @@ struct FigureView: View {
                 p.addEllipse(in: CGRect(x: 33, y: 54, width: 14, height: 14))
                 p.addRoundedRect(in: CGRect(x: 36.5, y: 60, width: 7, height: 17.5), cornerSize: CGSize(width: 3.5, height: 3.5))
             }).fill(.white)
-        case .user, .key: Color.clear
+        case .net:
+            ZStack {
+                FigShape(line: Path { p in
+                    p.move(to: CGPoint(x: 3, y: 47)); p.addLine(to: CGPoint(x: 77, y: 47))
+                    p.move(to: CGPoint(x: 8.5, y: 27.5)); p.addLine(to: CGPoint(x: 71.5, y: 27.5))
+                    p.move(to: CGPoint(x: 8.5, y: 66.5)); p.addLine(to: CGPoint(x: 71.5, y: 66.5))
+                }).stroke(.white.opacity(0.88), lineWidth: 3.4)
+                Ellipse().stroke(.white.opacity(0.88), lineWidth: 3.4).frame(width: here ? 46 : 24, height: 76).offset(y: 1)
+                    .animation(FigFX.calm ? nil : .easeInOut(duration: 3.4).repeatForever(autoreverses: true), value: here)
+            }
+        case .badge:
+            ZStack(alignment: .topLeading) {
+                Circle().fill(.white).frame(width: 18, height: 18).offset(x: 31, y: 28.5)
+                UnevenRoundedRectangle(topLeadingRadius: 15, bottomLeadingRadius: 3, bottomTrailingRadius: 3, topTrailingRadius: 15, style: .continuous).fill(.white)
+                    .frame(width: 33, height: 16.8).offset(x: 23.5, y: 50)
+            }
+            .frame(width: 80, height: 92, alignment: .topLeading)
+        case .user, .key, .star, .card: Color.clear
         }
     }
 }

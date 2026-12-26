@@ -112,12 +112,13 @@ struct FigureRipples: View {
 /// Загрузка в круглой кнопке; full — дуга замыкается (сервер ответил «верно»).
 struct FigureSpinner: View {
     let full: Bool
+    var color = Color.white
 
     var body: some View {
         ZStack {
-            Circle().stroke(.white.opacity(0.28), lineWidth: 2.5)
+            Circle().stroke(color.opacity(0.28), lineWidth: 2.5)
             TimelineView(.animation(minimumInterval: nil, paused: full || FigFX.calm)) { c in
-                Circle().trim(from: 0, to: full ? 1 : 0.32).stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                Circle().trim(from: 0, to: full ? 1 : 0.32).stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .animation(.easeInOut(duration: 0.36), value: full)
                     .rotationEffect(.degrees(c.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.8) / 0.8 * 360))
             }

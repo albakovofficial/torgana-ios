@@ -37,8 +37,8 @@ struct ListingCardView: View {
                     .overlay(alignment: .bottomLeading) { pricePill(sale).padding(8) }
                     .overlay(alignment: .bottomTrailing) {
                         if item.hasVideo == true {
-                            Image(systemName: "play.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
-                                .frame(width: 30, height: 30).background(Circle().fill(.black.opacity(0.55)))
+                            Image(systemName: "play.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(Color(hex: 0x2A47C9))
+                                .frame(width: 32, height: 32).background(Circle().fill(.white).shadow(color: .black.opacity(0.2), radius: 4, y: 2))   // 26.12: виден на любом фото
                                 .padding(8).accessibilityLabel("Есть видео")
                         }
                     }

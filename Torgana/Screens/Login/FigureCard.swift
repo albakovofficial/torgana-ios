@@ -53,7 +53,7 @@ struct FigureCard: View {
             if card.pill { done.padding(.top, 228).transition(.opacity) }
             row.padding(.top, 228)
             note.padding(.top, 301)
-            if card.step.consent && !card.over { consent.padding(.top, 331).transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.26).delay(0.18)), removal: .opacity.animation(.easeOut(duration: 0.12)))) }
+            if card.step.consent && !card.over { consent.padding(.top, 331).transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.26).delay(0.3)), removal: .opacity.animation(.easeOut(duration: 0.12)))) }
             button.padding(.top, 336 + low)
         }
     }
@@ -287,16 +287,21 @@ struct FigureCard: View {
                         .shadow(color: FigFX.green.opacity(0.34), radius: 9, y: 9).opacity(card.phase == .ok ? 1 : 0)
                     Capsule().fill(LinearGradient(colors: [Color(hex: 0xEE5059), Color(hex: 0xDC3540), Color(hex: 0xC32934)], startPoint: .top, endPoint: .bottom))
                         .shadow(color: FigFX.crimson.opacity(0.3), radius: 9, y: 9).opacity(card.phase == .bad ? 1 : 0)
-                    Text(card.step.cta).font(.on(16, .semibold)).foregroundStyle(.white).fixedSize().frame(width: 1).opacity(card.narrow ? 0 : 1)   // ширина 1: длинная подпись не мешает сжаться в круг
+                    Text(card.step.cta).font(.on(16, .semibold)).foregroundStyle(.white).fixedSize().frame(width: 1)   // ширина 1: длинная подпись не мешает сжаться в круг
+                        .animation(.easeOut(duration: 0.13).delay(card.narrow ? 0 : 0.2)) { $0.opacity(card.narrow ? 0 : 1) }   // гаснет раньше, чем кнопка станет кругом
                         .id(card.step.cta).transition(.figText(card.dir))
-                    if card.phase == .busy || card.phase == .ok {
-                        FigureSpinner(full: card.phase == .ok).opacity(card.narrow && !card.signed ? 1 : 0)
-                            .animation(.easeOut(duration: 0.13).delay(card.signed ? 0.3 : 0), value: card.signed).transition(.opacity)
+                    // Отдельная группа: у галочки и дуги своя скорость, но место они меняют вместе с кнопкой — иначе выезжали из круга.
+                    ZStack {
+                        if card.phase == .busy || card.phase == .ok {
+                            FigureSpinner(full: card.phase == .ok).opacity(card.narrow && !card.signed ? 1 : 0)
+                                .animation(.easeOut(duration: 0.13).delay(card.signed ? 0.3 : 0), value: card.signed).transition(.opacity)
+                        }
+                        // верно: дуга замкнулась в кольцо, кольцо сменяет галочка
+                        AuthCheck().trim(from: 0, to: card.signed ? 1 : 0).stroke(.white, style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round)).frame(width: 24, height: 24)
+                            .opacity(card.signed ? 1 : 0)
+                            .animation(card.signed ? .timingCurve(0.3, 0.7, 0.3, 1, duration: 0.26).delay(0.34) : .easeOut(duration: 0.1), value: card.signed)
                     }
-                    // верно: дуга замкнулась в кольцо, кольцо сменяет галочка
-                    AuthCheck().trim(from: 0, to: card.signed ? 1 : 0).stroke(.white, style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round)).frame(width: 24, height: 24)
-                        .opacity(card.signed ? 1 : 0)
-                        .animation(card.signed ? .timingCurve(0.3, 0.7, 0.3, 1, duration: 0.26).delay(0.34) : .easeOut(duration: 0.1), value: card.signed)
+                    .frame(width: 52, height: 52).geometryGroup()
                     Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
                         .opacity(card.phase == .bad ? 1 : 0).scaleEffect(card.phase == .bad ? 1 : 0.5).rotationEffect(.degrees(card.phase == .bad ? 0 : -90))
                 }

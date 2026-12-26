@@ -38,7 +38,7 @@ enum FigureSteps {
                 d.password = ""
                 do {
                     let r: AuthResult = try await API.shared.post("/api/auth/login", ["email": d.email, "password": pass])
-                    return r.needCode == true ? toCode(r, "inCode", d) : .done(entered(false))
+                    return r.needCode == true ? toCode(r, "inCode", "Пароль верный", d) : .done(entered(false))
                 } catch let e as APIError where e.status == 401 { throw wrongPassword(link: true) }
             })
         case "inCode", "upCode":
@@ -52,7 +52,7 @@ enum FigureSteps {
             return FigStep(id: id, fig: .user, kind: .text, title: "Создать аккаунт", sub: "Это займёт полминуты", label: "Как вас зовут", content: .givenName, access: "auth-name",
                            cta: "Продолжить", dots: (1, 4), seg: 1, low: -23, instant: true, initial: d.name, valid: { clean($0).count > 1 }, submit: { d.name = clean($0); return .step("upMail") })
         case "upMail":
-            return FigStep(id: id, fig: .mail, kind: .email, title: "Ваша почта", sub: "Пришлём на неё код подтверждения.", label: "Почта", content: .username, access: "auth-email",
+            return FigStep(id: id, fig: .mail, kind: .email, title: "Ваша почта", sub: "Пришлём код подтверждения.", label: "Почта", content: .username, access: "auth-email",
                            note: .text("Почту никто не увидит"), cta: "Продолжить", dots: (2, 4), prev: "upName", instant: true, initial: d.email,
                            valid: FigRules.looksLikeMail, submit: { d.email = clean($0).lowercased(); return .step("upPass") })
         case "upPass":
@@ -60,7 +60,7 @@ enum FigureSteps {
                            user: d.email, note: .rules, cta: "Создать аккаунт", busy: "Отправляем код на почту…", dots: (3, 4), prev: "upMail", consent: true, shut: true,
                            valid: FigRules.strong, submit: { pass in
                 let r: AuthResult = try await API.shared.post("/api/auth/register", RegisterBody(name: d.name, email: d.email, password: pass, consent: true, src: "ios"))
-                return r.needCode == true ? toCode(r, "upCode", d) : .done(entered(true))
+                return r.needCode == true ? toCode(r, "upCode", "Код отправлен", d) : .done(entered(true))
             })
         default:
             return FigStep(id: "inMail", fig: .user, kind: .email, title: "С возвращением", sub: "Войдите в Торгану", label: "Почта", content: .username, access: "auth-email",
@@ -71,14 +71,14 @@ enum FigureSteps {
 
     private static func forgot() { AppState.shared.loginFull = nil; Nav.shared.push(.forgot) }
 
-    private static func toCode(_ r: AuthResult, _ step: String, _ d: FigureDraft) -> FigOutcome {
+    private static func toCode(_ r: AuthResult, _ step: String, _ mid: String, _ d: FigureDraft) -> FigOutcome {
         if let e = r.email { d.email = e }
         d.until = Date().addingTimeInterval(60)
-        return .step(step)
+        return .step(step, mid: mid)
     }
 
     private static func wrongPassword(link: Bool) -> FigRefusal {
-        FigRefusal(title: "Неверный пароль", sub: "Проверьте раскладку и заглавные буквы.", note: "Не подошёл.", link: link ? "Забыли пароль?" : nil)
+        FigRefusal(title: "Неверный пароль", sub: "Проверьте раскладку и буквы.", note: "Не подошёл.", link: link ? "Забыли пароль?" : nil)
     }
 
     private static func entered(_ up: Bool) -> FigDone {
@@ -89,7 +89,7 @@ enum FigureSteps {
     /// Открыть приложение: сессия — страницам сайта, профиль — с сервера. Профиль не пришёл (сеть моргнула) — ещё три попытки.
     private static func enter() async -> String? {
         let app = AppState.shared
-        await app.withVeil {
+        await app.withVeil(atLeast: 0.9) {
             await AuthButtons.signedIn()
             var tries = 0
             while app.me == nil && tries < 3 {
@@ -128,7 +128,7 @@ enum FigureSteps {
             default:
                 return FigStep(id: "mail", fig: .key, kind: .email, title: "Забыли пароль?", sub: "Пришлём код для нового пароля.", label: "Почта аккаунта", content: .username,
                                access: "auth-email", note: .link("Вспомнили?", "Войти"), link: { AppState.shared.loginFull = .login }, cta: "Получить код", busy: "Отправляем код…",
-                               dots: (1, 3), initial: d.email, valid: FigRules.looksLikeMail, submit: { d.email = clean($0).lowercased(); d.until = try await send(); return .step("code") })
+                               dots: (1, 3), initial: d.email, valid: FigRules.looksLikeMail, submit: { d.email = clean($0).lowercased(); d.until = try await send(); return .step("code", mid: "Код отправлен") })
             }
         }
     }
@@ -145,7 +145,7 @@ enum FigureSteps {
                 user: d.email, note: .rules, cta: "Сохранить пароль", busy: "Сохраняем пароль…", dots: dots, shut: true, valid: FigRules.strong, submit: { pass in
             let _: JSONValue = try await API.shared.post("/api/auth/reset", ["token": d.token, "password": pass])
             return .done(FigDone(title: "Пароль изменён", sub: "На других устройствах войдите заново.", pill: "Новый пароль сохранён", safe: "Вы уже вошли в Торгану", then: {
-                await AppState.shared.withVeil { await AuthButtons.signedIn() }
+                await AppState.shared.withVeil(atLeast: 0.9) { await AuthButtons.signedIn() }
                 Nav.shared.open(path: "/profile")
                 return nil
             }))

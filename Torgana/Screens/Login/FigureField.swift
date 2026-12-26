@@ -19,6 +19,10 @@ enum FigFX {
     static let pale = Color.dyn(0xA9B7EE, 0x39446F)
     static let green = Color(hex: 0x27B45F)
     static let crimson = Color(hex: 0xDC3540)
+    /// Карточка и поля входа: края чёткие и в тёмной теме — светлая половина мягкой тени их размывала (26.12).
+    static var plate: some ShapeStyle { T.card.shadow(.drop(color: T.shDark, radius: 12, x: 0, y: 8)) }
+    static var well: some ShapeStyle { T.surface.shadow(.inner(color: T.shDark, radius: 3, x: 0, y: 2)) }
+    static let rim = Color.dyn(0xE4E6EA, 0x40434C)
     static let okGrad = LinearGradient(colors: [Color(hex: 0x3FCF70), Color(hex: 0x1FA84D)], startPoint: .top, endPoint: .bottom)
 }
 
@@ -41,6 +45,11 @@ extension AnyTransition {
     /// Смена строки: старая уходит вверх и размывается, новая поднимается снизу.
     static func figText(_ dir: CGFloat) -> AnyTransition {
         .asymmetric(insertion: .fig(FigFade(y: 9 * dir, blur: 7, opacity: 0)), removal: .fig(FigFade(y: -9 * dir, blur: 7, opacity: 0)))
+    }
+    /// Строка под полем: новая ждёт, пока уйдёт прежняя и встанет поле, — не наезжают.
+    static func figNote(_ dir: CGFloat) -> AnyTransition {
+        .asymmetric(insertion: .fig(FigFade(y: 9 * dir, blur: 7, opacity: 0)).animation(.spring(response: 0.5, dampingFraction: 1).delay(0.18)),
+                    removal: .fig(FigFade(y: -9 * dir, blur: 7, opacity: 0)).animation(.easeOut(duration: 0.18)))
     }
     /// Буква или цифра: появляется снизу с пружинкой, уходит вниз.
     static func figLetter(_ delay: Double) -> AnyTransition {
@@ -87,7 +96,7 @@ struct FigureRow: View {
 
     private func box(_ r: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: r, style: .continuous) }
 
-    @ViewBuilder private func plain(_ r: CGFloat) -> some View { box(r).fill(T.sunken).overlay(box(r).strokeBorder(T.line, lineWidth: 1)) }
+    @ViewBuilder private func plain(_ r: CGFloat) -> some View { box(r).fill(FigFX.well).overlay(box(r).strokeBorder(FigFX.rim, lineWidth: 1)) }
     private func tinted(_ r: CGFloat, _ fill: Color, _ line: Color, _ glow: Color) -> some View {
         box(r).fill(fill).overlay(box(r).strokeBorder(line, lineWidth: 1.3))
             .background(box(r + 3.5).fill(glow.opacity(0.28)).padding(-3.5))

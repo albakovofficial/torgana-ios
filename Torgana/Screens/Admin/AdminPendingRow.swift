@@ -2,12 +2,12 @@ import SwiftUI
 
 // 16.12, модерация — вариант B (выбор владельца): «на проверке» — компактная строка с цветной полоской слева
 // (красная — похоже на запрещённое, жёлтая — замечание автопроверки, зелёная — чисто), фото, название, цена, кто и откуда,
-// причина одной строкой и три круглые кнопки: ✕ отклонить, ✎ на исправление, ✓ опубликовать. «Открыть ›» — экран проверки.
+// причина одной строкой и три решения словами (26.12: по одним значкам было непонятно). Нажать на карточку — экран проверки.
 
 enum AdminRisk {
     case bad, warn, ok
     var color: Color { switch self { case .bad: T.danger; case .warn: Color(hex: 0xE08A1E); case .ok: Color(hex: 0x1F8E5A) } }
-    var ink: Color { switch self { case .bad: T.danger; case .warn: Color(hex: 0x9A5B00); case .ok: Color(hex: 0x1F8E5A) } }
+    var ink: Color { switch self { case .bad: T.danger; case .warn: Color.dyn(0x9A5B00, 0xF2B45C); case .ok: Color.dyn(0x1F7F50, 0x6CCB97) } }
 
     /// flags — разделы запрещённого через запятую ("" — ничего); checks — замечания автопроверки.
     static func of(flags: String?, checks: [String]) -> (AdminRisk, String) {
@@ -19,9 +19,11 @@ enum AdminRisk {
 
 /// Цвета решения — одни и те же в строке очереди и в панели экрана проверки.
 enum AdminDecisionTone {
-    static let reject = (fg: Color(hex: 0xD23F33), bg: Color.dyn(0xFDECEA, 0x3A2023))
-    static let fix = (fg: Color.dyn(0x9A5B00, 0xF2B45C), bg: Color.dyn(0xFFF4E0, 0x3A2E1A))
-    static let publish = (fg: Color.dyn(0x1F8E5A, 0x5FD39A), bg: Color.dyn(0xE6F6EE, 0x1B3528))
+    static let reject = (fg: Color.dyn(0xB42318, 0xFF8A80), bg: Color.dyn(0xFCE4E1, 0x3A2023))
+    static let fix = (fg: Color.dyn(0x8A5000, 0xF2B45C), bg: Color.dyn(0xFFF0D6, 0x3A2E1A))
+    static let publish = (fg: Color.white, bg: Color.dyn(0x1F7F50, 0x24855A))
+    /// Автопроверка нашла запрещённое — «Опубликовать» не зовёт нажать первой.
+    static let publishRisky = (fg: Color.dyn(0x17603A, 0xA9E0BF), bg: Color.dyn(0xDDF1E4, 0x20382B))
 }
 
 struct AdminPendingRow: View {
@@ -37,7 +39,6 @@ struct AdminPendingRow: View {
     @Binding var ask: ReasonAsk?
     var reload: @MainActor () async -> Void
     @EnvironmentObject private var nav: Nav
-    @State private var busy = false
 
     var body: some View {
         let (risk, why) = AdminRisk.of(flags: flags, checks: checks)
@@ -52,6 +53,7 @@ struct AdminPendingRow: View {
                         Text(meta).font(.on(12.5)).foregroundStyle(T.muted).lineLimit(1)
                     }
                     Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.faint)
                 }
                 .contentShape(Rectangle())
             }
@@ -68,17 +70,7 @@ struct AdminPendingRow: View {
                     Text(e).font(.on(12.5)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            HStack(spacing: 8) {
-                Button("Открыть ›") { nav.push(.admin(.listing(id))) }.font(.on(13.5, .bold)).foregroundStyle(T.accent).buttonStyle(.plain)
-                Spacer(minLength: 0)
-                circle("xmark", AdminDecisionTone.reject, "Отклонить") { ask = AdminAsk.decline(id) }
-                circle("pencil", AdminDecisionTone.fix, "На исправление") { ask = AdminAsk.fix(id) }
-                circle("checkmark", AdminDecisionTone.publish, "Опубликовать") {
-                    busy = true
-                    Task { await AdminAct.post("/api/admin/listings/\(id)/restore", ok: "Опубликовано") { await reload() }; busy = false }
-                }
-                .disabled(busy)
-            }
+            AdminDecisionButtons(id: id, risky: risk == .bad, ask: $ask, done: reload)
         }
         .padding(.leading, 14).padding(.trailing, 12).padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -89,53 +81,58 @@ struct AdminPendingRow: View {
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .shadow(color: Color(hex: 0x8A8378).opacity(0.07), radius: 12, y: 6)
     }
-
-    private func circle(_ icon: String, _ tone: (fg: Color, bg: Color), _ label: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon).font(.system(size: 15, weight: .bold)).foregroundStyle(tone.fg)
-                .frame(width: 42, height: 42).background(Circle().fill(tone.bg))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
 }
 
-/// Панель решения внизу экрана проверки: ✕ отклонить, «Исправить», «Опубликовать» — цвета как в строке очереди.
-struct AdminDecisionBar: View {
+/// Три решения словами: «Опубликовать» на всю ширину, ниже «На исправление» и «Отклонить»; в панели экрана проверки — в один ряд.
+struct AdminDecisionButtons: View {
     let id: Int
+    var risky = false
+    var inRow = false
     @Binding var ask: ReasonAsk?
     var done: @MainActor () async -> Void
     @State private var busy = false
 
     var body: some View {
-        HStack(spacing: 8) {
-            Button { ask = AdminAsk.decline(id) } label: {
-                Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(AdminDecisionTone.reject.fg)
-                    .frame(width: 50, height: 50).background(Circle().fill(AdminDecisionTone.reject.bg))
-            }
-            .buttonStyle(.plain).accessibilityLabel("Отклонить")
-            pill("Исправить", "pencil", AdminDecisionTone.fix, fixed: true) { ask = AdminAsk.fix(id) }
-            pill("Опубликовать", "checkmark", AdminDecisionTone.publish) {
-                busy = true
-                Task { await AdminAct.post("/api/admin/listings/\(id)/restore", ok: "Опубликовано") { await done() }; busy = false }
-            }
-            .disabled(busy)   // без layoutPriority: «Опубликовать» забирала всю ширину и сплющивала «Исправить» в полоску (видео 17.12)
-        }
-        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .top) { T.line.frame(height: 1) }
+        if inRow {
+            ViewThatFits(in: .horizontal) { HStack(spacing: 6) { publish; fix; reject }; stack }
+        } else { stack }
     }
 
-    /// fixed — по ширине текста (видео и скриншот 17.12: «Исправить» сплющивалась в полоску), остальное место — «Опубликовать».
-    private func pill(_ title: String, _ icon: String, _ tone: (fg: Color, bg: Color), fixed: Bool = false, _ action: @escaping () -> Void) -> some View {
+    private var stack: some View {
+        VStack(spacing: 8) { publish; HStack(spacing: 8) { fix; reject } }
+    }
+
+    private var publish: some View {
+        pill("Опубликовать", risky ? AdminDecisionTone.publishRisky : AdminDecisionTone.publish) {
+            busy = true
+            Task { await AdminAct.post("/api/admin/listings/\(id)/restore", ok: "Опубликовано") { await done() }; busy = false }
+        }
+        .disabled(busy)
+    }
+    private var fix: some View { pill("На исправление", AdminDecisionTone.fix) { ask = AdminAsk.fix(id) } }
+    private var reject: some View { pill("Отклонить", AdminDecisionTone.reject) { ask = AdminAsk.decline(id) } }
+
+    private func pill(_ title: String, _ tone: (fg: Color, bg: Color), _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon).font(.on(15.5, .bold)).foregroundStyle(tone.fg).labelStyle(TightLabel())
-                .lineLimit(1).fixedSize()
-                .padding(.horizontal, 18)
-                .frame(maxWidth: fixed ? nil : .infinity).frame(height: 50).background(Capsule().fill(tone.bg))
+            Text(title).font(.on(14.5, .bold)).foregroundStyle(tone.fg).lineLimit(1).fixedSize()
+                .padding(.horizontal, 8).frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(tone.bg))
         }
         .buttonStyle(.plain)
-        .fixedSize(horizontal: fixed, vertical: false)
+    }
+}
+
+/// Панель решения внизу экрана проверки — те же три кнопки, что в строке очереди.
+struct AdminDecisionBar: View {
+    let id: Int
+    var risky = false
+    @Binding var ask: ReasonAsk?
+    var done: @MainActor () async -> Void
+
+    var body: some View {
+        AdminDecisionButtons(id: id, risky: risky, inRow: true, ask: $ask, done: done)
+            .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
+            .background(.ultraThinMaterial)
+            .overlay(alignment: .top) { T.line.frame(height: 1) }
     }
 }
 

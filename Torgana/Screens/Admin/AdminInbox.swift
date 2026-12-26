@@ -106,7 +106,7 @@ enum InboxBuilder {
             let role = ["seller": "продавца", "buyer": "покупателя"][r.targetRole ?? ""] ?? ""
             out.append(InboxTask(kind: .issue, at: r.at ?? 0, title: "«\(r.reason ?? "")»",
                                  meta: "\(r.author?.name ?? "") → на \(role) \(r.target?.name ?? "") · «\(r.title ?? "")»",
-                                 actions: [InboxAction(title: "Подтвердить", kind: .danger, ask: ReasonAsk(title: "Подтвердить жалобу",
+                                 actions: [InboxAction(title: "Жалоба верна", kind: .danger, ask: ReasonAsk(title: "Подтвердить жалобу",
                                                 hint: "Коротко — что подтвердилось. Увидят обе стороны; жалоба будет видна в профиле год.", url: "/api/admin/issues/\(r.id)",
                                                 ok: "Подтвердить", placeholder: "Что подтвердилось", extra: ["decision": .string("confirm")])),
                                            InboxAction(title: "Не подтвердилась", ask: ReasonAsk(title: "Жалоба не подтвердилась", hint: "Комментарий увидит автор жалобы — можно не писать.",

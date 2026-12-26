@@ -99,6 +99,7 @@ struct SearchView: View {
                 } else {
                     FeedView(feed: feed, emptyIcon: "magnifyingglass", emptyTitle: "Ничего не нашлось", emptyText: "Попробуйте другие слова, уберите фильтры или выберите всю Россию.")
                         .padding(.top, 18)
+                    SearchMore(feed: feed, query: query).padding(.top, 26)
                 }
             }
             .padding(.horizontal, 20)
@@ -208,15 +209,15 @@ struct FiltersSheet: View {
                             ForEach(Array(shown.enumerated()), id: \.element.key) { i, f in
                                 if i > 0 { SoftDivider() }
                                 if f.type == "select" {
-                                    SoftMenuRow(label: f.label, value: draft.attrs["a_\(f.key)"].flatMap { $0.isEmpty ? nil : $0 } ?? "Любой") {
-                                        Picker(f.label, selection: attr("a_\(f.key)")) {
+                                    SoftMenuRow(label: f.short, value: draft.attrs["a_\(f.key)"].flatMap { $0.isEmpty ? nil : $0 } ?? "Любой") {
+                                        Picker(f.short, selection: attr("a_\(f.key)")) {
                                             Text("Любой").tag("")
                                             ForEach(f.options ?? [], id: \.self) { Text($0).tag($0) }
                                         }
                                     }
                                 } else {
                                     HStack(spacing: 8) {
-                                        Text(f.label + (f.unit.map { ", \($0)" } ?? "")).font(.on(16)).foregroundStyle(T.text)
+                                        Text(f.short + (f.unit.map { ", \($0)" } ?? "")).font(.on(16)).foregroundStyle(T.text)
                                         Spacer(minLength: 8)
                                         TextField("от", text: attr("a_\(f.key)_min")).keyboardType(.decimalPad).frame(width: 64).modifier(InputBox())
                                         TextField("до", text: attr("a_\(f.key)_max")).keyboardType(.decimalPad).frame(width: 64).modifier(InputBox())

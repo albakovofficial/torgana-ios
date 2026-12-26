@@ -105,7 +105,7 @@ struct AdminSellerPanel: View {
                     Avatar(name: u.name, url: u.avatar, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(u.name).font(.on(15.5, .bold)).foregroundStyle(T.accent)
-                        Text("\(u.email ?? "")\(u.emailVerified == true ? " · подтверждён" : " · не подтверждён")").font(.on(13)).foregroundStyle(T.muted).lineLimit(2)
+                        Text("\(u.email ?? "")\(u.emailVerified == true ? "" : " · почта не подтверждена")").font(.on(13)).foregroundStyle(T.muted).lineLimit(2)
                     }
                     Spacer(minLength: 0)
                 }
@@ -113,9 +113,11 @@ struct AdminSellerPanel: View {
             .buttonStyle(.plain)
             VStack(spacing: 8) {
                 kv("Телефон", u.phone?.isEmpty == false ? u.phone! : "—")
-                kv("Объявлений", "\(u.counts.total) · опубл. \(u.counts.active) · на проверке \(u.counts.pending)")
-                kv("На исправление ранее", "\(u.counts.rejected)", tone: u.counts.rejected > 0 ? T.danger : nil)
-                kv("Жалоб на него", "\(u.reportsAgainst ?? 0)", tone: (u.reportsAgainst ?? 0) > 0 ? T.warn : nil)
+                kv("На сайте сейчас", "\(u.counts.active)")
+                kv("На проверке", "\(u.counts.pending)")
+                kv("Всего объявлений", "\(u.counts.total)")
+                kv("Ждут исправления", "\(u.counts.rejected)", tone: u.counts.rejected > 0 ? T.danger : nil)
+                kv("Жалобы на продавца", "\(u.reportsAgainst ?? 0)", tone: (u.reportsAgainst ?? 0) > 0 ? T.warn : nil)
                 kv("Статус", u.blocked == true ? "заблокирован" : "активен", tone: u.blocked == true ? T.danger : nil)
             }
             HStack(spacing: 8) {

@@ -1,10 +1,11 @@
 import CFNetwork
 import SwiftUI
 
-// «Выключите VPN» (решение владельца 25.12): с включённым VPN Торгана не открывается — поверх всего экран
+// Экран «Выключите VPN». С 26.12 выключен (решение владельца: входить можно и с VPN), включает его только сервер:
+// /api/config, vpnWall: true (VPN_WALL=1). Тогда с включённым VPN Торгана не открывается — поверх всего экран
 // с кнопкой «Повторить попытку» (Screens/VpnView.swift). VPN виден по самому iPhone, без запросов в сеть, поэтому экран
 // появляется и тогда, когда VPN мешает связаться с сервером. Проверяем при запуске, при возвращении в приложение и когда
-// меняется сеть (Connectivity). Сервер может выключить экран для всех: /api/config, vpnWall: false.
+// меняется сеть (Connectivity).
 @MainActor
 final class VpnCheck: ObservableObject {
     static let shared = VpnCheck()
@@ -12,13 +13,13 @@ final class VpnCheck: ObservableObject {
     /// Экран «Выключите VPN» показан. Убирает его только кнопка «Повторить попытку».
     @Published private(set) var blocked = false
 
-    private static let key = "vpnWall"
+    private static let key = "vpnWallOn"   // новое имя: прежний ответ сервера, сохранённый на iPhone, больше не действует
     private static let mailKey = "supportEmail"
     private init() {}
 
     /// Ответ сервера запоминаем: в следующий раз он может быть недоступен.
     func remember(_ c: AppConfig) {
-        UserDefaults.standard.set(c.vpnWall ?? true, forKey: Self.key)
+        UserDefaults.standard.set(c.vpnWall ?? false, forKey: Self.key)
         UserDefaults.standard.set(c.supportEmail, forKey: Self.mailKey)
         if c.vpnWall == false { blocked = false }
     }
@@ -33,7 +34,7 @@ final class VpnCheck: ObservableObject {
     }
 
     func check() {
-        guard UserDefaults.standard.object(forKey: Self.key) as? Bool ?? true, Self.isOn else { return }
+        guard UserDefaults.standard.object(forKey: Self.key) as? Bool ?? false, Self.isOn else { return }
         blocked = true
     }
 

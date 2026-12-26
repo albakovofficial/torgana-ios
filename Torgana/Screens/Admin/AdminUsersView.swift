@@ -161,7 +161,7 @@ struct AdminUserRowView: View {
                 if let e = gone ? "данные стёрты" : u.email { Text(e).font(.on(13)).foregroundStyle(T.muted).lineLimit(1) }
                 ads
                 AdminBadges(isAdmin: u.isAdmin == true, isOwner: u.isOwner == true, blocked: u.blocked == true, reports: u.reports ?? 0,
-                            biz: u.bizPending == true, tm: u.tmPending == true, shop: u.shopPending == true,
+                            biz: u.bizPending == true, tm: u.tmPending == true, shop: u.shopPending == true, mailOk: u.emailVerified == false ? false : nil,
                             hidden: u.deactivatedAt != nil, deleted: gone).padding(.top, 3)
             }
             Spacer(minLength: 0)
@@ -213,6 +213,7 @@ struct AdminBadges: View {
         if shop { b.append(B(text: "Витрина на проверке", icon: "storefront.fill", tone: T.warn)) }
         if hidden { b.append(B(text: "Профиль скрыт", icon: "eye.slash.fill", tone: T.text2)) }
         if deleted { b.append(B(text: "Удалён", icon: "trash.fill", tone: T.text2)) }
+        if mailOk == false, !deleted, AppState.shared.config?.mail == true { b.append(B(text: "Почта не подтверждена", icon: "envelope", tone: T.text2)) }
         if mailOk == true { b.append(B(text: "Почта подтверждена", icon: "checkmark", tone: T.good)) }
         return b
     }

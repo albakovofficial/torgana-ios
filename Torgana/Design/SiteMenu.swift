@@ -71,7 +71,7 @@ struct SiteMenu: View {
                 Text("Войдите, чтобы писать продавцам, сохранять избранное и размещать объявления")
                     .font(.on(14)).foregroundStyle(T.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 Button("Войти") { dismiss(); app.requireLogin() }.buttonStyle(TButton(kind: .accent))
-                Button("Создать аккаунт") { dismiss(); app.requireLogin() }.buttonStyle(TButton(kind: .line))
+                Button("Создать аккаунт") { dismiss(); app.requireLogin(.register) }.buttonStyle(TButton(kind: .line))
             }
             .padding(.horizontal, 18).padding(.top, 22).padding(.bottom, 18)
             .frame(maxWidth: .infinity)

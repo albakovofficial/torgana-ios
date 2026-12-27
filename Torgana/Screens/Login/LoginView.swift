@@ -5,7 +5,8 @@ import SwiftUI
 // имя → почта → пароль с согласием → код из письма. Успех — вспышка, «Вы вошли», затем наша загрузка «Открываем Торгану».
 // Карточка — FigureCard.swift, шаги — FigureSteps.swift. Шторки «Войдите, чтобы…» нет (1.3): гостю сразу этот экран.
 struct LoginView: View {
-    enum Mode { case login, register }
+    /// post — новый человек пришёл разместить объявление: регистрация со своими словами.
+    enum Mode { case login, register, post }
 
     var start: Mode = .login
     @EnvironmentObject private var app: AppState
@@ -15,7 +16,7 @@ struct LoginView: View {
 
     init(start: Mode = .login) {
         self.start = start
-        _card = StateObject(wrappedValue: FigureSteps.auth(register: start == .register))
+        _card = StateObject(wrappedValue: FigureSteps.auth(register: start != .login, post: start == .post))
     }
 
     var body: some View {

@@ -235,8 +235,8 @@ struct RepostSheet: View {
             .padding(.horizontal, 4)
             VStack(spacing: 0) {
                 row("Дата публикации") {
-                    if fresh { Text(Fmt.date(item.createdAt)).strikethrough().foregroundStyle(T.muted) + Text("  ") + Text(Fmt.date(now)).fontWeight(.bold).foregroundStyle(T.good) }
-                    else { Text(Fmt.date(item.createdAt)).fontWeight(.bold).foregroundStyle(T.text) }
+                    if fresh { Text(Fmt.date(item.createdAt)).strikethrough().foregroundStyle(T.muted) }
+                    Text(Fmt.date(fresh ? now : item.createdAt)).fontWeight(.bold).foregroundStyle(fresh ? T.good : T.text)
                 }
                 SoftDivider()
                 row("Покажем до") { Text(Fmt.date(until)).fontWeight(.bold).foregroundStyle(T.text) }

@@ -186,23 +186,30 @@ enum EditorDrafts {
 extension EditorModel {
     /// Текущее состояние формы — для черновика (EditorView сохраняет его при каждом изменении).
     var draft: EditorDraft {
-        EditorDraft(photos: photos.compactMap { p in p.file.map { EditorDraft.Photo(file: $0, url: p.url?.absoluteString) } },
-                    category: category, sub: sub, text: text, price: price, priceUnit: priceUnit,
-                    condition: condition, city: city, attrs: attrs, delivery: delivery, bargain: bargain, exchange: exchange, step: step,
-                    variants: variants.on ? variants : nil, place: place.isEmpty ? nil : place,
-                    video: video.flatMap { v in v.file.map { EditorDraft.Photo(file: $0, url: v.url?.absoluteString) } }, seconds: video?.seconds, autoRenew: autoRenew)
+        var d = EditorDraft(photos: photos.compactMap { p in p.file.map { EditorDraft.Photo(file: $0, url: p.url?.absoluteString) } },
+                            category: category, sub: sub, text: text, price: price, priceUnit: priceUnit,
+                            condition: condition, city: city, attrs: attrs, delivery: delivery, bargain: bargain, exchange: exchange, step: step)
+        if variants.on { d.variants = variants }
+        if !place.isEmpty { d.place = place }
+        if let v = video, let file = v.file { d.video = EditorDraft.Photo(file: file, url: v.url?.absoluteString); d.seconds = v.seconds }
+        d.autoRenew = autoRenew
+        return d
     }
 
     /// То же для сервера — в формате сайта (тело POST /api/listings): сайт откроет его на том же шаге.
     var serverDraft: [String: JSONValue] {
-        place.json.merging([
+        let files: [JSONValue] = photos.compactMap { p in p.file.map { JSONValue.object(["file": .string($0)]) } }
+        var x: [String: JSONValue] = [
             "category": .string(category), "subcategory": .string(sub), "description": .string(text), "attrs": .object(attrsJSON),
-            "price": .string(price.filter(\.isNumber)), "priceUnit": .string(priceUnit), "condition": .string(condition), "city": .string(city),
-            "delivery": .bool(delivery), "bargain": .bool(bargain), "exchange": .bool(exchange), "step": .number(Double(step)),
-            "photos": .array(photos.compactMap { p in p.file.map { JSONValue.object(["file": .string($0)]) } }),
-            "variants": variantsJSON, "autoRenew": .bool(autoRenew),
-            "video": video?.file.map { .object(["file": .string($0), "duration": .number(video?.seconds ?? 0)]) } ?? .null
-        ]) { $1 }
+            "price": .string(price.filter(\.isNumber)), "priceUnit": .string(priceUnit), "condition": .string(condition), "city": .string(city)
+        ]
+        x["delivery"] = .bool(delivery); x["bargain"] = .bool(bargain); x["exchange"] = .bool(exchange); x["autoRenew"] = .bool(autoRenew)
+        x["step"] = .number(Double(step))
+        x["photos"] = .array(files)
+        x["variants"] = variantsJSON
+        if let v = video, let file = v.file { x["video"] = .object(["file": .string(file), "duration": .number(v.seconds ?? 0)]) }
+        x.merge(place.json) { $1 }
+        return x
     }
 
     /// Вернуть черновик в форму (новое объявление, форма пустая).

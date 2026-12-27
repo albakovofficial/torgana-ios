@@ -89,7 +89,7 @@ final class Nav: ObservableObject {
         switch SiteLink.resolve(path) {
         case .tab(let t, let stack, _): return t == tab && stack.last != nil && stack.last == top
         case .push(let r): return r == top
-        case .login: return false
+        case .login, .confirm: return false
         }
     }
 

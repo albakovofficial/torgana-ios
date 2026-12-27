@@ -69,6 +69,24 @@ final class AuthFlowTests: XCTestCase {
         XCTFail(message)
     }
 
+    /// Долгое нажатие на пустое поле почты → «Вставить» → адрес на месте (28.12, видео владельца: меню не появлялось).
+    @MainActor
+    func testPasteEmail() throws {
+        UIPasteboard.general.string = "name@mail.ru"
+        let app = launch("/login")
+        let email = app.textFields["auth-email"]
+        expect(email, app, "экран входа не открылся", timeout: 150)
+        email.tap()
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 20)
+        let paste = app.menuItems.matching(NSPredicate(format: "label IN %@", ["Paste", "Вставить"])).firstMatch
+        for _ in 0..<4 where !paste.exists { email.press(forDuration: 1.3); _ = paste.waitForExistence(timeout: 6) }
+        if !paste.exists { print("AUTH-FLOW-DUMP \(app.debugDescription.prefix(6000))") }
+        XCTAssertTrue(paste.exists, "меню «Вставить» не появилось")
+        paste.tap()
+        for _ in 0..<10 where (email.value as? String) != "name@mail.ru" { sleep(1) }
+        XCTAssertEqual(email.value as? String, "name@mail.ru")
+    }
+
     @MainActor
     func testLoginWithWrongThenRightPassword() throws {
         let app = launch("/login")

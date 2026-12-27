@@ -210,6 +210,10 @@ struct FigureInput: UIViewRepresentable {
     final class Field: UITextField {
         var grab = false
         var bare = false              // видно само поле
+        // Место курсора не прячем (caretRect): у него iPhone показывает меню «Вставить» — с пустым местом меню не появлялось
+        // (28.12). Сам курсор не виден: цвет прозрачный, вместо него — FigCaret.
+        /// Поле, в котором сейчас курсор: шаги сменяются, и прежнее поле не должно снимать фокус с нового.
+        weak static var active: Field?
         /// Текст поменял сам iPhone (автозаполнение, «Связка ключей») — без события о вводе.
         var filled: (() -> Void)?
         override var text: String? { didSet { if text != oldValue { filled?() } } }
@@ -220,7 +224,6 @@ struct FigureInput: UIViewRepresentable {
         private func area(_ b: CGRect) -> CGRect { CGRect(x: 18, y: 22, width: max(0, b.width - 70), height: 32) }
         override func textRect(forBounds b: CGRect) -> CGRect { area(b) }
         override func editingRect(forBounds b: CGRect) -> CGRect { area(b) }
-        override func caretRect(for p: UITextPosition) -> CGRect { bare ? super.caretRect(for: p) : .zero }
     }
 
     @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
@@ -232,7 +235,7 @@ struct FigureInput: UIViewRepresentable {
         @objc func changed(_ f: UITextField) {
             guard !quiet else { return }
             var t = f.text ?? ""
-            if parent.step.kind == .code { t = String(t.filter { $0.isASCII && $0.isNumber }.prefix(6)) } else if parent.step.kind != .password { t = String(t.prefix(120)) }
+            if parent.step.kind == .code { t = String(t.filter { $0.isASCII && $0.isNumber }.prefix(6)) } else if parent.step.kind == .email { t = String(t.filter { !$0.isWhitespace }.prefix(120)) } else if parent.step.kind != .password { t = String(t.prefix(120)) }
             if t != f.text { quiet = true; f.text = t; quiet = false }
             known = t
             if t != parent.value { parent.value = t }
@@ -245,13 +248,14 @@ struct FigureInput: UIViewRepresentable {
         }
         @objc func noticed(_ n: Notification) { if let f = n.object as? UITextField { pull(f) } }
         func textField(_ f: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String) -> Bool { !parent.locked }
-        func textFieldDidBeginEditing(_ f: UITextField) { later { $0.focused = true } }
+        func textFieldDidBeginEditing(_ f: UITextField) { Field.active = f as? Field; later { $0.focused = true } }
         func textFieldDidEndEditing(_ f: UITextField) {
             pull(f)
             // Шаг сменился — курсор уже в следующем поле: фокус остаётся.
             Task { @MainActor [weak f] in
                 try? await Task.sleep(for: .milliseconds(120))
-                if f?.window != nil, f?.isFirstResponder != true { self.parent.focused = false }
+                guard let f, f.window != nil, !f.isFirstResponder, Field.active === f else { return }
+                self.parent.focused = false
             }
         }
         func textFieldShouldReturn(_ f: UITextField) -> Bool { parent.submit(); return false }

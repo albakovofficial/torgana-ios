@@ -22,10 +22,7 @@ struct StatsView: View {
                 .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine(); AxisValueLabel() } }
                 .frame(height: 150)
                 .panel(radius: 20, padding: 14)
-                if let f = s.funnel { funnel(f) } else {
-                    Label("Путь покупателя до чата и сделки — в тарифе «Магазин Про»", systemImage: "lock.fill")
-                        .font(.on(13.5)).foregroundStyle(T.muted).frame(maxWidth: .infinity, alignment: .leading).panel(radius: 20, padding: 14)
-                }
+                if let f = s.funnel { funnel(f) }
                 if !s.listings.isEmpty {
                     SettingsGroup(title: "Лучшие объявления") {
                         ForEach(Array(s.listings.prefix(5).enumerated()), id: \.element.id) { i, l in

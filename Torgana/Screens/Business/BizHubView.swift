@@ -1,7 +1,8 @@
 import SwiftUI
 
-// Главный экран: тарифы (карточки — TariffCards.swift), чек-лист запуска, доверие, платежи; у официального аккаунта —
-// витрина, статистика и продвижение без тарифа.
+// Главный экран: что подключено, инструменты магазина, чек-лист запуска, доверие, платежи.
+// 27.12 (App Store 3.1.1 и 3.1.3): тарифов на выбор, цен и слов, где их купить, в приложении нет — только то,
+// что у человека уже есть. Без тарифа — бесплатное: проверка ИП и галочка бренда.
 struct BizHubView: View {
     let h: BizHub
     @EnvironmentObject private var nav: Nav
@@ -12,25 +13,13 @@ struct BizHubView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if official {
-                planCard
-                SettingsGroup {
-                    row(.shop, sub: "заполнено \(shopFilled) из 6 · обложка, описание, адрес", last: true) { nav.push(.business(.shop)) }
-                }
-                HStack(spacing: 10) {
-                    tile(.stats, "просмотры и избранное")
-                    tile(.promo, promoSub)
-                }
-            } else {
-                // Тарифы — для информации (TariffCards.swift). Подключённый — первым, над чек-листом запуска: это главное
-                // в разделе. Ничего у тарифа не ведёт к оплате: только строка под карточками, без ссылки, тарифа и цены.
-                if h.plan == nil { intro }
-                if !h.invites.isEmpty { invites }
-                TariffSwitch(hub: h)
+            if open { planCard } else { intro }
+            if !h.invites.isEmpty { invites }
+            if open { manage }
+            if !official {
                 if open && !launched { checklist }
                 if let b = h.budget { budgetCard(b) }
                 if open { toolTiles }
-                siteNote
             }
             trust
             if open || !(h.payments ?? []).isEmpty {
@@ -41,7 +30,20 @@ struct BizHubView: View {
         }
     }
 
-    // 1.1: бюджет «Магазина Про» — сколько осталось, когда обновится. Потратить — на сайте (здесь ничего не продаётся).
+    // Витрина, статистика, продвижение — одни у тарифа и у официального аккаунта.
+    private var manage: some View {
+        VStack(spacing: 10) {
+            SettingsGroup {
+                row(.shop, sub: "заполнено \(shopFilled) из 6 · обложка, описание, адрес", last: true) { nav.push(.business(.shop)) }
+            }
+            HStack(spacing: 10) {
+                tile(.stats, "просмотры и избранное")
+                tile(.promo, promoSub)
+            }
+        }
+    }
+
+    // 1.1: бюджет «Магазина Про» — сколько осталось, когда обновится.
     private func budgetCard(_ b: BizBudget) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
@@ -70,16 +72,15 @@ struct BizHubView: View {
                     Text("−\(Fmt.number(x.amount)) ₽").font(.on(13.5, .semibold)).foregroundStyle(T.text)
                 }
             }
-            Text("Потратить бюджет можно на сайте torgana.ru, когда продвигаете объявление").font(.on(12)).foregroundStyle(T.muted)
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
     }
 
-    // 1.1: сотрудники и быстрые ответы — плитками.
+    // 1.1: сотрудники (только в «Магазине Про») и быстрые ответы — плитками.
     private var toolTiles: some View {
         HStack(spacing: 10) {
-            tile(.staff, h.tools.map { "\($0.staff) из \($0.staffMax)" + ($0.invited > 0 ? " · ждём \($0.invited)" : "") } ?? "до 3 в чатах")
+            if h.plan?.id == "pro" { tile(.staff, h.tools.map { "\($0.staff) из \($0.staffMax)" + ($0.invited > 0 ? " · ждём \($0.invited)" : "") } ?? "до 3 в чатах") }
             tile(.replies, h.tools?.autoReply == true ? "автоответ включён" : "шаблоны и автоответ")
         }
     }
@@ -113,20 +114,6 @@ struct BizHubView: View {
             if act == "accept" { Haptic.success(); app.show("Готово — чаты магазина появились в «Сообщениях»") }
             await BizStore.shared.load()
         } catch { app.fail(error) }
-    }
-
-    // 9 декабря, вариант B: где подключают тариф — яркой плашкой, но только текстом: без ссылки и кнопки (App Store 3.1.1).
-    private var siteNote: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Оплата — только на сайте", systemImage: "lock.fill").font(.on(13, .semibold)).opacity(0.9)
-            Text("torgana.ru → «Для бизнеса»").font(.on(20, .heavy)).minimumScaleFactor(0.8).lineLimit(1)
-            Text("Войдите тем же аккаунтом. После оплаты тариф включится и в приложении.").font(.on(13.5)).opacity(0.9)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .foregroundStyle(.white)
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.grad))
-        .accessibilityElement(children: .combine)
     }
 
     // 9 декабря, вариант B: «Доверие покупателей» — две большие плитки с описанием и кнопкой.
@@ -192,7 +179,10 @@ struct BizHubView: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(official ? "Аккаунт" : h.plan?.trial == true ? "Бесплатный период" : "Ваш тариф").font(.on(13)).opacity(0.85)
             Text(official ? "Официальный аккаунт Торганы" : h.plan?.name ?? "").font(.on(22, .heavy))
-            Text(official ? "Витрина, статистика и закреплённые — без тарифа" : left).font(.on(13.5)).opacity(0.92)
+            Text(official ? "Витрина, статистика и закреплённые" : left).font(.on(13.5)).opacity(0.92)
+            if let a = h.auto, a.on, let next = a.next ?? h.plan?.until {
+                Label("Продлится сам \(Fmt.day(next))", systemImage: "arrow.triangle.2.circlepath").font(.on(13, .semibold)).padding(.top, 6)
+            }
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -206,12 +196,11 @@ struct BizHubView: View {
         return "до \(Fmt.day(p.until)) · осталось \(days) \(Fmt.plural(days, "день", "дня", "дней"))"
     }
 
-    // Без тарифа: что даёт магазин; проверка ИП и галочка — бесплатно и без тарифа.
-    // 1.94.0: вместо большой карточки «Магазин на Торгане» — одна строка (как на сайте): тарифы видны сразу.
+    // Без тарифа: объявления и проверка бесплатны.
     private var intro: some View {
         HStack(spacing: 12) {
             ToneTile(icon: "gift.fill", tone: .yellow, size: 32)
-            Text("\(Text("Объявления бесплатны для всех.").bold().foregroundStyle(T.text)) Тариф — витрина магазина и инструменты продаж.")
+            Text("\(Text("Объявления бесплатны для всех.").bold().foregroundStyle(T.text)) Подтвердите ИП или бренд — значок увидят покупатели.")
                 .font(.on(13.5)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }

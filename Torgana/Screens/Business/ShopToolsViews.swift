@@ -165,22 +165,22 @@ struct RepliesView: View {
 
     // Автоответ: включить, текст, часы работы по дням и часовой пояс.
     @ViewBuilder private var autoBlock: some View {
-        if let a = auto {
+        if pro, let a = auto {   // только в «Магазине Про»: у остальных о нём ни слова (App Store 3.1.1)
             SettingsGroup(title: "Автоответ") {
                 HStack(spacing: 12) {
                     Image(systemName: "moon.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                         .frame(width: 32, height: 32).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Tone.purple.gradient))
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Автоответ, пока закрыто").font(.on(15.5, .medium)).foregroundStyle(T.text)
-                        Text(pro ? "один раз, если пишут в нерабочее время" : "в тарифе «Магазин Про»").font(.on(12.5)).foregroundStyle(T.muted)
+                        Text("один раз, если пишут в нерабочее время").font(.on(12.5)).foregroundStyle(T.muted)
                     }
                     Spacer(minLength: 6)
                     Toggle("Автоответ", isOn: Binding(get: { a.on }, set: { v in auto?.on = v; Task { await saveAuto() } }))
-                        .labelsHidden().tint(T.good).disabled(!pro)
+                        .labelsHidden().tint(T.good)
                 }
                 .padding(.horizontal, 16).frame(minHeight: 62)
             }
-            if a.on || !pro {
+            if a.on {
                 LabeledField(label: "Текст автоответа") {
                     TextField("Текст", text: Binding(get: { a.text }, set: { auto?.text = $0 }), axis: .vertical).lineLimit(2...6).modifier(InputBox(multiline: true))
                 }
@@ -194,7 +194,7 @@ struct RepliesView: View {
                 .pickerStyle(.menu).tint(T.accent)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Button { Task { await saveAuto(toast: true) } } label: { if saving { ProgressView().tint(.white) } else { Text("Сохранить автоответ") } }
-                    .buttonStyle(TButton(kind: .accent, height: 50)).disabled(saving || !pro)
+                    .buttonStyle(TButton(kind: .accent, height: 50)).disabled(saving)
             }
         }
     }

@@ -89,8 +89,29 @@ final class Pen {
         case .radial(let x0, let y0, let r0, let x1, let y1, let r1, let s):
             if let q = Self.make(s) { g.drawRadialGradient(q, startCenter: CGPoint(x: x0, y: y0), startRadius: r0, endCenter: CGPoint(x: x1, y: y1), endRadius: r1, options: all) }
         case .cone(let a, let s):
-            if let q = Self.make(s) { g.drawConicGradient(q, center: .zero, angle: a) }
+            if let img = Self.conic(s) { g.rotate(by: a); g.draw(img, in: CGRect(x: -180, y: -180, width: 360, height: 360)) }
         }
+    }
+    /// Круговой переход цвета: картинка рисуется один раз на набор цветов, дальше только поворачивается.
+    private nonisolated(unsafe) static let cones = NSCache<NSNumber, CGImage>()
+    private static func conic(_ s: [GradStop]) -> CGImage? {
+        var key = 17
+        for x in s { key = key &* 31 &+ Int(x.hex) &+ Int(x.at * 1000) }
+        if let c = cones.object(forKey: key as NSNumber) { return c }
+        let n = 360
+        var px = [UInt8](repeating: 255, count: n * n * 4)
+        for r in 0..<n {
+            let y = Double(n) / 2 - Double(r) - 0.5   // верхняя строка картинки — внизу экранных координат
+            for c in 0..<n {
+                let a = atan2(y, Double(c) + 0.5 - Double(n) / 2) / TAU, t = a < 0 ? a + 1 : a
+                let i = max(1, s.firstIndex { $0.at >= t } ?? s.count - 1), p = s[i - 1], q = s[i], k = min(1, max(0, (t - p.at) / max(0.0001, q.at - p.at))), o = (r * n + c) * 4
+                for (j, shift) in [UInt32(16), 8, 0].enumerated() { let u = Double(p.hex >> shift & 255), v = Double(q.hex >> shift & 255); px[o + j] = UInt8(u + (v - u) * k) }
+            }
+        }
+        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        let img = CGDataProvider(data: Data(px) as CFData).flatMap { CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4, space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: $0, decode: nil, shouldInterpolate: true, intent: .defaultIntent) }
+        if let img { cones.setObject(img, forKey: key as NSNumber) }
+        return img
     }
     private static func make(_ s: [GradStop]) -> CGGradient? {
         var c: [CGFloat] = [], at: [CGFloat] = []

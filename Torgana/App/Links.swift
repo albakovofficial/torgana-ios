@@ -84,7 +84,7 @@ enum SiteLink: Equatable {
         case "": return .tab(.home, [], list: q["tab"])
         case "favorites": return .tab(.favorites, [])
         case "notices": return .tab(.profile, [.notices])  // уведомления: адрес приложения (у сайта своей страницы нет)
-        case "new": return .tab(.post, [])
+        case "new": return .tab(.post, [], list: q["draft"])   // черновик, который продолжаем
         case "edit": if let id { return .push(.edit(id)) }
         case "l": if let id { return .push(.listing(id)) }
         case "u": if let id { return .push(.user(id)) }

@@ -1,7 +1,31 @@
 import SwiftUI
 
-// «Мои объявления» — данные и действия (как renderMyListings сайта, profile.js): шесть статусов, перевод статуса,
-// удаление, апелляция, закрепление на витрине. Один источник для профиля и для всех карточек.
+// «Мои объявления» — данные и действия (как renderMyListings сайта, mylist.js): разделы «Объявления», «Черновики», «Архив»,
+// перевод статуса с «Вернуть», автопубликация, удаление, апелляция, закрепление на витрине. Один источник для профиля и всех карточек.
+
+/// Раздел: что в работе, что не закончено, чего покупатели уже не видят.
+enum MyTab: String, CaseIterable, Identifiable {
+    case live, drafts, archive
+    var id: String { rawValue }
+    var title: String { switch self { case .live: "Объявления"; case .drafts: "Черновики"; case .archive: "Архив" } }
+}
+
+/// Что открыто в «Моих объявлениях»: раздел и выбранный статус в нём. Живёт в Nav, а не в экране: после загрузки профиля
+/// экраны собираются заново, и раздел, открытый из push («Снято через 30 дней» → Архив), терялся.
+struct MyPlace: Equatable {
+    var tab: MyTab = .live
+    var status: MyStatus = .active
+    var kind: ArchiveKind = .archived
+
+    init() {}
+    /// Ссылка «/profile?status=…»: статус, «drafts» или раздел Архива (archived, off, expired, sold).
+    init?(key: String) {
+        if key == MyTab.drafts.rawValue { tab = .drafts }
+        else if let k = ArchiveKind(rawValue: key) { tab = .archive; kind = k }
+        else if let s = MyStatus(rawValue: key) { status = s }
+        else { return nil }
+    }
+}
 
 /// Статус своего объявления. Порядок и названия — как MY_STATUS сайта.
 enum MyStatus: String, CaseIterable, Identifiable {
@@ -39,10 +63,12 @@ enum MyStatus: String, CaseIterable, Identifiable {
         case .scheduled: return "Нет объявлений, ждущих выбранного времени."
         case .pending: return "Сейчас ничего не ждёт проверки."
         case .rejected: return "Нет объявлений, которые нужно исправить."
-        case .sold: return "Отметьте объявление «Продано», и оно появится здесь."
-        case .archived: return "Снятые с публикации объявления появятся здесь."
+        case .sold, .archived: return ""   // они в Архиве — ArchiveKind.empty
         }
     }
+
+    /// В «Объявлениях» — то, что сейчас в работе; проданные и снятые — в Архиве.
+    static let live: [MyStatus] = [.active, .scheduled, .pending, .rejected]
 }
 
 /// Тон плашки статуса (.ml-tag сайта): ok — синий, wait — жёлтый, bad — красный, dark — чёрный, off — серый.
@@ -73,8 +99,14 @@ struct StatusTag: View {
 extension MyListing {
     var myStatus: MyStatus { MyStatus(rawValue: status ?? "") ?? .archived }
 
-    /// Плашка над названием; у снятого по сроку — «Срок истёк».
-    var tag: (text: String, tone: TagTone) { expired ? ("Срок истёк", .off) : final ? ("Отклонено", .bad) : myStatus.tag }
+    /// Плашка на фото.
+    var tag: (text: String, tone: TagTone) { final ? ("Отклонено", .bad) : myStatus.tag }
+
+    var archiveKind: ArchiveKind { myStatus == .sold ? .sold : expired ? .expired : .off }
+
+    var repost: RepostSheet.Item {
+        .init(id: id, title: title, price: priceText, status: myStatus, expired: expired, createdAt: createdAt, expiresAt: expiresAt, renewAt: renewAt, autoRenew: autoRenew == true)
+    }
 
     /// Отклонено насовсем: ни исправить, ни обжаловать — только удалить.
     var final: Bool { myStatus == .rejected && rejectFinal == true }
@@ -108,29 +140,42 @@ final class MyListingsStore: ObservableObject {
     @Published var items: [MyListing] = []
     @Published var loading = true
     @Published var error: String?
-    @Published var tab: MyStatus = .active
+    @Published var drafts: [DraftItem] = []
 
     func load() async {
+        await EditorDrafts.flush()
+        async let mine = try? EditorDrafts.list()
+        defer { loading = false }
         do { items = (try await API.shared.get("/api/my/listings") as MyListings).items; error = nil; RateAsk.listings(active: count(.active), rejected: toFix.count) }
         catch is CancellationError {} catch { if items.isEmpty { self.error = error.userMessage() } }
-        loading = false
+        if let d = await mine { drafts = d }
     }
 
     func count(_ s: MyStatus) -> Int { items.filter { $0.myStatus == s }.count }
-    var shown: [MyListing] { items.filter { $0.myStatus == tab } }
-    /// «Запланированы» — только когда такие есть (или открыты по ссылке).
-    var tabs: [MyStatus] { MyStatus.allCases.filter { $0 != .scheduled || count(.scheduled) > 0 || tab == .scheduled } }
+    func count(_ t: MyTab) -> Int { switch t { case .live: live.count; case .drafts: drafts.count; case .archive: archive.count } }
+    func count(_ k: ArchiveKind) -> Int { archived(k).count }
+    var live: [MyListing] { items.filter { MyStatus.live.contains($0.myStatus) } }
+    var archive: [MyListing] { items.filter { !MyStatus.live.contains($0.myStatus) } }
+    func archived(_ k: ArchiveKind) -> [MyListing] { k == .archived ? archive : archive.filter { $0.archiveKind == k } }
+    func shown(_ s: MyStatus) -> [MyListing] { items.filter { $0.myStatus == s } }
+    /// Пустые статусы не показываем — только «Активные» и открытый.
+    func statuses(_ open: MyStatus) -> [MyStatus] { MyStatus.live.filter { $0 == .active || $0 == open || count($0) > 0 } }
+    func kinds(_ open: ArchiveKind) -> [ArchiveKind] { ArchiveKind.allCases.filter { $0 == .archived || $0 == open || count($0) > 0 } }
     /// Отклонённые — баннер «Нужно исправить» над списком.
     var toFix: [MyListing] { items.filter { $0.myStatus == .rejected && !$0.final } }
 
     /// Опубликовать снова, «Продано», снять, опубликовать сейчас или отменить публикацию — PATCH со статусом.
     /// Общее для «Моих объявлений» и страницы своего объявления. true — получилось (сообщение уже показано).
+    /// auto — автопубликация из окна «Опубликовать снова»; keep — «Вернуть» сразу после снятия: прежние дата и срок.
     @discardableResult
-    static func setStatus(_ id: Int, _ status: MyStatus, _ done: String) async -> Bool {
+    static func setStatus(_ id: Int, _ status: MyStatus, _ done: String, auto: Bool? = nil, keep: Bool = false, undo: (@MainActor () async -> Void)? = nil) async -> Bool {
         do {
-            _ = try await API.shared.send("PATCH", "/api/listings/\(id)", body: ["status": status.rawValue]) as JSONValue
+            var body: [String: JSONValue] = ["status": .string(status.rawValue)]
+            if let auto { body["autoRenew"] = .bool(auto) }
+            if keep { body["keep"] = .bool(true) }
+            _ = try await API.shared.send("PATCH", "/api/listings/\(id)", body: body) as JSONValue
             Haptic.success()
-            AppState.shared.show(done)
+            AppState.shared.show(done, undo: undo)
             return true
         } catch { AppState.shared.fail(error); return false }
     }
@@ -149,6 +194,36 @@ final class MyListingsStore: ObservableObject {
         if await Self.setStatus(l.id, status, done) { await load() }
     }
 
+    /// «Продано» и «В архив»: в плашке — «Вернуть», всё останется как было.
+    func toArchive(_ l: MyListing, sold: Bool) async {
+        let back: @MainActor () async -> Void = { [weak self] in
+            if await Self.setStatus(l.id, .active, "Вернули в «Объявления»", keep: true) { await self?.load() }
+        }
+        if await Self.setStatus(l.id, sold ? .sold : .archived, sold ? "Продано. Теперь в Архиве" : "Снято. Теперь в Архиве", undo: back) { await load() }
+    }
+
+    /// Автопубликация одного объявления: переключатель отвечает сразу, не вышло — вернётся.
+    func setAuto(_ l: MyListing, _ on: Bool) async {
+        set(l.id) { $0.autoRenew = on }
+        do { _ = try await API.shared.send("PATCH", "/api/listings/\(l.id)", body: ["autoRenew": on]) as JSONValue }
+        catch { set(l.id) { $0.autoRenew = !on }; AppState.shared.fail(error) }
+    }
+
+    private func set(_ id: Int, _ change: (inout MyListing) -> Void) {
+        if let i = items.firstIndex(where: { $0.id == id }) { change(&items[i]) }
+    }
+
+    /// Удалить черновик; пока видна плашка — можно вернуть.
+    func deleteDraft(_ d: DraftItem) async {
+        let copy = await EditorDrafts.raw(d.id)
+        await EditorDrafts.delete(d.id)
+        Haptic.success()
+        withAnimation(.easeOut(duration: 0.2)) { drafts.removeAll { $0.id == d.id } }
+        var back: (@MainActor () async -> Void)?
+        if let copy { back = { [weak self] in await EditorDrafts.putBack(copy); await self?.load() } }
+        AppState.shared.show("Черновик удалён", undo: back)
+    }
+
     func delete(_ l: MyListing) async {
         if await Self.delete(l.id) { withAnimation(.easeOut(duration: 0.2)) { items.removeAll { $0.id == l.id } } }
     }
@@ -162,7 +237,7 @@ final class MyListingsStore: ObservableObject {
 
     /// Скидка поставлена или снята (SaleSheet) — сразу в списке.
     func setSale(_ id: Int, _ sale: Sale?) {
-        if let i = items.firstIndex(where: { $0.id == id }) { items[i].sale = sale }
+        set(id) { $0.sale = sale }
     }
 
     /// Закрепить в начале витрины («Магазин Про») или открепить.

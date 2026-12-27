@@ -18,6 +18,10 @@ struct EditorView: View {
     @State private var cityPicker = false
     /// Длинный список (марка) или модель из списка марки — выбор с поиском.
     @State private var listField: FieldDef?
+    /// «Продолжить черновик?» — нажали «+», а начатое не закончено.
+    @State private var drafts: [DraftItem] = []
+    @State private var askDraft = false
+    private struct Opened: Equatable { let on: Bool; let draft: Int? }
 
     init(editId: Int? = nil) {
         self.editId = editId
@@ -35,7 +39,16 @@ struct EditorView: View {
             }
         }
         .sitePage()
-        .task { await m.prefill() }
+        .task {
+            await m.prefill()
+            if editId == nil && nav.tab == .post { await enter() }
+        }
+        // Открыли «+» (или «Продолжить» у черновика) — и ушли с подачи, не закончив.
+        .onChange(of: Opened(on: nav.tab == .post, draft: nav.draftId)) { was, now in
+            guard editId == nil, m.loaded else { return }
+            if now.on && (!was.on || now.draft != nil) { Task { await enter() } }
+            else if was.on && !now.on, m.leave(still: { nav.tab != .post }) { app.show("Сохранено в Черновиках") }
+        }
         .onAppear { syncDock() }
         .onChange(of: m.done) { _, _ in syncDock() }
         .onChange(of: app.me?.id) { _, _ in syncDock() }
@@ -55,7 +68,19 @@ struct EditorView: View {
         .sheet(item: $listField) { f in
             OptionPicker(title: f.label, options: m.listOptions(f) ?? [], value: m.attrBinding(f))
         }
+        .sheet(isPresented: $askDraft) {
+            DraftPicker(items: drafts) { id in askDraft = false; Task { await m.open(draft: id) } } all: { askDraft = false; nav.open(path: "/profile?status=drafts") } fresh: { askDraft = false }
+        }
         .sheet(isPresented: $cityPicker) { OptionPicker(title: "Город", options: app.cities, value: $m.city) }
+    }
+
+    private func enter() async {
+        #if DEBUG
+        if UserDefaults.standard.integer(forKey: "step") > 0 || UserDefaults.standard.string(forKey: "sheet") != nil { return }   // снимки шагов
+        #endif
+        if let id = nav.draftId { nav.draftId = nil; await m.open(draft: id); return }
+        drafts = await m.enter()
+        if !drafts.isEmpty && nav.tab == .post { askDraft = true }
     }
 
     /// Изменение: пока объявление не пришло — загрузка; не пришло — понятная ошибка, а не пустая форма.

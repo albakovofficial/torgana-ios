@@ -22,10 +22,14 @@ final class Nav: ObservableObject {
     @Published var toTop: [Tab: Int] = [:]
     /// Что открыть в профиле по ссылке: статус своих объявлений («/profile?status=sold») или «reviews» — «Отзывы и сделки».
     @Published var profileList: String?
+    /// Какой черновик открыть в подаче («Продолжить» в «Черновиках», ссылка /new?draft=5); EditorView забирает его себе.
+    @Published var draftId: Int?
     /// Вкладка главной «Для вас / Рядом / …»: здесь, а не в экране — он пересоздаётся при запуске. Ссылка «/?tab=near» — «Рядом».
     @Published var homeTab: HomeTab = .forYou
     /// Вкладка профиля «Объявления» / «Отзывы и сделки» — здесь, а не в экране: он пересобирается при смене аккаунта.
     @Published var profileTab = "ads"
+    /// Раздел «Моих объявлений» и статус в нём.
+    @Published var my = MyPlace()
     var barVisible: Bool { barHidden <= 0 && !(tab == .post && editorDock) }
 
     func path(_ tab: Tab) -> Binding<[Route]> {
@@ -42,7 +46,7 @@ final class Nav: ObservableObject {
     func leavePost() { tab = beforePost == .post ? .home : beforePost }
 
     /// С чистого листа: все вкладки — к началу, открыта главная (после выхода из профиля).
-    func reset() { paths = [:]; tab = .home; profileTab = "ads"; homeTab = .forYou }
+    func reset() { paths = [:]; tab = .home; profileTab = "ads"; my = MyPlace(); homeTab = .forYou }
 
     /// Открыть адрес сайта (ссылка, push, уведомление, Universal Link) — родным экраном (SiteLink, Links.swift).
     func open(path: String) {
@@ -51,6 +55,7 @@ final class Nav: ObservableObject {
             // Push «Как прошла сделка?» — /messages/5#review: форма отзыва открывается сразу.
             if case .chat(let id) = stack.last, path.hasSuffix("#review") { ReviewAskBanner.openFor = id }
             if t == .profile { profileList = list }
+            if t == .post { draftId = list.flatMap { Int($0) } }
             if t == .home, let list { homeTab = HomeTab(rawValue: list) ?? .forYou }
             tab = t
             paths[t] = stack

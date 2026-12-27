@@ -251,13 +251,20 @@ http.createServer((req, res) => {
   if (p === '/api/support') return json(res, { messages: [] });
   // «Мои объявления»: все статусы — опубликованное (закреплено, с рекламой), запланированное, на проверке, отклонённое, проданное, снятое по сроку.
   if (p === '/api/my/listings') return json(res, { items: [
-    { ...items[0], status: 'active', views: 1284, favCount: 31, expiresAt: now + 21 * 24 * H, promo: { status: 'active', endsAt: now + 4 * 24 * H } },
-    { ...items[1], status: 'active', views: 412, favCount: 9, expiresAt: now + 27 * 24 * H },
+    { ...items[0], status: 'active', views: 1284, favCount: 31, createdAt: now - 9 * 24 * H, expiresAt: now + 21 * 24 * H, autoRenew: true, promo: { status: 'active', endsAt: now + 4 * 24 * H } },
+    { ...items[1], status: 'active', views: 412, favCount: 9, createdAt: now - 3 * 24 * H, expiresAt: now + 27 * 24 * H, autoRenew: false },
     { ...items[2], status: 'scheduled', views: 0, favCount: 0, publishAt: now + 20 * H },
     { ...items[3], status: 'pending', views: 0, favCount: 0, flags: '', review: { median: 2 * H, place: 3, night: false } },
     { ...items[6], status: 'rejected', views: 0, favCount: 0, rejectReason: 'На фото — контакты продавца. Уберите телефон с фото и сохраните объявление', appealAt: null, appealReply: null },
-    { ...items[5], status: 'sold', views: 96, favCount: 4 },
-    { ...items[7], status: 'archived', views: 57, favCount: 2, expiresAt: now - 2 * 24 * H }
+    { ...items[4], status: 'archived', views: 31, favCount: 1, createdAt: now - 17 * 24 * H, renewAt: now - 10 * 24 * H, expiresAt: now + 13 * 24 * H, updatedAt: now - 24 * H },
+    { ...items[5], status: 'sold', views: 96, favCount: 4, createdAt: now - 21 * 24 * H, renewAt: now - 14 * 24 * H, expiresAt: now + 9 * 24 * H, updatedAt: now - 12 * 24 * H },
+    { ...items[7], status: 'archived', views: 57, favCount: 2, createdAt: now - 32 * 24 * H, renewAt: now - 25 * 24 * H, expiresAt: now - 2 * 24 * H, updatedAt: now - 2 * 24 * H }
+  ] });
+  // 2.3: «Черновики» — заполнен почти, наполовину и только раздел.
+  if (p === '/api/my/drafts') return json(res, { items: [
+    { id: 1, title: 'Диван Икеа Экторп, трёхместный', section: 'Мебель и интерьер', photo: '/demo/x3-1.jpg', price: null, priceUnit: '', negotiable: false, step: 3, filled: 3, steps: 5, left: ['цена и описание'], updatedAt: now - H, expiresAt: now + 30 * 24 * H - H },
+    { id: 2, title: 'Смартфон Apple iPhone 15 Pro', section: 'Телефоны', photo: '/demo/x1-1.jpg', price: 89990, priceUnit: '', negotiable: false, step: 4, filled: 4, steps: 5, left: [], updatedAt: now - 26 * H, expiresAt: now + 29 * 24 * H },
+    { id: 3, title: '', section: 'Велосипеды', photo: null, price: null, priceUnit: '', negotiable: false, step: 1, filled: 1, steps: 5, left: ['фото', 'характеристики', 'цена и описание'], updatedAt: now - 8 * 24 * H, expiresAt: now + 22 * 24 * H }
   ] });
   m = /^\/api\/my\/listings\/(\d+)\/stats$/.exec(p);
   if (m) { const n = Number(u.searchParams.get('days') || 30) || 45; const c = items.find((x) => x.id === Number(m[1])) || items[0];

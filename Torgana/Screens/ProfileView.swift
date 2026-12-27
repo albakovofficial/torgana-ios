@@ -94,7 +94,7 @@ struct ProfileView: View {
     }
 
     private func numbers(_ me: Me) -> [(Int, String)] {
-        let a = store.count(.active), s = store.count(.sold), f = pub?.followers ?? me.followers ?? 0
+        let a = store.count(MyStatus.active), s = store.count(MyStatus.sold), f = pub?.followers ?? me.followers ?? 0
         return [(a, Fmt.plural(a, "активное", "активных", "активных")), (s, "продано"), (f, Fmt.plural(f, "подписчик", "подписчика", "подписчиков"))]
     }
 

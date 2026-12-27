@@ -214,7 +214,9 @@ final class MyListingsStore: ObservableObject {
         await EditorDrafts.delete(d.id)
         Haptic.success()
         withAnimation(.easeOut(duration: 0.2)) { drafts.removeAll { $0.id == d.id } }
-        AppState.shared.show("Черновик удалён", undo: copy.map { c in { [weak self] in await EditorDrafts.putBack(c); await self?.load() } })
+        var back: (@MainActor () async -> Void)?
+        if let copy { back = { [weak self] in await EditorDrafts.putBack(copy); await self?.load() } }
+        AppState.shared.show("Черновик удалён", undo: back)
     }
 
     func delete(_ l: MyListing) async {

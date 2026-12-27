@@ -17,7 +17,9 @@ final class ImageCache: @unchecked Sendable {
         let cfg = URLSessionConfiguration.default
         cfg.urlCache = URLCache(memoryCapacity: 16 << 20, diskCapacity: 400 << 20)
         cfg.requestCachePolicy = .returnCacheDataElseLoad
-        cfg.httpMaximumConnectionsPerHost = 6
+        // Одним соединением: по HTTP/2 в нём идут все картинки сразу. Залп из многих фильтры провайдеров принимают за VPN
+        // и замораживают связь (27.12).
+        cfg.httpMaximumConnectionsPerHost = 1
         return URLSession(configuration: cfg)
     }()
 

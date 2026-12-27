@@ -61,6 +61,7 @@ final class AppState: ObservableObject {
         // Вошли или вышли (на странице сайта или в родном экране) — обновляем профиль.
         CookieSync.shared.onChange = { [weak self] in Task { await self?.refreshMe() } }
         CookieSync.shared.start()
+        restore()
         #if DEBUG
         // Снимок вуали загрузки (-veil YES -loaderAt 0.6): вуаль без конца, кадр остановлен.
         if UserDefaults.standard.bool(forKey: "veil") {
@@ -104,10 +105,8 @@ final class AppState: ObservableObject {
             }
         }
         #endif
-        Task {
-            await loadConfig()
-            await refreshMe()
-        }
+        Task { await loadConfig() }
+        Task { await refreshMe() }
         // Счётчики и «кто вошёл» — раз в 30 секунд, как у сайта.
         Task {
             while true {
@@ -121,7 +120,7 @@ final class AppState: ObservableObject {
     /// Вернулись в приложение или вернулась сеть: счётчики, значок и «кто вошёл» — сразу, а не через полминуты.
     /// Справочники, не загрузившиеся при запуске без сети, — тоже.
     func resume() async {
-        if config == nil || towns.isEmpty { await loadConfig() }
+        if config == nil || !townsFresh { await loadConfig() }
         guard Date().timeIntervalSince(lastMe) > 3 else { return }
         await refreshMe()
         if !Accounts.shared.others.isEmpty { await Accounts.shared.refreshUnread() }
@@ -134,8 +133,21 @@ final class AppState: ObservableObject {
     private struct Towns: Decodable { let cities: [String] }
 
     func loadConfig() async {
-        if let c: AppConfig = try? await API.shared.get("/api/config") { config = c; VpnCheck.shared.remember(c) }
-        if towns.isEmpty, let r: Towns = try? await API.shared.get("/api/cities") { towns = r.cities }
+        if let c: AppConfig = try? await API.shared.get("/api/config", keep: true) { config = c; VpnCheck.shared.remember(c) }
+        if !townsFresh, let r: Towns = try? await API.shared.get("/api/cities", keep: true) { towns = r.cities; townsFresh = true }
+    }
+    private var townsFresh = false
+
+    /// С прошлого раза (Kept): разделы, города и профиль — с первого кадра, а сервер потом поправит. Профиль — только той
+    /// сессии, с которой запустились.
+    private func restore() {
+        if let c: AppConfig = Kept.read("/api/config") { config = c }
+        if let r: Towns = Kept.read("/api/cities") { towns = r.cities }
+        guard CookieSync.shared.hasSession, let id = session, let r: MeResponse = Kept.read("/api/me"), let u = r.user, u.id == id else { return }
+        me = u
+        unread = r.unread ?? 0
+        notices = r.notices ?? 0
+        freshFollow = r.fresh?.follow ?? 0
     }
 
     func refreshMe() async {
@@ -144,7 +156,7 @@ final class AppState: ObservableObject {
         // уже появилась (вход прямо сейчас), — тоже устарел: иначе он стёр бы только что полученный вход.
         meAsk += 1
         let n = meAsk, epoch = CookieSync.shared.epoch, hadSession = CookieSync.shared.hasSession
-        guard let r: MeResponse = try? await API.shared.get("/api/me") else { return }   // нет сети — профиль не трогаем
+        guard let r: MeResponse = try? await API.shared.get("/api/me", keep: true) else { return }   // нет сети — профиль не трогаем
         guard n == meAsk, epoch == CookieSync.shared.epoch else { return }
         if r.user == nil && !hadSession && CookieSync.shared.hasSession { return }
         lastMe = Date()
@@ -157,7 +169,7 @@ final class AppState: ObservableObject {
         } else {
             CookieSync.shared.remember()
         }
-        let changed = me?.id != r.user?.id
+        let changed = me?.id != r.user?.id, first = !meKnown
         // Раз в 30 секунд — менять только то, что изменилось: иначе перерисовывались бы все экраны, что следят за профилем
         // (сердечки в каждой карточке ленты, шапка, нижнее меню).
         if me != r.user { me = r.user }
@@ -167,7 +179,7 @@ final class AppState: ObservableObject {
         // вышли — с главной, гостем (кроме «Добавить аккаунт»: окно входа открывается поверх текущего экрана)
         if changed && r.user == nil && Accounts.shared.addingFrom == nil { Nav.shared.reset() }
         if changed && r.user != nil, let then = pending { pending = nil; Task { await then() } }
-        if changed { Task { await PushManager.shared.sync(); await PushManager.shared.askOnce() } }
+        if changed || (first && r.user != nil) { Task { await PushManager.shared.sync(); await PushManager.shared.askOnce() } }
         if unread != r.unread ?? 0 { unread = r.unread ?? 0 }
         if notices != r.notices ?? 0 { notices = r.notices ?? 0 }
         if freshFollow != r.fresh?.follow ?? 0 { freshFollow = r.fresh?.follow ?? 0 }

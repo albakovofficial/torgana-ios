@@ -55,7 +55,7 @@ const listing = (c) => ({
     condition: 'used', bargain: true, exchange: c.id === 5, views: 128, favCount: 9, updatedAt: c.createdAt, photos: c.photos || [c.photo],
     isOwner: false, specs: SPECS[c.id] || [{ label: 'Состояние', value: 'Б/у, отличное' }],
     rejectReason: '' },
-  seller: { id: 2, name: 'Анна Смирнова', avatar: null, activeCount: 6, rep: annaRep,
+  seller: { id: 2, name: 'Анна Смирнова', avatar: null, activeCount: 6, rep: annaRep, style: annaStyle,
     badges: { official: false, shop: false }, followers: 12, following: false },
   similar: items.filter((x) => x.id !== c.id).slice(0, 4)
 });

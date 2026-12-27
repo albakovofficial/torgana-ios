@@ -44,6 +44,7 @@ final class UpdateCheck: ObservableObject {
     /// Сервер может выключить экран (iosUpdateWall: false). Нет сети или поля — экран можно показать.
     private static func wallAllowed() async -> Bool {
         struct C: Decodable { let iosUpdateWall: Bool? }
+        if let c: C = Kept.read("/api/config") { return c.iosUpdateWall ?? true }   // AppState только что спросил то же самое
         guard let c: C = try? await API.shared.get("/api/config") else { return true }
         return c.iosUpdateWall ?? true
     }

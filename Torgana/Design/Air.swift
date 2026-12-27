@@ -46,8 +46,9 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
         VStack(spacing: 0) {
             Color.clear.frame(height: (framed ? 104 : 150) + (bleed ? AirFmt.topInset : 0))
             VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .center, spacing: framed ? 34 : style?.avatarId != nil ? 16 : 12) {
+                HStack(alignment: .center, spacing: 0) {
                     photo.padding(.leading, framed ? 26 : 0).padding(.vertical, framed ? 18 : 0)
+                        .padding(.trailing, framed ? 32 : style?.avatarId != nil ? 16 : 12)
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 6) {
                             if let n = style?.nameId { ShinyName(text: name, id: n, size: 26, onDark: dark).minimumScaleFactor(0.7) }
@@ -56,7 +57,7 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
                         }
                         chips()
                     }
-                    Spacer(minLength: 0)
+                    Spacer(minLength: side == nil ? 0 : 10)
                     if let side { side }
                 }
                 actions()

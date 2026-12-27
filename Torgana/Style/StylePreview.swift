@@ -19,7 +19,7 @@ struct StylePreview: View {
             case .fx: if let a = DealArt(rawValue: item.item) { DealEffect(art: a, loop: true) }
             case .wall: ChatWall(id: item.item)
             case .icon: AppIconView(id: item.item, size: size * 0.86)
-            case .msg: MsgColor.fill(item.item)
+            case .msg: Rectangle().fill(MsgColor.fill(item.item))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

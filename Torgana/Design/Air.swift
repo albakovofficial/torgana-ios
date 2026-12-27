@@ -70,7 +70,8 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
         .frame(maxWidth: .infinity)
         .background { GeometryReader { g in
             // Потянули профиль вниз — обложка растягивается вслед за пальцем, а не отрывается от верха (28.12).
-            let pull = bleed ? max(0, g.frame(in: .scrollView(axis: .vertical)).minY) : 0
+            let pull: CGFloat = bleed ? max(0, g.frame(in: .scrollView(axis: .vertical)).minY) : 0
+            let spin: Double = min(1, max(0, Double(pull) / 50 - 0.5))
             ZStack {
                 if let url = API.shared.media(own) {
                     Color(hex: 0x3A4060)
@@ -86,7 +87,7 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
             .frame(width: g.size.width, height: g.size.height + pull)
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous))
             .overlay(alignment: .top) {   // системный кружок обновления остаётся под обложкой — показываем свой
-                ProgressView().tint(dark ? .white : T.muted).padding(.top, 14 + AirFmt.topInset).opacity(min(1, max(0, (pull - 24) / 50)))
+                ProgressView().tint(dark ? .white : T.muted).padding(.top, 14 + AirFmt.topInset).opacity(spin)
             }
             .offset(y: -pull)
         } }

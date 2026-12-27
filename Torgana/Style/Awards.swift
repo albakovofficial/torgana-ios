@@ -28,7 +28,7 @@ struct ShelfCard: View {
                 HStack {
                     Text("Полка наград").font(.on(18, .heavy)).foregroundStyle(T.text)
                     Spacer()
-                    Text("\(got.count) из \(of)").font(.on(14, .bold)).foregroundStyle(T.accent)
+                    if of > 0 { Text("\(got.count) из \(of)").font(.on(14, .bold)).foregroundStyle(T.accent) }   // ещё грузится — без числа
                 }
                 .padding(.bottom, 8)
                 HStack(spacing: 0) {
@@ -237,7 +237,7 @@ struct StyleTile: View {
                     Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(.white).frame(width: 40, height: 40)
                         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LinearGradient(colors: colors.map { Color(hex: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing)))
                     Spacer(minLength: 0)
-                    if to == .win { Text("\(store.got.count) из \(store.states.count)").font(.on(17, .heavy)).foregroundStyle(T.accent) }
+                    if to == .win, store.my != nil { Text("\(store.got.count) из \(store.states.count)").font(.on(17, .heavy)).foregroundStyle(T.accent) }
                 }
                 Spacer(minLength: 12)
                 Text(title).font(.on(16, .bold)).foregroundStyle(T.text)

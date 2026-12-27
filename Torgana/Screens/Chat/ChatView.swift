@@ -555,7 +555,7 @@ struct ChatView: View {
                         .padding(.leading, 16).padding(.trailing, kind == .support ? 16 : 46).padding(.vertical, 11)
                         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.sunken))
                         .overlay(alignment: .bottomTrailing) {
-                            if kind != .support, chat.editing == nil {
+                            if kind != .support, chat.editing == nil, style.my != nil {
                                 Button { focused = false; attachOpen = false; Haptic.select(); withAnimation(.spring(duration: 0.28)) { stickersOpen.toggle() } } label: {
                                     Image(systemName: "face.smiling").font(.system(size: 20, weight: .medium)).foregroundStyle(stickersOpen ? T.accent : T.muted).frame(width: 40, height: 40)
                                         .background(Circle().fill(T.accentSoft).opacity(stickersOpen ? 1 : 0))
@@ -577,7 +577,7 @@ struct ChatView: View {
                     .accessibilityLabel(chat.editing != nil ? "Сохранить" : "Отправить")
                 }
                 .padding(.horizontal, 10).padding(.vertical, 8)
-                if stickersOpen {
+                if stickersOpen, style.my != nil {
                     StickerPanel { s in chat.enqueue(Stickers.text[s] ?? "", sticker: s) }.transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }

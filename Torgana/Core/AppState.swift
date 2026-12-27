@@ -132,7 +132,17 @@ final class AppState: ObservableObject {
 
     private struct Towns: Decodable { let cities: [String] }
 
+    /// Запуск и возврат в приложение просят одно и то же почти сразу — спрашиваем один раз.
     func loadConfig() async {
+        if let t = configTask { return await t.value }
+        let t = Task { await askConfig() }
+        configTask = t
+        await t.value
+        configTask = nil
+    }
+    private var configTask: Task<Void, Never>?
+
+    private func askConfig() async {
         if let c: AppConfig = try? await API.shared.get("/api/config", keep: true) { config = c; VpnCheck.shared.remember(c) }
         if !townsFresh, let r: Towns = try? await API.shared.get("/api/cities", keep: true) { towns = r.cities; townsFresh = true }
     }

@@ -210,3 +210,17 @@ extension EditorModel {
         return ListingVariants(axis: VariantAxis(key: a.key, label: a.label, unit: a.unit), base: base, priceFrom: Set(live).count > 1, items: items)
     }
 }
+
+extension VariantDraft {
+    /// Варианты из черновика на сервере (формат variantsJSON); nil — их нет.
+    init?(json: JSONValue?) {
+        guard case .array(let list)? = json?["items"], !list.isEmpty else { return nil }
+        func text(_ v: JSONValue?) -> String { v?.string ?? v?.int.map(String.init) ?? "" }
+        func array(_ v: JSONValue?) -> [JSONValue] { if case .array(let a)? = v { return a }; return [] }
+        self.init(on: true, items: list.map { it in
+            Item(color: text(it["color"]), photos: array(it["photos"]).compactMap(\.string), sizes: array(it["sizes"]).map { s in
+                Size(v: text(s["v"]), price: text(s["price"]), out: s["out"]?.bool ?? false, qty: s["qty"].map { text($0) })
+            })
+        })
+    }
+}

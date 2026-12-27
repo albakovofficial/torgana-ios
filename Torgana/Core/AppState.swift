@@ -44,7 +44,11 @@ final class AppState: ObservableObject {
     /// Первая страница ленты пришла (или не пришла) — заставка при запуске может таять (Design/LaunchIntro.swift).
     @Published var feedReady = false
 
-    struct Toast: Equatable { let text: String; let bad: Bool; let id = UUID() }
+    /// undo — кнопка «Вернуть» в плашке (сняли объявление, удалили черновик).
+    struct Toast: Equatable {
+        let text: String; let bad: Bool; var undo: (@MainActor () async -> Void)?; let id = UUID()
+        static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
+    }
 
     private var started = false
     private var meAsk = 0                  // номер последнего запроса /api/me
@@ -177,8 +181,8 @@ final class AppState: ObservableObject {
         BizStore.shared.reset()
     }
 
-    func show(_ text: String, bad: Bool = false) {
-        toast = Toast(text: text, bad: bad)
+    func show(_ text: String, bad: Bool = false, undo: (@MainActor () async -> Void)? = nil) {
+        toast = Toast(text: text, bad: bad, undo: undo)
         if bad { Haptic.error() }
     }
 

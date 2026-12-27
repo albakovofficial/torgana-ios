@@ -10,6 +10,7 @@ struct OwnerActions: View {
     @Environment(\.dismiss) private var dismiss
     @State private var busy = false
     @State private var askDelete = false
+    @State private var repost = false
 
     private struct Tile: Identifiable { let id: String; let icon: String; let title: String; let run: () -> Void }
 
@@ -19,11 +20,11 @@ struct OwnerActions: View {
         if [.active, .sold, .archived].contains(s) { t.append(Tile(id: "stats", icon: "chart.bar", title: "Статистика") { nav.push(.listingStats(l.id)) }) }
         if s == .active {
             t.append(Tile(id: "sold", icon: "checkmark.circle", title: "Продано") { set(.sold, "Отмечено как проданное") })
-            t.append(Tile(id: "off", icon: "pause.circle", title: "Снять") { set(.archived, "Снято с публикации") })
+            t.append(Tile(id: "off", icon: "archivebox", title: "Снять") { set(.archived, "Снято. Теперь в Архиве") })
         }
         if s == .scheduled { t.append(Tile(id: "cancel", icon: "pause.circle", title: "Не публиковать") { set(.archived, "Публикация отменена") }) }
         if s == .sold || (s == .archived && !l.expired) {
-            t.append(Tile(id: "again", icon: "arrow.clockwise", title: "Опубликовать снова") { set(.active, "Снова опубликовано") })
+            t.append(Tile(id: "again", icon: "arrow.clockwise", title: "Опубликовать снова") { repost = true })
         }
         return t
     }
@@ -31,7 +32,7 @@ struct OwnerActions: View {
     var body: some View {
         VStack(spacing: 10) {
             if l.expired {
-                Button { set(.active, "Снова опубликовано — на 30 дней") } label: { Label("Опубликовать снова", systemImage: "arrow.clockwise") }
+                Button { repost = true } label: { Label("Опубликовать снова", systemImage: "arrow.clockwise") }
                     .buttonStyle(TButton(kind: .accent, height: 58))
             }
             if l.status == "scheduled" {
@@ -63,6 +64,10 @@ struct OwnerActions: View {
                 .buttonStyle(.plain).padding(.top, 4)
         }
         .disabled(busy)
+        .sheet(isPresented: $repost) {
+            RepostSheet(item: .init(id: l.id, title: l.title, price: Fmt.price(l.price, unit: l.priceUnit), status: MyStatus(rawValue: l.status ?? "") ?? .archived, expired: l.expired,
+                                    createdAt: l.createdAt, expiresAt: l.expiresAt, renewAt: l.renewAt, autoRenew: l.autoRenew == true), done: changed)
+        }
         .confirmationDialog("Удалить объявление?", isPresented: $askDelete, titleVisibility: .visible) {
             Button("Удалить", role: .destructive) {
                 Task { if await MyListingsStore.delete(l.id) { dismiss() } }

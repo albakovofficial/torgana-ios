@@ -178,6 +178,8 @@ extension View {
 /// Переключатель мягкого стиля: вдавленная дорожка, приподнятый бегунок; включён — дорожка кобальтовая.
 /// Для VoiceOver остаётся обычным переключателем (accessibilityRepresentation).
 struct SoftToggle: ToggleStyle {
+    /// На серой плашке вдавленная дорожка не видна — выключенный переключатель серый.
+    var solid = false
     func makeBody(configuration: Configuration) -> some View {
         let on = configuration.isOn
         return Button {
@@ -189,8 +191,9 @@ struct SoftToggle: ToggleStyle {
                 Spacer(minLength: 0)
                 ZStack(alignment: on ? .trailing : .leading) {
                     if on { Capsule().fill(T.accentFill.shadow(.inner(color: .black.opacity(0.25), radius: 3, x: 2, y: 2))) }
+                    else if solid { Capsule().fill(Color.dyn(0x8A909E, 0x5A5F6B)) }
                     else { Capsule().fill(T.sunken) }
-                    Circle().fill(T.raisedSm).frame(width: 24, height: 24).padding(3)
+                    Circle().fill(solid ? AnyShapeStyle(.white) : AnyShapeStyle(T.raisedSm)).frame(width: 24, height: 24).padding(3)
                 }
                 .frame(width: 52, height: 30)
             }
@@ -241,6 +244,9 @@ enum Fmt {
         let p = cal.component(.year, from: d) == cal.component(.year, from: Date()) ? "d MMMM" : "d MMMM yyyy"
         return ruDates[p]?.string(from: d) ?? ""
     }
+
+    /// «26 января» — просто число, и для будущего, и для сегодня («26 января выложим снова»).
+    static func date(_ ms: Double?) -> String { ms.flatMap { ruDates["d MMMM"]?.string(from: Date(timeIntervalSince1970: $0 / 1000)) } ?? "" }
 
     /// «сегодня в 15:17»
     static func dayTime(_ ms: Double?) -> String {

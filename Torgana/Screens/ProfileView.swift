@@ -73,6 +73,7 @@ struct ProfileView: View {
         .task(id: app.me?.id) { await reload() }
         .onAppear(perform: openList)
         .onChange(of: nav.profileList) { _, _ in openList() }
+        .onChange(of: nav.tab) { _, t in if t == .profile && app.me != nil { Task { await store.load() } } }   // подали объявление, оставили черновик — уже в списке
         .onChange(of: app.me?.id) { _, _ in openList() }
     }
 
@@ -84,7 +85,7 @@ struct ProfileView: View {
             if nav.profileTab == "reviews" {
                 Button { nav.profileTab = "ads" } label: { Label("К объявлениям", systemImage: "chevron.left").font(.on(14, .bold)) }
                     .foregroundStyle(T.text).padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(T.raisedSm)).buttonStyle(.plain)
-            } else if !store.items.isEmpty || store.loading {   // пока пусто — кнопка только в карточке «Ваше первое объявление»
+            } else if !store.items.isEmpty || !store.drafts.isEmpty || store.loading {   // пока пусто — кнопка только в карточке «Ваше первое объявление»
                 Button { nav.open(path: "/new") } label: { Label("Разместить", systemImage: "plus").font(.on(14, .bold)) }
                     .foregroundStyle(T.accent).padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(T.raisedSm)).buttonStyle(.plain)
             }
@@ -101,7 +102,7 @@ struct ProfileView: View {
     /// экраны собираются заново (.id(app.session)), и выбранная в самом экране «Отзывы и сделки» терялась.
     private func openList() {
         guard let t = nav.profileList, app.me != nil else { return }
-        if t == "reviews" || t == "rep" { nav.profileTab = "reviews" } else if let s = MyStatus(rawValue: t) { nav.profileTab = "ads"; store.tab = s }
+        if t == "reviews" || t == "rep" { nav.profileTab = "reviews" } else if store.open(t) { nav.profileTab = "ads" }
         nav.profileList = nil
     }
 

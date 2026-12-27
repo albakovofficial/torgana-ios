@@ -403,18 +403,24 @@ struct ToastHost: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay(alignment: .bottom) {
             if let t = app.toast {
-                Text(t.text)
-                    .font(.on(15, .medium))
+                HStack(spacing: 14) {
+                    Text(t.text).font(.on(15, .medium)).multilineTextAlignment(t.undo == nil ? .center : .leading)
+                    if let undo = t.undo {
+                        Button { withAnimation { app.toast = nil }; Task { await undo() } } label: {
+                            Text("Вернуть").font(.on(15, .bold)).underline().frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
                     .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 20).padding(.vertical, 14)
+                    .padding(.horizontal, 20).padding(.vertical, t.undo == nil ? 14 : 3)
                     .background(Capsule().fill(t.bad ? Color(hex: 0xA8322A) : Color(hex: 0x1C1B19)))
                     .padding(.horizontal, 24)
                     .padding(.bottom, 96)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .id(t.id)
                     .task(id: t.id) {
-                        try? await Task.sleep(nanoseconds: 2_800_000_000)
+                        try? await Task.sleep(nanoseconds: t.undo == nil ? 2_800_000_000 : 6_000_000_000)
                         if app.toast?.id == t.id { withAnimation { app.toast = nil } }
                     }
             }

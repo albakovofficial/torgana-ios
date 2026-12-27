@@ -346,6 +346,9 @@ struct Listing: Codable, Identifiable, Hashable {
     /// Что сервер сделал с видео: поток с несколькими качествами, обложка, «ещё обрабатывается». Нет видео — nil.
     /// Когда видео готово, video — адрес общего плейлиста (/uploads/hls/…/master.m3u8), пока готовится — nil.
     var videoInfo: VideoInfo? = nil
+    /// Автопубликация (сайт 1.139.0) и с какого времени «Опубликовать снова» ставит новую дату (раз в 7 дней). Только автору.
+    var autoRenew: Bool? = nil
+    var renewAt: Double? = nil
 
     /// Снято само: прошло 30 дней публикации.
     var expired: Bool { status == "archived" && (expiresAt ?? .infinity) <= Date().timeIntervalSince1970 * 1000 }
@@ -580,6 +583,11 @@ struct MyListing: Codable, Identifiable, Hashable {
     let variants: CardVariants?
     /// Скидка магазина (сайт 1.95.0); ставит и снимает автор с тарифом.
     var sale: Sale?
+    /// Автопубликация (сайт 1.139.0): через 30 дней выйдет снова само; renewAt — с какого времени «Опубликовать снова»
+    /// ставит новую дату (не чаще раза в 7 дней); updatedAt — когда сняли или продали.
+    var autoRenew: Bool? = nil
+    var renewAt: Double? = nil
+    var updatedAt: Double? = nil
     var priceText: String { VariantText.price(sale?.price ?? price, unit: priceUnit, from: variants?.priceFrom == true) }
 
     /// Снято само: прошло 30 дней публикации.

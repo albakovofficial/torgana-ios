@@ -22,6 +22,8 @@ final class EditorModel: ObservableObject {
     @Published var delivery = false
     @Published var bargain = true
     @Published var exchange = false
+    /// Автопубликация: через 30 дней выйдет снова само (сайт 1.139.0). Выключена, пока продавец не включит.
+    @Published var autoRenew = false
     /// Цвета и размеры в одном объявлении (сайт 1.70.0) — EditorVariants.swift.
     @Published var variants = VariantDraft()
     @Published private(set) var busy = false
@@ -299,17 +301,12 @@ final class EditorModel: ObservableObject {
             delivery = l.delivery ?? false
             bargain = l.bargain ?? true
             exchange = l.exchange ?? false
+            autoRenew = l.autoRenew ?? false
             for (k, v) in l.attrs ?? [:] { if let x = Self.attrText(v) { attrs[k] = x } }
             photos = (l.photos ?? []).map { EditorPhoto(image: nil, url: API.shared.media($0), file: ($0 as NSString).lastPathComponent) }
             loadVideo(l.video, info: l.videoInfo)
             step = Self.stepCount - 1   // правка — сразу «Проверка»: всё видно, «Изменить» у каждого пункта
             Task { await loadAutoName() }
-        } else if draft.photos.isEmpty && category.isEmpty {
-            // Черновик: на iPhone или на сервере (начали на сайте — продолжаем здесь); берём тот, что новее.
-            let local = EditorDrafts.load()
-            // Свой черновик с этого iPhone полнее (варианты, видео) — серверный берём, если его правили на сайте позже или своего нет.
-            if let r = await EditorDrafts.fetch(), local == nil || (r.web && (r.draft.at ?? 0) > (local?.at ?? 0)) { restore(r.draft) }
-            else if let d = local { restore(d) }
         }
         loaded = true
     }
@@ -326,7 +323,7 @@ final class EditorModel: ObservableObject {
             "title": .string(""), "description": .string(text), "category": .string(category), "subcategory": .string(sub),
             "attrs": .object(attrsJSON), "price": price.filter(\.isNumber).isEmpty ? .null : .string(price.filter(\.isNumber)),
             "priceUnit": .string(priceUnit), "condition": .string(condition), "city": .string(city),
-            "delivery": .bool(delivery), "bargain": .bool(bargain), "exchange": .bool(exchange),
+            "delivery": .bool(delivery), "bargain": .bool(bargain), "exchange": .bool(exchange), "autoRenew": .bool(autoRenew),
             "photos": .array(photos.compactMap { $0.file }.map { JSONValue.string($0) })
         ]
         body.merge(place.json) { $1 }
@@ -343,6 +340,7 @@ final class EditorModel: ObservableObject {
                 // Отправку могло оборвать уже после того, как сервер принял объявление: прежде чем отправлять снова, проверить —
                 // иначе вышло бы второе такое же объявление.
                 if waitingNet, let id = await alreadyCreated() { await finish(id); return }
+                body["draftId"] = .number(Double(await EditorDrafts.publishId()))
                 let r: IdResult = try await API.shared.post("/api/listings", body)
                 await finish(r.id)
             }
@@ -391,10 +389,14 @@ final class EditorModel: ObservableObject {
     /// «Подать ещё» и «Мои объявления» после отправки: форма с начала.
     func reset() {
         if editId == nil { EditorDrafts.clear() }
+        clearForm()
+    }
+
+    func clearForm() {
         waitingNet = false
         photos = []; category = ""; sub = ""; attrs = [:]; variants = VariantDraft(); text = ""; price = ""; priceUnit = ""; condition = ""; place = EditorPlace()
         videoTask?.cancel(); video = nil; videoTouched = false
-        autoName = ""; autoCut = []; autoError = nil
+        autoName = ""; autoCut = []; autoError = nil; autoRenew = false
         delivery = false; bargain = true; exchange = false; done = nil; stepError = nil; step = 0
     }
 

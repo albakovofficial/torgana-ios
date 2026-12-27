@@ -22,6 +22,8 @@ final class Nav: ObservableObject {
     @Published var toTop: [Tab: Int] = [:]
     /// Что открыть в профиле по ссылке: статус своих объявлений («/profile?status=sold») или «reviews» — «Отзывы и сделки».
     @Published var profileList: String?
+    /// Какой черновик открыть в подаче («Продолжить» в «Черновиках», ссылка /new?draft=5); EditorView забирает его себе.
+    @Published var draftId: Int?
     /// Вкладка главной «Для вас / Рядом / …»: здесь, а не в экране — он пересоздаётся при запуске. Ссылка «/?tab=near» — «Рядом».
     @Published var homeTab: HomeTab = .forYou
     /// Вкладка профиля «Объявления» / «Отзывы и сделки» — здесь, а не в экране: он пересобирается при смене аккаунта.
@@ -51,6 +53,7 @@ final class Nav: ObservableObject {
             // Push «Как прошла сделка?» — /messages/5#review: форма отзыва открывается сразу.
             if case .chat(let id) = stack.last, path.hasSuffix("#review") { ReviewAskBanner.openFor = id }
             if t == .profile { profileList = list }
+            if t == .post { draftId = list.flatMap { Int($0) } }
             if t == .home, let list { homeTab = HomeTab(rawValue: list) ?? .forYou }
             tab = t
             paths[t] = stack

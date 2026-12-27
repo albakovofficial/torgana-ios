@@ -67,8 +67,8 @@ struct TryOnScreen: View {
         case .msg: chat(deal: false)
         }
     }
-    private var set: [String] { Stickers.sets[item.item] ?? [] }
-    private var current: String { set.contains(sticker) ? sticker : set.first ?? "hi" }
+    private var pack: [String] { Stickers.sets[item.item] ?? [] }
+    private var current: String { pack.contains(sticker) ? sticker : pack.first ?? "hi" }
 
     private func chat(deal: Bool) -> some View {
         VStack(spacing: 9) {
@@ -116,7 +116,7 @@ struct TryOnScreen: View {
 
     private var stickers: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-            ForEach(set, id: \.self) { s in
+            ForEach(pack, id: \.self) { s in
                 Button { sticker = s; Haptic.select() } label: { StickerView(id: s, size: 100).padding(4).background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raisedSm).opacity(s == current ? 1 : 0)) }.buttonStyle(PressStyle())
             }
         }

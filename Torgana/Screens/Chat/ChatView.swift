@@ -36,6 +36,9 @@ struct ChatView: View {
     @State private var unseen = 0                  // новых пришло, пока читали выше, — число на кнопке «вниз»
     @State private var helpOpen = false            // 1.75.0: «Позвать поддержку»
     @State private var leaving: LeaveLink?         // 1.76.0: переход по ссылке из переписки — сначала предупреждение
+    @ObservedObject private var style = StyleStore.shared   // фон чата и цвет своих сообщений
+    @State private var stickersOpen = false
+    @State private var effect: DealArt?            // сделка подтверждена — эффект поверх переписки
 
     init(kind: Kind) {
         self.kind = kind
@@ -89,8 +92,9 @@ struct ChatView: View {
                     .padding(.horizontal, 12).padding(.vertical, 10)
                 }
                 .flipped()
+                .background { if kind != .support { ChatWall(id: style.worn.wall) } }
                 .scrollDismissesKeyboard(.interactively)
-                .simultaneousGesture(TapGesture().onEnded { focused = false }) // касание по переписке — убрать клавиатуру
+                .simultaneousGesture(TapGesture().onEnded { focused = false; if stickersOpen { withAnimation(.easeOut(duration: 0.2)) { stickersOpen = false } } }) // касание по переписке — убрать клавиатуру
                 .onChange(of: chat.messages.last?.id) { _, id in
                     // Читают выше — не дёргать ленту: новое считаем на кнопке «вниз». Своё — всегда вниз.
                     guard let id else { return }
@@ -122,7 +126,7 @@ struct ChatView: View {
                 .onChange(of: chat.pending == nil) { _, done in
                     if !done { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("pending", anchor: .top) } }
                 }
-                .onChange(of: focused) { _, f in if f { attachOpen = false } }
+                .onChange(of: focused) { _, f in if f { attachOpen = false; stickersOpen = false } }
             }
             .overlay(alignment: .bottomLeading) {
                 ZStack(alignment: .bottomLeading) {
@@ -143,6 +147,9 @@ struct ChatView: View {
                 .task(id: chat.data?.conversation?.role ?? "") { await loadTemplates() }
         }
         .background(T.bg.ignoresSafeArea())
+        .overlay { if let effect { DealEffect(art: effect) { self.effect = nil }.id(effect).ignoresSafeArea() } }
+        .onChange(of: chat.deal?.confirmed) { was, now in celebrate(was: was, now: now) }
+        .task { if style.my == nil { await style.load() } }
         .toolbar(.hidden, for: .navigationBar)
         .hidesTabBar()
         .photosPicker(isPresented: $photoPicker, selection: $photoItems, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images)
@@ -156,6 +163,7 @@ struct ChatView: View {
         .onAppear {   // снимки экрана: с плитками «+» (-attach) или с окном «Позвать поддержку» (-helpSheet)
             if UserDefaults.standard.bool(forKey: "attach") { attachOpen = true }
             if UserDefaults.standard.bool(forKey: "helpSheet") { helpOpen = true }
+            if UserDefaults.standard.bool(forKey: "stickers") { stickersOpen = true }
         }
         #endif
         .task(id: phase) {
@@ -194,6 +202,16 @@ struct ChatView: View {
     private var hint: some View {
         Text(kind == .support ? "Напишите, что случилось, — модератор ответит здесь же. Можно приложить снимок экрана." : "Начните переписку — продавец получит уведомление.")
             .font(.on(14)).foregroundStyle(T.muted).multilineTextAlignment(.center).padding(30)
+    }
+
+    /// Сделку подтвердили обе стороны — эффект один раз: сразу или когда вторая сторона откроет переписку.
+    /// Старые сделки (больше трёх дней) не поздравляем.
+    private func celebrate(was: Bool?, now: Bool?) {
+        let fresh = Date().timeIntervalSince1970 * 1000 - (chat.deal?.doneAt ?? 0) < 3 * 86_400_000
+        guard now == true, was == false || fresh, let id = chat.convId, DealFx.first(id) else { return }
+        effect = DealArt(rawValue: chat.deal?.fx ?? "") ?? .confetti
+        Haptic.success()
+        Task { await style.load() }   // награды за сделку
     }
 
     private func date(_ m: Message) -> Date { Date(timeIntervalSince1970: (m.createdAt ?? 0) / 1000) }
@@ -248,7 +266,7 @@ struct ChatView: View {
                     Button { if o != nil { personOpen = true } } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 4) {
-                                Text(o?.name ?? "Переписка").font(.on(19, .heavy)).foregroundStyle(T.text).lineLimit(1)
+                                ShinyName(text: o?.name ?? "Переписка", id: o?.style?.nameId, size: 19)
                                 if o?.badges?.official == true || o?.badges?.tm != nil { Verified(size: 17) }
                             }
                             if chat.typing {
@@ -282,7 +300,7 @@ struct ChatView: View {
                             Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold)).foregroundStyle(T.text).frame(width: 40, height: 40)
                         }
                         .accessibilityLabel("Ещё")
-                        Button { nav.push(.user(o.id)) } label: { Avatar(name: o.name, url: o.avatar, size: 44) }
+                        Button { nav.push(.user(o.id)) } label: { Avatar(name: o.name, url: o.avatar, size: 44, style: o.style).padding(o.style?.frameId == nil ? 0 : 9) }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Профиль: \(o.name)")
                     }
@@ -335,7 +353,7 @@ struct ChatView: View {
                 // Время — сбоку от пузыря, на уровне нижней строки (владелец 18.12): у своих слева, у чужих справа.
                 HStack(alignment: .bottom, spacing: 6) {
                     if m.mine { Spacer(minLength: 8); stamp(m) }
-                    bubbleBody(m, first: first, last: last)
+                    message(m, first: first, last: last)
                     .contentShape(bubbleShape(m.mine, first: first, last: last))
                     .onTapGesture { if m.sendState == .failed { chat.retry(m) } }
                     // Своё превью меню: переписка перевёрнута, а снимок пузыря по умолчанию вышел бы вверх ногами.
@@ -351,7 +369,7 @@ struct ChatView: View {
                         }
                         if let b = m.body, !b.isEmpty { Button { UIPasteboard.general.string = b; Haptic.tap() } label: { Label("Копировать", systemImage: "doc.on.doc") } }
                     } preview: {
-                        bubbleBody(m, first: true, last: true).frame(maxWidth: 320)
+                        message(m, first: true, last: true).frame(maxWidth: 320)
                     }
                     .modifier(SwipeToReply(enabled: kind != .support && m.sendState == nil) { chat.replyTo = m; focused = true })
                     if !m.mine { stamp(m); Spacer(minLength: 20) }
@@ -381,6 +399,11 @@ struct ChatView: View {
         }
         .lineLimit(1).fixedSize().layoutPriority(1)
         .padding(.bottom, 5)
+    }
+
+    /// Стикер — без пузыря; остальное — пузырём.
+    @ViewBuilder private func message(_ m: Message, first: Bool, last: Bool) -> some View {
+        if let s = m.sticker, Stickers.text[s] != nil { StickerView(id: s).opacity(m.sendState == .failed ? 0.6 : 1) } else { bubbleBody(m, first: first, last: last) }
     }
 
     private func bubbleBody(_ m: Message, first: Bool, last: Bool) -> some View {
@@ -415,7 +438,7 @@ struct ChatView: View {
             }
         }
         .padding(.horizontal, 13).padding(.vertical, 9)
-        .background(bubbleShape(m.mine, first: first, last: last).fill(m.mine ? AnyShapeStyle(T.accentRaised) : AnyShapeStyle(T.raisedSm)))
+        .background(bubbleShape(m.mine, first: first, last: last).fill(m.mine ? MsgColor.fill(kind == .support ? "" : style.worn.msg) : AnyShapeStyle(T.raisedSm)))
         .opacity(m.sendState == .failed ? 0.75 : 1)
     }
 
@@ -529,8 +552,17 @@ struct ChatView: View {
                         .font(.on(16))
                         .lineLimit(1...5)
                         .focused($focused)
-                        .padding(.horizontal, 16).padding(.vertical, 11)
+                        .padding(.leading, 16).padding(.trailing, kind == .support ? 16 : 46).padding(.vertical, 11)
                         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.sunken))
+                        .overlay(alignment: .bottomTrailing) {
+                            if kind != .support, chat.editing == nil {
+                                Button { focused = false; attachOpen = false; Haptic.select(); withAnimation(.spring(duration: 0.28)) { stickersOpen.toggle() } } label: {
+                                    Image(systemName: "face.smiling").font(.system(size: 20, weight: .medium)).foregroundStyle(stickersOpen ? T.accent : T.muted).frame(width: 40, height: 40)
+                                        .background(Circle().fill(T.accentSoft).opacity(stickersOpen ? 1 : 0))
+                                }
+                                .buttonStyle(.plain).padding(2).accessibilityLabel(stickersOpen ? "Закрыть стикеры" : "Стикеры")
+                            }
+                        }
                     Button { send() } label: {
                         Image(systemName: chat.editing != nil ? "checkmark" : "arrow.up").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
                             .contentTransition(.symbolEffect(.replace))
@@ -545,6 +577,9 @@ struct ChatView: View {
                     .accessibilityLabel(chat.editing != nil ? "Сохранить" : "Отправить")
                 }
                 .padding(.horizontal, 10).padding(.vertical, 8)
+                if stickersOpen {
+                    StickerPanel { s in chat.enqueue(Stickers.text[s] ?? "", sticker: s) }.transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
         }
         .background(T.bg)

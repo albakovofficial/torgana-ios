@@ -152,6 +152,7 @@ struct Me: Codable, Hashable {
     var plan: MePlan? = nil
     var followers: Int? = nil
     var joinedAt: Double? = nil
+    var style: PersonStyle? = nil
     // Уведомления (NOTIFY_FIELDS сайта): push — на iPhone и в браузере, notify — письмом.
     let pushMessages: Bool?
     let pushSearches: Bool?
@@ -400,6 +401,7 @@ struct Seller: Codable, Hashable {
     let badges: Badges?
     var followers: Int?
     var following: Bool?
+    var style: PersonStyle? = nil
 }
 
 struct ListingResponse: Codable {
@@ -420,6 +422,8 @@ struct Person: Codable, Hashable {
     let rep: SellerFacts?
     /// Значки собеседника в переписке (печать у имени официального аккаунта и бренда).
     let badges: Badges?
+    /// Что надето из коллекции: аватарка, рамка, обложка, имя (сайт 1.140.0).
+    var style: PersonStyle? = nil
 }
 
 struct ConvItem: Codable, Identifiable, Hashable {
@@ -494,6 +498,8 @@ struct Message: Codable, Identifiable, Hashable {
     /// 1.72.0: кто из сотрудников ответил (видно только магазину) и автоответ магазина.
     var by: String? = nil
     var auto: Bool? = nil
+    /// Стикер (сайт 1.140.0): имя рисунка; подпись — в body, её видят старые версии и сайт.
+    var sticker: String? = nil
     /// 1.75.0: защита переписки (считает сервер, lib/safety.js сайта). risk — предупреждение под сообщением собеседника;
     /// links — ссылки в тексте (перед переходом — предупреждение, 1.76.0); support — сообщение «Поддержки Торганы» (видят оба);
     /// kind "sys" — строка посередине («Вы позвали поддержку», note — причина).
@@ -638,6 +644,8 @@ struct PublicUser: Codable, Hashable {
     var block: String?
     let shop: PublicShop?
     let demo: Bool?
+    var style: PersonStyle? = nil
+    var awards: Shelf? = nil
 }
 
 struct UserResponse: Codable {

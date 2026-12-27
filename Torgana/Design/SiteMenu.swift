@@ -23,9 +23,9 @@ struct SiteMenu: View {
                 if let me = app.me {
                     Button { go("/profile") } label: {
                         HStack(spacing: 12) {
-                            Avatar(name: me.name, url: me.avatar, size: 48)
+                            Avatar(name: me.name, url: me.avatar, size: 48, style: StyleStore.shared.mine).padding(StyleStore.shared.mine?.frameId == nil ? 0 : 8)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(me.name).font(.on(17, .bold)).foregroundStyle(T.text)
+                                ShinyName(text: me.name, id: StyleStore.shared.mine?.nameId, size: 17, weight: .bold)
                                 Text("Мой профиль").font(.on(13)).foregroundStyle(T.muted)
                             }
                             Spacer()

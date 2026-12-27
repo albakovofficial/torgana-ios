@@ -22,6 +22,10 @@ enum Route: Hashable {
     case following
     /// Свои сделки: засчитаны, на проверке, не засчитаны — и почему (1.77.0).
     case myDeals
+    /// Награды, коллекция и «Моё оформление»; примерка вещи; новогодняя коллекция.
+    case style(StyleTab)
+    case tryOn(StyleKind, String)
+    case season
     /// Помощь, её темы и документы (/page/help, /page/safety, /page/rules…).
     case page(String)
     case forgot
@@ -71,6 +75,13 @@ enum SiteLink: Equatable {
 
     private static let business: [String: BizSection] = ["": .hub, "shop": .shop, "stats": .stats, "staff": .staff, "replies": .replies]
 
+    /// /style — награды, /style/col, /style/my, /style/season, /style/try/frame/dragon — примерка.
+    private static func style(_ p: [String]) -> SiteLink {
+        if p.first == "season" { return .tab(.profile, [.season]) }
+        if p.count > 2, p[0] == "try", let k = StyleKind(rawValue: p[1]) { return .tab(.profile, [.style(.col), .tryOn(k, p[2])]) }
+        return .tab(.profile, [.style(StyleTab(rawValue: p.first ?? "") ?? .win)])
+    }
+
     static func resolve(_ raw: String) -> SiteLink {
         let clean = raw.hasPrefix("/") ? raw : "/" + raw
         guard let comps = URLComponents(string: clean) else { return .push(.web(clean)) }
@@ -84,6 +95,7 @@ enum SiteLink: Equatable {
         case "": return .tab(.home, [], list: q["tab"])
         case "favorites": return .tab(.favorites, [])
         case "notices": return .tab(.profile, [.notices])  // уведомления: адрес приложения (у сайта своей страницы нет)
+        case "style": return style(Array(parts.dropFirst()))
         case "new": return .tab(.post, [], list: q["draft"])   // черновик, который продолжаем
         case "edit": if let id { return .push(.edit(id)) }
         case "l": if let id { return .push(.listing(id)) }

@@ -237,7 +237,7 @@ struct ConvRow: View {
                 .padding(3)
                 .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(T.sunken))
                 .overlay(alignment: .bottomTrailing) {
-                    if let o = c.other { Avatar(name: o.name, url: o.avatar, size: 24).overlay(Circle().strokeBorder(T.bg, lineWidth: 2.5)).offset(x: 4, y: 4) }
+                    if let o = c.other { Avatar(name: o.name, url: o.avatar, size: 24, style: o.style).overlay(Circle().strokeBorder(T.bg, lineWidth: 2.5)).offset(x: 4, y: 4) }
                 }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -245,7 +245,7 @@ struct ConvRow: View {
                         Label(shop.name, systemImage: "storefront.fill").font(.on(11, .bold)).foregroundStyle(T.accent).lineLimit(1)
                             .padding(.horizontal, 7).frame(height: 20).background(Capsule().fill(T.accentSoft)).fixedSize()
                     }
-                    Text(c.other?.name ?? "Собеседник").font(.on(16, .bold)).foregroundStyle(T.text).lineLimit(1)
+                    ShinyName(text: c.other?.name ?? "Собеседник", id: c.other?.style?.nameId, size: 16, weight: .bold)
                     Spacer(minLength: 0)
                     Text(Fmt.chatTime(c.updatedAt)).font(.on(13, unread ? .semibold : .regular)).foregroundStyle(unread ? T.accent : T.faint)
                 }

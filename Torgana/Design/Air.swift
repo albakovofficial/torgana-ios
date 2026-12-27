@@ -32,21 +32,26 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
     var bleed = false
     /// Справа от имени (страница продавца — синий круг «Написать», вариант A 16.12).
     var side: AnyView? = nil
+    /// Из коллекции: аватарка, рамка, живая обложка (у магазина — своя) и имя.
+    var style: PersonStyle? = nil
     @ViewBuilder let chips: () -> Chips
     @ViewBuilder let corner: () -> Corner
     @ViewBuilder let actions: () -> Actions
 
-    private var dark: Bool { cover != nil }
+    private var live: String? { cover == nil ? style?.coverId : nil }
+    private var dark: Bool { cover != nil || live != nil }
+    private var framed: Bool { style?.frameId != nil }
 
     var body: some View {
         VStack(spacing: 0) {
-            Color.clear.frame(height: 150 + (bleed ? AirFmt.topInset : 0))
+            Color.clear.frame(height: (framed ? 104 : 150) + (bleed ? AirFmt.topInset : 0))
             VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .center, spacing: 12) {
-                    photo
+                HStack(alignment: .center, spacing: framed ? 34 : style?.avatarId != nil ? 16 : 12) {
+                    photo.padding(.leading, framed ? 26 : 0).padding(.vertical, framed ? 18 : 0)
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 6) {
-                            Text(name).font(.on(26, .heavy)).foregroundStyle(dark ? .white : T.text).lineLimit(2).minimumScaleFactor(0.8)
+                            if let n = style?.nameId { ShinyName(text: name, id: n, size: 26, onDark: dark).minimumScaleFactor(0.7) }
+                            else { Text(name).font(.on(26, .heavy)).foregroundStyle(dark ? .white : T.text).lineLimit(2).minimumScaleFactor(0.8).shadow(color: .black.opacity(live == nil ? 0 : 0.45), radius: 2, y: 1) }
                             if verified { Verified(size: 20) }
                         }
                         chips()
@@ -65,6 +70,9 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
                     Color(hex: 0x3A4060)
                     RemoteImage(url: url)
                     LinearGradient(colors: [Color(hex: 0x1C1B19).opacity(0), Color(hex: 0x1C1B19).opacity(0.62)], startPoint: .center, endPoint: .bottom)
+                } else if let live {
+                    StyleCover(id: live)
+                    LinearGradient(colors: [Color(hex: 0x16161E).opacity(0), Color(hex: 0x16161E).opacity(0.66)], startPoint: UnitPoint(x: 0.5, y: 0.3), endPoint: UnitPoint(x: 0.5, y: 0.9))
                 } else {
                     T.airHero
                 }
@@ -75,8 +83,9 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
     }
 
     private var photo: some View {
-        let pic = Avatar(name: name, url: avatar, size: 64)
-            .overlay(Circle().strokeBorder(.white, lineWidth: 3))
+        let big = framed || style?.avatarId != nil
+        let pic = Avatar(name: name, url: avatar, size: big ? 84 : 64, style: style)
+            .overlay(Circle().strokeBorder(.white, lineWidth: framed ? 0 : 3))
             .shadow(color: Color(hex: 0x8A8378).opacity(0.18), radius: 10, y: 6)
         return Group {
             if let onAvatar {

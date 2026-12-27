@@ -52,7 +52,7 @@ struct FollowingView: View {
                 HStack(spacing: 12) {
                     Button { nav.push(.user(x.id)) } label: {
                         HStack(spacing: 12) {
-                            Avatar(name: x.name, url: x.avatar, size: 44)
+                            Avatar(name: x.name, url: x.avatar, size: 44, style: x.style)
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 6) {
                                     Text(x.name).font(.on(15.5, .semibold)).foregroundStyle(T.text).lineLimit(1)
@@ -110,6 +110,7 @@ struct FollowingData: Decodable {
         let id: Int
         let name: String
         let avatar: String?
+        var style: PersonStyle? = nil
         let active: Int
         let fresh: Int
         let shop: Bool?

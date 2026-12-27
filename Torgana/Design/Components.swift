@@ -186,12 +186,21 @@ struct FullLocalPhoto: View {
 }
 
 // MARK: - Аватар: фото или первая буква на фирменном градиенте.
+/// style — что надето из коллекции: своя 3D-аватарка вместо фото и рамка вокруг (от 34 точек; выходит за круг на треть).
 struct Avatar: View {
     let name: String
     let url: String?
     var size: CGFloat = 40
+    var style: PersonStyle? = nil
 
     var body: some View {
+        if let id = style?.frameId, size >= 34 {
+            face.background { FrameLayer(id: id, front: false).frame(width: size * 1.7, height: size * 1.7) }
+                .overlay { FrameLayer(id: id, front: true).frame(width: size * 1.7, height: size * 1.7) }
+        } else { face }
+    }
+    @ViewBuilder private var face: some View { if let id = style?.avatarId { AvaFace(id: id, size: size) } else { photo } }
+    private var photo: some View {
         ZStack {
             if let u = API.shared.media(url) {
                 RemoteImage(url: u)

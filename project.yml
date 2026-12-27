@@ -10,7 +10,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"                 # строгая проверка потоков (complete) — ошибки, а не предупреждения
-    MARKETING_VERSION: "2.3"
+    MARKETING_VERSION: "2.4"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ${TEAM_ID}
     CODE_SIGN_STYLE: Automatic
@@ -37,6 +37,7 @@ targets:
         INFOPLIST_FILE: Torgana/Resources/Info.plist
         CODE_SIGN_ENTITLEMENTS: Torgana/Resources/Torgana.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconCobalt AppIconNight AppIconGold AppIconSunset AppIconWinter
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO
   # Расширение уведомлений: скачивает фото объявления и аватар собеседника для push (сервер ставит mutable-content).

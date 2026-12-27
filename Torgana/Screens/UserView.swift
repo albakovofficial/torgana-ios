@@ -38,8 +38,8 @@ struct UserView: View {
                         // Стрелка «Назад» — на самой обложке, в левом углу (как на холсте); обложка заходит под часы.
                         AirHero(name: u.shop?.name ?? u.name, avatar: u.avatar, cover: u.shop?.cover, shop: u.shop != nil,
                                 verified: u.badges?.sealed == true, bleed: true,
-                                side: canWrite(u) ? AnyView(AirWriteCircle(label: u.shop != nil ? "Написать магазину" : "Написать продавцу") { write(u) }) : nil) {
-                            if u.demo != true { AirFollow(on: u.following == true, dark: u.shop?.cover != nil) { follow(u) } }
+                                side: canWrite(u) ? AnyView(AirWriteCircle(label: u.shop != nil ? "Написать магазину" : "Написать продавцу") { write(u) }) : nil, style: u.style) {
+                            if u.demo != true { AirFollow(on: u.following == true, dark: u.shop?.cover != nil || u.style?.coverId != nil) { follow(u) } }
                         } corner: {
                             HStack { BackButton(); Spacer(); more(u) }
                         } actions: { EmptyView() }
@@ -56,6 +56,7 @@ struct UserView: View {
                             if let since = AirFmt.since(u.joinedAt) { Text(since).font(.on(12.5)).foregroundStyle(T.muted).frame(maxWidth: .infinity) }
                         }
                         .padding(.top, 16)
+                        if let a = u.awards, !a.got.isEmpty { ShelfCard(got: a.got, of: a.of).padding(.top, 16) }
                         HStack(spacing: 10) {
                             Text(tab == "reviews" ? "Отзывы" : u.shop != nil ? "Витрина" : "Объявления").font(.on(22, .heavy)).foregroundStyle(T.text)
                             Spacer()

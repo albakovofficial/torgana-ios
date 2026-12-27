@@ -15,7 +15,7 @@ final class FigureInputTests: XCTestCase {
         let step: FigStep
         var body: some View {
             FigureInput(step: step, value: $box.value, focused: .constant(false), shown: false, locked: false, resign: box.redraw < 0, grab: false) {}
-                .frame(width: 300, height: 58)
+                .frame(width: 320, height: 58)
         }
     }
 

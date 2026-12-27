@@ -27,8 +27,26 @@ enum FigureSteps {
     static func auth(register: Bool, post: Bool = false) -> FigureModel {
         let d = FigureDraft()
         d.post = post
-        let card = FigureModel(start: register ? "upName" : "inMail") { auth($0, d) }
-        return card
+        #if DEBUG   // снимки CI: «/register#sheet-code» — шаг с кодом, «#sheet-desk» — ещё и чат с поддержкой, «#sheet-mail» — длинная почта
+        let shot = UserDefaults.standard.string(forKey: "sheet") ?? ""
+        if register, ["code", "desk", "mail"].contains(shot) {
+            d.email = "anna.konstantinova.vladimirovna@mail.ru"; d.name = "Анна"; d.until = Date().addingTimeInterval(60)
+            return FigureModel(start: shot == "mail" ? "upMail" : "upCode") { auth($0, d) }
+        }
+        #endif
+        // Кнопка из письма-напоминания (/confirm?k=…): почта уже известна — сразу к коду, он в том же письме.
+        if let p = pending { d.email = p.email; d.name = p.name; pending = nil; return FigureModel(start: "upCode") { auth($0, d) } }
+        return FigureModel(start: register ? "upName" : "inMail") { auth($0, d) }
+    }
+
+    private struct Pending: Decodable { let email: String; let name: String }
+    private static var pending: Pending?
+    /// Открыть ввод кода по ссылке из письма.
+    static func resume(_ key: String) async {
+        do {
+            pending = try await API.shared.post("/api/auth/pending", ["k": key])
+            AppState.shared.loginFull = .register
+        } catch { AppState.shared.fail(error, "Ссылка устарела — начните регистрацию заново") }
     }
 
     private static func auth(_ id: String, _ d: FigureDraft) -> FigStep {
@@ -106,9 +124,9 @@ enum FigureSteps {
     }
 
     private static func code(_ id: String, title: String, _ d: FigureDraft, dots: (Int, Int) = (0, 0), prev: String? = nil,
-                             resend: @escaping @MainActor () async throws -> Date, submit: @escaping @MainActor (String) async throws -> FigOutcome) -> FigStep {
+                             desk: (@MainActor () -> Void)? = nil, resend: @escaping @MainActor () async throws -> Date, submit: @escaping @MainActor (String) async throws -> FigOutcome) -> FigStep {
         FigStep(id: id, fig: .mail, kind: .code, title: title, sub: d.email, change: prev != nil, content: .oneTimeCode, access: "auth-code",
-                note: .resend, cta: "Подтвердить", busy: "Проверяем код…", dots: dots, prev: prev, valid: { $0.count == 6 }, resend: resend,
+                note: .resend, cta: "Подтвердить", busy: "Проверяем код…", dots: dots, prev: prev, help: true, who: d.name, desk: desk, valid: { $0.count == 6 }, resend: resend,
                 submit: { c in do { return try await submit(c) } catch { throw FigRefusal.code(error) } }, until: d.until)
     }
 
@@ -189,7 +207,7 @@ enum FigureSteps {
         d.email = email
         d.until = Date().addingTimeInterval(60)
         return FigureModel(start: "code") { _ in
-            code("code", title: "Подтвердите почту", d, resend: { wait(try await API.shared.post("/api/me/verify"), 60) }, submit: { c in
+            code("code", title: "Подтвердите почту", d, desk: { close(); Nav.shared.open(path: "/messages/support") }, resend: { wait(try await API.shared.post("/api/me/verify"), 60) }, submit: { c in
                 let _: JSONValue = try await API.shared.post("/api/auth/code", ["email": email, "code": c])
                 return .done(FigDone(title: "Почта подтверждена", sub: "Важные письма придут на неё.", pill: "Код принят", safe: "Аккаунт защищён", then: {
                     await AppState.shared.refreshMe()

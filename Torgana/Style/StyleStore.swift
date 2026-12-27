@@ -25,6 +25,8 @@ struct MyStyle: Codable, Hashable {
     var awards: [State]
     var fresh: [String]?
     var season: Season?
+    /// Своя картинка магазина: в «Обложке профиля» — первой плиткой.
+    var picture: String?
 }
 
 @MainActor
@@ -89,7 +91,7 @@ final class StyleStore: ObservableObject {
         switch kind { case .ava: next.worn.ava = value; case .frame: next.worn.frame = value; case .cover: next.worn.cover = value; case .name: next.worn.name = value; case .fx: next.worn.fx = value; case .wall: next.worn.wall = value; case .msg: next.worn.msg = value; case .icon, .st: return }
         withAnimation(.easeOut(duration: 0.25)) { my = next }
         Haptic.select()
-        if !quiet { AppState.shared.show(value.isEmpty ? "Вернули обычный вид" : "\(kind.one): «\(StyleItem.of(kind, id).title)»") }
+        if !quiet { AppState.shared.show(value.isEmpty ? (kind == .cover && next.picture != nil ? "Обложка: своя картинка" : "Вернули обычный вид") : "\(kind.one): «\(StyleItem.of(kind, id).title)»") }
         Task {
             do { let r: MyStyle = try await API.shared.post("/api/my/style", [kind.rawValue: value]); take(r) } catch { my = was; AppState.shared.fail(error) }
         }

@@ -63,7 +63,7 @@ struct AdminSupportView: View {
         let late = x["waiting"].b && AdminSupportText.now - (x["waitSince"].double ?? AdminSupportText.now) >= 3_600_000
         let chip = x["waiting"].b ? "ждёт \(AdminSupportText.ago(x["waitSince"].double))" : x["closed"].b ? "закрыто" : "отвечено"
         let tone: Color = x["waiting"].b ? (late ? T.danger : T.warn) : x["closed"].b ? T.muted : T.good
-        let meta = x["waiting"].b ? [x["rating"].s, x["biz"].s, AdminSupportText.ads(x["listings"].n)].filter { !$0.isEmpty }.joined(separator: " · ")
+        let meta = x["guest"].b ? "ещё без аккаунта" : x["waiting"].b ? [x["rating"].s, x["biz"].s, AdminSupportText.ads(x["listings"].n)].filter { !$0.isEmpty }.joined(separator: " · ")
             : x["closed"].b ? "закрыто · \(Fmt.day(x["updatedAt"].double))" : "\(Fmt.day(x["updatedAt"].double)) · закроется само через \(AdminSupportText.dur((x["closesAt"].double ?? 0) - AdminSupportText.now))"
         return Button { nav.push(.admin(.supportThread(x["id"].n))) } label: {
             HStack(alignment: .top, spacing: 12) {
@@ -240,16 +240,19 @@ struct AdminWhoSheet: View {
                     Avatar(name: u["name"].s, url: u["avatar"]?.string, size: 52)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(u["name"].s).font(.on(19, .heavy)).foregroundStyle(T.text)
-                        Text("На Торгане с \(since(u["since"].double))\(u["city"].s.isEmpty ? "" : " · \(u["city"].s)")").font(.on(13)).foregroundStyle(T.muted)
+                        Text(u["guest"].b ? "Ещё без аккаунта" : "На Торгане с \(since(u["since"].double))\(u["city"].s.isEmpty ? "" : " · \(u["city"].s)")").font(.on(13)).foregroundStyle(T.muted)
                     }
                 }
                 FlowLayout(spacing: 6) {
                     if !u["rating"].s.isEmpty { chip("\(u["rating"].s)\(u["deals"].n > 0 ? " · \(u["deals"].n) \(Fmt.plural(u["deals"].n, "сделка", "сделки", "сделок"))" : "")", T.good) }
+                    if u["guest"].b { chip(u["signup"]?["going"].b == true ? "Регистрация не закончена" : "Регистрации нет", T.text2) } else {
                     chip("Телефон \(u["phoneVerified"].b ? "подтверждён" : "не подтверждён")", u["phoneVerified"].b ? T.good : T.text2)
                     chip(u["plan"].s.isEmpty ? "Без тарифа" : u["plan"].s, u["plan"].s.isEmpty ? T.text2 : T.hot)
+                    }
                     if !u["biz"].s.isEmpty { chip(u["biz"].s, T.good) }
                     if u["blocked"].b { chip("Заблокирован", T.danger) }
                 }
+                if u["guest"].b { guest } else {
                 AdminKV(rows: [("Почта", "\(u["email"].s)\(u["emailVerified"].b ? " · подтверждена" : " · не подтверждена")", nil)]
                         + (u["phone"].s.isEmpty ? [] : [("Телефон", phone(u["phone"].s), nil)])
                         + [("Объявления", listings(u["listings"]), nil),
@@ -272,12 +275,22 @@ struct AdminWhoSheet: View {
                 }
                 Button("Профиль в модерации") { dismiss(); nav.push(.admin(.user(u["id"].n))) }.buttonStyle(TButton(kind: .soft))
                 if !u["blocked"].b { Button("Заблокировать") { dismiss(); ask = AdminAsk.block(u["id"].n) }.buttonStyle(TButton(kind: .danger)) }
+                }
             }
             .padding(20)
         }
         .background(T.bg.ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    /// Пишет человек без аккаунта (не пришёл код): почта и ушло ли последнее письмо.
+    @ViewBuilder private var guest: some View {
+        let error = u["signup"]?["error"].s ?? "", letter = u["signup"]?["letter"].s ?? ""
+        AdminKV(rows: [("Почта", u["email"].s, nil),
+                       ("Последнее письмо", !error.isEmpty ? "не ушло: \(error)" : ["sent": "отправлено", "pending": "отправляется", "failed": "не ушло"][letter] ?? "не отправляли", error.isEmpty ? nil : T.danger)])
+        Text("Ответ придёт в этот чат и на почту. Частые причины: письмо в «Спаме» или опечатка в адресе — тогда пусть нажмёт «Изменить» на экране с кодом.")
+            .font(.on(13)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
     }
 
     private func chip(_ t: String, _ tone: Color) -> some View {

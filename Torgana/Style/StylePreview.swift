@@ -13,7 +13,7 @@ struct StylePreview: View {
             switch item.kind {
             case .ava: Avatar(name: name, url: app.me?.avatar, size: size, style: PersonStyle(ava: item.item))
             case .frame: Avatar(name: name, url: app.me?.avatar, size: size * 0.82, style: PersonStyle(ava: store.mine?.ava, frame: item.item))
-            case .cover: if item.item.isEmpty { T.airHero } else { StyleCover(id: item.item) }
+            case .cover: if item.item.isEmpty { if let u = API.shared.media(store.my?.picture) { RemoteImage(url: u) } else { T.airHero } } else { StyleCover(id: item.item) }
             case .name: ShinyName(text: String((name.split(separator: " ").first ?? "Имя").prefix(10)), id: item.item.isEmpty ? nil : item.item, size: size * 0.4)
             case .st: StickerView(id: item.item == "tag" ? "haggle" : (Stickers.sets[item.item]?.first ?? "hi"), size: size * 1.3)
             case .fx: if let a = DealArt(rawValue: item.item) { DealEffect(art: a, loop: true) }

@@ -19,11 +19,11 @@ struct ProfileView: View {
                 VStack(spacing: 0) {   // без промежутка над шапкой: обложка начинается сразу под часами
                     Color.clear.frame(height: 0).id("tab-top")
                     if let me = app.me {
-                        let shop = pub?.shop
+                        let shop = pub?.shop, dark = shop?.cover != nil || style.mine?.coverId != nil
                         AirHero(name: shop?.name ?? me.name, avatar: me.avatar, cover: shop?.cover, shop: shop != nil,
                                 verified: me.badges?.sealed == true, onAvatar: { nav.push(.settings(.profile)) }, bleed: true, style: style.mine) {
-                            if let plan = me.plan { AirPlanPill(pro: plan.id == "pro", dark: shop?.cover != nil) }
-                            else if shop?.official == true { AirPlanPill(pro: false, official: true, dark: shop?.cover != nil) }
+                            if let plan = me.plan { AirPlanPill(pro: plan.id == "pro", dark: dark) }
+                            else if shop?.official == true { AirPlanPill(pro: false, official: true, dark: dark) }
                         } corner: {
                             HStack(spacing: 8) {
                                 Spacer()

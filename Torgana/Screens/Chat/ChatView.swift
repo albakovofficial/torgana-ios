@@ -9,7 +9,12 @@ import UniformTypeIdentifiers
 // внизу «+» — плитки над полем (фото до 10 сразу, видео, файл, своя цена; вариант B), поле и отправка.
 // Пока вложение загружается — оно уже в ленте: превью, кольцо загрузки, крестик «отменить». Новые сообщения — раз в 2,5 секунды, пока чат на экране (как сайт).
 struct ChatView: View {
-    enum Kind: Hashable { case conv(Int), support }
+    /// guest — аккаунта ещё нет: пишет в поддержку с экрана, где вводят код (28.12); ответ — сюда и на почту.
+    enum Kind: Hashable {
+        case conv(Int), support, guest(email: String, name: String)
+        var desk: Bool { if case .conv = self { return false } else { return true } }
+        var guest: String? { if case .guest(let email, _) = self { return email } else { return nil } }
+    }
     let kind: Kind
 
     @EnvironmentObject private var nav: Nav
@@ -92,7 +97,7 @@ struct ChatView: View {
                     .padding(.horizontal, 12).padding(.vertical, 10)
                 }
                 .flipped()
-                .background { if kind != .support { ChatWall(id: style.worn.wall) } }
+                .background { if !kind.desk { ChatWall(id: style.worn.wall) } }
                 .scrollDismissesKeyboard(.interactively)
                 .simultaneousGesture(TapGesture().onEnded { focused = false; if stickersOpen { withAnimation(.easeOut(duration: 0.2)) { stickersOpen = false } } }) // касание по переписке — убрать клавиатуру
                 .onChange(of: chat.messages.last?.id) { _, id in
@@ -200,7 +205,7 @@ struct ChatView: View {
     }
 
     private var hint: some View {
-        Text(kind == .support ? "Напишите, что случилось, — модератор ответит здесь же. Можно приложить снимок экрана." : "Начните переписку — продавец получит уведомление.")
+        Text(kind.desk ? "Напишите, что случилось, — модератор ответит здесь же.\(kind.guest == nil ? " Можно приложить снимок экрана." : " Пароль и коды из писем не сообщайте — мы их не спрашиваем.")" : "Начните переписку — продавец получит уведомление.")
             .font(.on(14)).foregroundStyle(T.muted).multilineTextAlignment(.center).padding(30)
     }
 
@@ -251,13 +256,13 @@ struct ChatView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 BackButton()
-                if kind == .support {
+                if kind.desk {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 4) {
                             Text("Поддержка Торганы").font(.on(19, .heavy)).foregroundStyle(T.text).lineLimit(1)
                             Verified(size: 17)
                         }
-                        Text("Отвечают люди, а не боты").font(.on(13.5)).foregroundStyle(T.text2)
+                        Text(kind.guest.map { "Ответим здесь и на \($0)" } ?? "Отвечают люди, а не боты").font(.on(13.5)).foregroundStyle(T.text2).lineLimit(1).truncationMode(.middle)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Image("SupportAvatar").resizable().frame(width: 44, height: 44)
@@ -364,14 +369,14 @@ struct ChatView: View {
                         } else if m.sendState == .waiting {
                             Button(role: .destructive) { chat.discard(m) } label: { Label("Не отправлять", systemImage: "xmark") }
                         } else if m.sendState == nil {
-                            if kind != .support { Button { chat.editing = nil; chat.replyTo = m; focused = true } label: { Label("Ответить", systemImage: "arrowshape.turn.up.left") } }
+                            if !kind.desk { Button { chat.editing = nil; chat.replyTo = m; focused = true } label: { Label("Ответить", systemImage: "arrowshape.turn.up.left") } }
                             if chat.canEdit(m) { Button { startEdit(m) } label: { Label("Изменить", systemImage: "pencil") } }
                         }
                         if let b = m.body, !b.isEmpty { Button { UIPasteboard.general.string = b; Haptic.tap() } label: { Label("Копировать", systemImage: "doc.on.doc") } }
                     } preview: {
                         message(m, first: true, last: true).frame(maxWidth: 320)
                     }
-                    .modifier(SwipeToReply(enabled: kind != .support && m.sendState == nil) { chat.replyTo = m; focused = true })
+                    .modifier(SwipeToReply(enabled: !kind.desk && m.sendState == nil) { chat.replyTo = m; focused = true })
                     if !m.mine { stamp(m); Spacer(minLength: 20) }
                 }
                 if m.sendState == .failed {
@@ -393,7 +398,7 @@ struct ChatView: View {
             } else if m.sendState == .failed {
                 Image(systemName: "exclamationmark.circle.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(T.danger)
                     .accessibilityLabel("Не отправлено")
-            } else if m.mine && kind != .support {
+            } else if m.mine && !kind.desk {
                 Ticks(read: m.id <= chat.readUpTo)
             }
         }
@@ -438,7 +443,7 @@ struct ChatView: View {
             }
         }
         .padding(.horizontal, 13).padding(.vertical, 9)
-        .background(bubbleShape(m.mine, first: first, last: last).fill(m.mine ? MsgColor.fill(kind == .support ? "" : style.worn.msg) : AnyShapeStyle(T.raisedSm)))
+        .background(bubbleShape(m.mine, first: first, last: last).fill(m.mine ? MsgColor.fill(kind.desk ? "" : style.worn.msg) : AnyShapeStyle(T.raisedSm)))
         .opacity(m.sendState == .failed ? 0.75 : 1)
     }
 
@@ -453,6 +458,7 @@ struct ChatView: View {
     private var asks: [String] {
         // 1.1: продавцу (и сотруднику магазина) — его шаблоны ответов, пока поле пустое
         if chat.data?.conversation?.role == "seller" { return text.isEmpty ? templates : [] }
+        if kind.guest != nil { return text.isEmpty && chat.messages.isEmpty ? ["Не приходит код", "Ошибка в почте", "Не могу войти"] : [] }
         guard let l = chat.data?.listing, chat.data?.conversation?.role == "buyer", l.status == "active", !asksUsed, text.isEmpty else { return [] }
         // «Ещё актуально?» — только в начале; уже заданные вопросы не повторяем, а когда дошло до сделки — вопросов нет.
         if chat.deal?.ready == true || chat.deal?.confirmed == true { return [] }
@@ -535,7 +541,7 @@ struct ChatView: View {
                     .padding(.horizontal, 16).padding(.top, 10)
                 }
                 HStack(alignment: .bottom, spacing: 8) {
-                    Button {
+                    if kind.guest == nil { Button {   // без аккаунта — только текст
                         focused = false
                         withAnimation(.spring(duration: 0.25)) { attachOpen.toggle() }
                     } label: {
@@ -547,15 +553,15 @@ struct ChatView: View {
                     .buttonStyle(.plain)
                     .disabled(chat.pending != nil || chat.editing != nil)
                     .opacity(chat.pending != nil || chat.editing != nil ? 0.4 : 1)
-                    .accessibilityLabel(attachOpen ? "Закрыть" : "Фото, видео, файл")
+                    .accessibilityLabel(attachOpen ? "Закрыть" : "Фото, видео, файл") }
                     TextField("Сообщение", text: $text, axis: .vertical)
                         .font(.on(16))
                         .lineLimit(1...5)
                         .focused($focused)
-                        .padding(.leading, 16).padding(.trailing, kind == .support ? 16 : 46).padding(.vertical, 11)
+                        .padding(.leading, 16).padding(.trailing, kind.desk ? 16 : 46).padding(.vertical, 11)
                         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.sunken))
                         .overlay(alignment: .bottomTrailing) {
-                            if kind != .support, chat.editing == nil, style.my != nil {
+                            if !kind.desk, chat.editing == nil, style.my != nil {
                                 Button { focused = false; attachOpen = false; Haptic.select(); withAnimation(.spring(duration: 0.28)) { stickersOpen.toggle() } } label: {
                                     Image(systemName: "face.smiling").font(.system(size: 20, weight: .medium)).foregroundStyle(stickersOpen ? T.accent : T.muted).frame(width: 40, height: 40)
                                         .background(Circle().fill(T.accentSoft).opacity(stickersOpen ? 1 : 0))

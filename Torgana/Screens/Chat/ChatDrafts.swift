@@ -16,6 +16,7 @@ enum ChatDrafts {
         switch kind {
         case .conv(let id): return "chat.draft.\(uid).\(id)"
         case .support: return "chat.draft.\(uid).support"
+        case .guest: return nil
         }
     }
 

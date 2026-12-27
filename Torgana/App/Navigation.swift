@@ -67,6 +67,8 @@ final class Nav: ObservableObject {
             let app = AppState.shared
             if app.me != nil { tab = .profile; paths[.profile] = []; return }
             app.loginFull = register ? .register : .login
+        case .confirm(let key):
+            if AppState.shared.me == nil { Task { await FigureSteps.resume(key) } } else { tab = .profile; paths[.profile] = [] }
         }
     }
 

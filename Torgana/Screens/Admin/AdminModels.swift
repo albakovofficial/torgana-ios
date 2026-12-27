@@ -35,19 +35,32 @@ struct AdminUsersPage: Decodable {
     let items: [AdminUserRow]
 }
 
+/// Начал регистрацию, но не ввёл код из письма: ещё не человек Торганы — без карточки (сайт 1.141.0, lib/signup.js).
+struct AdminSignup: Decodable, Identifiable {
+    let id: Int
+    let name: String
+    let email: String
+    let startedAt: Double?
+    let remindedAt: Double?
+    let expiresAt: Double?
+    let letterError: String?
+}
+struct AdminSignupsPage: Decodable { let total: Int; let items: [AdminSignup] }
+
 /// Фильтры списка людей — как USER_TILES и USER_CHIPS сайта (admin-users.js): главные числа — плитками, редкие списки — кнопками.
 /// «Бизнес» — вкладка раздела, а не фильтр.
 enum AdminUserFilter: String, CaseIterable, Identifiable {
-    case all, new, selling, nomail, reported, blocked, hidden, admins, deleted, demo, biz
-    static let tiles: [AdminUserFilter] = [.all, .new, .selling, .nomail]
-    static let chips: [AdminUserFilter] = [.reported, .blocked, .hidden, .admins, .deleted, .demo]
+    case all, new, selling, signups, nomail, reported, blocked, hidden, admins, deleted, demo, biz
+    static let tiles: [AdminUserFilter] = [.all, .new, .selling, .signups]
+    static let chips: [AdminUserFilter] = [.nomail, .reported, .blocked, .hidden, .admins, .deleted, .demo]
     var id: String { rawValue }
     var title: String {
         switch self {
         case .all: "Всего людей"
         case .new: "Новые"
         case .selling: "Продают сейчас"
-        case .nomail: "Не подтвердили"
+        case .signups: "Не закончили"
+        case .nomail: "Почта не подтверждена"
         case .hidden: "Скрыли профиль"
         case .deleted: "Удалённые"
         case .demo: "Примеры"
@@ -63,7 +76,7 @@ enum AdminUserFilter: String, CaseIterable, Identifiable {
         case .all: "без удалённых"
         case .new: "за 7 дней"
         case .selling: "на сайте"
-        case .nomail: "свою почту"
+        case .signups: "регистрацию"
         default: ""
         }
     }

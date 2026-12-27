@@ -34,6 +34,9 @@ struct FigStep {
     var seg: Int?                     // 0 — «Вход», 1 — «Регистрация»
     var low: CGFloat = 0              // сдвиг кнопки: строки под полем нет — кнопка ближе
     var consent = false
+    var help = false                  // «Проверьте «Спам»» и «Написать в поддержку» (GuestDesk.swift)
+    var who = ""                      // имя — для чата с поддержкой
+    var desk: (@MainActor () -> Void)?   // вошедшему — его обычный чат с поддержкой
     var shut = false                  // замок открыт и защёлкнется при успехе
     var instant = false               // без запроса к серверу
     var initial = ""

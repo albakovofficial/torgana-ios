@@ -146,18 +146,20 @@ final class ChatModel: ObservableObject {
 
     /// Отправить текст сразу (как в Telegram): пузырь появляется мгновенно с часиками, поле очищается, ответ сервера
     /// заменяет его настоящим сообщением. Не ушло — пузырь «Не отправлено», нажатие — повторить.
-    func enqueue(_ text: String) -> Bool {
+    /// sticker — стикер: текст — его подпись (её увидят сайт и старые версии).
+    @discardableResult
+    func enqueue(_ text: String, sticker: String? = nil) -> Bool {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return false }
         localID -= 1
         let reply = replyTo.map { Quote(id: $0.id, mine: $0.mine, body: $0.body, photo: $0.photo.map(JSONValue.string), video: $0.video != nil, file: $0.file != nil, kind: $0.kind) }
         let m = Message(id: localID, mine: true, body: body, photo: nil, video: nil, file: nil, kind: nil, offerId: nil, reply: reply,
-                        createdAt: Date().timeIntervalSince1970 * 1000, read: false, editedAt: nil, sendState: .sending)
+                        createdAt: Date().timeIntervalSince1970 * 1000, read: false, editedAt: nil, sendState: .sending, sticker: sticker)
         withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { outbox.append(m) }
         Haptic.tap()
         let replyID = replyTo?.id
         replyTo = nil
-        ChatDrafts.update(kind) { $0.text = "" }
+        if sticker == nil { ChatDrafts.update(kind) { $0.text = "" } }
         Task { await deliver(m, replyID: replyID) }
         return true
     }
@@ -189,6 +191,7 @@ final class ChatModel: ObservableObject {
         // Убрали из очереди, пока ждало, или опрос показал, что сервер его уже принял, — не отправлять.
         guard mine, outbox.contains(where: { $0.id == m.id }) else { return }
         var payload: [String: JSONValue] = ["body": .string(m.body ?? "")]
+        if let s = m.sticker { payload["sticker"] = .string(s) }
         if let replyID { payload["replyTo"] = .number(Double(replyID)) }
         do {
             let r: SentMessage = try await API.shared.post(path, payload)
@@ -224,7 +227,7 @@ final class ChatModel: ObservableObject {
 
     /// Своё сообщение с текстом, не предложение цены, не старше 48 часов (как на сервере).
     func canEdit(_ m: Message) -> Bool {
-        guard m.mine, convId != nil, (m.kind ?? "").isEmpty, let b = m.body, !b.isEmpty, let t = m.createdAt else { return false }
+        guard m.mine, m.sticker == nil, convId != nil, (m.kind ?? "").isEmpty, let b = m.body, !b.isEmpty, let t = m.createdAt else { return false }
         return Date().timeIntervalSince1970 * 1000 - t < 48 * 3600 * 1000
     }
 

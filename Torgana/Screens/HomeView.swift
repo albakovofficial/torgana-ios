@@ -6,8 +6,8 @@ struct HomeView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @Environment(\.scenePhase) private var phase
-    @StateObject private var feed = Feed()
-    @StateObject private var near = Feed()
+    @StateObject private var feed = Feed(keep: true)
+    @StateObject private var near = Feed(keep: true)
     @StateObject private var nearby = NearModel()   // вкладка «Рядом» — своя страница (NearView)
     @State private var cityPicker = false
     private var tab: HomeTab { nav.homeTab }
@@ -29,7 +29,10 @@ struct HomeView: View {
             if showNear { await near.reload(nearQuery) }
         }
         .task(id: tab == .near ? nil : query) {
-            if tab != .near { await feed.reload(query) }
+            if tab != .near {
+                if feed.restore(query) { app.feedReady = true }   // лента с прошлого раза — заставке ждать нечего
+                await feed.reload(query)
+            }
             app.feedReady = true
         }
         .task(id: showNear ? nearQuery : nil) { if showNear { await near.reload(nearQuery) } }
@@ -120,6 +123,7 @@ struct HomeView: View {
 }
 
 // Лента с подгрузкой: 24 объявления, следующие — при прокрутке до конца.
+// keep — первая страница запоминается на диске и при следующем запуске видна сразу (главная).
 @MainActor
 final class Feed: ObservableObject {
     @Published var items: [ListingCard] = []
@@ -133,6 +137,23 @@ final class Feed: ObservableObject {
     private var gen = 0
     private var retried = false
     private var loadedAt = Date.distantPast
+    private let keep: Bool
+    /// На экране — лента с прошлого раза, сервер ещё не ответил: не приглушаем, при ошибке оставляем и пробуем снова.
+    private(set) var old = false
+
+    init(keep: Bool = false) { self.keep = keep }
+
+    private static func first(_ q: SearchQuery) -> [String: String] { q.params.merging(["limit": "24", "offset": "0"]) { _, b in b } }
+
+    /// Показать первую страницу с прошлого раза, если экран ещё пуст. true — есть что показать.
+    @discardableResult
+    func restore(_ q: SearchQuery) -> Bool {
+        guard keep, items.isEmpty, let page: ListingsPage = Kept.read("/api/listings", Self.first(q)), !page.items.isEmpty else { return !items.isEmpty }
+        items = page.items
+        total = page.total
+        old = true
+        return true
+    }
 
     func reload(_ q: SearchQuery) async {
         query = q
@@ -142,7 +163,8 @@ final class Feed: ObservableObject {
         error = nil
         // Приглушить старое — только если новое не пришло за 0,3 с: быстрый ответ без мелькания (видео владельца 17.12).
         let g = gen
-        if items.isEmpty { loading = true } else {
+        restore(q)
+        if items.isEmpty { loading = true } else if !old {
             Task { try? await Task.sleep(for: .milliseconds(300)); if g == gen && loading { refreshing = true } }
         }
         await load(reset: true, gen: gen)
@@ -156,12 +178,11 @@ final class Feed: ObservableObject {
     func freshen() {
         guard !items.isEmpty, !loading, Date().timeIntervalSince(loadedAt) > 15 else { return }
         let g = gen
-        var params = query.params
-        params["limit"] = "24"
-        params["offset"] = "0"
+        let params = Self.first(query)
         Task {
-            guard let page: ListingsPage = try? await API.shared.get("/api/listings", query: params), g == gen else { return }
+            guard let page: ListingsPage = try? await API.shared.get("/api/listings", query: params, keep: keep), g == gen else { return }
             loadedAt = Date()
+            old = false
             total = page.total
             if items.count <= 24 {
                 items = page.items
@@ -175,7 +196,7 @@ final class Feed: ObservableObject {
     }
 
     func more() {
-        guard !loading, !done, error == nil else { return }
+        guard !loading, !done, !old, error == nil else { return }
         let g = gen
         Task { await load(reset: false, gen: g) }
     }
@@ -187,8 +208,9 @@ final class Feed: ObservableObject {
         params["limit"] = "24"
         params["offset"] = String(reset ? 0 : items.count)
         do {
-            let page: ListingsPage = try await API.shared.get("/api/listings", query: params)
+            let page: ListingsPage = try await API.shared.get("/api/listings", query: params, keep: keep && reset)
             guard g == gen else { return }
+            old = false
             items = reset ? page.items : items + page.items.filter { n in !items.contains { $0.id == n.id } }
             total = page.total
             done = page.items.count < 24
@@ -197,6 +219,10 @@ final class Feed: ObservableObject {
             return
         } catch {
             guard g == gen else { return }
+            if old {
+                Task { [weak self] in try? await Task.sleep(for: .seconds(5)); await self?.again(g) }
+                return
+            }
             // Первая загрузка не удалась (сеть просыпается после фона, лифт) — тихо пробуем ещё раз через 1,5 с.
             if reset && items.isEmpty && !retried {
                 retried = true
@@ -208,6 +234,8 @@ final class Feed: ObservableObject {
             self.error = error.userMessage()
         }
     }
+
+    private func again(_ g: Int) async { if g == gen, old { await load(reset: true, gen: g) } }
 }
 
 struct FeedView: View {

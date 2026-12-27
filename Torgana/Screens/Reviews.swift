@@ -19,7 +19,7 @@ struct ReviewSummary: Decodable {
 struct ReviewItem: Decodable, Identifiable {
     struct Reply: Decodable { let text: String; let at: Double? }
     struct MyReply: Decodable { let text: String; let status: String; let reason: String? }
-    struct Author: Decodable { let id: Int; let name: String; let avatar: String? }
+    struct Author: Decodable { let id: Int; let name: String; let avatar: String?; var style: PersonStyle? = nil }
     let id: Int
     let stars: Int
     let tags: [String]
@@ -292,9 +292,9 @@ struct ReviewRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Avatar(name: r.author.name, url: r.author.avatar, size: 36)
+                Avatar(name: r.author.name, url: r.author.avatar, size: 36, style: r.author.style).padding(r.author.style?.frameId == nil ? 0 : 8)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(r.author.name).font(.on(15, .bold)).foregroundStyle(T.text).lineLimit(1)
+                    ShinyName(text: r.author.name, id: r.author.style?.nameId, size: 15, weight: .bold)
                     Text(Fmt.day(r.at)).font(.on(12.5)).foregroundStyle(T.faint)
                 }
                 Spacer(minLength: 6)

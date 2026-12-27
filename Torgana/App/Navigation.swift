@@ -155,6 +155,7 @@ struct MainView: View {
         .sheet(isPresented: $app.menuOpen) { SiteMenu().presentationDetents(SiteMenu.toEnd ? [.large] : [.medium, .large]).presentationDragIndicator(.visible) }
         .sheet(isPresented: $app.ideaOpen) { IdeaSheet() }
         .overlay { LogoutCard() }
+        .overlay { AwardParty() }
         .overlay { VeilOverlay() }
         .fullScreenCover(item: Binding(get: { app.loginFull.map(LoginFull.init) }, set: { app.loginFull = $0?.mode }),
                          onDismiss: { app.loginClosed() }) { f in NavigationStack { LoginView(start: f.mode) } }
@@ -183,9 +184,9 @@ struct MainView: View {
         NavigationStack(path: nav.path(tab)) {
             root()
                 .safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }
-                .accessibilityHidden(nav.tab != tab)
+                .accessibilityHidden(nav.tab != tab).environment(\.tabShown, nav.tab == tab)
                 .navigationDestination(for: Route.self) {
-                    RouteView(route: $0).safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }.accessibilityHidden(nav.tab != tab)
+                    RouteView(route: $0).safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }.accessibilityHidden(nav.tab != tab).environment(\.tabShown, nav.tab == tab)
                 }
         }
         .environment(\.zoomSpace, zoom)
@@ -221,6 +222,9 @@ struct RouteView: View {
         case .listingStats(let id): ListingStatsView(id: id)
         case .following: FollowingView()
         case .myDeals: MyDealsView()
+        case .style(let t): StyleScreen(tab: t)
+        case .tryOn(let k, let id): TryOnScreen(kind: k, id: id)
+        case .season: SeasonScreen()
         case .page(let slug): PageView(slug: slug)
         case .forgot: ForgotView()
         case .reset(let token): ResetView(token: token)

@@ -93,13 +93,6 @@ struct AdminDeleteSheet: View {
     }
 }
 
-/// Лёгкое нажатие: плитка чуть уменьшается.
-struct PressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.scaleEffect(configuration.isPressed ? 0.985 : 1).animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-    }
-}
-
 /// Факты по два в ряд (adm-facts сайта); последний без пары — во всю ширину.
 struct AdminFacts: View {
     let items: [(String, String)]

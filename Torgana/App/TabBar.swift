@@ -9,6 +9,7 @@ import SwiftUI
 struct TabBar: View {
     @EnvironmentObject private var nav: Nav
     @EnvironmentObject private var app: AppState
+    @ObservedObject private var style = StyleStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Вкладка, над которой стоит шарик (едет к nav.tab с длительностью по расстоянию), и значок в шарике.
     @State private var at: Tab?
@@ -95,7 +96,7 @@ struct TabBar: View {
 
     @ViewBuilder private func glyph(_ item: Item, size: CGFloat, weight: Font.Weight) -> some View {
         if item.tab == .profile, let me = app.me {
-            Avatar(name: me.name, url: me.avatar, size: size + 4)
+            Avatar(name: me.name, url: me.avatar, size: size + 4, style: PersonStyle(ava: style.mine?.ava))
         } else {
             Image(systemName: item.icon).font(.system(size: size, weight: weight))
         }

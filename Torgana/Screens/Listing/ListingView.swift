@@ -374,11 +374,11 @@ struct ListingView: View {
         let r = s.rep
         return VStack(alignment: .leading, spacing: 0) {
             Button { nav.push(.user(s.id)) } label: {
-                HStack(spacing: 12) {
-                    Avatar(name: s.name, url: s.avatar, size: 52)
+                HStack(spacing: s.style?.frameId == nil ? 12 : 22) {
+                    Avatar(name: s.name, url: s.avatar, size: 52, style: s.style).padding(s.style?.frameId == nil ? 0 : 12)
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 6) {
-                            Text(s.name).font(.on(17, .heavy)).foregroundStyle(T.text).lineLimit(1)
+                            ShinyName(text: s.name, id: s.style?.nameId, size: 17)
                             if s.badges?.sealed == true { Verified(size: 16) }
                         }
                         RatingLine(rating: r?.rating, size: 14, empty: true)

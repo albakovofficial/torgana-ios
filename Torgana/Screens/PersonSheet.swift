@@ -38,9 +38,9 @@ struct ChatPersonSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
-                    Avatar(name: person.name, url: person.avatar, size: 48)
+                    Avatar(name: person.name, url: person.avatar, size: 48, style: person.style).padding(person.style?.frameId == nil ? 0 : 10)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(person.name).font(.on(19, .heavy)).foregroundStyle(T.text).lineLimit(1)
+                        ShinyName(text: person.name, id: person.style?.nameId, size: 19)
                         if user?.badges?.phone == true {
                             Pill(icon: "checkmark", text: "Телефон подтверждён", tint: T.good, fill: AnyShapeStyle(T.goodSoft), iconFill: AnyShapeStyle(T.good))
                         }

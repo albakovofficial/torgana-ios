@@ -18,6 +18,9 @@ struct DealState: Codable, Hashable {
     let canIssue: Bool?
     /// 1.77.0: продавцу — варианты с остатком: отметить проданный (после сделки — минус штука).
     let stock: [StockChoice]?
+    /// Сделка подтверждена — какой эффект показать обоим (сайт 1.140.0).
+    var fx: String? = nil
+    var doneAt: Double? = nil
 }
 struct StockChoice: Codable, Hashable { let color: String; let size: String; let label: String; let qty: Int }
 struct DealResult: Codable { let deal: DealState? }

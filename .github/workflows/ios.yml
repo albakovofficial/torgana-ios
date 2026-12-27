@@ -260,6 +260,9 @@ jobs:
                   "/?tab=near"*) route="/?tab=near"; extra="-city Казань"; [[ "$rr" != *"#map" ]] || extra="$extra -nearMap YES"; [[ "$rr" != *"#list" ]] || extra="$extra -nearList YES" ;;  # «Рядом»: круг, карта (#map) или объявления (#list)
                   "/new#place") route="/new"; extra="-step 3 -sheet place" ;;   # подача: «Где товар?» с картой
                   "/new#where") route="/new"; extra="-step 3 -sheet where" ;;   # подача: выбранное место
+                  *"#at-"*) route="${rr%%#at-*}"; extra="-styleAt ${rr##*#at-}" ;;   # коллекция: раздел или карточка награды
+                  *"#party") route="${rr%#party}"; extra="-party stars" ;;   # поздравление с наградой
+                  *"#stickers") route="${rr%#stickers}"; extra="-stickers YES" ;;   # переписка с открытыми стикерами
                   *"#attach") route="${rr%#attach}"; extra="-attach YES" ;;
                   *"#help") route="${rr%#help}"; extra="-helpSheet YES" ;;    # переписка с окном «Позвать поддержку»
                   *"#bottom") route="${rr%#bottom}"; extra="-bottom YES" ;;   # объявление — у блока продавца, профиль и «Для бизнеса» — внизу
@@ -286,7 +289,7 @@ jobs:
                 for w in $(seq 1 40); do sleep 1; [ "$(stat -f%z demo.log)" -gt "$start" ] && break; done
                 # тишина — 6 секунд подряд без новых запросов (экран объявления догружает данные позже остальных)
                 last=0; quiet=0; for w in $(seq 1 30); do cur=$(stat -f%z demo.log); if [ "$cur" = "$last" ]; then quiet=$((quiet+1)); [ $quiet -ge 3 ] && break; else quiet=0; fi; last=$cur; sleep 2; done
-                sleep 2
+                sleep 2; [[ "$route" != /style* && "$route" != /messages/1 && "$route" != /u/* && "$route" != /l/* ]] || sleep 14   # живые рисунки: медленному симулятору нужно время
                 for k in 1 2 3; do
                   xcrun simctl io "$UDID" screenshot "$f" > /dev/null
                   # кадры заставки почти пустые — маленький файл для них не признак пустого экрана

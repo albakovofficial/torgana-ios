@@ -55,14 +55,20 @@ const listing = (c) => ({
     condition: 'used', bargain: true, exchange: c.id === 5, views: 128, favCount: 9, updatedAt: c.createdAt, photos: c.photos || [c.photo],
     isOwner: false, specs: SPECS[c.id] || [{ label: 'Состояние', value: 'Б/у, отличное' }],
     rejectReason: '' },
-  seller: { id: 2, name: 'Анна Смирнова', avatar: null, activeCount: 6, rep: annaRep,
+  seller: { id: 2, name: 'Анна Смирнова', avatar: null, activeCount: 6, rep: annaRep, style: annaStyle,
     badges: { official: false, shop: false }, followers: 12, following: false },
   similar: items.filter((x) => x.id !== c.id).slice(0, 4)
 });
+// Коллекция (сайт 1.140.0, lib/style.js): своё оформление, награды и как выглядят другие люди.
+const annaStyle = { ava: 'fox', frame: 'sakura', cover: 'balloons', name: 'rainbow' };
+const demoStyle = { worn: { ava: 'cat', frame: 'dragon', cover: 'snow', name: 'gold', fx: 'salute', wall: 'clouds', msg: '' },
+  own: ['ava:cat', 'ava:dog', 'ava:robot', 'frame:dragon', 'frame:start', 'frame:ribbon', 'frame:compass', 'cover:mount', 'cover:snow', 'cover:ship', 'name:gold', 'st:tag', 'st:cat', 'fx:confetti', 'fx:salute', 'wall:clouds', 'icon:cobalt'],
+  awards: [['start', 1, 1, 55], ['ribbon', 1, 1, 45], ['mount', 5, 5, 7], ['compass', 3, 3, 1], ['stars', 4, 5], ['spark', 7, 10], ['leaves', 3, 5], ['hearts', 1, 3], ['sunset', 1, 3], ['laurel', 4, 10], ['space', 2, 12], ['crown', 4, 50]]
+    .map(([id, n, of, d]) => ({ id, n, of, at: d ? now - d * 24 * H : null })), fresh: [], season: { until: now + 18 * 24 * H, open: true } };
 const conv = (id, it, name, other, lastBody, unread, hoursAgo, role, lastMine, status = 'active') => ({ id, listingId: it.id, title: it.title, price: it.price, priceUnit: it.priceUnit,
   status, photo: it.photo, other: { id: other, name, avatar: null }, lastBody, unread, updatedAt: now - hoursAgo * H, role, blocked: false, lastMine });
 const convs = [
-  conv(1, items[1], 'Анна Смирнова', 2, 'Да, могу показать завтра после 18:00', 2, 0.2, 'buyer', 0),
+  { ...conv(1, items[1], 'Анна Смирнова', 2, 'Да, могу показать завтра после 18:00', 2, 0.2, 'buyer', 0), other: { id: 2, name: 'Анна Смирнова', avatar: null, style: annaStyle } },
   conv(2, items[2], 'Олег', 3, 'Хорошо, завтра в 18:00 подойдёт', 0, 3, 'seller', 2),
   conv(3, items[2], 'Марина К.', 4, 'А доставка до Химок возможна?', 1, 26, 'seller', 0),
   conv(4, items[0], 'Дмитрий', 5, 'Предлагаю 42 000 ₽', 0, 50, 'seller', 1),
@@ -75,7 +81,9 @@ const msgs = [
   { id: 3, mine: true, body: 'Предлагаю 85 000 ₽ вместо 89 990 ₽', photo: null, kind: 'offer', offerId: 1, reply: null, createdAt: now - 1.5 * H, read: true },
   { id: 4, mine: false, body: 'Можно посмотреть вживую?', photo: null, kind: '', offerId: null, reply: { id: 1, mine: true, body: 'Здравствуйте! iPhone ещё продаётся?', photo: false, kind: '' }, createdAt: now - 0.4 * H, read: true },
   { id: 5, mine: false, body: 'Да, могу показать завтра после 18:00', photo: null, kind: '', offerId: null, reply: null, createdAt: now - 0.2 * H, read: true, editedAt: now - 0.15 * H },
-  { id: 6, mine: true, body: '', photo: null, file: { url: '/demo/x2-2.jpg', name: 'Чек и гарантийный талон.pdf', size: 245760 }, kind: '', offerId: null, reply: null, createdAt: now - 0.1 * H, read: false }
+  { id: 6, mine: true, body: 'Торг уместен?', sticker: 'haggle', photo: null, kind: '', createdAt: now - 0.14 * H, read: true },
+  { id: 7, mine: false, body: 'По лапам!', sticker: 'c_deal', photo: null, kind: '', createdAt: now - 0.12 * H, read: true },
+  { id: 8, mine: true, body: '', photo: null, file: { url: '/demo/x2-2.jpg', name: 'Чек и гарантийный талон.pdf', size: 245760 }, kind: '', offerId: null, reply: null, createdAt: now - 0.1 * H, read: false }
 ];
 const notices = [
   { id: 3, kind: 'price', title: 'Подешевело в избранном', body: '«iPhone 15 Pro · 256 ГБ» — 89 990 ₽ вместо 95 000 ₽', url: '/l/2', icon: 'price', tone: '', at: now - 3 * H, read: false, photo: '' },
@@ -194,6 +202,7 @@ http.createServer((req, res) => {
   m = /^\/api\/listings\/(\d+)$/.exec(p);
   if (m) { const c = items.find((x) => x.id === Number(m[1])) || items[0]; return json(res, listing(c)); }
   if (p === '/api/favorites') return json(res, { items: items.filter((x) => x.isFav) });
+  if (p === '/api/my/style') { if (req.method === 'GET') return json(res, demoStyle); let b = ''; req.on('data', (d) => { b += d; }); return req.on('end', () => { Object.assign(demoStyle.worn, JSON.parse(b || '{}')); json(res, demoStyle); }); }
   if (p === '/api/conversations') return json(res, { items: convs });
   m = /^\/api\/conversations\/(\d+)$/.exec(p);
   if (m && m[1] === '2') { // 1.1: чат магазина — шаблоны над полем, автоответ и подпись сотрудника (видно только магазину)
@@ -210,7 +219,7 @@ http.createServer((req, res) => {
   if (m) {
     const after = Number(u.searchParams.get('after') || 0);
     return json(res, { conversation: { id: 1, role: 'buyer' }, deal: { role: 'buyer', mine: 'yes', other: true, confirmed: true, ready: true, reasons: ['Товар не как на фото', 'Другое'], issue: null, canIssue: true, review: reviewState }, listing: { id: 2, title: items[1].title, price: items[1].price, priceUnit: '', status: 'active', bargain: true, photo: items[1].photo, city: 'Москва' },
-      other: { id: 2, name: 'Анна Смирнова', avatar: null, rep: annaRep }, block: null, offers: [{ id: 1, price: 85000, listingPrice: 89990, status: 'pending', bySeller: false, parentId: null, createdAt: now - 1.5 * H }],
+      other: { id: 2, name: 'Анна Смирнова', avatar: null, rep: annaRep, style: annaStyle }, block: null, offers: [{ id: 1, price: 85000, listingPrice: 89990, status: 'pending', bySeller: false, parentId: null, createdAt: now - 1.5 * H }],
       readUpTo: 3, typing: true, messages: msgs.filter((x) => x.id > after) });
   }
   m = /^\/api\/users\/(\d+)\/reviews$/.exec(p);
@@ -228,7 +237,7 @@ http.createServer((req, res) => {
     badges: { shop: true }, followers: 120, following: true, block: null, demo: false,
     shop: { name: 'Электроника у метро', cover: '/demo/x-shop.jpg', about: 'Смартфоны, ноутбуки и аксессуары с гарантией 90 дней. Проверяем каждое устройство перед продажей.', hours: '10:00–21:00 без выходных', address: 'Москва, Тверская, 12', delivery: 'По Москве — в день заказа', site: 'https://example.com', official: false, plan: 'pro', pins: [2, 7] } },
     sections: [{ sub: 'phones', name: 'Телефоны', n: 5 }, { category: 'electronics', name: 'Электроника', n: 3 }], pinned: [items[1], items[6]].map((x) => ({ ...x, seller: null })) });
-  if (m) return json(res, { user: { ...listing(items[0]).seller, id: Number(m[1]), ...(m[1] === '1' ? { name: me.name, badges: me.badges } : {}), emailVerified: true, block: m[1] === '5' ? 'me' : null }, sections: [], pinned: [] });
+  if (m) return json(res, { user: { ...listing(items[0]).seller, id: Number(m[1]), ...(m[1] === '2' ? { style: annaStyle, awards: { got: ['start', 'ribbon', 'mount', 'laurel', 'stars', 'leaves', 'hearts'], of: 12 } } : {}), ...(m[1] === '1' ? { name: me.name, badges: me.badges } : {}), emailVerified: true, block: m[1] === '5' ? 'me' : null }, sections: [], pinned: [] });
   m = /^\/api\/pages\/([a-z]+)$/.exec(p);
   if (m) return json(res, { title: { rules: 'Правила площадки', terms: 'Пользовательское соглашение', privacy: 'Политика конфиденциальности', consent: 'Согласие на обработку данных', contacts: 'Реквизиты и контакты' }[m[1]] || 'Документ',
     lead: 'Продаём настоящие вещи, общаемся в чате Торганы, каждое объявление проверяет модератор.',

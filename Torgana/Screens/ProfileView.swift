@@ -9,6 +9,7 @@ struct ProfileView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @StateObject private var store = MyListingsStore()
+    @ObservedObject private var style = StyleStore.shared
     @State private var pub: PublicUser?
     @State private var scrolled = false   // шапку прокрутили — под часами снова матовая полоса
 
@@ -20,7 +21,7 @@ struct ProfileView: View {
                     if let me = app.me {
                         let shop = pub?.shop
                         AirHero(name: shop?.name ?? me.name, avatar: me.avatar, cover: shop?.cover, shop: shop != nil,
-                                verified: me.badges?.sealed == true, onAvatar: { nav.push(.settings(.profile)) }, bleed: true) {
+                                verified: me.badges?.sealed == true, onAvatar: { nav.push(.settings(.profile)) }, bleed: true, style: style.mine) {
                             if let plan = me.plan { AirPlanPill(pro: plan.id == "pro", dark: shop?.cover != nil) }
                             else if shop?.official == true { AirPlanPill(pro: false, official: true, dark: shop?.cover != nil) }
                         } corner: {
@@ -45,6 +46,11 @@ struct ProfileView: View {
                                     Text("Тариф «\(plan.name ?? "Магазин")» \(plan.trial == true ? "бесплатно " : "")до \(Fmt.day(until))")
                                         .font(.on(12.5)).foregroundStyle(T.muted).frame(maxWidth: .infinity)
                                 }
+                            }
+                            if !style.failed {   // сервер ещё без коллекции или нет связи — не показываем пустую полку
+                                ShelfCard(got: style.got.sorted { ($0.at ?? 0) < ($1.at ?? 0) }.map(\.id), of: style.my == nil ? 0 : Award.all.count) { nav.push(.style(.win)) }
+                                HStack(spacing: 12) { StyleTile.awards; StyleTile.collection }
+                                SeasonBanner()
                             }
                             head(me).id("tabs")
                             switch nav.profileTab {
@@ -108,8 +114,10 @@ struct ProfileView: View {
 
     private func reload() async {
         guard let me = app.me else { return }
+        async let looks: Void = style.load()
         if let r: UserResponse = try? await API.shared.get("/api/users/\(me.id)") { pub = r.user }
         await store.load()
+        await looks
     }
 }
 

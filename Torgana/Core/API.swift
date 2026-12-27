@@ -38,6 +38,9 @@ final class API: Sendable {
         // Сеть на телефоне пропадает на секунды (лифт, смена Wi-Fi на мобильную) — подождать её, а не сразу «нет связи».
         cfg.waitsForConnectivity = true
         cfg.timeoutIntervalForResource = 40
+        // Соединений — как можно меньше: по HTTP/2 все запросы идут одним, а залп из многих фильтры провайдеров принимают
+        // за VPN и замораживают связь (27.12). Картинки — своим соединением (ImageCache), чтобы не задерживать данные.
+        cfg.httpMaximumConnectionsPerHost = 2
         cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
         cfg.httpAdditionalHeaders = ["User-Agent": "TorganaApp/\(WebController.appVersion) (iOS; native)"]
         session = URLSession(configuration: cfg)
@@ -51,8 +54,9 @@ final class API: Sendable {
         return URL(string: path, relativeTo: base)?.absoluteURL
     }
 
-    func get<R: Decodable>(_ path: String, query: [String: String] = [:], as type: R.Type = R.self) async throws -> R {
-        try await send("GET", path, query: query, body: Optional<[String: String]>.none)
+    /// keep — запомнить ответ на диске: при следующем запуске экран покажет его сразу (Kept).
+    func get<R: Decodable>(_ path: String, query: [String: String] = [:], keep: Bool = false, as type: R.Type = R.self) async throws -> R {
+        try await send("GET", path, query: query, body: Optional<[String: String]>.none, keep: keep)
     }
 
     /// Файл с сервера как есть (выгрузка статистики в Excel).
@@ -94,18 +98,19 @@ final class API: Sendable {
         }
     }
 
-    func send<R: Decodable, B: Encodable>(_ method: String, _ path: String, query: [String: String] = [:], body: B?, raw: Data? = nil) async throws -> R {
-        do { return try await sendOnce(method, path, query: query, body: body, raw: raw) } catch let e as APIError where e.status == 404 {
+    func send<R: Decodable, B: Encodable>(_ method: String, _ path: String, query: [String: String] = [:], body: B?, raw: Data? = nil, keep: Bool = false) async throws -> R {
+        do { return try await sendOnce(method, path, query: query, body: body, raw: raw, keep: keep) } catch let e as APIError where e.status == 404 {
             guard let old = Self.legacy(path) else { throw e }
-            return try await sendOnce(method, old, query: query, body: body, raw: raw)
+            return try await sendOnce(method, old, query: query, body: body, raw: raw, keep: keep)
         }
     }
 
-    private func sendOnce<R: Decodable, B: Encodable>(_ method: String, _ path: String, query: [String: String], body: B?, raw: Data?) async throws -> R {
+    private func sendOnce<R: Decodable, B: Encodable>(_ method: String, _ path: String, query: [String: String], body: B?, raw: Data?, keep: Bool) async throws -> R {
         var comps = URLComponents(url: url(path), resolvingAgainstBaseURL: true)!
         if !query.isEmpty { comps.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) } }
         var req = URLRequest(url: comps.url!)
         req.httpMethod = method
+        if method == "GET" { req.timeoutInterval = 12 }   // связь встала — раньше пробуем новым соединением
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -132,6 +137,8 @@ final class API: Sendable {
             // (после возврата приложения из фона первый запрос часто падает с «соединение потеряно»).
             if method == "GET" {
                 let request = req
+                let wait = Task { try await Task.sleep(for: .seconds(6)); Connectivity.slow(true) }
+                defer { wait.cancel() }
                 (data, resp) = try await Task.detached { [session] in
                     do { return try await session.data(for: request) } catch let e as URLError where API.retryable.contains(e.code) {
                         try await Task.sleep(nanoseconds: 600_000_000)
@@ -148,13 +155,18 @@ final class API: Sendable {
         } catch {
             throw APIError.offline
         }
+        Connectivity.slow(false)
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             let msg = (try? decoder.decode(ErrorBody.self, from: data))?.error
             throw APIError(status: status, message: msg ?? "Что-то пошло не так (\(status)). Попробуйте ещё раз.")
         }
         if R.self == JSONValue.self, data.isEmpty { return JSONValue.null as! R }
-        do { return try decoder.decode(R.self, from: data) } catch {
+        do {
+            let r = try decoder.decode(R.self, from: data)
+            if keep { Kept.write(path, query, data) }
+            return r
+        } catch {
             #if DEBUG
             print("decode \(path):", error)
             #endif
@@ -293,6 +305,7 @@ final class CookieSync: NSObject, WKHTTPCookieStoreObserver {
         epoch += 1
         for c in HTTPCookieStorage.shared.cookies ?? [] where c.name == name && ours(c) { HTTPCookieStorage.shared.deleteCookie(c) }
         SessionVault.clear()
+        Kept.forget("/api/me")
         lastSid = nil
         for c in await store.allCookies() where c.name == name && ours(c) { await store.deleteCookie(c) }
     }

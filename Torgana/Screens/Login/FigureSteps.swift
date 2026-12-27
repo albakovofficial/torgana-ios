@@ -11,6 +11,7 @@ final class FigureDraft {
     var password = ""
     var token = ""
     var until = Date()
+    var post = false     // пришёл разместить объявление
 }
 
 @MainActor
@@ -23,8 +24,9 @@ enum FigureSteps {
 
     // MARK: - Вход и регистрация
 
-    static func auth(register: Bool) -> FigureModel {
+    static func auth(register: Bool, post: Bool = false) -> FigureModel {
         let d = FigureDraft()
+        d.post = post
         let card = FigureModel(start: register ? "upName" : "inMail") { auth($0, d) }
         return card
     }
@@ -38,7 +40,7 @@ enum FigureSteps {
                 d.password = ""
                 do {
                     let r: AuthResult = try await API.shared.post("/api/auth/login", ["email": d.email, "password": pass])
-                    return r.needCode == true ? toCode(r, "inCode", "Пароль верный", d) : .done(entered(false))
+                    return r.needCode == true ? toCode(r, "inCode", "Пароль верный", d) : .done(entered(false, post: d.post))
                 } catch let e as APIError where e.status == 401 { throw wrongPassword(link: true) }
             })
         case "inCode", "upCode":
@@ -46,10 +48,10 @@ enum FigureSteps {
             return code(id, title: up ? "Код подтверждения" : "Подтвердите почту", d, dots: up ? (4, 4) : (3, 3), prev: up ? "upMail" : "inMail",
                         resend: { wait(try await API.shared.post("/api/auth/code/resend", ["email": d.email]), 60) }, submit: { c in
                 let _: JSONValue = try await API.shared.post("/api/auth/code", ["email": d.email, "code": c])
-                return .done(entered(up))
+                return .done(entered(up, post: d.post))
             })
         case "upName":
-            return FigStep(id: id, fig: .user, kind: .text, title: "Создать аккаунт", sub: "Это займёт полминуты", label: "Как вас зовут", content: .givenName, access: "auth-name",
+            return FigStep(id: id, fig: .user, kind: .text, title: d.post ? "Создайте аккаунт" : "Создать аккаунт", sub: d.post ? "Полминуты — и сразу к объявлению" : "Это займёт полминуты", label: "Как вас зовут", content: .givenName, access: "auth-name",
                            cta: "Продолжить", dots: (1, 4), seg: 1, low: -23, instant: true, initial: d.name, valid: { clean($0).count > 1 }, submit: { d.name = clean($0); return .step("upMail") })
         case "upMail":
             return FigStep(id: id, fig: .mail, kind: .email, title: "Ваша почта", sub: "Пришлём код подтверждения.", label: "Почта", content: .username, access: "auth-email",
@@ -60,7 +62,7 @@ enum FigureSteps {
                            user: d.email, note: .rules, cta: "Создать аккаунт", busy: "Отправляем код на почту…", dots: (3, 4), prev: "upMail", consent: true, shut: true,
                            valid: FigRules.strong, submit: { pass in
                 let r: AuthResult = try await API.shared.post("/api/auth/register", RegisterBody(name: d.name, email: d.email, password: pass, consent: true, src: "ios"))
-                return r.needCode == true ? toCode(r, "upCode", "Код отправлен", d) : .done(entered(true))
+                return r.needCode == true ? toCode(r, "upCode", "Код отправлен", d) : .done(entered(true, post: d.post))
             })
         default:
             return FigStep(id: "inMail", fig: .user, kind: .email, title: "С возвращением", sub: "Войдите в Торгану", label: "Почта", content: .username, access: "auth-email",
@@ -81,8 +83,8 @@ enum FigureSteps {
         FigRefusal(title: "Неверный пароль", sub: "Проверьте раскладку и буквы.", note: "Не подошёл.", link: link ? "Забыли пароль?" : nil)
     }
 
-    private static func entered(_ up: Bool) -> FigDone {
-        FigDone(title: up ? "Аккаунт создан" : "Вы вошли", sub: up ? "Добро пожаловать в Торгану." : "Рады видеть вас снова.",
+    private static func entered(_ up: Bool, post: Bool = false) -> FigDone {
+        FigDone(title: up ? "Аккаунт создан" : "Вы вошли", sub: post ? "Теперь — ваше объявление." : up ? "Добро пожаловать в Торгану." : "Рады видеть вас снова.",
                 pill: up ? "Почта подтверждена" : "Вход выполнен", safe: up ? "Аккаунт защищён паролем" : "Вход защищён", then: enter)
     }
 

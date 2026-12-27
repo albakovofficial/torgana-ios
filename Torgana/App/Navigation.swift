@@ -89,7 +89,7 @@ final class Nav: ObservableObject {
     func reselect(_ t: Tab) {
         // Гостю вне главной — шторка входа; после входа откроется выбранная вкладка.
         if t != .home && AppState.shared.me == nil {
-            AppState.shared.requireLogin { Nav.shared.tab = t }
+            AppState.shared.requireLogin(t == .post ? .post : .login) { Nav.shared.tab = t }
             return
         }
         if tab == t {
@@ -119,7 +119,7 @@ struct MainView: View {
         let t = nav.tab
         guard app.meKnown, t != .home, app.me == nil else { return }
         nav.tab = .home
-        app.requireLogin { Nav.shared.tab = t }
+        app.requireLogin(t == .post ? .post : .login) { Nav.shared.tab = t }
     }
 
     var body: some View {

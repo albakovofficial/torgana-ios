@@ -6,7 +6,8 @@ import UserNotifications
 final class AppState: ObservableObject {
     static let shared = AppState()
 
-    @Published var me: Me?
+    @Published var me: Me? { didSet { if me != nil { UserDefaults.standard.set(true, forKey: Self.knownKey) } } }
+    private static let knownKey = "knownHere"   // на этом iPhone уже входили
     /// Сервер уже ответил, кто вошёл: до этого вкладки гостя не закрываем (ссылка при запуске открывается раньше профиля).
     @Published var meKnown = false
     /// Чей сейчас вход — по нему экраны собираются заново (MainView .id). При запуске — аккаунт сохранённой сессии,
@@ -190,9 +191,10 @@ final class AppState: ObservableObject {
     func isFav(_ id: Int, _ fallback: Bool?) -> Bool { favs[id] ?? fallback ?? false }
 
     /// Гостю — сразу экран входа (1.3: шторку «Войдите, чтобы…» убрали по решению владельца); после входа выполнится then.
-    func requireLogin(then: (@MainActor () async -> Void)? = nil) {
+    /// Новый человек нажал «Разместить» (.post) — ему регистрация, а не «С возвращением» (27.12, как на сайте).
+    func requireLogin(_ mode: LoginView.Mode = .login, then: (@MainActor () async -> Void)? = nil) {
         pending = then
-        loginFull = .login
+        loginFull = mode == .post && UserDefaults.standard.bool(forKey: Self.knownKey) ? .login : mode
     }
 
     /// Экран входа закрыли, не войдя, — начатое действие отменяется.

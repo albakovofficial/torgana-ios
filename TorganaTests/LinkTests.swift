@@ -165,7 +165,7 @@ final class ContentTests: XCTestCase {
         """
         let r = try JSONDecoder().decode(MyListings.self, from: Data(json.utf8))
         XCTAssertEqual(r.items.first?.myStatus, .scheduled)
-        XCTAssertEqual(r.items.last?.tag.text, "Срок истёк")
+        XCTAssertEqual(r.items.last?.archiveKind, .expired)
         XCTAssertTrue(r.items.last!.hasStats)
     }
 }

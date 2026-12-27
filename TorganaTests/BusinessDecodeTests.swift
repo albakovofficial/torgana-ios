@@ -18,7 +18,6 @@ final class BusinessDecodeTests: XCTestCase {
     func testRealResponseDecodes() throws {
         let h = try JSONDecoder().decode(BizHub.self, from: Data(json.utf8))
         XCTAssertNil(h.plan)
-        XCTAssertEqual(h.prices?.month("pro"), 1490)
         XCTAssertEqual(h.shop.official, true)
         XCTAssertEqual(h.payments?.first?.id, "2c0f6a3e-000f-5000-9000-1b6d2f3a4c5e")
         XCTAssertEqual(h.promotions?.count, 1, "непонятная запись пропущена, остальное на месте")
@@ -28,7 +27,6 @@ final class BusinessDecodeTests: XCTestCase {
         let broken = #"{"plan":"не тот вид","prices":[],"shop":{"cover":null},"payments":"нет"}"#
         let h = try JSONDecoder().decode(BizHub.self, from: Data(broken.utf8))
         XCTAssertNil(h.plan)
-        XCTAssertNil(h.prices)
         XCTAssertEqual(h.payments?.count, 0)
     }
 }

@@ -7,7 +7,7 @@ struct PromoList: View {
 
     var body: some View {
         if items.isEmpty {
-            EmptyState(icon: "megaphone", title: "Продвижений пока не было", text: "Продвинутое объявление стоит в блоке «Реклама» над поиском в вашем городе.")
+            EmptyState(icon: "megaphone", title: "Продвижений пока не было", text: "Здесь видно показы и переходы ваших продвижений.")
         } else {
             SettingsGroup {
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, p in
@@ -74,7 +74,7 @@ struct PaymentList: View {
                     }
                 }
             }
-            Text("Кассовые чеки приходят на \(app.me?.email ?? "вашу почту") от ЮKassa.").font(.on(13)).foregroundStyle(T.muted).padding(.horizontal, 4)
+            Text("Кассовые чеки приходят на \(app.me?.email ?? "вашу почту").").font(.on(13)).foregroundStyle(T.muted).padding(.horizontal, 4)
         }
     }
 

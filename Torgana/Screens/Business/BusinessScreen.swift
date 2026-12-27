@@ -2,8 +2,7 @@ import SwiftUI
 
 // «Для бизнеса» — родные экраны (решение 26.11: хаб с карточками, сверху чек-лист запуска, пока магазин не настроен).
 // Запросы те же, что у сайта: /api/my/business, /api/my/shop, /api/me/business, /api/me/trademark, /api/my/shop/stats.
-// Купить тариф или продвижение в приложении нельзя (правила App Store) — только посмотреть, что подключено;
-// тарифы — для информации (TariffCards.swift).
+// Купить тариф или продвижение в приложении нельзя, цен и слов, где купить, нет (App Store 3.1.1) — только то, что подключено.
 enum BizSection: String, Hashable {
     case hub, shop, trust, brand, stats, promo, payments, staff, replies
 
@@ -100,7 +99,7 @@ struct BusinessScreen: View {
         }
         .scrollDismissesKeyboard(.interactively)
         #if DEBUG
-        .task {   // снимок «/profile/business#bottom» — низ раздела (тарифы)
+        .task {   // снимок «/profile/business#bottom» — низ раздела
             guard UserDefaults.standard.bool(forKey: "bottom") else { return }
             try? await Task.sleep(for: .seconds(3))
             proxy.scrollTo("biz-bottom", anchor: .bottom)

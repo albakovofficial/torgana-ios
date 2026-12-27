@@ -143,6 +143,19 @@
 				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
 			</array>
 		</dict>
+		<!-- точка объявления на карте: три знака после запятой (около 100 м) Apple считает точным местом; место iPhone не храним -->
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePreciseLocation</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
 		<!-- примерное место объявления, если продавец его указал; город по адресу в интернете — Яндекс.Метрика, для статистики -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>

@@ -8,7 +8,6 @@ import Foundation
 /// прочитать, пропускаются — экран показывает остальное, а не «Не загрузилось» (ошибка 7.12: id платежа — строка).
 struct BizHub: Decodable {
     let plan: BizPlan?
-    let prices: BizPrices?
     let biz: BizCheck?
     let shop: ShopInfo
     let pinned: [PinnedItem]?
@@ -22,12 +21,11 @@ struct BizHub: Decodable {
     /// 1.108.0: витрина на проверке у модератора — черновик, статус, причина возврата.
     let review: ShopReview?
 
-    private enum K: String, CodingKey { case plan, prices, biz, shop, pinned, promotions, payments, auto, budget, tools, invites, review }
+    private enum K: String, CodingKey { case plan, biz, shop, pinned, promotions, payments, auto, budget, tools, invites, review }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
         plan = c.lenient(BizPlan.self, forKey: .plan)
-        prices = c.lenient(BizPrices.self, forKey: .prices)
         biz = c.lenient(BizCheck.self, forKey: .biz)
         shop = c.lenient(ShopInfo.self, forKey: .shop) ?? ShopInfo()
         pinned = c.lossy(PinnedItem.self, forKey: .pinned)

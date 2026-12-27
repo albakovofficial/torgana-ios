@@ -48,9 +48,9 @@ struct ProfileView: View {
                                 }
                             }
                             if !style.failed {   // сервер ещё без коллекции или нет связи — не показываем пустую полку
-                            ShelfCard(got: style.got.sorted { ($0.at ?? 0) < ($1.at ?? 0) }.map(\.id), of: style.my == nil ? 0 : Award.all.count) { nav.push(.style(.win)) }
-                            HStack(spacing: 12) { StyleTile.awards; StyleTile.collection }
-                            SeasonBanner()
+                                ShelfCard(got: style.got.sorted { ($0.at ?? 0) < ($1.at ?? 0) }.map(\.id), of: style.my == nil ? 0 : Award.all.count) { nav.push(.style(.win)) }
+                                HStack(spacing: 12) { StyleTile.awards; StyleTile.collection }
+                                SeasonBanner()
                             }
                             head(me).id("tabs")
                             switch nav.profileTab {

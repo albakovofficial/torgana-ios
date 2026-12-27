@@ -8,6 +8,7 @@ struct StyleScreen: View {
     /// Раздел коллекции, к которому прокрутить («Ещё» в «Моём»).
     @State private var jump: StyleKind?
     @State private var award: Award?
+    @EnvironmentObject private var app: AppState
     @ObservedObject private var store = StyleStore.shared
 
     init(tab: StyleTab) { _tab = State(initialValue: tab) }
@@ -47,7 +48,7 @@ struct StyleScreen: View {
         }
         .sitePage()
         .refreshable { await store.load() }
-        .task { await store.load() }
+        .task(id: app.me?.id) { await store.load() }   // открыли по ссылке раньше, чем узнали, кто вошёл
         .sheet(item: $award) { AwardSheet(award: $0) }
     }
 }
@@ -155,6 +156,7 @@ struct StyleHero: View {
 
 /// Новогодняя коллекция: что дают за объявление и зимний набор.
 struct SeasonScreen: View {
+    @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @ObservedObject private var store = StyleStore.shared
     var body: some View {
@@ -185,7 +187,7 @@ struct SeasonScreen: View {
         }
         .ignoresSafeArea(.container, edges: .top)
         .sitePage(glass: false)
-        .task { if store.my == nil { await store.load() } }
+        .task(id: app.me?.id) { if store.my == nil { await store.load() } }
     }
     private var last: String { Fmt.date((store.my?.season?.until ?? 0) - 1000) }
     private var left: String {

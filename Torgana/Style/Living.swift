@@ -53,17 +53,16 @@ struct StyleCover: View {
 
     var body: some View {
         if let art = CoverArt(rawValue: id) {
-            Living { t in
-                Canvas { g, size in
-                    let s = max(size.width / 390, size.height / 270)
-                    g.withCGContext { cg in
-                        cg.translateBy(x: (size.width - 390 * s) / 2, y: size.height - 270 * s); cg.scaleBy(x: s, y: s)
-                        if let base = CoverBase.image(art) { cg.saveGState(); cg.translateBy(x: 0, y: 270); cg.scaleBy(x: 1, y: -1); cg.draw(base, in: CGRect(x: 0, y: 0, width: 390, height: 270)); cg.restoreGState() }
-                        art.live(Pen(cg), t)
-                    }
+            GeometryReader { g in   // неподвижное — обычной картинкой, каждый кадр рисуется только движение
+                let s = max(g.size.width / 390, g.size.height / 270)
+                ZStack {
+                    if let base = CoverBase.image(art) { Image(decorative: base, scale: 3).resizable() }
+                    Living { t in Canvas { g, size in g.withCGContext { cg in cg.scaleBy(x: size.width / 390, y: size.height / 270); art.live(Pen(cg), t) } } }
                 }
+                .frame(width: 390 * s, height: 270 * s)
+                .frame(width: g.size.width, height: g.size.height, alignment: .bottom)
             }
-            .allowsHitTesting(false).accessibilityHidden(true)
+            .clipped().allowsHitTesting(false).accessibilityHidden(true)
         } else {
             StyleImage(name: "cover-\(id)").allowsHitTesting(false).accessibilityHidden(true)
         }
@@ -85,23 +84,26 @@ enum CoverBase {
 /// Эффект сделки поверх экрана: пять секунд и гаснет; loop — в примерке повторяется.
 struct DealEffect: View {
     let art: DealArt
-    var start = Date()
     var loop = false
     var done: () -> Void = {}
+    @State private var start = Date()   // при перерисовке экрана эффект не начинается заново
     @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: calm)) { c in
-            let raw = c.date.timeIntervalSince(start), t = calm ? 1.8 : loop ? fmod(max(0, raw), DealArt.length + 0.4) : raw
-            Canvas { g, size in
-                guard t >= 0, t < DealArt.length else { return }
-                let s = size.width / 390
-                g.withCGContext { cg in cg.scaleBy(x: s, y: s); art.draw(Pen(cg), t, 390, size.height / s) }
-            }
-            .opacity(min(1, max(0, (DealArt.length - t) / 0.8)))
+        Group {
+            if loop { Living { t in picture(calm ? 1.8 : fmod(t, DealArt.length + 0.4)) } }   // в карточке — только пока видно
+            else { TimelineView(.animation(minimumInterval: 1 / 60, paused: calm)) { c in picture(calm ? 1.8 : c.date.timeIntervalSince(start)) } }
         }
         .allowsHitTesting(false).accessibilityHidden(true)
         .task { guard !loop else { return }; try? await Task.sleep(nanoseconds: UInt64(DealArt.length * 1_000_000_000)); done() }
+    }
+    private func picture(_ t: Double) -> some View {
+        Canvas { g, size in
+            guard t >= 0, t < DealArt.length else { return }
+            let s = size.width / 390
+            g.withCGContext { cg in cg.scaleBy(x: s, y: s); art.draw(Pen(cg), t, 390, size.height / s) }
+        }
+        .opacity(min(1, max(0, (DealArt.length - t) / 0.8)))
     }
 }
 

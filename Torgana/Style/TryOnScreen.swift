@@ -23,7 +23,7 @@ struct TryOnScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                stage.frame(maxWidth: .infinity).frame(height: 312 + AirFmt.topInset)
+                stage.frame(maxWidth: .infinity).frame(height: ([.ava, .frame, .name].contains(item.kind) ? 254 : item.kind == .st ? 290 : 312) + AirFmt.topInset)
                     .background(item.tint.color)
                     .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 32, bottomTrailingRadius: 32, style: .continuous))
                     .overlay(alignment: .topLeading) { BackButton().padding(.leading, 16).padding(.top, 6 + AirFmt.topInset) }
@@ -46,7 +46,7 @@ struct TryOnScreen: View {
         .sitePage(glass: false)
         .hidesTabBar()
         .safeAreaInset(edge: .bottom) { foot }
-        .task { if store.my == nil { await store.load() } }
+        .task(id: app.me?.id) { if store.my == nil { await store.load() } }
         .sheet(item: $award) { AwardSheet(award: $0) }
     }
 
@@ -146,7 +146,7 @@ struct TryOnScreen: View {
         case .frame: Avatar(name: name, url: app.me?.avatar, size: 38, style: PersonStyle(ava: store.mine?.ava, frame: x.item))
         case .st: StickerView(id: x.item == "tag" ? "hi" : (Stickers.sets[x.item]?.first ?? "hi"), size: 66, still: true)
         case .icon: AppIconView(id: x.item, size: 52)
-        case .name: ShinyName(text: String(name.prefix(6)), id: x.item, size: 17)
+        case .name: ShinyName(text: String((name.split(separator: " ").first ?? "Имя").prefix(6)), id: x.item, size: 17)
         default: StylePreview(item: x, size: 40).frame(width: 62, height: 62).background(T.surface).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }

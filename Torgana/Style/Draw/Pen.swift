@@ -76,6 +76,14 @@ final class Pen {
     func dash(_ on: Double, _ off: Double) { g.setLineDash(phase: 0, lengths: [on, off]) }
     func rect(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ p: Paint) { g.beginPath(); g.addRect(CGRect(x: x, y: y, width: w, height: h)); fill(p) }
 
+    /// Много полупрозрачных линий одним переходом цвета: линии рисуются белым в слой, цвет ложится на них один раз.
+    func tinted(_ p: Paint, _ body: () -> Void) {
+        guard !muted else { return }
+        g.saveGState(); g.beginTransparencyLayer(auxiliaryInfo: nil); body()
+        g.setBlendMode(.sourceIn); g.setAlpha(1); gradient(p)
+        g.endTransparencyLayer(); g.restoreGState(); g.setAlpha(alpha)
+    }
+
     private func color(_ h: UInt32, _ a: Double, stroke: Bool) {
         let r = Double(h >> 16 & 255) / 255, gr = Double(h >> 8 & 255) / 255, b = Double(h & 255) / 255
         if stroke { g.setStrokeColor(red: r, green: gr, blue: b, alpha: a) } else { g.setFillColor(red: r, green: gr, blue: b, alpha: a) }

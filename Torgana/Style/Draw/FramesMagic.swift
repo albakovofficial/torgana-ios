@@ -138,12 +138,11 @@ enum FrameArt {
     static func aurora(_ c: Pen, _ t: Double, _ av: () -> Void) {
         let G = [GradStop(0, 0x17C3A2), GradStop(0.2, 0x6FDB7E), GradStop(0.38, 0x3E8BF5), GradStop(0.58, 0x7D5BF0), GradStop(0.78, 0xE35AAE), GradStop(1, 0x17C3A2)]
         func ribbon(_ n: Int, _ base: Double, _ amp: Double, _ k: Double, _ sp: Double, _ g: Paint, _ tw: Double) {
-            for i in 0..<n {
+            c.tinted(g) { for i in 0..<n {
                 let u = Double(i) / Double(n - 1); c.alpha = 0.34 + 0.6 * sin(u * .pi)
                 c.loop(110) { a in base + amp * sin(k * a + t * sp + u * tw) + 7 * sin((k + 2) * a - t * sp * 0.7 + u * 1.4) }
-                c.stroke(g, 2.1)
-            }
-            c.alpha = 1
+                c.stroke(0xFFFFFF, 2.1)
+            }; c.alpha = 1 }
         }
         ribbon(16, 127, 17, 3, 0.9, .cone(t * 0.35, G), 2.3); ribbon(12, 119, 11, 4, -1.2, .cone(-t * 0.5 + 2, G), 1.9)
         c.ring(103, 5, .cone(t * 0.6, G)); av()

@@ -7,12 +7,13 @@ final class MyListingsTests: XCTestCase {
     private func listings(_ json: String) throws -> [MyListing] { try JSONDecoder().decode([MyListing].self, from: Data(json.utf8)) }
 
     func testLinksOpenTheRightPart() {
-        let s = MyListingsStore()
-        XCTAssertTrue(s.open("drafts")); XCTAssertEqual(s.tab, .drafts)
-        XCTAssertTrue(s.open("sold")); XCTAssertEqual(s.tab, .archive); XCTAssertEqual(s.kind, .sold)
-        XCTAssertTrue(s.open("archived")); XCTAssertEqual(s.kind, .archived)
-        XCTAssertTrue(s.open("pending")); XCTAssertEqual(s.tab, .live); XCTAssertEqual(s.status, .pending)
-        XCTAssertFalse(s.open("нет такого"))
+        XCTAssertEqual(MyPlace(key: "drafts")?.tab, .drafts)
+        XCTAssertEqual(MyPlace(key: "sold")?.tab, .archive)
+        XCTAssertEqual(MyPlace(key: "sold")?.kind, .sold)
+        XCTAssertEqual(MyPlace(key: "archived")?.kind, .archived)
+        XCTAssertEqual(MyPlace(key: "pending")?.tab, .live)
+        XCTAssertEqual(MyPlace(key: "pending")?.status, .pending)
+        XCTAssertNil(MyPlace(key: "нет такого"))
         XCTAssertEqual(SiteLink.resolve("/new?draft=5"), .tab(.post, [], list: "5"))
         XCTAssertEqual(SiteLink.resolve("/new"), .tab(.post, []))
     }
@@ -24,8 +25,8 @@ final class MyListingsTests: XCTestCase {
         XCTAssertEqual(s.count(MyTab.archive), 4)
         XCTAssertEqual(s.archived(.expired).map(\.id), [3])
         XCTAssertEqual(s.archived(.off).map(\.id), [4, 5])
-        XCTAssertEqual(s.kinds, [.archived, .off, .expired, .sold])
-        XCTAssertEqual(s.statuses, [.active], "пустых статусов не показываем")
+        XCTAssertEqual(s.kinds(.archived), [.archived, .off, .expired, .sold])
+        XCTAssertEqual(s.statuses(.active), [.active], "пустых статусов не показываем")
     }
 
     func testDraftItemName() throws {

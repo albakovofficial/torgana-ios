@@ -16,16 +16,14 @@ struct MyListingsSection: View {
             } else if let error = store.error, store.items.isEmpty {
                 LoadFailed(error: error, retry: store.load)
             } else {
-                switch store.tab {
+                switch nav.my.tab {
                 case .live: live
                 case .drafts: drafts
                 case .archive: archive
                 }
             }
         }
-        .animation(.easeOut(duration: 0.2), value: store.tab)
-        .animation(.easeOut(duration: 0.2), value: store.status)
-        .animation(.easeOut(duration: 0.2), value: store.kind)
+        .animation(.easeOut(duration: 0.2), value: nav.my)
     }
 
     @ViewBuilder private var live: some View {
@@ -33,12 +31,13 @@ struct MyListingsSection: View {
             if store.items.isEmpty { FirstListingCard { nav.open(path: "/new") } }
             else { EmptyState(icon: "tray", title: "Сейчас ничего не продаёте", text: "Разместите новое объявление или верните что-нибудь из Архива.") }
         } else {
-            chips(store.statuses.map { s in Chip(id: s.rawValue, title: s.title, n: store.count(s), on: store.status == s) { store.status = s } })
+            chips(store.statuses(nav.my.status).map { s in Chip(id: s.rawValue, title: s.title, n: store.count(s), on: nav.my.status == s) { nav.my.status = s } })
             if let fix = store.toFix.first { attention(fix, count: store.toFix.count) }
-            if store.shown.isEmpty {
-                EmptyState(icon: "tray", title: "Здесь пусто", text: store.status.empty)
+            let list = store.shown(nav.my.status)
+            if list.isEmpty {
+                EmptyState(icon: "tray", title: "Здесь пусто", text: nav.my.status.empty)
             } else {
-                LazyVStack(spacing: 16) { ForEach(store.shown) { l in MyCard(l: l, store: store) } }
+                LazyVStack(spacing: 16) { ForEach(list) { l in MyCard(l: l, store: store) } }
             }
         }
     }
@@ -56,9 +55,9 @@ struct MyListingsSection: View {
         if store.archive.isEmpty {
             EmptyState(icon: "archivebox", title: "Архив пуст", text: ArchiveKind.archived.empty)
         } else {
-            chips(store.kinds.map { k in Chip(id: k.rawValue, title: k.title, n: store.count(k), on: store.kind == k) { store.kind = k } }, tight: true)
-            let list = store.archived(store.kind)
-            if list.isEmpty { EmptyState(icon: "archivebox", title: "Здесь пусто", text: store.kind.empty) }
+            chips(store.kinds(nav.my.kind).map { k in Chip(id: k.rawValue, title: k.title, n: store.count(k), on: nav.my.kind == k) { nav.my.kind = k } }, tight: true)
+            let list = store.archived(nav.my.kind)
+            if list.isEmpty { EmptyState(icon: "archivebox", title: "Здесь пусто", text: nav.my.kind.empty) }
             else { LazyVStack(spacing: 14) { ForEach(list) { l in ArchiveCard(l: l, store: store) } } }
         }
     }
@@ -67,8 +66,8 @@ struct MyListingsSection: View {
     private var tabs: some View {
         HStack(spacing: 2) {
             ForEach(MyTab.allCases) { t in
-                let on = store.tab == t, n = store.count(t)
-                Button { Haptic.select(); store.tab = t } label: {
+                let on = nav.my.tab == t, n = store.count(t)
+                Button { Haptic.select(); nav.my.tab = t } label: {
                     HStack(spacing: 5) {
                         Text(t.title).font(.on(14.5, on ? .bold : .semibold)).foregroundStyle(on ? T.text : T.muted)
                         if n > 0 { Text("\(n)").font(.on(13, .bold)).foregroundStyle(on ? T.accent : T.muted) }

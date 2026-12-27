@@ -10,6 +10,23 @@ enum MyTab: String, CaseIterable, Identifiable {
     var title: String { switch self { case .live: "Объявления"; case .drafts: "Черновики"; case .archive: "Архив" } }
 }
 
+/// Что открыто в «Моих объявлениях»: раздел и выбранный статус в нём. Живёт в Nav, а не в экране: после загрузки профиля
+/// экраны собираются заново, и раздел, открытый из push («Снято через 30 дней» → Архив), терялся.
+struct MyPlace: Equatable {
+    var tab: MyTab = .live
+    var status: MyStatus = .active
+    var kind: ArchiveKind = .archived
+
+    init() {}
+    /// Ссылка «/profile?status=…»: статус, «drafts» или раздел Архива (archived, off, expired, sold).
+    init?(key: String) {
+        if key == MyTab.drafts.rawValue { tab = .drafts }
+        else if let k = ArchiveKind(rawValue: key) { tab = .archive; kind = k }
+        else if let s = MyStatus(rawValue: key) { status = s }
+        else { return nil }
+    }
+}
+
 /// Статус своего объявления. Порядок и названия — как MY_STATUS сайта.
 enum MyStatus: String, CaseIterable, Identifiable {
     case active, scheduled, pending, rejected, sold, archived
@@ -124,18 +141,6 @@ final class MyListingsStore: ObservableObject {
     @Published var loading = true
     @Published var error: String?
     @Published var drafts: [DraftItem] = []
-    @Published var tab: MyTab = .live
-    @Published var status: MyStatus = .active
-    @Published var kind: ArchiveKind = .archived
-
-    /// Открыть по ссылке «/profile?status=…»: статус, «drafts» или раздел Архива (archived, off, expired, sold).
-    func open(_ key: String) -> Bool {
-        if key == MyTab.drafts.rawValue { tab = .drafts }
-        else if let k = ArchiveKind(rawValue: key) { tab = .archive; kind = k }
-        else if let s = MyStatus(rawValue: key) { tab = .live; status = s }
-        else { return false }
-        return true
-    }
 
     func load() async {
         await EditorDrafts.flush()
@@ -152,10 +157,10 @@ final class MyListingsStore: ObservableObject {
     var live: [MyListing] { items.filter { MyStatus.live.contains($0.myStatus) } }
     var archive: [MyListing] { items.filter { !MyStatus.live.contains($0.myStatus) } }
     func archived(_ k: ArchiveKind) -> [MyListing] { k == .archived ? archive : archive.filter { $0.archiveKind == k } }
-    var shown: [MyListing] { items.filter { $0.myStatus == status } }
+    func shown(_ s: MyStatus) -> [MyListing] { items.filter { $0.myStatus == s } }
     /// Пустые статусы не показываем — только «Активные» и открытый.
-    var statuses: [MyStatus] { MyStatus.live.filter { $0 == .active || $0 == status || count($0) > 0 } }
-    var kinds: [ArchiveKind] { ArchiveKind.allCases.filter { $0 == .archived || $0 == kind || count($0) > 0 } }
+    func statuses(_ open: MyStatus) -> [MyStatus] { MyStatus.live.filter { $0 == .active || $0 == open || count($0) > 0 } }
+    func kinds(_ open: ArchiveKind) -> [ArchiveKind] { ArchiveKind.allCases.filter { $0 == .archived || $0 == open || count($0) > 0 } }
     /// Отклонённые — баннер «Нужно исправить» над списком.
     var toFix: [MyListing] { items.filter { $0.myStatus == .rejected && !$0.final } }
 

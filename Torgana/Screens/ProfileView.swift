@@ -102,7 +102,7 @@ struct ProfileView: View {
     /// экраны собираются заново (.id(app.session)), и выбранная в самом экране «Отзывы и сделки» терялась.
     private func openList() {
         guard let t = nav.profileList, app.me != nil else { return }
-        if t == "reviews" || t == "rep" { nav.profileTab = "reviews" } else if store.open(t) { nav.profileTab = "ads" }
+        if t == "reviews" || t == "rep" { nav.profileTab = "reviews" } else if let p = MyPlace(key: t) { nav.profileTab = "ads"; nav.my = p }
         nav.profileList = nil
     }
 

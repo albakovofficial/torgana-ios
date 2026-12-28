@@ -23,10 +23,12 @@ private struct SealBar: View {
         .padding(.leading, seal == .priv ? 14 : 10).padding(.trailing, 14).padding(.vertical, 9)
         .frame(maxWidth: .infinity, minHeight: 74)
         .background {   // под словами сетки нет — она проступает справа
-            Group { if seal == .priv { Color.clear } else { DocNet().stroke(seal.net, lineWidth: 0.8) } }
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0.58), .init(color: .black, location: 0.82)], startPoint: .leading, endPoint: .trailing))
-                .background(seal.bg)
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            if seal == .priv { RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised) } else {
+                DocNet().stroke(seal.net, lineWidth: 0.8)
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0.58), .init(color: .black, location: 0.82)], startPoint: .leading, endPoint: .trailing))
+                    .background(seal.bg)
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            }
         }
         .contentShape(Rectangle())
     }

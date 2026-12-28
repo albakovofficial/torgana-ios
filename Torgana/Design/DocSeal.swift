@@ -7,8 +7,8 @@ enum Seal: String {
     var blue: Bool { self != .doc && self != .priv }
     var ink: Color { self == .priv ? T.text : blue ? .dyn(0x1A2E7E, 0xDCE4FF) : .dyn(0x0B4F3C, 0xD3F3E5) }
     var sub: Color { self == .priv ? T.muted : blue ? .dyn(0x4D5C96, 0xAAB7E6) : .dyn(0x3F6F60, 0x9CCBB8) }
-    var soft: Color { self == .priv ? T.raised : blue ? .dyn(0xE4E9FB, 0x232C4C) : .dyn(0xE3F1EA, 0x1D3A30) }
-    var bg: LinearGradient { LinearGradient(colors: [soft, self == .priv ? T.raised : blue ? .dyn(0xF1F4FD, 0x252A3B) : .dyn(0xF2F8F4, 0x21302B)], startPoint: .topLeading, endPoint: .bottomTrailing) }
+    var soft: Color { self == .priv ? T.card : blue ? .dyn(0xE4E9FB, 0x232C4C) : .dyn(0xE3F1EA, 0x1D3A30) }
+    var bg: LinearGradient { LinearGradient(colors: [soft, self == .priv ? T.card : blue ? .dyn(0xF1F4FD, 0x252A3B) : .dyn(0xF2F8F4, 0x21302B)], startPoint: .topLeading, endPoint: .bottomTrailing) }
     var net: Color { blue ? Color.dyn(0x2845C8, 0x96ACFF).opacity(0.28) : Color.dyn(0x0F7A58, 0x78D6B2).opacity(0.32) }
     var base: Color { blue ? .dyn(0xFFFFFF, 0x151B30) : .dyn(0xFFFFFF, 0x12241D) }
     var dot: Color { self == .priv ? .dyn(0x5E6370, 0x7C8190) : blue ? .dyn(0x2845C8, 0x4B6BF0) : .dyn(0x0F7A58, 0x1B8F69) }

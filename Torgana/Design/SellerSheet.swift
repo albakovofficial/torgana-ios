@@ -43,7 +43,7 @@ struct SellerSheet: View {
                 Spacer(minLength: 0)
             }
             .foregroundStyle(s.ok ? s.seal.ink : T.text2).padding(16)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(s.ok ? s.seal.soft : T.sunken))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(s.ok ? AnyShapeStyle(s.seal.soft) : AnyShapeStyle(T.sunken)))
         }
         if let u = s.url.flatMap({ $0.isEmpty ? nil : URL(string: $0) }) {
             Button { openURL(u) } label: { Label("Проверить на сайте налоговой", systemImage: "magnifyingglass") }.buttonStyle(TButton(kind: .tint))

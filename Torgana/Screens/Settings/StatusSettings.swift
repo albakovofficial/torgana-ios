@@ -145,7 +145,7 @@ struct StatusSettings: View {
     }
     private func step(_ s: (Bool, String, String)) -> some View {
         HStack(alignment: .top, spacing: 13) {
-            Image(systemName: s.0 ? "checkmark" : "clock").font(.system(size: 11, weight: .heavy)).foregroundStyle(s.0 ? .white : T.muted).frame(width: 26, height: 26).background(Circle().fill(s.0 ? Seal.ip.dot : T.sunken))
+            Image(systemName: s.0 ? "checkmark" : "clock").font(.system(size: 11, weight: .heavy)).foregroundStyle(s.0 ? .white : T.muted).frame(width: 26, height: 26).background(Circle().fill(s.0 ? AnyShapeStyle(Seal.ip.dot) : AnyShapeStyle(T.sunken)))
             VStack(alignment: .leading, spacing: 1) { Text(s.1).font(.on(16, .semibold)).foregroundStyle(T.text); Text(s.2).font(.on(14)).foregroundStyle(T.muted) }.fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }

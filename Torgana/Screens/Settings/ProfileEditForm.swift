@@ -79,6 +79,7 @@ struct ProfileEditForm: View {
                     .padding(.horizontal, 14).frame(minHeight: 60)
                     .overlay(alignment: .bottom) { T.line.opacity(0.6).frame(height: 1).padding(.leading, 58) }
                     SettingsRow(icon: SettingsSection.password.icon, color: SettingsSection.password.tone.color, title: "Пароль и вход", sub: app.me.map(PasswordSettings.summary) ?? "") { nav.push(.settings(.password)) }
+                    SettingsRow(icon: SettingsSection.status.icon, color: SettingsSection.status.tone.color, title: "Статус продавца", sub: statusSub) { nav.push(.settings(.status)) }
                     SettingsRow(icon: SettingsSection.docs.icon, color: SettingsSection.docs.tone.color, title: "Документы", sub: "Лицензии на услуги", last: true) { nav.push(.settings(.docs)) }
                 }
             }
@@ -113,6 +114,10 @@ struct ProfileEditForm: View {
         }
     }
 
+    private var statusSub: String {
+        guard let b = app.me?.business else { return "Самозанятый, ИП или компания" }
+        return ["pending": "Заявка на проверке", "rejected": "Не подтверждён"][b.status] ?? b.title ?? ""
+    }
     private func note(_ icon: String, _ tint: Color, _ fill: Color, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon).font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
@@ -156,10 +161,12 @@ struct ProfileEditForm: View {
     private func save() async {
         saving = true
         defer { saving = false }
+        let was = app.me?.business?.status
         do {
             try await patchMe(["name": .string(name.trimmingCharacters(in: .whitespaces)), "phone": .string(phone)])
             Haptic.success()
-            app.show("Сохранено")
+            // Имя самозанятого сверяли со справкой: новое не совпало — статус снова у модератора.
+            app.show(was == "verified" && app.me?.business?.status == "pending" ? "Сохранено. Имя не совпало со справкой, статус снова на проверке" : "Сохранено")
         } catch { app.fail(error, "Не получилось сохранить") }
     }
 

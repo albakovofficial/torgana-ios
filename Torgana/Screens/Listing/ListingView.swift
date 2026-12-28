@@ -398,7 +398,7 @@ struct ListingView: View {
             }
             .buttonStyle(.plain)
             .disabled(draft != nil)
-            if let docs = s.docs, let doc, docs.list.contains(where: { $0.kind == doc }) { DocBadge(docs: docs, kind: doc).padding(.top, 14) }   // лицензия на эту услугу
+            if s.status != nil || !(doc ?? "").isEmpty { SellerMarks(status: s.status, docs: s.docs, kind: doc).padding(.top, 8) }   // кто продаёт и документ на эту услугу
             if let r, draft == nil {
                 T.line.frame(height: 1).padding(.vertical, 14)
                 RatingCard(rep: r, onAll: { UserView.reviewsFor = s.id; nav.push(.user(s.id)) })

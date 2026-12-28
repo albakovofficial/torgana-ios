@@ -35,7 +35,8 @@ struct AdminDocCard: View {
                        tone: waived ? T.muted : doc.status == "verified" ? T.good : doc.status == "pending" ? T.warn : T.danger) {
             if !waived {
                 if let w = need?.words, !w.isEmpty { fact("Слова", w.joined(separator: ", ")) }
-                fact("Нужен", rule.doc)
+                fact(need?.soft == true ? "Может понадобиться" : "Нужен", rule.doc)
+                if need?.odd == true { Text("Такую лицензию выдают только ИП и компаниям, а человек не указал, что он ИП или компания. Сверьте, на кого она выдана.").font(.on(14, .semibold)).foregroundStyle(T.warn).fixedSize(horizontal: false, vertical: true) }
                 if let n = doc.number, !n.isEmpty { fact("Номер", "№ \(n)"); fact("Выдан", doc.holder ?? "") }
                 if let n = doc.note, !n.isEmpty { fact("Не так", n) }
                 if let l = rule.law { Text(l).font(.on(13)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
@@ -65,11 +66,7 @@ struct AdminDocCard: View {
 
     private func open(_ f: ServiceDoc.File) async {
         do {
-            let data = try await API.shared.data("/api/admin/service-files/\(f.id)")
-            let ext = ["application/pdf": "pdf", "image/png": "png", "image/webp": "webp"][f.mime ?? ""] ?? "jpg"
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("service-doc-\(f.id).\(ext)")
-            try data.write(to: url, options: .atomic)
-            file = url
+            file = try await DocAPI.adminFile(f)
         } catch { AppState.shared.fail(error, "Не получилось открыть документ") }
     }
 

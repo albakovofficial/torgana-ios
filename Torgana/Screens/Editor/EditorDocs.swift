@@ -37,6 +37,9 @@ struct EditorDocCard: View {
                     }
                     if n.doc.open {
                         if let note = n.doc.note, !note.isEmpty { Text("Прошлый не подошёл: \(note)").font(.on(14.5, .semibold)).foregroundStyle(T.danger).fixedSize(horizontal: false, vertical: true) }
+                        if n.odd == true {
+                            Text("Такую лицензию выдают только ИП и компаниям. Укажите статус: «Настройки» → «Статус продавца».").font(.on(15, .medium)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+                        }
                         DocFields(form: $m.doc, rule: n.rule)
                         Button { withAnimation { noDoc.toggle() } } label: { Text("У меня нет такого документа").font(.on(15, .semibold)).foregroundStyle(T.accent).frame(minHeight: 32) }.buttonStyle(.plain)
                         if noDoc, let w = n.rule.without {

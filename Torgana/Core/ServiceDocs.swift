@@ -83,6 +83,8 @@ struct DocNeed: Codable, Hashable {
     let by: String?
     /// Зависит от подробностей: автора не держим, решает модератор.
     var soft: Bool? = nil
+    /// Лицензию выдают только ИП и компаниям, а статус не указан.
+    var odd: Bool? = nil
     let doc: ServiceDoc
     var waits: Bool { by != "waived" && doc.status != "verified" }
 }
@@ -124,13 +126,24 @@ enum DocAPI {
     static func save(_ kind: String, _ f: DocForm) async throws {
         let _: JSONValue = try await API.shared.send("PUT", "/api/me/service-docs/\(kind)", body: ["number": f.number, "holder": f.holder, "link": f.link])
     }
-    static func upload(_ kind: String, _ url: URL) async throws -> [ServiceDoc.File] {
+    /// Файл с телефона → data:…;base64 для сервера.
+    static func dataURL(_ url: URL) throws -> String {
         let ok = url.startAccessingSecurityScopedResource()
         defer { if ok { url.stopAccessingSecurityScopedResource() } }
-        let data = try Data(contentsOf: url)
         let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-        let r: Files = try await API.shared.post("/api/me/service-docs/\(kind)/file", ["name": url.lastPathComponent, "data": "data:\(mime);base64,\(data.base64EncodedString())"])
+        return "data:\(mime);base64,\(try Data(contentsOf: url).base64EncodedString())"
+    }
+    static func upload(_ kind: String, _ url: URL) async throws -> [ServiceDoc.File] {
+        let r: Files = try await API.shared.post("/api/me/service-docs/\(kind)/file", ["name": url.lastPathComponent, "data": try dataURL(url)])
         return r.files
+    }
+    /// Файл автора — модератору, чтобы посмотреть.
+    static func adminFile(_ f: ServiceDoc.File) async throws -> URL {
+        let data = try await API.shared.data("/api/admin/service-files/\(f.id)")
+        let ext = ["application/pdf": "pdf", "image/png": "png", "image/webp": "webp"][f.mime ?? ""] ?? "jpg"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("service-doc-\(f.id).\(ext)")
+        try data.write(to: url, options: .atomic)
+        return url
     }
     static func remove(_ id: Int) async throws -> [ServiceDoc.File] {
         let r: Files = try await API.shared.send("DELETE", "/api/me/service-files/\(id)", body: Optional<[String: String]>.none)

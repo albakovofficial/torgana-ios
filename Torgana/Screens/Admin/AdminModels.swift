@@ -123,7 +123,7 @@ struct AdminUser: Decodable {
     /// 21.12: оценка скрыта за накрутку — до когда и за что.
     let fraud: Fraud?
     let phoneVerified: Bool?
-    let business: Business?
+    let business: BizCheck?
     var serviceDocs: [AdminUserDoc]? = nil   // 1.144.0
     let trademark: Trademark?
     let tmReview: TmReview?
@@ -141,7 +141,6 @@ struct AdminUser: Decodable {
     /// Подтверждение почты и сайта компании — без него галочку бренда не выдать (1.109.0).
     struct Company: Decodable { let emailOk: Bool?; let domainOk: Bool?; let email: String?; let domain: String? }
     struct Fraud: Decodable { let until: Double; let note: String? }
-    struct Business: Decodable { let status: String; let kind: String?; let name: String; let inn: String; let ogrn: String?; let note: String?; let at: Double? }
     struct Trademark: Decodable { let status: String; let number: String; let name: String; let until: Double?; let note: String?; let live: Bool? }
     struct TmReview: Decodable {
         let code: String?

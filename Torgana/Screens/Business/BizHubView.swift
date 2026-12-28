@@ -122,7 +122,7 @@ struct BizHubView: View {
             Text("ДОВЕРИЕ ПОКУПАТЕЛЕЙ").font(.on(12, .semibold)).kerning(0.5).foregroundStyle(T.muted).padding(.horizontal, 4)
             HStack(alignment: .top, spacing: 10) {
                 trustTile(icon: "checkmark.shield.fill", tone: .green, title: bizTitle,
-                          text: "Значок «ИП проверен» у имени и в объявлениях. Бесплатно, обычно за день.",
+                          text: "Самозанятый, ИП или компания: плашка в профиле и объявлениях. Бесплатно.",
                           status: h.biz?.status == "verified" ? nil : h.biz?.status == "pending" || h.biz?.status == "rejected" ? bizStatus : nil,
                           button: h.biz?.status == "verified" ? nil : h.biz?.status == "pending" ? "Открыть" : h.biz?.status == "rejected" ? "Исправить" : "Подтвердить",
                           done: h.biz?.status == "verified", locked: false) { nav.push(.business(.trust)) }
@@ -214,7 +214,7 @@ struct BizHubView: View {
         return [
             (official ? "Официальный аккаунт" : "Тариф «\(h.plan?.name ?? "")»", official ? "без срока" : left, true, nil),
             ("Обложка и описание", "витрина", cover && about, .shop),
-            ("Подтвердите ИП или компанию", h.biz?.status == "pending" ? "на проверке — обычно за день" : "значок «ИП проверен» · 2 минуты", h.biz?.status == "verified", .trust),
+            ("Подтвердите статус продавца", h.biz?.status == "pending" ? "на проверке — обычно за день" : "самозанятый, ИП или компания · 2 минуты", h.biz?.status == "verified", .trust),
             ("Галочка бренда", "по желанию · нужен товарный знак", app.me?.badges?.tm != nil, bizSent ? .brand : .trust),
         ]
     }
@@ -297,7 +297,7 @@ struct BizHubView: View {
         let n = (h.payments ?? []).count
         return n > 0 ? "\(n) \(Fmt.plural(n, "платёж", "платежа", "платежей"))" : "чеки приходят на почту"
     }
-    private var bizSent: Bool { ["pending", "verified"].contains(h.biz?.status ?? "") }
-    private var bizTitle: String { h.biz?.kind == "org" && h.biz?.status == "verified" ? "Компания проверена" : "ИП или компания" }
+    private var bizSent: Bool { h.biz?.registered == true }
+    private var bizTitle: String { h.biz?.status == "verified" ? h.biz?.title ?? "Статус продавца" : "Статус продавца" }
     private var bizStatus: RowStatus { TrustView.status(of: h.biz) }
 }

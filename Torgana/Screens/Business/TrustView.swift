@@ -1,16 +1,7 @@
 import SwiftUI
 
-// Доверие: проверка ИП или компании, переход к галочке
+// «Для бизнеса» → доверие: статус продавца — тот же экран, что в настройках, с галочкой бренда.
 struct TrustView: View {
-    let h: BizHub
-    @EnvironmentObject private var app: AppState
-    @EnvironmentObject private var nav: Nav
-    @State private var name = ""
-    @State private var inn = ""
-    @State private var ogrn = ""
-    @State private var phase = SendButton.Phase.idle
-    @State private var accepted = false
-
     static func status(of b: BizCheck?) -> RowStatus {
         switch b?.status {
         case "verified": return RowStatus(text: "Готово", tone: .ok)
@@ -20,94 +11,5 @@ struct TrustView: View {
         }
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            switch h.biz?.status {
-            case "verified": verified
-            case "pending": pending
-            default: form
-            }
-            SettingsGroup {
-                SettingsRow(icon: "checkmark.seal.fill", color: Tint.sky, title: "Галочка бренда",
-                            sub: sent ? "для владельцев товарного знака" : "после отправки данных ИП или компании",
-                            status: app.me?.badges?.tm != nil ? RowStatus(text: "Готово", tone: .ok) : nil, locked: !sent, last: true) {
-                    if sent { nav.push(.business(.brand)) }
-                }
-            }
-        }
-        // «Отправлено на проверку» — поверх раздела; под ней уже новое состояние заявки.
-        .fullScreenCover(isPresented: $accepted) {
-            FigureDoneView(fig: .badge, title: "Отправлено на проверку", sub: "Обычно проверяем за день — пришлём уведомление.", buttons: [("Готово", { accepted = false })])
-        }
-        #if DEBUG
-        .task { if UserDefaults.standard.string(forKey: "sheet") == "biz" { accepted = true } }   // снимки CI
-        #endif
-        .onAppear { if name.isEmpty, let b = h.biz { name = b.name ?? ""; inn = b.inn ?? ""; ogrn = b.ogrn ?? "" } }
-    }
-
-    private var sent: Bool { ["pending", "verified"].contains(h.biz?.status ?? "") }
-
-    // Как значки выглядят у имени.
-    private var verified: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "checkmark.shield.fill").font(.system(size: 22)).foregroundStyle(T.good)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("\(h.biz?.name ?? "") — \(h.biz?.kind == "org" ? "компания проверена" : "ИП проверен")").font(.on(15, .bold)).foregroundStyle(T.text)
-                Text("ИНН \(h.biz?.inn ?? "") · значок стоит у вашего имени").font(.on(13)).foregroundStyle(T.muted)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.goodSoft))
-    }
-
-    private var pending: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("\(h.biz?.name ?? "") — на проверке", systemImage: "clock.fill").font(.on(15, .bold)).foregroundStyle(T.text)
-            Text("Отправлено \(Fmt.day(h.biz?.at)). Обычно проверяем за день — пришлём уведомление.").font(.on(13.5)).foregroundStyle(T.text2)
-            Button("Отозвать заявку") { Task { await withdraw() } }.font(.on(14, .semibold)).foregroundStyle(T.danger).buttonStyle(.plain)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.warnSoft))
-    }
-
-    private var form: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("ИП или компания").font(.on(18, .heavy)).foregroundStyle(T.text)
-                Text("Сверим с ЕГРЮЛ или ЕГРИП — у имени появится значок «ИП проверен» или «Компания проверена».")
-                    .font(.on(13.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-            }
-            if h.biz?.status == "rejected", let note = h.biz?.note, !note.isEmpty {
-                Label(note, systemImage: "exclamationmark.circle.fill").font(.on(14, .semibold)).foregroundStyle(T.danger)
-                    .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.dangerSoft))
-            }
-            LabeledField(label: "Название") { TextField("ИП Иванов И. И. или ООО «Ромашка»", text: $name).modifier(InputBox()) }
-            HStack(alignment: .top, spacing: 10) {
-                LabeledField(label: "ИНН") { TextField("10 или 12 цифр", text: $inn).keyboardType(.numberPad).modifier(InputBox()) }
-                LabeledField(label: "ОГРН или ОГРНИП") { TextField("13 или 15 цифр", text: $ogrn).keyboardType(.numberPad).modifier(InputBox()) }
-            }
-            Text("ИНН видит только модератор.").font(.on(12.5)).foregroundStyle(T.muted)
-            SendButton(title: "Отправить на проверку", phase: phase, kind: .dark) { Task { await send() } }
-        }
-    }
-
-    private func send() async {
-        do {
-            try await SendButton.run($phase) { let _: JSONValue = try await API.shared.post("/api/me/business", ["name": name, "inn": inn, "ogrn": ogrn]) }
-            accepted = true
-            await BizStore.shared.load()
-            phase = .idle
-        } catch { app.fail(error, "Не получилось отправить") }
-    }
-
-    private func withdraw() async {
-        do {
-            let _: JSONValue = try await API.shared.send("DELETE", "/api/me/business", body: Optional<[String: String]>.none)
-            await BizStore.shared.load()
-            await app.refreshMe()
-            app.show("Заявка отозвана")
-        } catch { app.fail(error) }
-    }
+    var body: some View { StatusSettings() }
 }

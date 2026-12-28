@@ -10,7 +10,7 @@ enum BizSection: String, Hashable {
         switch self {
         case .hub: return "Для бизнеса"
         case .shop: return "Витрина"
-        case .trust: return "Доверие"
+        case .trust: return "Статус продавца"
         case .brand: return "Галочка бренда"
         case .stats: return "Статистика"
         case .promo: return "Продвижение"
@@ -82,7 +82,7 @@ struct BusinessScreen: View {
                     switch section {
                     case .hub: BizHubView(h: h)
                     case .shop: ShopEditView(h: h)
-                    case .trust: TrustView(h: h)
+                    case .trust: TrustView()
                     case .brand: BrandView(h: h)
                     case .stats: StatsView()
                     case .promo: PromoList(items: h.promotions ?? [])

@@ -241,15 +241,15 @@ struct AdminUserRowView: View {
         .contentShape(Rectangle())
     }
 
-    /// «1 на сайте · 2 на проверке · всего 5» — как userAds сайта.
+    /// «2 активных объявления · 2 на проверке · всего 5» — как userAds сайта; не помещается — вторая часть ниже.
     @ViewBuilder private var ads: some View {
         let all = u.listings ?? 0, live = u.active ?? 0, wait = u.pending ?? 0
         if all == 0 {
             Text("Нет объявлений").font(.on(13)).foregroundStyle(T.muted)
         } else {
             let more = [wait > 0 ? "\(wait) на проверке" : nil, all > live + wait ? "всего \(Fmt.number(all))" : nil].compactMap { $0 }.joined(separator: " · ")
-            HStack(spacing: 8) {
-                Text(live > 0 ? "\(Fmt.number(live)) на сайте" : "Нет на сайте").font(.on(13.5, .semibold)).foregroundStyle(live > 0 ? T.good : T.text)
+            FlowLayout(spacing: 8) {
+                Text(live > 0 ? "\(Fmt.number(live)) \(Fmt.plural(live, "активное объявление", "активных объявления", "активных объявлений"))" : "Нет активных объявлений").font(.on(13.5, .semibold)).foregroundStyle(live > 0 ? T.good : T.text)
                 if !more.isEmpty { Text(more).font(.on(13)).foregroundStyle(T.muted) }
             }
             .lineLimit(1)

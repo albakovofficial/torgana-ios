@@ -18,7 +18,7 @@ struct StyleScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Color.clear.frame(height: 0).id("top")
-                    PageCover(title: tab == .win ? "Достижения" : tab == .col ? "Коллекция" : "Моё оформление") {
+                    PageCover(title: tab == .win ? "Достижения" : tab == .col ? "Коллекция" : "Мой стиль") {
                         Seg(items: [("win", "Награды"), ("col", "Коллекция"), ("my", "Моё")], value: Binding(get: { tab.rawValue }, set: { tab = StyleTab(rawValue: $0) ?? .win; proxy.scrollTo("top", anchor: .top) }))
                     }
                     if store.my == nil {

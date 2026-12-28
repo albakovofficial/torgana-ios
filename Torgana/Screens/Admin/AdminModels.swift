@@ -77,7 +77,7 @@ enum AdminUserFilter: String, CaseIterable, Identifiable {
         switch self {
         case .all: "без удалённых"
         case .new: "за 7 дней"
-        case .selling: "на сайте"
+        case .selling: "есть объявления"
         case .signups: "регистрацию"
         default: ""
         }

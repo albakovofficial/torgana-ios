@@ -258,9 +258,10 @@ struct AirNavTiles: View {
                   Item(id: "deals", icon: "list.bullet", tone: .green, title: "Мои сделки") { nav.open(path: "/profile/deals") },
                   Item(id: "reviews", icon: "star", tone: .teal, title: "Отзывы") { nav.open(path: "/profile/reviews") },
                   Item(id: "biz", icon: BizSection.hub.icon, tone: .yellow, title: "Для бизнеса") { nav.open(path: "/profile/business") }])
+            // «Мой стиль» (28.12, владелец) — на месте «Чёрного списка»: тот остаётся в «Настройках».
             cap("АККАУНТ")
             grid([Item(id: "following", icon: "person.2.fill", tone: .purple, title: "Подписки") { nav.open(path: "/profile/following") },
-                  Item(id: "block", icon: "nosign", tone: .red, title: "Чёрный список") { nav.open(path: "/profile/settings#s-block") },
+                  Item(id: "style", icon: "wand.and.stars", tone: .red, title: "Мой стиль") { nav.open(path: "/style/my") },
                   Item(id: "settings", icon: "gearshape.fill", tone: .gray, title: "Настройки") { nav.open(path: "/profile/settings") },
                   Item(id: "support", icon: "headphones", tone: .blue, title: "Поддержка") { nav.open(path: "/messages/support") }])
             VStack(spacing: 0) {

@@ -418,7 +418,7 @@ final class EditorModel: ObservableObject {
         // «/new#sheet-doc» — «Цена и описание» услуги, которой нужна лицензия
         if UserDefaults.standard.string(forKey: "sheet") == "doc", step == 0, app.config != nil {
             category = "services"; attrs = [:]; city = "Санкт-Петербург"; price = "2500"
-            text = "Делаю лечебный массаж спины и шеи. Опыт 10 лет, принимаю в своём кабинете у метро."; jump = "text"; move(3); return
+            text = "Делаю лечебный массаж спины и шеи. Опыт 10 лет, принимаю в своём кабинете у метро."; jump = "text"; step = 3; return
         }
         let n = UserDefaults.standard.integer(forKey: "step")
         guard n > 0, step == 0, app.config != nil else { return }

@@ -49,10 +49,6 @@ struct EditorDocCard: View {
                 .id("doc")
             }
         }
-        .task(id: m.docKey) {
-            try? await Task.sleep(for: .milliseconds(500))
-            if !Task.isCancelled { await m.loadDoc() }
-        }
     }
 
     private func title(_ n: DocNeed) -> String {

@@ -66,6 +66,7 @@ struct ListingCardView: View {
                     Text([item.metro.flatMap { $0.isEmpty ? nil : "м. \($0)" } ?? item.city, Fmt.day(item.createdAt)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.on(12.5)).foregroundStyle(T.muted).lineLimit(1)
                 }
+                if !seller && item.docOk == true { DocMark().padding(.top, 4) }
                 // Продавец прижат к низу карточки: в ряду строки продавцов на одной линии (.card-seller, margin-top: auto).
                 Spacer(minLength: 0)
                 if seller, let s = item.seller { CardSellerView(s: s).padding(.top, 7) }

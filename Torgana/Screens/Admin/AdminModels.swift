@@ -124,6 +124,7 @@ struct AdminUser: Decodable {
     let fraud: Fraud?
     let phoneVerified: Bool?
     let business: Business?
+    var serviceDocs: [AdminUserDoc]? = nil   // 1.144.0
     let trademark: Trademark?
     let tmReview: TmReview?
     let plan: Plan?

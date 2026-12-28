@@ -60,6 +60,26 @@ const listing = (c) => ({
     badges: { official: false, shop: false }, followers: 12, following: false },
   similar: items.filter((x) => x.id !== c.id).slice(0, 4)
 });
+// 1.144.0: документы на услуги — /l/41, /u/15 (три лицензии), /admin/l/40, /new#sheet-doc, /profile/settings#s-docs.
+const DOC = {
+  med: { id: 'med', title: 'Медицинские услуги', doc: 'Лицензия на медицинскую деятельность', law: 'ст. 12 закона № 99-ФЗ, приказ Минздрава № 866н', registry: 'реестр лицензий Росздравнадзора', url: 'https://roszdravnadzor.gov.ru/services/licenses', without: 'Без лицензии можно предлагать массаж для отдыха и уход за телом — без слов о лечении.' },
+  edu: { id: 'edu', title: 'Обучение с выдачей документа', doc: 'Лицензия на образовательную деятельность', law: 'ст. 91 закона № 273-ФЗ', registry: 'реестр лицензий Рособрнадзора', url: 'https://islod.obrnadzor.gov.ru/rlic/', without: '' },
+  pass: { id: 'pass', title: 'Перевозка пассажиров', doc: 'Разрешение на такси или лицензия на автобусные перевозки', law: 'закон № 580-ФЗ о такси', registry: 'региональный реестр легковых такси', url: '', without: '' }
+};
+const docsOf = { list: [['med', 'Л041-00000-00/00000000', 0], ['edu', 'Л035-00000-00/00000000', 44], ['pass', '78-000000', 87]].map(([k, number, d]) => ({ kind: k, title: DOC[k].title, doc: DOC[k].doc, number, holder: 'ИП Соколова М. А.', registry: DOC[k].registry, url: DOC[k].url, at: now - d * 24 * H })), biz: 'ИП подтверждён', email: true };
+const marina = { id: 15, name: 'Марина Соколова', avatar: null, activeCount: 2, rep: { deals: 18, complaints: 0, regulars: 4, reply: { time: 'hour' }, rating: { avg: 4.9, n: 23 }, tags: [] }, badges: { biz: { kind: 'ИП', name: 'ИП Соколова М. А.' } }, followers: 31, following: false, docs: docsOf };
+const svc = [[41, 'Лечебный массаж спины', 2500, '/demo/x3-1.jpg', true], [42, 'Уборка квартир', 3000, '/demo/x3-2.jpg', false]].map(([id, title, price, photo, docOk]) => ({ ...items[0], id, title, price, photo, photos: [photo], city: 'Санкт-Петербург', category: 'services', subcategory: '', docOk, boost: null, isFav: false, goodPrice: false }));
+const fullNeed = (status) => ({ rule: DOC.med, words: ['лечебный массаж'], by: '', doc: status ? { id: 1, kind: 'med', number: 'Л041-00000-00/00000000', holder: 'ИП Соколова М. А.', status, note: '', decidedAt: null, files: [{ id: 1, name: 'licenziya.pdf', mime: 'application/pdf', size: 1200000 }] } : { kind: 'med', status: '', files: [] } });
+function svcDemo(p, u, req, res, json) {
+  if (p === '/api/listings' && u.searchParams.get('user') === '15') return json(res, { items: svc, total: 2, more: false }) || true;
+  if (p === '/api/users/15') return json(res, { user: { ...marina, soldCount: 0, joinedAt: now - 60 * 24 * H, emailVerified: true, block: null, shop: null, demo: false }, sections: [], pinned: [] }) || true;
+  const m = /^\/api\/listings\/(41|42)$/.exec(p);
+  if (m) { const c = svc[Number(m[1]) - 41]; const l = listing(c); return json(res, { ...l, listing: { ...l.listing, description: c.docOk ? 'Делаю лечебный массаж спины и шеи. Опыт 10 лет, принимаю в своём кабинете у метро.' : 'Поддерживающая и генеральная уборка.', specs: [], doc: c.docOk ? { kind: 'med', warning: 'Имеются противопоказания. Необходима консультация специалиста.' } : null }, seller: marina, similar: [] }) || true; }
+  if (p === '/api/me/service-docs') return json(res, { rules: Object.values(DOC), docs: [fullNeed('verified').doc, { ...fullNeed('pending').doc, kind: 'edu', number: 'Л035-00000-00/00000000' }] }) || true;
+  if (p === '/api/me/service-docs/check') { let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => json(res, { need: /лечебн/i.test(JSON.parse(b || '{}').description || '') ? fullNeed('') : null })); return true; }
+  if (p === '/api/admin/reason-texts') return json(res, { fix: [['Документы и фото', 'Здравствуйте! Это поддержка Торганы.\n\nЧтобы объявление вышло в поиск, просим сделать две вещи.\n\n1. Нужен документ на услугу. Укажите его номер и на кого он выдан: мы сверим их с открытым реестром. Паспорт присылать не нужно.\n\n2. Нужны качественные фото. Сделайте свои снимки при хорошем свете: чёткие, без чужих логотипов, телефонов и QR-кодов.'], ['Документы на услугу', 'Нужен документ на услугу.'], ['Качественные фото', 'Нужны качественные фото.']].map(([label, text]) => ({ label, text })), docs: Object.values(DOC).map((d) => ({ id: d.id, title: d.title, doc: d.doc, text: `Нужен документ: ${d.doc}` })) }) || true;
+  return false;
+}
 // Коллекция (сайт 1.140.0, lib/style.js): своё оформление, награды и как выглядят другие люди.
 const annaStyle = { ava: 'fox', frame: 'sakura', cover: 'balloons', name: 'rainbow' };
 const demoStyle = { picture: '/demo/x-shop.jpg', worn: { ava: 'cat', frame: 'dragon', cover: 'snow', name: 'gold', fx: 'salute', wall: 'clouds', msg: '' },
@@ -193,6 +213,7 @@ http.createServer((req, res) => {
   if (p === '/api/cities/center') return json(res, { at: { lat: 55.756, lng: 37.617 } });
   if (p === '/api/near/map') return json(res, { items: nearCards.map((c, i) => ({ id: c.id, ...nearSpots[i], title: c.title, price: c.price, priceUnit: '', photo: c.photo, place: c.metro ? `м. ${c.metro}` : c.city })), total: 8, shown: 8 });
   if (p === '/api/near') return json(res, nearPage);
+  if (svcDemo(p, u, req, res, json)) return;
   if (p === '/api/listings') { const q = (u.searchParams.get('q') || '').toLowerCase(); const cat = u.searchParams.get('category'); const sb = u.searchParams.get('sub'); const list = items.filter((x) => (!sb || x.subcategory === sb) && (!u.searchParams.get('user') || x.seller.id === Number(u.searchParams.get('user')) || u.searchParams.get('user') === '4') && (!cat || x.category === cat) && (!q || q === 'а' || x.title.toLowerCase().includes(q))); return json(res, { items: list, total: list.length }); }
   // Числа на плитках подразделов (сайт 1.122.0)
   if (p === '/api/sections/tiles') { const c = u.searchParams.get('category'); const list = items.filter((x) => x.category === c);
@@ -331,6 +352,8 @@ http.createServer((req, res) => {
     }
     // Проверка объявления «от и до» (/admin/l/:id): запрещённое, автопроверка, фото, поля, продавец, жалобы, история.
     const lm = p.match(/^\/api\/admin\/listings\/(\d+)$/);
+    if (lm && +lm[1] === 40) return json(res, { listing: { id: 40, title: 'Лечебный массаж спины', description: 'Делаю лечебный массаж спины и шеи. Опыт 10 лет.', category: 'services', subcategory: null, price: 2500, priceUnit: 'час', city: 'Санкт-Петербург', metro: null, district: null, condition: '', delivery: false, status: 'pending', views: 0, createdAt: now - 2 * H, updatedAt: now - 2 * H, rejectReason: null, rejectFinal: false, appealText: null, appealAt: null, photos: [], favCount: 0, chats: 0, matches: [], checks: [], specs: [], variants: null, video: null, needDoc: fullNeed('pending') },
+      seller: { id: 15, name: 'Марина Соколова', email: 'marina@example.com', phone: null, avatar: null, emailVerified: true, blocked: false, isAdmin: false, counts: { total: 2, active: 1, pending: 1, rejected: 0 }, reportsAgainst: 0 }, events: [], reports: [], next: null });
     if (lm) return json(res, {
       listing: { id: +lm[1], title: 'Пневматический пистолет', description: 'Продаю пневматический пистолет, почти не пользовался. Звоните 8 900 000-00-00.', category: 'hobby', subcategory: null,
         price: 9000, priceUnit: '', city: 'Казань', metro: null, district: null, condition: 'used', delivery: false, status: 'pending', views: 12, createdAt: now - 5 * H, updatedAt: now - 2 * H,

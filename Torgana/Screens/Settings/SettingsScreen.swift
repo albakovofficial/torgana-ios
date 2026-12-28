@@ -4,7 +4,7 @@ import SwiftUI
 // 27.11 (вариант A): всё о самом профиле — фото, имя, телефон, почта и удаление — один экран «Профиль» (ProfileEditForm);
 // «Пароль и вход» — PasswordSettings; «Для бизнеса» — Screens/Business.
 enum SettingsSection: String, Hashable {
-    case profile, notify, password, look, blocks
+    case profile, notify, password, look, blocks, docs
 
     /// Якорь раздела на странице настроек сайта (#s-photo — старая ссылка на фото).
     init?(hash: String) {
@@ -14,6 +14,7 @@ enum SettingsSection: String, Hashable {
         case "sp": self = .password
         case "s-look": self = .look
         case "s-block": self = .blocks
+        case "s-docs": self = .docs
         default: return nil
         }
     }
@@ -25,6 +26,7 @@ enum SettingsSection: String, Hashable {
         case .password: return "Пароль и вход"
         case .look: return "Оформление"
         case .blocks: return "Чёрный список"
+        case .docs: return "Документы"
         }
     }
 
@@ -36,6 +38,7 @@ enum SettingsSection: String, Hashable {
         case .password: return "lock.fill"
         case .look: return "moon.fill"
         case .blocks: return "nosign"
+        case .docs: return "doc.text.fill"
         }
     }
 
@@ -46,6 +49,7 @@ enum SettingsSection: String, Hashable {
         case .password: return .teal
         case .look: return .purple
         case .blocks: return .gray
+        case .docs: return .green
         }
     }
 
@@ -56,6 +60,7 @@ enum SettingsSection: String, Hashable {
         case .password: return AppState.shared.me.map(PasswordSettings.summary) ?? ""
         case .look: return LookSettings.title
         case .blocks: return "Кому нельзя вам писать"
+        case .docs: return "Лицензии на услуги"
         }
     }
 }
@@ -73,6 +78,7 @@ struct SettingsScreen: View {
                 case .password: PasswordSettings()
                 case .look: LookSettings()
                 case .blocks: BlocksSettings()
+                case .docs: DocsSettings()
                 }
             }
             .padding(.horizontal, 20)

@@ -78,7 +78,8 @@ struct ProfileEditForm: View {
                     }
                     .padding(.horizontal, 14).frame(minHeight: 60)
                     .overlay(alignment: .bottom) { T.line.opacity(0.6).frame(height: 1).padding(.leading, 58) }
-                    SettingsRow(icon: SettingsSection.password.icon, color: SettingsSection.password.tone.color, title: "Пароль и вход", sub: app.me.map(PasswordSettings.summary) ?? "", last: true) { nav.push(.settings(.password)) }
+                    SettingsRow(icon: SettingsSection.password.icon, color: SettingsSection.password.tone.color, title: "Пароль и вход", sub: app.me.map(PasswordSettings.summary) ?? "") { nav.push(.settings(.password)) }
+                    SettingsRow(icon: SettingsSection.docs.icon, color: SettingsSection.docs.tone.color, title: "Документы", sub: "Лицензии на услуги", last: true) { nav.push(.settings(.docs)) }
                 }
             }
             // Профиль владельца площадки удалить нельзя (как на сайте).

@@ -53,11 +53,11 @@ struct EditorReviewStep: View {
             Row(step: 2, title: m.check(2) == nil ? "Характеристики заполнены" : "Характеристики"),
             Row(step: 3, title: price.isEmpty ? "Цена и описание" : "Цена: \(Fmt.price(Int(price)))"),
             Row(step: 3, title: m.city.isEmpty ? "Город не указан" : "Город: \([m.city, m.place.text].filter { !$0.isEmpty }.joined(separator: ", "))")
-        ]
+        ] + (m.doc.need.map { [Row(step: 3, title: "Документ: \($0.rule.low)")] } ?? [])
     }
 
     private func row(_ r: Row, last: Bool) -> some View {
-        let bad = r.step == 3 && r.title.hasPrefix("Город") ? m.city.isEmpty : m.check(r.step) != nil
+        let bad = r.step == 3 && r.title.hasPrefix("Город") ? m.city.isEmpty : r.title.hasPrefix("Документ") ? m.doc.problem != nil : m.check(r.step) != nil
         let soft = !bad && r.step == 1 && m.photos.isEmpty   // без фото можно, но лучше добавить
         let fg = bad ? T.danger : soft ? T.warn : T.good
         return Button { Haptic.select(); m.go(r.step) } label: {

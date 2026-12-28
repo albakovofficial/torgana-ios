@@ -35,11 +35,14 @@ struct EditorPriceStep: View {
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
             .padding(.top, 4)
             description.padding(.top, 8)
+            EditorDocCard(m: m)
             city.padding(.top, 8)
             if !m.city.isEmpty { placeRow.padding(.top, 8) }
         }
         .sheet(isPresented: $placeOpen) { EditorPlaceSheet(city: m.city, place: $m.place) }
         .task(id: "\(m.category)|\(m.autoName)|\(m.priceUnit)") { await loadHint() }
+        // Нужен ли документ — здесь, а не в карточке: пока её нет, её задача не запускается.
+        .task(id: m.docKey) { try? await Task.sleep(for: .milliseconds(500)); if !Task.isCancelled { await m.loadDoc() } }
     }
 
     private var description: some View {

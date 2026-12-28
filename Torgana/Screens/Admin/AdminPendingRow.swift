@@ -88,6 +88,8 @@ struct AdminDecisionButtons: View {
     let id: Int
     var risky = false
     var inRow = false
+    /// Документ на услугу ещё не проверен — публиковать рано.
+    var wait = false
     @Binding var ask: ReasonAsk?
     var done: @MainActor () async -> Void
     @State private var busy = false
@@ -107,7 +109,7 @@ struct AdminDecisionButtons: View {
             busy = true
             Task { await AdminAct.post("/api/admin/listings/\(id)/restore", ok: "Опубликовано") { await done() }; busy = false }
         }
-        .disabled(busy)
+        .disabled(busy || wait).opacity(wait ? 0.45 : 1)
     }
     private var fix: some View { pill("На исправление", AdminDecisionTone.fix) { ask = AdminAsk.fix(id) } }
     private var reject: some View { pill("Отклонить", AdminDecisionTone.reject) { ask = AdminAsk.decline(id) } }
@@ -125,11 +127,12 @@ struct AdminDecisionButtons: View {
 struct AdminDecisionBar: View {
     let id: Int
     var risky = false
+    var wait = false
     @Binding var ask: ReasonAsk?
     var done: @MainActor () async -> Void
 
     var body: some View {
-        AdminDecisionButtons(id: id, risky: risky, inRow: true, ask: $ask, done: done)
+        AdminDecisionButtons(id: id, risky: risky, inRow: true, wait: wait, ask: $ask, done: done)
             .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
             .background(.ultraThinMaterial)
             .overlay(alignment: .top) { T.line.frame(height: 1) }

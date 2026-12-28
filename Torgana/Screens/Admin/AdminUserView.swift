@@ -73,6 +73,7 @@ struct AdminUserView: View {
         if u.business != nil || u.trademark != nil || u.shopReview != nil || u.plan != nil {
             AdminUserTrust(d: d, reload: { await load() }, ask: $ask)
         }
+        ForEach(u.serviceDocs ?? []) { x in AdminDocCard(rule: x.rule, doc: x.doc, ask: $ask) { await load() } }
         AdminUserInfo(d: d)
         AdminUserActions(d: d) { act($0, d) }
     }

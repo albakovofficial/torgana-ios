@@ -400,7 +400,7 @@ http.createServer((req, res) => {
       { id: 12, name: 'Ольга Белова', avatar: null, email: 'olga.belova@example.com', blocked: false, isAdmin: false, emailVerified: true, listings: 1, active: 0, reports: 0, deactivatedAt: now - 2 * 24 * H, off: { by: 'self', reason: 'Мало покупателей', deleteAt: now + 28 * 24 * H } }];
     if (p === '/api/admin/signups') return json(res, { total: 3, items: [
       { id: 3, name: '', email: 'olga@example.com', startedAt: now - 20 * 60000, stage: 'code', remindedAt: null, expiresAt: now + 7 * 24 * H - 60000, letter: 'sent', letterError: '' },
-      { id: 2, name: 'Тимур Ахметов', email: 'timur.akhmetov@example.com', startedAt: now - 30 * H, stage: 'reminded', remindedAt: now - 28 * H, expiresAt: now + 5.7 * 24 * H, letter: 'sent', letterError: '' },
+      { id: 2, name: 'Тимур Ахметов', email: 'timur.akhmetov@example.com', startedAt: now - 30 * H, stage: 'password', remindedAt: now - 28 * H, expiresAt: now + 5.7 * 24 * H, letter: 'sent', letterError: '' },
       { id: 1, name: 'Марина', email: 'marina@exampel.com', startedAt: now - 60 * H, remindedAt: now - 58 * H, expiresAt: now + 4.4 * 24 * H, letter: 'failed', letterError: 'Адрес не найден' }] });
     if (p === '/api/admin/users') {
       const f = u.searchParams.get('f') || 'all';

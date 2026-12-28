@@ -566,7 +566,7 @@ struct ChatData: Codable {
 struct SentMessage: Codable { let message: Message }
 struct OfferResult: Codable { let offers: [Offer]? }
 /// Переписка с поддержкой — те же сообщения, что в обычном чате (без ответов и предложений цены).
-struct SupportData: Codable { let messages: [Message] }
+struct SupportData: Codable { let messages: [Message]; var gone: [Int]? = nil }   // gone — удалённые модератором: убираем с экрана
 struct UploadResult: Codable { let file: String; let url: String? }
 struct VideoStart: Codable { let file: String; let chunk: Int }
 struct VideoPart: Codable { let received: Int?; let ready: Bool? }

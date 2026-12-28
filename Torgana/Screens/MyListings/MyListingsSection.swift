@@ -270,7 +270,7 @@ struct MyCard: View {
         case .pending:
             noteBox(T.warnSoft, Text((l.flags.flatMap { $0.isEmpty ? nil : "Проверяем внимательнее: похоже на «\($0)». " } ?? "")
                                      + (l.review?.line ?? "Модератор проверит объявление — обычно это несколько часов.")))
-        case .rejected:
+        case .rejected, .declined:
             noteBox(T.dangerSoft, rejectText)
         default: EmptyView()
         }

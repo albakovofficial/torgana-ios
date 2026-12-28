@@ -12,6 +12,7 @@ struct AdminUserRow: Decodable, Identifiable, Hashable {
     let id: Int
     let name: String
     let avatar: String?
+    var seen: AdminSeen? = nil   // в Торгане ли сейчас
     let email: String?
     let blocked: Bool?
     let isAdmin: Bool?
@@ -108,6 +109,7 @@ struct AdminUser: Decodable {
     let id: Int
     let name: String
     let avatar: String?
+    var seen: AdminSeen? = nil
     let email: String?
     let phone: String?
     let emailVerified: Bool?

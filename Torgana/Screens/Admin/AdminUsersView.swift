@@ -225,7 +225,7 @@ struct AdminUserRowView: View {
     private var gone: Bool { u.deletedAt != nil }
     var body: some View {
         HStack(spacing: 12) {
-            Avatar(name: u.name, url: u.avatar, size: 44).saturation(gone ? 0 : 1).opacity(gone ? 0.5 : 1)
+            AdminAvatar(name: u.name, url: u.avatar, size: 44, seen: u.seen).saturation(gone ? 0 : 1).opacity(gone ? 0.5 : 1)
             VStack(alignment: .leading, spacing: 3) {
                 Text(u.name).font(.on(15, .bold)).foregroundStyle(gone ? T.muted : T.text).lineLimit(1)
                 if let e = gone ? "данные стёрты" : u.email { Text(e).font(.on(13)).foregroundStyle(T.muted).lineLimit(1) }

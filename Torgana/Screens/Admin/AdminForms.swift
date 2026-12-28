@@ -326,30 +326,41 @@ struct AdminChips: View {
 }
 
 /// Вкладки раздела (seg adm-tabs сайта): выбранная — белая на сером; число у вкладки по желанию.
+/// Полоса вкладок: выбранная не прячется за краем — при открытии и смене прокручивается на виду (adminSubNav сайта).
+struct AdminTabStrip<Content: View>: View {
+    let current: String
+    @ViewBuilder let content: Content
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 4) { content }.padding(4) }
+                .background(Capsule().fill(T.sunken))
+                .clipShape(Capsule())
+                .task(id: current) { try? await Task.sleep(for: .milliseconds(120)); withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(current, anchor: .center) } }
+        }
+    }
+}
+
 struct AdminTabs: View {
     let items: [(String, String, Int)]
     let current: String
     let pick: (String) -> Void
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                ForEach(items, id: \.0) { k, t, n in
-                    let on = k == current
-                    Button { if !on { Haptic.select(); pick(k) } } label: {
-                        HStack(spacing: 6) {
-                            Text(t).font(.on(14, .semibold))
-                            if n > 0 { Text("\(n)").font(.on(13, .heavy)).foregroundStyle(T.muted) }
-                        }
-                        .foregroundStyle(on ? T.text : T.text2)
-                        .padding(.horizontal, 14).frame(height: 38)
-                        .background(Capsule().fill(on ? T.card : .clear).shadow(color: .black.opacity(on ? 0.08 : 0), radius: 5, y: 2))
+        AdminTabStrip(current: current) {
+            ForEach(items, id: \.0) { k, t, n in
+                let on = k == current
+                Button { if !on { Haptic.select(); pick(k) } } label: {
+                    HStack(spacing: 6) {
+                        Text(t).font(.on(14, .semibold))
+                        if n > 0 { Text("\(n)").font(.on(13, .heavy)).foregroundStyle(T.muted) }
                     }
-                    .buttonStyle(.plain)
+                    .foregroundStyle(on ? T.text : T.text2)
+                    .padding(.horizontal, 14).frame(height: 38)
+                    .background(Capsule().fill(on ? T.card : .clear).shadow(color: .black.opacity(on ? 0.08 : 0), radius: 5, y: 2))
                 }
+                .buttonStyle(.plain)
+                .id(k)
             }
-            .padding(4)
         }
-        .background(Capsule().fill(T.sunken))
     }
 }
 

@@ -239,7 +239,7 @@ enum AdminAsk {
 enum AdminLogText {
     static func text(_ e: AdminLogItem) -> String {
         if e.action == "rejected" {
-            if case .string(let from)? = e.data?["from"], from == "pending" { return "Отправил на исправление" }
+            if case .string(let from)? = e.data?["from"], from != "active" { return from == "declined" ? "Вернул из отклонённых на исправление" : from == "pending" ? "Отправил на исправление" : "Снял с публикации на исправление" }
             return "Снял с публикации на исправление"
         }
         return texts[e.action] ?? e.action
@@ -255,7 +255,7 @@ enum AdminLogText {
         "photos-edited": "Поправил фото объявления", "reports-dismissed": "Закрыл жалобы на объявление", "plan-gift": "Подарил тариф", "push-text": "Изменил текст уведомления",
         "promo-gift": "Подарил рекламу над поиском", "boost-gift": "Подарил продвижение в ленте", "avatar-removed": "Убрал фото профиля",
         "user-blocked": "Заблокировал пользователя", "user-unblocked": "Разблокировал пользователя", "biz-verified": "Подтвердил бизнес",
-        "biz-rejected": "Отказал в подтверждении бизнеса", "support-reply": "Ответил в поддержке", "billing-settings": "Изменил настройки оплаты",
+        "biz-rejected": "Отказал в подтверждении бизнеса", "support-reply": "Ответил в поддержке", "support-close": "Закрыл обращение", "support-reopen": "Снова открыл обращение", "support-msg-remove": "Удалил сообщение в поддержке", "support-msg-restore": "Вернул сообщение в поддержке", "billing-settings": "Изменил настройки оплаты",
         "billing-prices": "Изменил цены", "payment-refund": "Оформил возврат", "promo-erid": "Указал erid и запустил рекламу", "promo-stopped": "Отключил рекламу над поиском",
         "plan-stopped": "Отключил тариф", "boost-stopped": "Отключил продвижение", "user-deactivated": "Удалил аккаунт", "user-restored": "Восстановил аккаунт",
         "user-erased": "Стёр аккаунт навсегда", "seo-settings": "Изменил настройки поиска и Метрики", "ads-settings": "Изменил настройки рекламы",

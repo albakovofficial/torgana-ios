@@ -51,25 +51,22 @@ struct AdminListingsView: View {
 
     /// Вкладки — как seg adm-tabs сайта: выбранная белая, у очередей число.
     private var tabs: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                ForEach(AdminListingTab.allCases) { t in
-                    let on = t == tab
-                    Button { tab = t; items = nil; Haptic.select(); Task { await load() } } label: {
-                        HStack(spacing: 6) {
-                            Text(t.title).font(.on(14, .semibold))
-                            if t.counted, let n = counts[t.rawValue], n > 0 { Text("\(n)").font(.on(13, .heavy)).foregroundStyle(T.muted) }
-                        }
-                        .foregroundStyle(on ? T.text : T.text2)
-                        .padding(.horizontal, 14).frame(height: 38)
-                        .background(Capsule().fill(on ? T.card : .clear).shadow(color: .black.opacity(on ? 0.08 : 0), radius: 5, y: 2))
+        AdminTabStrip(current: tab.rawValue) {
+            ForEach(AdminListingTab.allCases) { t in
+                let on = t == tab
+                Button { tab = t; items = nil; Haptic.select(); Task { await load() } } label: {
+                    HStack(spacing: 6) {
+                        Text(t.title).font(.on(14, .semibold))
+                        if t.counted, let n = counts[t.rawValue], n > 0 { Text("\(n)").font(.on(13, .heavy)).foregroundStyle(T.muted) }
                     }
-                    .buttonStyle(.plain)
+                    .foregroundStyle(on ? T.text : T.text2)
+                    .padding(.horizontal, 14).frame(height: 38)
+                    .background(Capsule().fill(on ? T.card : .clear).shadow(color: .black.opacity(on ? 0.08 : 0), radius: 5, y: 2))
                 }
+                .buttonStyle(.plain)
+                .id(t.rawValue)
             }
-            .padding(4)
         }
-        .background(Capsule().fill(T.sunken))
     }
 
     private var search: some View {
@@ -107,6 +104,7 @@ struct AdminListingsView: View {
             }
             .buttonStyle(.plain)
             AdminCheckChips(flags: i.flags, checks: i.checks ?? [])
+            if i.status == "rejected", let r = i.rejectReason, !r.isEmpty { note(i.rejectFinal == true ? "Причина отказа:" : "Что исправить:", r) }
             if let n = i.reports, n > 0 { note("Жалоб:", "\(n)") }
             if i.appealAt != nil { note("Апелляция:", i.appealText ?? "") }
             AdminActionsView(list: AdminDecision.actions(id: i.id, status: i.status, rejectFinal: i.rejectFinal, appealAt: i.appealAt, reports: i.reports ?? 0, open: true),

@@ -38,8 +38,11 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
     @ViewBuilder let corner: () -> Corner
     @ViewBuilder let actions: () -> Actions
 
-    private var live: String? { cover == nil ? style?.coverId : nil }
-    private var dark: Bool { cover != nil || live != nil }
+    /// Видна обложка, выбранная последней (28.12): живая, если она надета, иначе своя картинка магазина. Поставил новую
+    /// картинку — сервер снимает живую.
+    private var live: String? { style?.coverId }
+    private var own: String? { live == nil ? cover : nil }
+    private var dark: Bool { own != nil || live != nil }
     private var framed: Bool { style?.frameId != nil }
 
     var body: some View {
@@ -65,9 +68,12 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
             .padding(.horizontal, 16).padding(.bottom, 16)
         }
         .frame(maxWidth: .infinity)
-        .background {
+        .background { GeometryReader { g in
+            // Потянули профиль вниз — обложка растягивается вслед за пальцем, а не отрывается от верха (28.12).
+            let pull: CGFloat = bleed ? max(0, g.frame(in: .scrollView(axis: .vertical)).minY) : 0
+            let spin: Double = min(1, max(0, Double(pull) / 50 - 0.5))
             ZStack {
-                if let url = API.shared.media(cover) {
+                if let url = API.shared.media(own) {
                     Color(hex: 0x3A4060)
                     RemoteImage(url: url)
                     LinearGradient(colors: [Color(hex: 0x1C1B19).opacity(0), Color(hex: 0x1C1B19).opacity(0.62)], startPoint: .center, endPoint: .bottom)
@@ -78,8 +84,13 @@ struct AirHero<Chips: View, Corner: View, Actions: View>: View {
                     T.airHero
                 }
             }
+            .frame(width: g.size.width, height: g.size.height + pull)
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous))
-        }
+            .overlay(alignment: .top) {   // системный кружок обновления остаётся под обложкой — показываем свой
+                ProgressView().tint(dark ? .white : T.muted).padding(.top, 14 + AirFmt.topInset).opacity(spin)
+            }
+            .offset(y: -pull)
+        } }
         .overlay(alignment: .top) { corner().padding(.horizontal, 16).padding(.top, 12 + (bleed ? AirFmt.topInset : 0)) }
     }
 

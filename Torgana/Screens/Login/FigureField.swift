@@ -1,8 +1,9 @@
 import SwiftUI
 import UIKit
 
-// Поле карточки входа. Ввод — настоящее поле iPhone (связка паролей, код из письма, вставка), но прозрачное: буквы и цифры
-// рисуются над ним и появляются по одной. Курсор не в конце, выделение или длинный текст — видно само поле (raw).
+// Поле карточки входа — обычное поле iPhone: буквы, курсор, выделение и «Вставить» системные, появляются сразу (28.12, владелец).
+// Рисованные буквы (FigureRow) видны только в ответ: верно — зеленеют и подпрыгивают, не подошло — стираются (play).
+// Код из письма — шесть клеток: поле под ними прозрачное, цифры встают сразу.
 
 enum FigFX {
     /// Проверки CI (-calmRing YES): ничего не мигает — иначе XCUITest не успевает снять дерево экрана.
@@ -23,6 +24,13 @@ enum FigFX {
     static var plate: some ShapeStyle { T.card.shadow(.drop(color: T.shDark, radius: 12, x: 0, y: 8)) }
     static var well: some ShapeStyle { T.surface.shadow(.inner(color: T.shDark, radius: 3, x: 0, y: 2)) }
     static let rim = Color.dyn(0xE4E6EA, 0x40434C)
+    /// Почта не помещается — буквы мельче, чтобы адрес был виден целиком: по нему придёт код.
+    static func size(_ text: String, _ kind: FigStep.Kind, width: CGFloat) -> CGFloat {
+        guard kind == .email, width > 0 else { return 17 }
+        let w = (text as NSString).size(withAttributes: [.font: font(17)]).width + 4
+        return w > width ? max(12.5, (17 * width / w * 2).rounded(.down) / 2) : 17
+    }
+    static func font(_ size: CGFloat) -> UIFont { UIFont(name: "Onest-Medium", size: size) ?? .systemFont(ofSize: size, weight: .medium) }
     static let okGrad = LinearGradient(colors: [Color(hex: 0x3FCF70), Color(hex: 0x1FA84D)], startPoint: .top, endPoint: .bottom)
 }
 
@@ -51,9 +59,9 @@ extension AnyTransition {
         .asymmetric(insertion: .fig(FigFade(y: 9 * dir, blur: 7, opacity: 0)).animation(.spring(response: 0.5, dampingFraction: 1).delay(0.18)),
                     removal: .fig(FigFade(y: -9 * dir, blur: 7, opacity: 0)).animation(.easeOut(duration: 0.18)))
     }
-    /// Буква или цифра: появляется снизу с пружинкой, уходит вниз.
+    /// Буква или цифра: встаёт сразу, уходит вниз (не подошло — по одной с конца).
     static func figLetter(_ delay: Double) -> AnyTransition {
-        .asymmetric(insertion: .fig(FigFade(y: 14, blur: 4, scale: 0.65, opacity: 0)),
+        .asymmetric(insertion: .identity,
                     removal: .fig(FigFade(y: 13, blur: 4, scale: 0.7, opacity: 0)).animation(.easeIn(duration: 0.19).delay(delay)))
     }
 }
@@ -74,7 +82,7 @@ struct FigureRow: View {
     let step: FigStep
     let value: String
     let focused: Bool
-    let raw: Bool
+    let play: Bool
     let shown: Bool
     let wave: Bool
     let red: Bool
@@ -117,7 +125,8 @@ struct FigureRow: View {
 
     private func field(_ w: CGFloat) -> some View {
         let dots = step.kind == .password && !shown
-        let chars = Array(value)
+        let chars = Array(value), room = max(0, w - 70), size = FigFX.size(value, step.kind, width: room)
+        let wide = !dots && (value as NSString).size(withAttributes: [.font: FigFX.font(size)]).width > room
         return ZStack(alignment: .topLeading) {
             plain(18)
             tinted(18, FigFX.okBg, FigFX.okLine, FigFX.green)
@@ -130,7 +139,7 @@ struct FigureRow: View {
             HStack(spacing: 0) {
                 ForEach(chars.indices, id: \.self) { i in
                     Group {
-                        if dots { Circle().frame(width: 9, height: 9).frame(width: 14, height: 32) } else { Text(String(chars[i])).font(.on(17, .medium)).frame(height: 32).fixedSize() }
+                        if dots { Circle().frame(width: 9, height: 9).frame(width: 14, height: 32) } else { Text(String(chars[i])).font(.on(size, .medium)).frame(height: 32).fixedSize() }
                     }
                     .foregroundStyle(ink)
                     .animation(.easeInOut(duration: 0.15).delay(Double(i) * (red ? 0.018 : 0.038)), value: wave || red)
@@ -140,12 +149,12 @@ struct FigureRow: View {
                     .id("\(i)\(dots)")
                     .transition(.figLetter(red ? leave(i, chars.count) : 0))
                 }
-                FigCaret(height: 22).opacity(focused && !busy ? 1 : 0).padding(.leading, 1)
             }
-            .frame(height: 32)
-            .animation(FigureModel.pop, value: value)
+            .frame(width: room, height: 32, alignment: wide || CGFloat(chars.count) * 14 > room && dots ? .trailing : .leading)
+            .mask { Rectangle().padding(.vertical, -16) }
+            .animation(play ? FigureModel.pop : nil, value: value)
             .offset(x: 18, y: 22)
-            .opacity(raw ? 0 : 1)
+            .opacity(play ? 1 : 0).transaction(value: play) { $0.animation = nil }
             if step.kind == .text || step.kind == .email {
                 let ok = step.valid(value)
                 ZStack {
@@ -191,25 +200,26 @@ struct FigureRow: View {
                 .opacity(on ? 1 : 0).animation(.easeInOut(duration: 0.16), value: on)
         }
         .frame(width: w, height: 58, alignment: .topLeading)
-        .animation(FigureModel.pop, value: value)
+        .animation(red ? FigureModel.pop : nil, value: value)
     }
 }
 
-/// Прозрачное поле ввода UIKit поверх FigureRow.
+/// Поле ввода UIKit поверх FigureRow.
 struct FigureInput: UIViewRepresentable {
     let step: FigStep
     @Binding var value: String
     @Binding var focused: Bool
-    @Binding var raw: Bool
     let shown: Bool
     let locked: Bool
+    var play = false                  // вместо поля — рисованные буквы (ответ сервера)
     let resign: Bool
     let grab: Bool                    // встать в поле сразу (следующий шаг — клавиатура не прыгает)
     let submit: () -> Void
 
     final class Field: UITextField {
         var grab = false
-        var bare = false              // видно само поле
+        /// Поле, в котором сейчас курсор: шаги сменяются, и прежнее поле не должно снимать рамку с нового.
+        weak static var active: Field?
         /// Текст поменял сам iPhone (автозаполнение, «Связка ключей») — без события о вводе.
         var filled: (() -> Void)?
         override var text: String? { didSet { if text != oldValue { filled?() } } }
@@ -217,10 +227,26 @@ struct FigureInput: UIViewRepresentable {
             super.didMoveToWindow()
             if grab, window != nil { grab = false; becomeFirstResponder() }
         }
-        private func area(_ b: CGRect) -> CGRect { CGRect(x: 18, y: 22, width: max(0, b.width - 70), height: 32) }
-        override func textRect(forBounds b: CGRect) -> CGRect { area(b) }
-        override func editingRect(forBounds b: CGRect) -> CGRect { area(b) }
-        override func caretRect(for p: UITextPosition) -> CGRect { bare ? super.caretRect(for: p) : .zero }
+    }
+
+    /// Место поля внутри рамки: сверху — подпись, справа — галочка или глаз. Нажатие в любом месте рамки — в поле.
+    final class Place: UIView {
+        let field = Field()
+        var whole = false             // код: поле во всю ширину под клетками
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            field.frame = whole ? bounds : CGRect(x: 18, y: 22, width: max(0, bounds.width - 70), height: 32)
+            fit()
+        }
+        var kind = FigStep.Kind.text
+        func fit() {
+            let size = FigFX.size(field.text ?? "", kind, width: field.bounds.width)
+            if field.font?.pointSize != size { field.font = FigFX.font(size) }
+        }
+        override func hitTest(_ p: CGPoint, with e: UIEvent?) -> UIView? {
+            guard isUserInteractionEnabled, !isHidden, point(inside: p, with: e) else { return nil }
+            return field.hitTest(convert(p, to: field), with: e) ?? field
+        }
     }
 
     @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
@@ -232,11 +258,16 @@ struct FigureInput: UIViewRepresentable {
         @objc func changed(_ f: UITextField) {
             guard !quiet else { return }
             var t = f.text ?? ""
-            if parent.step.kind == .code { t = String(t.filter { $0.isASCII && $0.isNumber }.prefix(6)) } else if parent.step.kind != .password { t = String(t.prefix(120)) }
+            switch parent.step.kind {
+            case .code: t = String(t.filter { $0.isASCII && $0.isNumber }.prefix(6))
+            case .email: t = String(t.filter { !$0.isWhitespace }.prefix(120))   // вставили с пробелом — не мешает
+            case .text: t = String(t.prefix(120))
+            case .password: break
+            }
             if t != f.text { quiet = true; f.text = t; quiet = false }
             known = t
             if t != parent.value { parent.value = t }
-            look(f)
+            (f.superview as? Place)?.fit()
         }
         /// Поле заполнил iPhone: забираем текст, даже если события о вводе не было (или оно придёт позже).
         func pull(_ f: UITextField) {
@@ -245,47 +276,33 @@ struct FigureInput: UIViewRepresentable {
         }
         @objc func noticed(_ n: Notification) { if let f = n.object as? UITextField { pull(f) } }
         func textField(_ f: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String) -> Bool { !parent.locked }
-        func textFieldDidBeginEditing(_ f: UITextField) { later { $0.focused = true } }
+        func textFieldDidBeginEditing(_ f: UITextField) {
+            Field.active = f as? Field
+            Task { @MainActor in self.parent.focused = true }
+        }
         func textFieldDidEndEditing(_ f: UITextField) {
             pull(f)
-            // Шаг сменился — курсор уже в следующем поле: фокус остаётся.
+            // Шаг сменился — курсор уже в следующем поле: рамка остаётся у него.
             Task { @MainActor [weak f] in
                 try? await Task.sleep(for: .milliseconds(120))
-                if f?.window != nil, f?.isFirstResponder != true { self.parent.focused = false }
+                guard let f, f.window != nil, !f.isFirstResponder, Field.active === f else { return }
+                self.parent.focused = false
             }
         }
         func textFieldShouldReturn(_ f: UITextField) -> Bool { parent.submit(); return false }
-        func textFieldDidChangeSelection(_ f: UITextField) { pull(f); look(f) }
-
-        private func later(_ act: @escaping @MainActor (FigureInput) -> Void) { Task { @MainActor in act(self.parent) } }
-
-        /// Когда показать само поле: курсор не в конце, выделение или текст не помещается.
-        func look(_ f: UITextField) {
-            guard parent.step.kind != .code, let f = f as? Field else { return }
-            let n = f.text?.count ?? 0
-            var need = false
-            if n > 0 {
-                let w = parent.step.kind == .password && !parent.shown ? CGFloat(n) * 14 : ((f.text ?? "") as NSString).size(withAttributes: [.font: f.font as Any]).width
-                need = w > f.bounds.width - 76
-                if f.isFirstResponder, let r = f.selectedTextRange { need = need || !r.isEmpty || f.compare(r.end, to: f.endOfDocument) != .orderedSame }
-            }
-            guard need != f.bare else { return }
-            f.bare = need
-            f.textColor = need ? UIColor(T.text) : .clear
-            f.tintColor = need ? UIColor(T.accent) : .clear
-            later { $0.raw = need }
-        }
+        func textFieldDidChangeSelection(_ f: UITextField) { pull(f) }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    func makeUIView(context: Context) -> Field {
-        let f = Field()
+    func makeUIView(context: Context) -> Place {
+        let box = Place(), f = box.field
+        box.kind = step.kind
+        box.whole = step.kind == .code
+        box.addSubview(f)
         f.delegate = context.coordinator
         f.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
-        f.font = UIFont(name: "Onest-Medium", size: 17) ?? .systemFont(ofSize: 17, weight: .medium)
-        f.textColor = .clear
-        f.tintColor = .clear
+        f.font = FigFX.font(17)
         f.borderStyle = .none
         f.autocorrectionType = .no
         f.spellCheckingType = .no
@@ -301,26 +318,34 @@ struct FigureInput: UIViewRepresentable {
         f.filled = { [weak f, weak c = context.coordinator] in if let f { c?.pull(f) } }
         NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Coordinator.noticed(_:)), name: UITextField.textDidChangeNotification, object: f)
         f.grab = grab
-        f.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        return f
+        look(f)
+        return box
     }
 
-    func updateUIView(_ f: Field, context: Context) {
-        let c = context.coordinator
+    /// Буквы и курсор — системные; прозрачны у кода (его рисуют клетки) и пока играет ответ.
+    private func look(_ f: Field) {
+        let hidden = step.kind == .code || play
+        f.textColor = hidden ? .clear : UIColor(T.text)
+        f.tintColor = hidden || locked ? .clear : UIColor(T.accent)
+    }
+
+    func updateUIView(_ box: Place, context: Context) {
+        let c = context.coordinator, f = box.field
         c.parent = self
         c.quiet = true
         // Значение сменила карточка (очистка, следующий шаг) — ставим его; иначе главнее то, что уже стоит в поле:
         // раньше перерисовка стирала пароль, который подставил iPhone.
-        if value != c.known { c.known = value; f.text = value } else if (f.text ?? "") != value { c.quiet = false; c.pull(f); c.quiet = true }
+        if value != c.known { c.known = value; f.text = value; box.fit() } else if (f.text ?? "") != value { c.quiet = false; c.pull(f); c.quiet = true }
         let secure = step.kind == .password && !shown
         if f.isSecureTextEntry != secure {
             f.isSecureTextEntry = secure
             // Иначе iPhone стирает весь пароль при первой же новой букве.
             if secure, f.isFirstResponder, let t = f.text, !t.isEmpty { f.text = ""; f.insertText(t) }
         }
+        look(f)
         c.quiet = false
         if resign, f.isFirstResponder { f.resignFirstResponder() }
     }
 
-    func sizeThatFits(_ p: ProposedViewSize, uiView: Field, context: Context) -> CGSize? { CGSize(width: p.width ?? 300, height: p.height ?? 58) }
+    func sizeThatFits(_ p: ProposedViewSize, uiView: Place, context: Context) -> CGSize? { CGSize(width: p.width ?? 300, height: p.height ?? 58) }
 }

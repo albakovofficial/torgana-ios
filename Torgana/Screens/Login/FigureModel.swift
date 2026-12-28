@@ -34,9 +34,13 @@ struct FigStep {
     var seg: Int?                     // 0 — «Вход», 1 — «Регистрация»
     var low: CGFloat = 0              // сдвиг кнопки: строки под полем нет — кнопка ближе
     var consent = false
+    var help = false                  // «Проверьте «Спам»» и «Написать в поддержку» (GuestDesk.swift)
+    var who = ""                      // имя — для чата с поддержкой
+    var desk: (@MainActor () -> Void)?   // вошедшему — его обычный чат с поддержкой
     var shut = false                  // замок открыт и защёлкнется при успехе
     var instant = false               // без запроса к серверу
     var initial = ""
+    var fill = false                  // подставить initial и при ходе вперёд
     var side: (@MainActor (String) -> Void)?   // «Связка ключей» на шаге почты отдаёт и пароль — запоминаем для следующего шага
     let valid: @MainActor (String) -> Bool
     var resend: (@MainActor () async throws -> Date)?
@@ -191,7 +195,7 @@ final class FigureModel: ObservableObject {
         withAnimation(Self.soft) {
             step = s
             turn += 1
-            value = d < 0 || s.kind == .password ? s.initial : ""
+            value = d < 0 || s.fill || s.kind == .password ? s.initial : ""
             title = s.title; sub = s.sub; change = s.change; note = s.note
             until = s.until
             phase = .idle; narrow = false; signed = false; wave = false; red = false; tint = .blue; mark = false

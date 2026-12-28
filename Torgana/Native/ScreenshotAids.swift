@@ -22,6 +22,16 @@ enum ScreenshotAids {
         print("TOUR DONE")
     }
 
+    /// Экран потянули вниз и держат: обложка должна растянуться, а не оторваться от верха.
+    static func pull() {
+        guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return }
+        func walk(_ v: UIView) {
+            if let s = v as? UIScrollView, s.bounds.height > window.bounds.height * 0.7, s.alpha > 0.5 { s.setContentOffset(CGPoint(x: 0, y: -s.adjustedContentInset.top - 130), animated: false) }
+            v.subviews.forEach(walk)
+        }
+        walk(window)
+    }
+
     static func focusField() {
         guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return }
         // Видимое поле: на экране, не прозрачное (скрытые вкладки — с прозрачностью 0) и принимает касания.

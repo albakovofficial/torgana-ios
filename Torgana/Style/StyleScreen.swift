@@ -96,7 +96,7 @@ private struct MyStyleTab: View {
     @ObservedObject private var store = StyleStore.shared
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            StyleHero(name: app.me?.name ?? "", avatar: app.me?.avatar, style: store.mine).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            StyleHero(name: app.me?.name ?? "", avatar: app.me?.avatar, style: store.mine, picture: store.my?.picture).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             ForEach(StyleKind.shop.filter { $0 != .st } + [.msg], id: \.self) { k in
                 StyleHead(title: ["frame": "Рамка", "cover": "Обложка профиля", "ava": "Аватарка", "name": "Имя"][k.rawValue] ?? k.title)
                 StyleRow {
@@ -112,7 +112,7 @@ private struct MyStyleTab: View {
         return Button { store.wear(x.kind, x.item) } label: {
             VStack(spacing: 9) {
                 StylePreview(item: x, size: 62).frame(height: 104).background(x.tint.color).clipped()
-                Text(x.title).font(.on(13.5, .bold)).foregroundStyle(T.text).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85).frame(height: 34, alignment: .top).padding(.horizontal, 6)
+                Text(x.kind == .cover && x.item.isEmpty && store.my?.picture != nil ? "Своя картинка" : x.title).font(.on(13.5, .bold)).foregroundStyle(T.text).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85).frame(height: 34, alignment: .top).padding(.horizontal, 6)
             }
             .padding(.bottom, 4).frame(width: 118)
             .background(T.raised, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -139,16 +139,19 @@ struct StyleHero: View {
     let name: String
     let avatar: String?
     let style: PersonStyle?
+    var picture: String? = nil   // своя картинка магазина — когда живая не надета
     var body: some View {
-        let cover = style?.coverId
+        let cover = style?.coverId, own = cover == nil ? API.shared.media(picture) : nil
         HStack(spacing: 30) {
             Avatar(name: name, url: avatar, size: 84, style: style)
-            ShinyName(text: name, id: style?.nameId, size: 24, onDark: cover != nil)
+            ShinyName(text: name, id: style?.nameId, size: 24, onDark: cover != nil || own != nil)
             Spacer(minLength: 0)
         }
         .padding(.leading, 36).padding(.trailing, 14).frame(height: 156)
         .background {
-            if let cover { StyleCover(id: cover); LinearGradient(colors: [Color(hex: 0x16161E).opacity(0), Color(hex: 0x16161E).opacity(0.66)], startPoint: UnitPoint(x: 0.5, y: 0.25), endPoint: UnitPoint(x: 0.5, y: 0.85)) } else { T.airHero }
+            if let own { RemoteImage(url: own) }
+            if let cover { StyleCover(id: cover) }
+            if cover != nil || own != nil { LinearGradient(colors: [Color(hex: 0x16161E).opacity(0), Color(hex: 0x16161E).opacity(0.66)], startPoint: UnitPoint(x: 0.5, y: 0.25), endPoint: UnitPoint(x: 0.5, y: 0.85)) } else { T.airHero }
         }
         .clipped()
     }

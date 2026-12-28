@@ -61,7 +61,7 @@ const listing = (c) => ({
 });
 // Коллекция (сайт 1.140.0, lib/style.js): своё оформление, награды и как выглядят другие люди.
 const annaStyle = { ava: 'fox', frame: 'sakura', cover: 'balloons', name: 'rainbow' };
-const demoStyle = { worn: { ava: 'cat', frame: 'dragon', cover: 'snow', name: 'gold', fx: 'salute', wall: 'clouds', msg: '' },
+const demoStyle = { picture: '/demo/x-shop.jpg', worn: { ava: 'cat', frame: 'dragon', cover: 'snow', name: 'gold', fx: 'salute', wall: 'clouds', msg: '' },
   own: ['ava:cat', 'ava:dog', 'ava:robot', 'frame:dragon', 'frame:start', 'frame:ribbon', 'frame:compass', 'cover:mount', 'cover:snow', 'cover:ship', 'name:gold', 'st:tag', 'st:cat', 'fx:confetti', 'fx:salute', 'wall:clouds', 'icon:cobalt'],
   awards: [['start', 1, 1, 55], ['ribbon', 1, 1, 45], ['mount', 5, 5, 7], ['compass', 3, 3, 1], ['stars', 4, 5], ['spark', 7, 10], ['leaves', 3, 5], ['hearts', 1, 3], ['sunset', 1, 3], ['laurel', 4, 10], ['space', 2, 12], ['crown', 4, 50]]
     .map(([id, n, of, d]) => ({ id, n, of, at: d ? now - d * 24 * H : null })), fresh: [], season: { until: now + 18 * 24 * H, open: true } };
@@ -142,7 +142,11 @@ http.createServer((req, res) => {
     const who = sid && Object.values(users).find((u) => `s-${u.id}` === sid && u.verified);
     if (p === '/api/me' && who) console.log(`ВОШЁЛ ${who.email}`); // этого ждёт шаг «Вход и регистрация» (ios.yml)
     if (p === '/api/me') return json(res, { user: who ? { ...me, id: who.id, name: who.name, email: who.email } : null, unread: 0, notices: 0, fresh: { price: 0, follow: 0 } });
-    if (p === '/api/auth/register') return read((b) => { if (users[b.email]) { res.writeHead(409, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Этот email уже зарегистрирован' })); } users[b.email] = { id: 100 + Object.keys(users).length, name: b.name, email: b.email, password: b.password, verified: false }; json(res, { needCode: true, email: b.email }); });
+    if (p === '/api/auth/register') return read((b) => { if (users[b.email] && users[b.email].verified) { res.writeHead(409, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Этот email уже зарегистрирован' })); } users[b.email] = { id: 100 + Object.keys(users).length, name: b.name, email: b.email, password: b.password, verified: false }; json(res, { needCode: true, email: b.email }); });
+    // Новый порядок (сайт 1.141.0): почта → код → ключ → имя и пароль.
+    if (p === '/api/auth/start') return read((b) => json(res, users[b.email] && users[b.email].verified ? { exists: true, email: b.email } : { needCode: true, email: b.email, wait: 60 }));
+    if (p === '/api/auth/start/code') return read((b) => { if (b.code !== '123456') { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Неверный код — проверьте цифры' })); } json(res, { ticket: `t:${b.email}`, name: '' }); });
+    if (p === '/api/auth/finish') return read((b) => { const email = String(b.ticket || '').slice(2); if (!email || !b.name || !b.consent) { res.writeHead(410, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Начните заново' })); } users[email] = { id: 100 + Object.keys(users).length, name: b.name, email, password: b.password, verified: true }; enter(users[email]); });
     if (p === '/api/auth/code') return read((b) => { const u = users[b.email]; if (!u || b.code !== '123456') { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Неверный код — проверьте цифры' })); } u.verified = true; enter(u); });
     if (p === '/api/auth/login') return read((b) => { const u = users[b.email]; if (!u || u.password !== b.password) { res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Неверный email или пароль' })); } if (!u.verified) return json(res, { needCode: true, email: u.email }); enter(u); });
     if (p === '/api/auth/code/resend') return json(res, { ok: true, wait: 60 });
@@ -258,6 +262,9 @@ http.createServer((req, res) => {
 <span>Email для обращений</span><b><a href="mailto:support@torgana.ru">support@torgana.ru</a></b>
 </div>` });
   if (p === '/api/support') return json(res, { messages: [] });
+  // Человек без аккаунта: код не пришёл — пишет в поддержку с экрана, где вводят код (сайт 1.141.0).
+  if (p === '/api/guest/support') return json(res, { unread: 0, messages: [{ id: 1, mine: true, body: 'Не приходит код', createdAt: now - 9 * 60000, read: true },
+    { id: 2, mine: false, staff: true, body: 'Здравствуйте, Анна! Отправили новый код. Посмотрите и в папке «Спам» — письмо от Торганы.', createdAt: now - 4 * 60000, read: true }] });
   // «Мои объявления»: все статусы — опубликованное (закреплено, с рекламой), запланированное, на проверке, отклонённое, проданное, снятое по сроку.
   if (p === '/api/my/listings') return json(res, { items: [
     { ...items[0], status: 'active', views: 1284, favCount: 31, createdAt: now - 9 * 24 * H, expiresAt: now + 21 * 24 * H, autoRenew: true, promo: { status: 'active', endsAt: now + 4 * 24 * H } },
@@ -362,11 +369,15 @@ http.createServer((req, res) => {
     const people = [{ id: 2, name: 'Мария Кузнецова', avatar: null, email: 'maria@example.com', blocked: false, isAdmin: false, emailVerified: true, listings: 14, active: 9, pending: 2, createdAt: now - 3 * 24 * H, reports: 1, bizPending: true, tmPending: false, shopPending: true },
       { id: 3, name: 'Олег Смирнов', avatar: null, email: 'oleg@example.com', blocked: true, isAdmin: false, emailVerified: true, listings: 3, active: 0, reports: 0 },
       { id: 1, name: 'Иван Тестов', avatar: null, email: 'ivan@example.com', blocked: false, isAdmin: true, isOwner: true, emailVerified: true, listings: 6, active: 5, reports: 0 }];
+    if (p === '/api/admin/signups') return json(res, { total: 3, items: [
+      { id: 3, name: '', email: 'olga@example.com', startedAt: now - 20 * 60000, stage: 'code', remindedAt: null, expiresAt: now + 7 * 24 * H - 60000, letter: 'sent', letterError: '' },
+      { id: 2, name: 'Тимур Ахметов', email: 'timur.akhmetov@example.com', startedAt: now - 30 * H, stage: 'reminded', remindedAt: now - 28 * H, expiresAt: now + 5.7 * 24 * H, letter: 'sent', letterError: '' },
+      { id: 1, name: 'Марина', email: 'marina@exampel.com', startedAt: now - 60 * H, remindedAt: now - 58 * H, expiresAt: now + 4.4 * 24 * H, letter: 'failed', letterError: 'Адрес не найден' }] });
     if (p === '/api/admin/users') {
       const f = u.searchParams.get('f') || 'all';
       const gone = [{ id: 4, name: 'Удалённый пользователь', avatar: null, email: 'deleted-4@deleted.torgana', emailVerified: false, listings: 0, active: 0, pending: 0, reports: 0, createdAt: now - 40 * 24 * H, deletedAt: now - 2 * 24 * H }];
       const items = f === 'biz' ? people.slice(0, 1) : f === 'blocked' ? people.slice(1, 2) : f === 'deleted' ? gone : people;
-      return json(res, { total: items.length, counts: { all: 3, new: 1, selling: 2, nomail: 1, reported: 1, biz: 1, blocked: 1, hidden: 0, admins: 1, deleted: 1, demo: 25 }, items });
+      return json(res, { total: items.length, counts: { all: 3, new: 1, selling: 2, nomail: 0, signups: 3, reported: 1, biz: 1, blocked: 1, hidden: 0, admins: 1, deleted: 1, demo: 25 }, items });
     }
     // Решения по карточке пользователя запоминаются (UI-тест ModerationTests); бизнес — только со всеми пунктами, как на сервере.
     const did = global.modDid || (global.modDid = {});

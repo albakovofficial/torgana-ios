@@ -2,7 +2,7 @@ import SwiftUI
 
 // Вход и регистрация (26.12, по видео владельца и макету «Торгана: вид в приложении»): карточка с фигурой, одно поле за раз,
 // кнопка сжимается в круг, фигура показывает итог. Вход: почта → пароль (→ код, если почта не подтверждена). Регистрация:
-// имя → почта → пароль с согласием → код из письма. Успех — вспышка, «Вы вошли», затем наша загрузка «Открываем Торгану».
+// почта → код из письма → имя → пароль с согласием (28.12). Успех — вспышка, «Вы вошли», затем наша загрузка «Открываем Торгану».
 // Карточка — FigureCard.swift, шаги — FigureSteps.swift. Шторки «Войдите, чтобы…» нет (1.3): гостю сразу этот экран.
 struct LoginView: View {
     /// post — новый человек пришёл разместить объявление: регистрация со своими словами.
@@ -20,7 +20,7 @@ struct LoginView: View {
     }
 
     var body: some View {
-        FigureScroll(card: card, seg: [("Вход", "inMail"), ("Регистрация", "upName")], openDoc: { doc = $0 }) {
+        FigureScroll(card: card, seg: [("Вход", "inMail"), ("Регистрация", "upMail")], openDoc: { doc = $0 }) {
             if card.step.seg != nil && !card.focused && !card.over {   // при вводе — только карточка
                 VStack(spacing: 10) {
                     Text("или").font(.on(13, .semibold)).foregroundStyle(T.faint)
@@ -73,13 +73,13 @@ struct LoginView: View {
         }
         try? await Task.sleep(for: .seconds(1.2))
         if start == .register {
-            await fill("upName", "Анна")
             await fill("upMail", "anna.\(Int(Date().timeIntervalSince1970))@test.local")
+            await fill("upCode", "123456")
+            await fill("upName", "Анна")
             await fill("upPass", "Password123")             // без согласия дальше не пускает
             guard card.step.id == "upPass", !card.busy else { return }
             card.agreed = true
             await card.advance()
-            await fill("upCode", "123456")
         } else {
             await fill("inMail", "ivan@example.com")
             await fill("inPass", "wrong-pass")

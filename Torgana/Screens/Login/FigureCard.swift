@@ -9,13 +9,12 @@ struct FigureCard: View {
     /// Курсор в поле сразу (окно поверх настроек).
     var grab = false
     var openDoc: (String) -> Void = { _ in }
-    @State private var raw = false
     @State private var shown = false
 
     private static let pad: CGFloat = 22
 
     private var segOn: Bool { card.step.seg != nil && !card.focused && !card.over }
-    private var low: CGFloat { card.step.consent ? 42 : card.step.low }
+    private var low: CGFloat { card.step.consent ? 42 : card.step.help ? 50 : card.step.low }
     private var height: CGFloat { 428 + low + (segOn ? 50 : 0) - (card.over && !card.stuck ? 60 : 0) }
 
     var body: some View {
@@ -32,7 +31,7 @@ struct FigureCard: View {
         .animation(.spring(response: 0.52, dampingFraction: 1), value: segOn)
         .animation(.spring(response: 0.52, dampingFraction: 1).delay(card.step.consent ? 0 : 0.1), value: low)   // согласие сначала гаснет, потом кнопка встаёт на его место
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .onChange(of: card.turn) { _, _ in raw = false; shown = false }
+        .onChange(of: card.turn) { _, _ in shown = false }
         .onChange(of: card.value) { _, v in
             card.typed()
             guard card.step.kind == .code, v.count == 6, !card.busy else { return }
@@ -53,6 +52,7 @@ struct FigureCard: View {
             if card.pill { done.padding(.top, 228).transition(.opacity) }
             row.padding(.top, 228)
             note.padding(.top, 301)
+            if card.step.help && !card.over { CodeHelp(step: card.step) { card.focused = false }.padding(.top, 325).transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.26).delay(0.3)), removal: .opacity.animation(.easeOut(duration: 0.12)))) }
             if card.step.consent && !card.over { consent.padding(.top, 331).transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.26).delay(0.3)), removal: .opacity.animation(.easeOut(duration: 0.12)))) }
             button.padding(.top, 336 + low)
         }
@@ -201,9 +201,12 @@ struct FigureCard: View {
 
     // MARK: - Поле
 
+    /// Играет ответ сервера: вместо поля — рисованные буквы.
+    private var play: Bool { card.phase == .ok || card.phase == .bad }
+
     private var row: some View {
         ZStack {
-            FigureRow(step: card.step, value: card.value, focused: card.focused, raw: raw, shown: shown, wave: card.wave, red: card.red,
+            FigureRow(step: card.step, value: card.value, focused: card.focused, play: play, shown: shown, wave: card.wave, red: card.red,
                       gather: card.gather, busy: card.busy, hop: card.hop)
                 .id(card.turn)
                 .transition(.asymmetric(insertion: .fig(FigFade(y: 24 * card.dir, scale: 0.96, opacity: 0)), removal: .fig(FigFade(y: -30 * card.dir, blur: 4, scale: 0.88, opacity: 0))))
@@ -219,7 +222,7 @@ struct FigureCard: View {
                     .frame(width: 1, height: 1).clipped().opacity(0.01).accessibilityHidden(true)
             }
             if !card.over {
-                FigureInput(step: card.step, value: $card.value, focused: $card.focused, raw: $raw, shown: shown, locked: card.busy, resign: card.over, grab: grab || card.turn > 0) { Task { await card.advance() } }
+                FigureInput(step: card.step, value: $card.value, focused: $card.focused, shown: shown, locked: card.busy, play: play, resign: card.over, grab: grab || card.turn > 0) { Task { await card.advance() } }
                     .frame(height: 58)
                     .id(card.turn)
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))

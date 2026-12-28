@@ -72,6 +72,8 @@ enum SiteLink: Equatable {
     /// Экран поверх открытой вкладки.
     case push(Route)
     case login(register: Bool)
+    /// Кнопка из письма «Остался один шаг»: сразу ввод кода.
+    case confirm(String)
 
     private static let business: [String: BizSection] = ["": .hub, "shop": .shop, "stats": .stats, "staff": .staff, "replies": .replies]
 
@@ -121,6 +123,7 @@ enum SiteLink: Equatable {
         case "reset": return .push(.reset(token: q["token"] ?? ""))
         case "verify": return .push(.mail(MailLink(kind: .verify, params: q)))
         case "unsubscribe": return .push(.mail(MailLink(kind: .unsubscribe, params: q)))
+        case "confirm" where q["k"] != nil: return .confirm(q["k"] ?? "")
         case "confirm": return .tab(.home, [])    // подтверждение почты после регистрации — его ведёт сам экран входа
         case "admin":
             if parts.count > 2, parts[1] == "u", let uid = Int(parts[2]) { return .push(.admin(.user(uid))) }

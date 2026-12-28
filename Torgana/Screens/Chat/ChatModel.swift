@@ -79,6 +79,10 @@ final class ChatModel: ObservableObject {
             case .support:
                 let r: SupportData = try await API.shared.get("/api/support", query: ["after": String(after)])
                 merge(r.messages)
+            case .guest:
+                let r: SupportData = try await API.shared.get("/api/guest/support", query: ["after": String(after)])
+                merge(r.messages)
+                GuestDesk.shared.seen(any: !messages.isEmpty)
             }
             error = nil
             // Прочитали — число на вкладке «Сообщения» и на значке приложения сразу, а не через полминуты.
@@ -193,6 +197,7 @@ final class ChatModel: ObservableObject {
         var payload: [String: JSONValue] = ["body": .string(m.body ?? "")]
         if let s = m.sticker { payload["sticker"] = .string(s) }
         if let replyID { payload["replyTo"] = .number(Double(replyID)) }
+        if case .guest(let email, let name) = kind { payload["email"] = .string(email); payload["name"] = .string(name) }
         do {
             let r: SentMessage = try await API.shared.post(path, payload)
             withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
@@ -236,6 +241,7 @@ final class ChatModel: ObservableObject {
         switch kind {
         case .conv(let id): return "/api/conversations/\(id)/messages"
         case .support: return "/api/support/messages"
+        case .guest: return "/api/guest/support"
         }
     }
 

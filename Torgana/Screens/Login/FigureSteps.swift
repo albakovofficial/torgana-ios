@@ -12,12 +12,13 @@ final class FigureDraft {
     var token = ""
     var until = Date()
     var post = false     // пришёл разместить объявление
+    var known = false    // при регистрации ввёл почту, на которую аккаунт уже есть
 }
 
 @MainActor
 enum FigureSteps {
-    private struct AuthResult: Decodable { let needCode: Bool?; let email: String? }
-    private struct RegisterBody: Encodable { let name: String; let email: String; let password: String; let consent: Bool; let src: String }
+    private struct AuthResult: Decodable { let needCode: Bool?; let email: String?; var wait: Int?; var exists: Bool? }
+    private struct FinishBody: Encodable { var ticket: String?; var email: String?; let name: String; let password: String; let consent: Bool; let src: String }
 
     private static func clean(_ s: String) -> String { s.trimmingCharacters(in: .whitespaces) }
     private static func wait(_ r: JSONValue, _ gap: Int) -> Date { Date().addingTimeInterval(Double(r["wait"]?.int ?? gap)) }
@@ -27,14 +28,32 @@ enum FigureSteps {
     static func auth(register: Bool, post: Bool = false) -> FigureModel {
         let d = FigureDraft()
         d.post = post
-        let card = FigureModel(start: register ? "upName" : "inMail") { auth($0, d) }
-        return card
+        #if DEBUG   // снимки CI: «/register#sheet-code» — шаг с кодом, «#sheet-desk» — ещё и чат с поддержкой, «#sheet-mail» — длинная почта
+        let shot = UserDefaults.standard.string(forKey: "sheet") ?? ""
+        if register, ["code", "desk", "mail"].contains(shot) {
+            d.email = "anna.konstantinova.vladimirovna@mail.ru"; d.name = "Анна"; d.until = Date().addingTimeInterval(60)
+            return FigureModel(start: shot == "mail" ? "upMail" : "upCode") { auth($0, d) }
+        }
+        #endif
+        // Кнопка из письма-напоминания (/confirm?k=…): почта уже известна — сразу к коду, он в том же письме.
+        if let p = pending { d.email = p.email; d.name = p.name; pending = nil; return FigureModel(start: "upCode") { auth($0, d) } }
+        return FigureModel(start: register ? "upMail" : "inMail") { auth($0, d) }
+    }
+
+    private struct Pending: Decodable { let email: String; let name: String }
+    private static var pending: Pending?
+    /// Открыть ввод кода по ссылке из письма.
+    static func resume(_ key: String) async {
+        do {
+            pending = try await API.shared.post("/api/auth/pending", ["k": key])
+            AppState.shared.loginFull = .register
+        } catch { AppState.shared.fail(error, "Ссылка устарела — начните регистрацию заново") }
     }
 
     private static func auth(_ id: String, _ d: FigureDraft) -> FigStep {
         switch id {
         case "inPass":
-            return FigStep(id: id, fig: .lock, kind: .password, title: "Введите пароль", sub: d.email, change: true, label: "Пароль", content: .password, access: "auth-password",
+            return FigStep(id: id, fig: .lock, kind: .password, title: d.known ? "Аккаунт уже есть" : "Введите пароль", sub: d.email, change: true, label: "Пароль", content: .password, access: "auth-password",
                            user: d.email, note: .link("", "Забыли пароль?"), link: forgot, cta: "Войти", busy: "Проверяем пароль…", dots: (2, 2), prev: "inMail", initial: d.password,
                            valid: { !$0.isEmpty }, submit: { pass in
                 d.password = ""
@@ -43,39 +62,57 @@ enum FigureSteps {
                     return r.needCode == true ? toCode(r, "inCode", "Пароль верный", d) : .done(entered(false, post: d.post))
                 } catch let e as APIError where e.status == 401 { throw wrongPassword(link: true) }
             })
-        case "inCode", "upCode":
-            let up = id == "upCode"
-            return code(id, title: up ? "Код подтверждения" : "Подтвердите почту", d, dots: up ? (4, 4) : (3, 3), prev: up ? "upMail" : "inMail",
-                        resend: { wait(try await API.shared.post("/api/auth/code/resend", ["email": d.email]), 60) }, submit: { c in
+        case "inCode":
+            return code(id, title: "Подтвердите почту", d, dots: (3, 3), prev: "inMail", resend: resend(d), submit: { c in
                 let _: JSONValue = try await API.shared.post("/api/auth/code", ["email": d.email, "code": c])
-                return .done(entered(up, post: d.post))
+                return .done(entered(false, post: d.post))
+            })
+        // Регистрация (28.12, владелец: «сделаем как у других»): почта → код → имя → пароль. Аккаунт — только с верным кодом.
+        case "upMail":
+            return FigStep(id: id, fig: .mail, kind: .email, title: d.post ? "Создайте аккаунт" : "Создать аккаунт", sub: d.post ? "Полминуты — и сразу к объявлению" : "Пришлём код на вашу почту.", label: "Почта", content: .username, access: "auth-email",
+                           note: .text("Почту никто не увидит"), cta: "Получить код", busy: "Отправляем код…", dots: (1, 4), seg: 1, initial: d.email,
+                           valid: FigRules.looksLikeMail, submit: { mail in
+                d.email = clean(mail).lowercased()
+                d.token = ""
+                let r: AuthResult = try await API.shared.post("/api/auth/start", ["email": d.email, "src": "ios"])
+                d.known = r.exists == true
+                if d.known { return .step("inPass", mid: "Осталось войти") }
+                return r.needCode == true ? toCode(r, "upCode", "Код отправлен", d) : .step("upName", mid: "Почта свободна")   // письма выключены — код не нужен
+            })
+        case "upCode":
+            return code(id, title: "Код подтверждения", d, dots: (2, 4), prev: "upMail", resend: resend(d), submit: { c in
+                let r: JSONValue = try await API.shared.post("/api/auth/start/code", ["email": d.email, "code": c])
+                d.token = r["ticket"]?.string ?? ""
+                if d.name.isEmpty { d.name = r["name"]?.string ?? "" }
+                return .step("upName", mid: "Почта подтверждена")
             })
         case "upName":
-            return FigStep(id: id, fig: .user, kind: .text, title: d.post ? "Создайте аккаунт" : "Создать аккаунт", sub: d.post ? "Полминуты — и сразу к объявлению" : "Это займёт полминуты", label: "Как вас зовут", content: .givenName, access: "auth-name",
-                           cta: "Продолжить", dots: (1, 4), seg: 1, low: -23, instant: true, initial: d.name, valid: { clean($0).count > 1 }, submit: { d.name = clean($0); return .step("upMail") })
-        case "upMail":
-            return FigStep(id: id, fig: .mail, kind: .email, title: "Ваша почта", sub: "Пришлём код подтверждения.", label: "Почта", content: .username, access: "auth-email",
-                           note: .text("Почту никто не увидит"), cta: "Продолжить", dots: (2, 4), prev: "upName", instant: true, initial: d.email,
-                           valid: FigRules.looksLikeMail, submit: { d.email = clean($0).lowercased(); return .step("upPass") })
+            return FigStep(id: id, fig: .user, kind: .text, title: "Как вас зовут?", sub: "Имя увидят покупатели и продавцы.", label: "Ваше имя", content: .givenName, access: "auth-name",
+                           cta: "Продолжить", dots: (3, 4), prev: "upMail", low: -23, instant: true, initial: d.name, fill: true, valid: { clean($0).count > 1 }, submit: { d.name = clean($0); return .step("upPass") })
         case "upPass":
             return FigStep(id: id, fig: .lock, kind: .password, title: "Придумайте пароль", sub: "Он защитит ваш аккаунт.", label: "Пароль", content: .newPassword, access: "auth-password",
-                           user: d.email, note: .rules, cta: "Создать аккаунт", busy: "Отправляем код на почту…", dots: (3, 4), prev: "upMail", consent: true, shut: true,
+                           user: d.email, note: .rules, cta: "Создать аккаунт", busy: "Создаём аккаунт…", dots: (4, 4), prev: "upName", consent: true, shut: true,
                            valid: FigRules.strong, submit: { pass in
-                let r: AuthResult = try await API.shared.post("/api/auth/register", RegisterBody(name: d.name, email: d.email, password: pass, consent: true, src: "ios"))
-                return r.needCode == true ? toCode(r, "upCode", "Код отправлен", d) : .done(entered(true, post: d.post))
+                let body = FinishBody(ticket: d.token.isEmpty ? nil : d.token, email: d.token.isEmpty ? d.email : nil, name: d.name, password: pass, consent: true, src: "ios")
+                let _: JSONValue = try await API.shared.post(d.token.isEmpty ? "/api/auth/register" : "/api/auth/finish", body)
+                return .done(entered(true, post: d.post))
             })
         default:
             return FigStep(id: "inMail", fig: .user, kind: .email, title: "С возвращением", sub: "Войдите в Торгану", label: "Почта", content: .username, access: "auth-email",
                            cta: "Продолжить", dots: (1, 2), seg: 0, low: -23, instant: true, initial: d.email, side: { d.password = $0 },
-                           valid: FigRules.looksLikeMail, submit: { d.email = clean($0).lowercased(); return .step("inPass") })
+                           valid: FigRules.looksLikeMail, submit: { d.email = clean($0).lowercased(); d.known = false; return .step("inPass") })
         }
+    }
+
+    private static func resend(_ d: FigureDraft) -> @MainActor () async throws -> Date {
+        { wait(try await API.shared.post("/api/auth/code/resend", ["email": d.email]), 60) }
     }
 
     private static func forgot() { AppState.shared.loginFull = nil; Nav.shared.push(.forgot) }
 
     private static func toCode(_ r: AuthResult, _ step: String, _ mid: String, _ d: FigureDraft) -> FigOutcome {
         if let e = r.email { d.email = e }
-        d.until = Date().addingTimeInterval(60)
+        d.until = Date().addingTimeInterval(Double(r.wait ?? 60))
         return .step(step, mid: mid)
     }
 
@@ -85,7 +122,7 @@ enum FigureSteps {
 
     private static func entered(_ up: Bool, post: Bool = false) -> FigDone {
         FigDone(title: up ? "Аккаунт создан" : "Вы вошли", sub: post ? "Теперь — ваше объявление." : up ? "Добро пожаловать в Торгану." : "Рады видеть вас снова.",
-                pill: up ? "Почта подтверждена" : "Вход выполнен", safe: up ? "Аккаунт защищён паролем" : "Вход защищён", then: enter)
+                pill: up ? "Пароль сохранён" : "Вход выполнен", safe: up ? "Аккаунт защищён паролем" : "Вход защищён", then: enter)
     }
 
     /// Открыть приложение: сессия — страницам сайта, профиль — с сервера. Профиль не пришёл (сеть моргнула) — ещё три попытки.
@@ -106,9 +143,9 @@ enum FigureSteps {
     }
 
     private static func code(_ id: String, title: String, _ d: FigureDraft, dots: (Int, Int) = (0, 0), prev: String? = nil,
-                             resend: @escaping @MainActor () async throws -> Date, submit: @escaping @MainActor (String) async throws -> FigOutcome) -> FigStep {
+                             desk: (@MainActor () -> Void)? = nil, resend: @escaping @MainActor () async throws -> Date, submit: @escaping @MainActor (String) async throws -> FigOutcome) -> FigStep {
         FigStep(id: id, fig: .mail, kind: .code, title: title, sub: d.email, change: prev != nil, content: .oneTimeCode, access: "auth-code",
-                note: .resend, cta: "Подтвердить", busy: "Проверяем код…", dots: dots, prev: prev, valid: { $0.count == 6 }, resend: resend,
+                note: .resend, cta: "Подтвердить", busy: "Проверяем код…", dots: dots, prev: prev, help: true, who: d.name, desk: desk, valid: { $0.count == 6 }, resend: resend,
                 submit: { c in do { return try await submit(c) } catch { throw FigRefusal.code(error) } }, until: d.until)
     }
 
@@ -189,7 +226,7 @@ enum FigureSteps {
         d.email = email
         d.until = Date().addingTimeInterval(60)
         return FigureModel(start: "code") { _ in
-            code("code", title: "Подтвердите почту", d, resend: { wait(try await API.shared.post("/api/me/verify"), 60) }, submit: { c in
+            code("code", title: "Подтвердите почту", d, desk: { close(); Nav.shared.open(path: "/messages/support") }, resend: { wait(try await API.shared.post("/api/me/verify"), 60) }, submit: { c in
                 let _: JSONValue = try await API.shared.post("/api/auth/code", ["email": email, "code": c])
                 return .done(FigDone(title: "Почта подтверждена", sub: "Важные письма придут на неё.", pill: "Код принят", safe: "Аккаунт защищён", then: {
                     await AppState.shared.refreshMe()

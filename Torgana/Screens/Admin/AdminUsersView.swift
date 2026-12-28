@@ -9,6 +9,7 @@ struct AdminUsersView: View {
     @State private var query = ""
     @State private var page: AdminUsersPage?
     @State private var items: [AdminUserRow] = []
+    @State private var signups: AdminSignupsPage?   // «Не закончили регистрацию» — свой список
     @State private var error: String?
     @State private var more = false
     /// Запрос, по которому показан список (поле уже может быть другим).
@@ -23,7 +24,9 @@ struct AdminUsersView: View {
                 if filter != .biz, let page { tiles(page) }
                 search
                 if filter != .biz, let page { chips(page) }
-                if page != nil {
+                if filter == .signups, let s = signups {
+                    AdminSignupList(page: s).id("\(found)-\(s.total)")
+                } else if page != nil {
                     if items.isEmpty {
                         EmptyState(icon: "person.crop.circle.badge.questionmark", title: found.isEmpty ? (filter == .biz ? "Заявок нет" : "Здесь пусто") : "Никого не нашли",
                                    text: found.isEmpty ? (filter == .biz ? "Новые заявки появятся здесь и в «Ждут решения»." : "В этом списке пока никого.") : "Проверьте написание или сбросьте поиск.")
@@ -82,7 +85,7 @@ struct AdminUsersView: View {
     private func tiles(_ page: AdminUsersPage) -> some View {
         let list = AdminUserFilter.tiles.filter { f in
             guard let n = page.counts[f.rawValue] else { return f == filter }   // старый сервер таких чисел не присылает
-            return f == filter || f != .nomail || n > 0
+            return f == filter || f != .signups || n > 0
         }
         return LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
             ForEach(list) { f in
@@ -138,6 +141,7 @@ struct AdminUsersView: View {
 
     private func load() async {
         do {
+            if filter == .signups { signups = try await API.shared.get("/api/admin/signups", query: params(0)) }
             let p: AdminUsersPage = try await API.shared.get("/api/admin/users", query: params(0))
             page = p; items = p.items; error = nil; found = params(0)["q"] ?? ""
         } catch { if !error.isCancellation { self.error = error.userMessage("Не получилось загрузить людей") } }
@@ -149,6 +153,69 @@ struct AdminUsersView: View {
             let p: AdminUsersPage = try await API.shared.get("/api/admin/users", query: params(items.count))
             items += p.items.filter { n in !items.contains { $0.id == n.id } }
         } catch { if !error.isCancellation { AppState.shared.show(error.userMessage(), bad: true) } }
+    }
+}
+
+/// Начали регистрацию, но не ввели код: когда удалится и ушло ли напоминание.
+struct AdminSignupList: View {
+    @State var page: AdminSignupsPage
+    @State private var more = false
+
+    var body: some View {
+        Text("Начали регистрацию, но не закончили: не ввели код из письма или не придумали пароль. Войти они не могут. Через 7 дней запись удаляется сама.")
+            .font(.on(14)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+        if page.items.isEmpty {
+            EmptyState(icon: "envelope", title: "Здесь пусто", text: "Все, кто начал регистрацию, её закончили.")
+        } else {
+            VStack(spacing: 0) {
+                ForEach(Array(page.items.enumerated()), id: \.element.id) { i, s in
+                    if i > 0 { Divider().overlay(T.line) }
+                    row(s)
+                }
+            }
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
+            if page.items.count < page.total {
+                Button { Task { await load() } } label: { if more { ProgressView() } else { Text("Показать ещё — осталось \(Fmt.number(page.total - page.items.count))") } }
+                    .buttonStyle(TButton(kind: .soft)).disabled(more)
+            }
+        }
+    }
+
+    private func row(_ s: AdminSignup) -> some View {
+        let left = max(1, Int((((s.expiresAt ?? 0) / 1000 - Date().timeIntervalSince1970) / 86400).rounded(.up)))
+        let bad = s.letterError?.isEmpty == false, stage = s.stage ?? ""
+        let words: [String: String] = ["password": "Почта подтверждена", "reminded": "Напомнили письмом", "remind": "Напомним письмом"]
+        let state: String = bad ? "Письмо не ушло" : words[stage] ?? "Не ввели код"
+        let tone: Color = bad ? T.danger : stage == "password" || stage == "reminded" ? T.good : T.text2
+        return HStack(alignment: .top, spacing: 12) {
+            Avatar(name: s.name.isEmpty ? s.email : s.name, url: nil, size: 44)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    Text(s.name.isEmpty ? s.email : s.name).font(.on(15, .bold)).foregroundStyle(T.text).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 4)
+                    Text(Fmt.day(s.startedAt)).font(.on(13)).foregroundStyle(T.muted)
+                }
+                Text(s.name.isEmpty ? "имя ещё не указано" : s.email).font(.on(13)).foregroundStyle(T.muted).lineLimit(1).truncationMode(.middle)
+                FlowLayout(spacing: 6) {
+                    chip(state, tone)
+                    chip("Удалится через \(left) \(Fmt.plural(left, "день", "дня", "дней"))", T.text2)
+                }
+                .padding(.top, 3)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func chip(_ t: String, _ tone: Color) -> some View {
+        Text(t).font(.on(11.5, .bold)).foregroundStyle(tone).padding(.horizontal, 8).frame(height: 22).background(Capsule().fill(tone.opacity(0.12)))
+    }
+
+    private func load() async {
+        more = true; defer { more = false }
+        if let p: AdminSignupsPage = try? await API.shared.get("/api/admin/signups", query: ["offset": String(page.items.count)]) {
+            page = AdminSignupsPage(total: p.total, items: page.items + p.items.filter { n in !page.items.contains { $0.id == n.id } })
+        }
     }
 }
 

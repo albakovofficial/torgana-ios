@@ -14,8 +14,8 @@ final class FigureInputTests: XCTestCase {
         @ObservedObject var box: Box
         let step: FigStep
         var body: some View {
-            FigureInput(step: step, value: $box.value, focused: .constant(false), raw: .constant(false), shown: false, locked: false, resign: box.redraw < 0, grab: false) {}
-                .frame(width: 300, height: 58)
+            FigureInput(step: step, value: $box.value, focused: .constant(false), shown: false, locked: false, resign: box.redraw < 0, grab: false) {}
+                .frame(width: 320, height: 58)
         }
     }
 
@@ -44,6 +44,30 @@ final class FigureInputTests: XCTestCase {
         box.value = ""                          // карточка очистила поле («не подошёл»)
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertEqual(f.text ?? "", "")
+    }
+
+    /// Меню «Вставить» iPhone показывает у места курсора: пустое место — меню нет (28.12). Пробелы вокруг почты не мешают.
+    func testCaretHasPlaceAndPastedEmailIsClean() async throws {
+        let box = Box()
+        let step = FigStep(id: "e", fig: .mail, kind: .email, title: "", sub: "", content: .emailAddress, cta: "", valid: { !$0.isEmpty }, submit: { _ in .step("") })
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
+        window.rootViewController = UIHostingController(rootView: Host(box: box, step: step))
+        window.isHidden = false
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(200))
+        let f = try XCTUnwrap(field(in: window))
+        XCTAssertGreaterThan(f.caretRect(for: f.beginningOfDocument).height, 10)
+        f.text = " name@mail.ru "
+        f.sendActions(for: .editingChanged)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(f.text, "name@mail.ru"); XCTAssertEqual(box.value, "name@mail.ru")
+        // Длинный адрес (28.12): буквы помещаются по высоте и видны целиком по ширине; цвет — обычный, не прозрачный.
+        f.text = "konstantin.konstantinov1990@yandex.ru"
+        f.sendActions(for: .editingChanged)
+        try await Task.sleep(for: .milliseconds(300))
+        let size = ((f.text ?? "") as NSString).size(withAttributes: [.font: f.font as Any])
+        XCTAssertLessThanOrEqual(size.width, f.bounds.width); XCTAssertLessThan(size.height, f.bounds.height)
+        XCTAssertGreaterThan(UIColor(cgColor: (f.textColor ?? .clear).cgColor).cgColor.alpha, 0.9)
     }
 
     func testLoaderArcIsSmooth() {

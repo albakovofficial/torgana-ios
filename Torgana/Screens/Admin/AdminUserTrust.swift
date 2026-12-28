@@ -30,30 +30,44 @@ struct AdminUserTrust: View {
 
     // MARK: бизнес
 
-    private func business(_ b: AdminUser.Business) -> some View {
-        let state = ["pending": "ждёт проверки", "verified": "подтверждён", "rejected": "отклонён"][b.status] ?? b.status
-        return AdminTrustCard(title: b.name, state: state, tone: b.status == "verified" ? T.good : b.status == "rejected" ? T.danger : T.warn) {
-            AdminFacts(items: [("ИНН", b.inn), (b.kind == "ip" ? "ОГРНИП" : "ОГРН", b.ogrn ?? "—"), ("Отправлено", Fmt.dayTime(b.at))])
+    private func business(_ b: BizCheck) -> some View {
+        let me = b.selfEmployed, again = b.recheck == true, inn = b.inn ?? "", ogrn = b.ogrn ?? "—"
+        let state = again ? "прошёл год: сверьте ещё раз" : ["pending": "ждёт проверки", "verified": "подтверждён", "rejected": "отклонён"][b.status] ?? b.status
+        return AdminTrustCard(title: me ? "Самозанятый" : b.name ?? "", state: state, tone: again ? T.warn : b.status == "verified" ? T.good : b.status == "rejected" ? T.danger : T.warn) {
+            if me, b.status == "pending" { npd(b.npd) }
+            AdminFacts(items: me ? [("Имя в профиле", u.name), ("ФИО из справки", b.fullName ?? "—"), ("ИНН", inn)] : [("ИНН", inn), (b.kind == "ip" ? "ОГРНИП" : "ОГРН", ogrn), (b.status == "pending" ? "Отправлено" : "Решение", Fmt.dayTime(b.at))])
             if let n = b.note, !n.isEmpty { Text("Причина отказа: \(n)").font(.on(14)).foregroundStyle(T.muted) }
             FlowLayout(spacing: 8) {
-                AdminSmallButton(title: "Проверить в ЕГРЮЛ/ЕГРИП", icon: "magnifyingglass") { openURL(egrul) }
-                if b.status == "pending" {
-                    AdminSmallButton(title: "Проверить и подтвердить", kind: .accent) {
-                        checking = AdminChecks(title: "Подтвердить «\(b.name)»", text: "ИНН \(b.inn), \(b.kind == "ip" ? "ОГРНИП" : "ОГРН") \(b.ogrn ?? "—"). Откройте выписку ФНС и отметьте каждый пункт — только после того, как сами проверили.",
-                                               list: u.bizChecks ?? [:], link: egrul, url: "/api/admin/users/\(u.id)/business", button: "Подтвердить", done: "Бизнес подтверждён — продавец получил уведомление")
-                    }
-                }
-                if b.status != "rejected" {
-                    AdminSmallButton(title: b.status == "verified" ? "Снять подтверждение" : "Отказать", kind: .line) {
-                        ask = ReasonAsk(title: "Отказать в подтверждении", hint: "Причину увидит пользователь — он сможет исправить данные и отправить заявку снова.",
-                                        url: "/api/admin/users/\(u.id)/business", ok: "Отказать",
-                                        reasons: ["ИНН не найден в ЕГРЮЛ/ЕГРИП", "Название не совпадает с выпиской", "ИП или организация прекратили деятельность", "ОГРН не совпадает с ИНН"],
-                                        placeholder: "Что не так — для пользователя", extra: ["decision": .string("reject")])
-                    }
-                }
+                if let f = b.files?.first { AdminSmallButton(title: "Открыть справку", icon: "doc.text") { Task { await openFile(f) } } }
+                if !me { AdminSmallButton(title: "Проверить в ЕГРЮЛ/ЕГРИП", icon: "magnifyingglass") { openURL(egrul) } }
+                if me, b.npd?.state != "yes" { AdminSmallButton(title: "Проверить на npd.nalog.ru", icon: "magnifyingglass") { openURL(Self.npdSite) } }
+                if b.status == "pending" || again { AdminSmallButton(title: "Проверить и подтвердить", kind: .accent) { checking = checks(b) } }
+                if b.status != "rejected" { AdminSmallButton(title: b.status == "verified" ? "Снять подтверждение" : "Отказать", kind: .line) { ask = refuse(me) } }
             }
-            Text("Найдите ИНН в выписке ФНС и сверьте название, ОГРН(ИП) и что организация или ИП действуют.").font(.on(13)).foregroundStyle(T.muted)
         }
+    }
+    private func checks(_ b: BizCheck) -> AdminChecks {
+        let me = b.selfEmployed, inn = b.inn ?? ""
+        let what = me ? "\(b.fullName ?? ""), ИНН \(inn). Откройте справку" : "ИНН \(inn), \(b.kind == "ip" ? "ОГРНИП" : "ОГРН") \(b.ogrn ?? "—"). Откройте выписку ФНС"
+        return AdminChecks(title: me ? "Подтвердить: самозанятый" : "Подтвердить «\(b.name ?? "")»", text: what + " и отметьте каждый пункт — только после того, как сами проверили.",
+                           list: u.bizChecks ?? [:], link: me ? Self.npdSite : egrul, url: "/api/admin/users/\(u.id)/business", button: "Подтвердить",
+                           done: b.recheck == true ? "Готово, следующая сверка через год" : "Статус подтверждён — продавец получил уведомление")
+    }
+    private func refuse(_ me: Bool) -> ReasonAsk {
+        ReasonAsk(title: "Отказать в подтверждении", hint: "Причину увидит пользователь — он сможет исправить данные и отправить заявку снова.", url: "/api/admin/users/\(u.id)/business", ok: "Отказать",
+                  reasons: me ? ["Имя в профиле не совпадает со справкой", "Справка не читается, приложите её ещё раз", "Это другая справка: нужна справка о постановке на учёт", "ИНН в справке не совпадает с заявкой"]
+                      : ["ИНН не найден в ЕГРЮЛ/ЕГРИП", "Название не совпадает с выпиской", "ИП или организация прекратили деятельность", "ОГРН не соответствует ИНН"],
+                  placeholder: "Что не так — для пользователя", extra: ["decision": .string("reject")])
+    }
+    private static let npdSite = URL(string: "https://npd.nalog.ru/check-status/")!
+    private func npd(_ n: BizCheck.Npd?) -> some View {
+        let ok = n?.state == "yes"
+        return Text(ok ? "Налоговая: самозанятый. Проверено автоматически \(Fmt.dayTime(n?.at))." : n?.state == "down" ? "Налоговая не ответила (\(n?.error ?? "")). Спросим ещё раз через час или проверьте статус сами." : "Ждём ответ налоговой. Обновите карточку через минуту.")
+            .font(.on(14.5, .semibold)).foregroundStyle(ok ? T.good : T.warn).fixedSize(horizontal: false, vertical: true)
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(ok ? T.goodSoft : T.warnSoft))
+    }
+    private func openFile(_ f: ServiceDoc.File) async {
+        do { doc = try await DocAPI.adminFile(f) } catch { AppState.shared.fail(error, "Не получилось открыть справку") }
     }
 
     // MARK: галочка бренда
@@ -61,7 +75,7 @@ struct AdminUserTrust: View {
     private func trademark(_ t: AdminUser.Trademark) -> some View {
         let state = t.live == true ? "галочка выдана" : t.status == "pending" ? "на проверке" : t.status == "rejected" ? "нужно исправить" : "срок истёк"
         let r = u.tmReview
-        let owner = u.business.map { "\($0.name), ИНН \($0.inn)" + ($0.status != "verified" ? " (ИНН ещё не подтверждён)" : "") } ?? "—"
+        let owner = u.business.map { "\($0.name ?? ""), ИНН \($0.inn ?? "")" + ($0.status != "verified" ? " (ИНН ещё не подтверждён)" : "") } ?? "—"
         return AdminTrustCard(title: "Галочка бренда: «\(t.name)»", state: state, tone: t.live == true ? T.good : t.status == "pending" ? T.warn : T.danger) {
             AdminFacts(items: [("Свидетельство", "№ \(t.number)"), ("Действует до", Fmt.day(t.until)), ("Код заявки", r?.code ?? "—"), ("Правообладатель должен быть", owner)])
             if let r, !(r.sameNumber.isEmpty && r.sameInn.isEmpty) {

@@ -35,12 +35,12 @@ enum FigureSteps {
             return FigureModel(start: shot == "mail" ? "upMail" : "upCode") { auth($0, d) }
         }
         #endif
-        // Кнопка из письма-напоминания (/confirm?k=…): почта уже известна — сразу к коду, он в том же письме.
-        if let p = pending { d.email = p.email; d.name = p.name; pending = nil; return FigureModel(start: "upCode") { auth($0, d) } }
+        // Кнопка из письма-напоминания (/confirm?k=…): почта уже известна — сразу к коду, он в том же письме; код уже вводил — к имени.
+        if let p = pending { d.email = p.email; d.name = p.name; d.token = p.ticket ?? ""; pending = nil; return FigureModel(start: d.token.isEmpty ? "upCode" : "upName") { auth($0, d) } }
         return FigureModel(start: register ? "upMail" : "inMail") { auth($0, d) }
     }
 
-    private struct Pending: Decodable { let email: String; let name: String }
+    private struct Pending: Decodable { let email: String; let name: String; let ticket: String? }
     private static var pending: Pending?
     /// Открыть ввод кода по ссылке из письма.
     static func resume(_ key: String) async {

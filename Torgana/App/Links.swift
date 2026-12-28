@@ -167,8 +167,7 @@ enum SiteLink: Equatable {
             if p.count > 1, let id = Int(p[1]) { return .tab(.profile, [.listingStats(id)]) }
             return .tab(.profile, [])
         case "settings":
-            // Разделы настроек сайта (#якорь) → родные экраны; #s-biz — проверка бизнеса.
-            if hash == "s-biz" { return .tab(.profile, [.business(.hub), .business(.trust)]) }
+            // Разделы настроек сайта (#якорь) → родные экраны.
             return .tab(.profile, [.settings(SettingsSection(hash: hash) ?? .profile)])
         case "business":
             let s = business[p.count > 1 ? p[1] : ""] ?? .hub

@@ -140,6 +140,8 @@ struct Me: Codable, Hashable {
     let isAdmin: Bool?
     let rep: SellerFacts?
     let badges: Badges?
+    var business: BizCheck? = nil
+    var status: SellerStatus? = nil
     let deactivatedAt: Double?
     let off: AccountOff?
     let phone: String?
@@ -408,6 +410,7 @@ struct Seller: Codable, Hashable {
     let rep: SellerFacts?
     let badges: Badges?
     var docs: UserDocs? = nil
+    var status: SellerStatus? = nil
     var followers: Int?
     var following: Bool?
     var style: PersonStyle? = nil
@@ -658,6 +661,7 @@ struct PublicUser: Codable, Hashable {
     var style: PersonStyle? = nil
     var awards: Shelf? = nil
     var docs: UserDocs? = nil
+    var status: SellerStatus? = nil
 }
 
 struct UserResponse: Codable {

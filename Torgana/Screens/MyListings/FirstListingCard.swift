@@ -13,7 +13,7 @@ struct FirstListingCard: View {
                 ghost(nil)
                 Image(systemName: "plus").font(.system(size: 20, weight: .heavy)).foregroundStyle(.white)
                     .frame(width: 44, height: 44).background(Circle().fill(Color(hex: 0x2A47C9)))
-                    .shadow(color: Color(hex: 0x2A47C9).opacity(0.4), radius: 9, y: 8)
+                    .shadow(color: .black.opacity(0.16), radius: 9, y: 6)
                     .offset(y: 40)
             }
             .frame(maxWidth: .infinity).frame(height: 176)
@@ -30,7 +30,7 @@ struct FirstListingCard: View {
                 Label("Разместить объявление", systemImage: "plus").font(.on(16, .bold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 52)
                     .background(Capsule().fill(T.grad))
-                    .shadow(color: Color(hex: 0x2A47C9).opacity(0.32), radius: 12, y: 8)
+                    .shadow(color: .black.opacity(0.16), radius: 10, y: 6)
             }
             .buttonStyle(.plain)
         }

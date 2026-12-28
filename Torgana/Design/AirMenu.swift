@@ -14,7 +14,7 @@ struct AirWriteCircle: View {
                 .frame(width: 54, height: 54)
                 .background(Circle().fill(T.grad))
                 .overlay(Circle().strokeBorder(.white.opacity(0.55), lineWidth: 3))
-                .shadow(color: Color(hex: 0x2A47C9).opacity(0.38), radius: 12, y: 8)
+                .shadow(color: .black.opacity(0.18), radius: 10, y: 6)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

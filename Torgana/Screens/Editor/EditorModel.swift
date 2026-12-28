@@ -416,9 +416,10 @@ final class EditorModel: ObservableObject {
             category = "services"; sub = ""; pickingCat = true; move(0); return
         }
         // «/new#sheet-doc» — «Цена и описание» услуги, которой нужна лицензия
-        if UserDefaults.standard.string(forKey: "sheet") == "doc", step == 0, app.config != nil {
+        let shot = UserDefaults.standard.string(forKey: "sheet") ?? ""
+        if ["doc", "guide", "waste"].contains(shot), step == 0, app.config != nil {
             category = "services"; attrs = [:]; city = "Санкт-Петербург"; price = "2500"
-            text = "Делаю лечебный массаж спины и шеи. Опыт 10 лет, принимаю в своём кабинете у метро."; jump = "text"; step = 3; return
+            text = ["guide": "Обзорные экскурсии по центру.", "waste": "Вывоз мусора на Газели."][shot] ?? "Делаю лечебный массаж спины и шеи. Опыт 10 лет, принимаю в своём кабинете у метро."; jump = "text"; step = 3; return
         }
         let n = UserDefaults.standard.integer(forKey: "step")
         guard n > 0, step == 0, app.config != nil else { return }

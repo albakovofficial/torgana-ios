@@ -125,6 +125,13 @@ struct ListingView: View {
             if let text = l.description, !text.isEmpty { DescCard(text: text, edit: draft.map { d in { d.edit(.text) } }).padding(.top, 14) }
             if specs.count > 3 { MoreSpecs(path: specPath(l), specs: Array(specs.dropFirst(3))).padding(.top, 14) }
             if let w = l.doc?.warning, !w.isEmpty { Text(w).font(.on(14)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4).padding(.top, 12) }
+            if let e = l.doc?.entry {   // гиды и гостиницы: номер и ссылка на реестр — в самом объявлении, так велит закон
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(e.text).font(.on(14)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+                    if let u = e.url.flatMap(URL.init(string:)) { Link("Открыть запись в реестре", destination: u).font(.on(14, .semibold)).tint(T.accent) }
+                }
+                .padding(.horizontal, 4).padding(.top, 12)
+            }
             if let s = d.seller { seller(s, own: l.isOwner == true, doc: l.doc?.kind).padding(.top, 14).id("seller") }
             if draft == nil {
                 SafetyLine().padding(.top, 16)
@@ -391,7 +398,7 @@ struct ListingView: View {
             }
             .buttonStyle(.plain)
             .disabled(draft != nil)
-            if let docs = s.docs, let doc, docs.list.contains(where: { $0.kind == doc }) { DocBadge(docs: docs, kind: doc).padding(.top, 14) }   // лицензия на эту услугу
+            if s.status != nil || !(doc ?? "").isEmpty { SellerMarks(status: s.status, docs: s.docs, kind: doc).padding(.top, 8) }   // кто продаёт и документ на эту услугу
             if let r, draft == nil {
                 T.line.frame(height: 1).padding(.vertical, 14)
                 RatingCard(rep: r, onAll: { UserView.reviewsFor = s.id; nav.push(.user(s.id)) })

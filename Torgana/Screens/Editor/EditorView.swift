@@ -191,7 +191,9 @@ struct EditorView: View {
 
     private func success(_ id: Int) -> some View {
         var buttons: [(title: String, action: () -> Void)] = [("Мои объявления", { reset(); nav.open(path: "/profile?status=pending") })]   // отправленное — «На проверке»
-        if editId == nil { buttons.append(("Подать ещё", { reset() })) }
+        if editId == nil, m.category == "services", app.me?.business == nil {   // услуга, а статуса нет — предложить его
+            buttons.append(("Указать статус: самозанятый, ИП", { reset(); nav.push(.settings(.status)) }))
+        } else if editId == nil { buttons.append(("Подать ещё", { reset() })) }
         return FigureDoneView(fig: .card, photo: cover, title: editId == nil ? "Отправили на проверку" : "Изменения отправлены",
                               sub: "Модератор проверит объявление и опубликует его. Мы пришлём уведомление.", buttons: buttons)
     }

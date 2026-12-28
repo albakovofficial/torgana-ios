@@ -35,7 +35,7 @@ struct AdminUsersPage: Decodable {
     let items: [AdminUserRow]
 }
 
-/// Начал регистрацию, но не ввёл код из письма: ещё не человек Торганы — без карточки (сайт 1.141.0, lib/signup.js).
+/// Начал регистрацию, но не закончил: ещё не человек Торганы — без карточки (сайт 1.141.0, lib/signup.js).
 struct AdminSignup: Decodable, Identifiable {
     let id: Int
     let name: String
@@ -44,6 +44,8 @@ struct AdminSignup: Decodable, Identifiable {
     let remindedAt: Double?
     let expiresAt: Double?
     let letterError: String?
+    /// code — не ввёл код, password — почта подтверждена, пароля нет, remind / reminded — напомним или напомнили письмом.
+    let stage: String?
 }
 struct AdminSignupsPage: Decodable { let total: Int; let items: [AdminSignup] }
 

@@ -143,6 +143,10 @@ http.createServer((req, res) => {
     if (p === '/api/me' && who) console.log(`ВОШЁЛ ${who.email}`); // этого ждёт шаг «Вход и регистрация» (ios.yml)
     if (p === '/api/me') return json(res, { user: who ? { ...me, id: who.id, name: who.name, email: who.email } : null, unread: 0, notices: 0, fresh: { price: 0, follow: 0 } });
     if (p === '/api/auth/register') return read((b) => { if (users[b.email] && users[b.email].verified) { res.writeHead(409, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Этот email уже зарегистрирован' })); } users[b.email] = { id: 100 + Object.keys(users).length, name: b.name, email: b.email, password: b.password, verified: false }; json(res, { needCode: true, email: b.email }); });
+    // Новый порядок (сайт 1.141.0): почта → код → ключ → имя и пароль.
+    if (p === '/api/auth/start') return read((b) => json(res, users[b.email] && users[b.email].verified ? { exists: true, email: b.email } : { needCode: true, email: b.email, wait: 60 }));
+    if (p === '/api/auth/start/code') return read((b) => { if (b.code !== '123456') { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Неверный код — проверьте цифры' })); } json(res, { ticket: `t:${b.email}`, name: '' }); });
+    if (p === '/api/auth/finish') return read((b) => { const email = String(b.ticket || '').slice(2); if (!email || !b.name || !b.consent) { res.writeHead(410, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Начните заново' })); } users[email] = { id: 100 + Object.keys(users).length, name: b.name, email, password: b.password, verified: true }; enter(users[email]); });
     if (p === '/api/auth/code') return read((b) => { const u = users[b.email]; if (!u || b.code !== '123456') { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Неверный код — проверьте цифры' })); } u.verified = true; enter(u); });
     if (p === '/api/auth/login') return read((b) => { const u = users[b.email]; if (!u || u.password !== b.password) { res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Неверный email или пароль' })); } if (!u.verified) return json(res, { needCode: true, email: u.email }); enter(u); });
     if (p === '/api/auth/code/resend') return json(res, { ok: true, wait: 60 });
@@ -366,8 +370,8 @@ http.createServer((req, res) => {
       { id: 3, name: 'Олег Смирнов', avatar: null, email: 'oleg@example.com', blocked: true, isAdmin: false, emailVerified: true, listings: 3, active: 0, reports: 0 },
       { id: 1, name: 'Иван Тестов', avatar: null, email: 'ivan@example.com', blocked: false, isAdmin: true, isOwner: true, emailVerified: true, listings: 6, active: 5, reports: 0 }];
     if (p === '/api/admin/signups') return json(res, { total: 3, items: [
-      { id: 3, name: 'Ольга', email: 'olga@example.com', startedAt: now - 20 * 60000, remindedAt: null, expiresAt: now + 7 * 24 * H - 60000, letter: 'sent', letterError: '' },
-      { id: 2, name: 'Тимур Ахметов', email: 'timur.akhmetov@example.com', startedAt: now - 30 * H, remindedAt: now - 28 * H, expiresAt: now + 5.7 * 24 * H, letter: 'sent', letterError: '' },
+      { id: 3, name: '', email: 'olga@example.com', startedAt: now - 20 * 60000, stage: 'code', remindedAt: null, expiresAt: now + 7 * 24 * H - 60000, letter: 'sent', letterError: '' },
+      { id: 2, name: 'Тимур Ахметов', email: 'timur.akhmetov@example.com', startedAt: now - 30 * H, stage: 'reminded', remindedAt: now - 28 * H, expiresAt: now + 5.7 * 24 * H, letter: 'sent', letterError: '' },
       { id: 1, name: 'Марина', email: 'marina@exampel.com', startedAt: now - 60 * H, remindedAt: now - 58 * H, expiresAt: now + 4.4 * 24 * H, letter: 'failed', letterError: 'Адрес не найден' }] });
     if (p === '/api/admin/users') {
       const f = u.searchParams.get('f') || 'all';

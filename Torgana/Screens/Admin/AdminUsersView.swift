@@ -162,7 +162,7 @@ struct AdminSignupList: View {
     @State private var more = false
 
     var body: some View {
-        Text("Начали регистрацию, но не ввели код из письма. Войти они не могут. Через час напоминаем одним письмом с новым кодом, через 7 дней запись удаляется сама.")
+        Text("Начали регистрацию, но не закончили: не ввели код из письма или не придумали пароль. Войти они не могут. Через 7 дней запись удаляется сама.")
             .font(.on(14)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
         if page.items.isEmpty {
             EmptyState(icon: "envelope", title: "Здесь пусто", text: "Все, кто начал регистрацию, её закончили.")
@@ -183,18 +183,21 @@ struct AdminSignupList: View {
 
     private func row(_ s: AdminSignup) -> some View {
         let left = max(1, Int((((s.expiresAt ?? 0) / 1000 - Date().timeIntervalSince1970) / 86400).rounded(.up)))
-        let bad = s.letterError?.isEmpty == false
+        let bad = s.letterError?.isEmpty == false, stage = s.stage ?? ""
+        let words: [String: String] = ["password": "Почта подтверждена", "reminded": "Напомнили письмом", "remind": "Напомним письмом"]
+        let state: String = bad ? "Письмо не ушло" : words[stage] ?? "Не ввели код"
+        let tone: Color = bad ? T.danger : stage == "password" || stage == "reminded" ? T.good : T.text2
         return HStack(alignment: .top, spacing: 12) {
-            Avatar(name: s.name, url: nil, size: 44)
+            Avatar(name: s.name.isEmpty ? s.email : s.name, url: nil, size: 44)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
-                    Text(s.name).font(.on(15, .bold)).foregroundStyle(T.text).lineLimit(1)
+                    Text(s.name.isEmpty ? s.email : s.name).font(.on(15, .bold)).foregroundStyle(T.text).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 4)
                     Text(Fmt.day(s.startedAt)).font(.on(13)).foregroundStyle(T.muted)
                 }
-                Text(s.email).font(.on(13)).foregroundStyle(T.muted).lineLimit(1).truncationMode(.middle)
+                Text(s.name.isEmpty ? "имя ещё не указано" : s.email).font(.on(13)).foregroundStyle(T.muted).lineLimit(1).truncationMode(.middle)
                 FlowLayout(spacing: 6) {
-                    chip(bad ? "Письмо не ушло" : s.remindedAt != nil ? "Напомнили письмом" : "Напомним через час", bad ? T.danger : s.remindedAt != nil ? T.good : T.text2)
+                    chip(state, tone)
                     chip("Удалится через \(left) \(Fmt.plural(left, "день", "дня", "дней"))", T.text2)
                 }
                 .padding(.top, 3)

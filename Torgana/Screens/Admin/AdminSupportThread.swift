@@ -43,6 +43,7 @@ struct AdminSupportThread: View {
                         }
                         .padding(16)
                     }
+                    .defaultScrollAnchor(.bottom)   // высота меняется, когда прячется нижняя панель, — держаться конца переписки
                     .onAppear { proxy.scrollTo("end", anchor: .bottom) }
                     .onChange(of: messages.count) { withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
                     .onChange(of: pending == nil) { _, done in if !done { withAnimation { proxy.scrollTo("end", anchor: .bottom) } } }

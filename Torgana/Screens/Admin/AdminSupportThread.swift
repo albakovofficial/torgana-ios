@@ -34,15 +34,18 @@ struct AdminSupportThread: View {
                 head(user)
                 ScrollViewReader { proxy in
                     ScrollView {
-                        LazyVStack(spacing: 8) {
+                        VStack(spacing: 8) {   // не Lazy: высоты фото и файлов нужны сразу, иначе чат не докручивается до конца
                             ForEach(messages.indices, id: \.self) { i in bubble(messages[i]).id(i) }
-                            if let pending { PendingBubble(upload: pending) { uploading?.cancel(); self.pending = nil }.id("pending") } else { readLine }
+                            Group {
+                                if let pending { PendingBubble(upload: pending) { uploading?.cancel(); self.pending = nil } } else { readLine }
+                            }
+                            Color.clear.frame(height: 1).id("end")
                         }
                         .padding(16)
                     }
-                    .onAppear { proxy.scrollTo(messages.count - 1, anchor: .bottom) }
-                    .onChange(of: messages.count) { _, n in withAnimation { proxy.scrollTo(n - 1, anchor: .bottom) } }
-                    .onChange(of: pending == nil) { _, done in if !done { withAnimation { proxy.scrollTo("pending", anchor: .bottom) } } }
+                    .onAppear { proxy.scrollTo("end", anchor: .bottom) }
+                    .onChange(of: messages.count) { withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
+                    .onChange(of: pending == nil) { _, done in if !done { withAnimation { proxy.scrollTo("end", anchor: .bottom) } } }
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {

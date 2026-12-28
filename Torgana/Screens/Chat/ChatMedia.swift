@@ -58,6 +58,39 @@ enum Uploader {
         + ["doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp"].compactMap { UTType(filenameExtension: $0) }
 }
 
+/// Отправка вложений — одинаково в чате пользователя (ChatModel) и у поддержки (AdminSupportThread).
+extension Uploader {
+    /// Фото — до 10 сразу, по очереди, в том порядке, в каком выбраны.
+    @MainActor
+    static func send(photos items: [PhotosPickerItem], pending: @MainActor (PendingUpload) -> Void, deliver: @MainActor ([String: JSONValue]) async throws -> Void) async {
+        for (i, item) in items.enumerated() {
+            guard !Task.isCancelled else { return }
+            guard let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) else { continue }
+            pending(PendingUpload(kind: .photo, preview: img.resized(maxSide: 480), note: items.count > 1 ? "Фото \(i + 1) из \(items.count)" : "Загружается"))
+            do {
+                let file = try await upload(img)
+                try Task.checkCancellation()
+                try await deliver(["photo": .string(file)])
+            } catch { AppState.shared.fail(error, "Фото не отправилось"); return }
+        }
+        Haptic.tap()
+    }
+
+    @MainActor
+    static func send(file url: URL, pending: @MainActor (PendingUpload) -> Void, deliver: @MainActor ([String: JSONValue]) async throws -> Void) async {
+        let scoped = url.startAccessingSecurityScopedResource()
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        if scoped { url.stopAccessingSecurityScopedResource() }
+        pending(PendingUpload(kind: .file, name: url.lastPathComponent, size: size, note: "Загружается"))
+        do {
+            let f = try await file(url)
+            try Task.checkCancellation()
+            try await deliver(["file": .string(f.file)])
+            Haptic.tap()
+        } catch { AppState.shared.fail(error, "Файл не отправился") }
+    }
+}
+
 /// Кадр из начала видео (до 600 px) — обложка в ленте переписки и превью загрузки.
 enum VideoFrame {
     static func poster(_ url: URL) async -> UIImage? {

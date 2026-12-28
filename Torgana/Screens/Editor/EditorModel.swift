@@ -24,6 +24,8 @@ final class EditorModel: ObservableObject {
     @Published var exchange = false
     /// Автопубликация: через 30 дней выйдет снова само (сайт 1.139.0). Выключена, пока продавец не включит.
     @Published var autoRenew = false
+    /// Документ на услугу (EditorDocs.swift).
+    @Published var doc = DocForm()
     /// Цвета и размеры в одном объявлении (сайт 1.70.0) — EditorVariants.swift.
     @Published var variants = VariantDraft()
     @Published private(set) var busy = false
@@ -131,6 +133,7 @@ final class EditorModel: ObservableObject {
                 if descLength < r.minDesc { return "Опишите подробнее — хотя бы \(r.minDesc) символов: состояние, комплектация, почему продаёте" }
             }
             if city.isEmpty { return "Укажите город" }
+            if let e = doc.problem { return e }
         default: break
         }
         return nil
@@ -317,6 +320,8 @@ final class EditorModel: ObservableObject {
         defer { busy = false }
         await loadAutoName()
         if let e = titleProblem { stepError = e; step = 2; Haptic.error(); return }
+        await loadDoc()
+        if let e = doc.problem { stepError = e; jump = "doc"; withAnimation(.easeOut(duration: 0.2)) { step = 3 }; Haptic.error(); return }
         if !waitingNet { sentAt = Date().timeIntervalSince1970 * 1000 }
         var body: [String: JSONValue] = [
             // Своё название не шлём: сервер соберёт его из характеристик (непустое — признак старой версии приложения).
@@ -333,6 +338,7 @@ final class EditorModel: ObservableObject {
         // Видео: новое объявление — если загружено; правка — только если меняли ('' — убрать).
         if editId == nil { if let f = video?.file { body["video"] = .string(f) } } else if videoTouched { body["video"] = .string(video?.file ?? "") }
         do {
+            try await saveDoc()
             if let id = editId {
                 _ = try await API.shared.send("PATCH", "/api/listings/\(id)", body: body) as JSONValue
                 await finish(id)
@@ -393,7 +399,7 @@ final class EditorModel: ObservableObject {
     }
 
     func clearForm() {
-        waitingNet = false
+        waitingNet = false; doc = DocForm()
         photos = []; category = ""; sub = ""; attrs = [:]; variants = VariantDraft(); text = ""; price = ""; priceUnit = ""; condition = ""; place = EditorPlace()
         videoTask?.cancel(); video = nil; videoTouched = false
         autoName = ""; autoCut = []; autoError = nil; autoRenew = false
@@ -408,6 +414,11 @@ final class EditorModel: ObservableObject {
         if UserDefaults.standard.string(forKey: "sheet") == "cats", step == 0, app.config != nil {
             photos = (1...3).map { EditorPhoto(image: nil, url: API.shared.media("/demo/x3-\($0).jpg"), file: "x3-\($0).jpg") }
             category = "services"; sub = ""; pickingCat = true; move(0); return
+        }
+        // «/new#sheet-doc» — «Цена и описание» услуги, которой нужна лицензия
+        if UserDefaults.standard.string(forKey: "sheet") == "doc", step == 0, app.config != nil {
+            category = "services"; attrs = [:]; city = "Санкт-Петербург"; price = "2500"
+            text = "Делаю лечебный массаж спины и шеи. Опыт 10 лет, принимаю в своём кабинете у метро."; jump = "text"; move(3); return
         }
         let n = UserDefaults.standard.integer(forKey: "step")
         guard n > 0, step == 0, app.config != nil else { return }

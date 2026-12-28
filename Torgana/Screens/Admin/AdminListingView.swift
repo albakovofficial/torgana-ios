@@ -41,7 +41,7 @@ struct AdminListingView: View {
         }
         .sitePage()
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let l = d?.listing, l.status == "pending" { AdminDecisionBar(id: l.id, risky: !l.matches.isEmpty, ask: $ask) { await decided() } }
+            if let l = d?.listing, l.status == "pending" { AdminDecisionBar(id: l.id, risky: !l.matches.isEmpty, wait: l.needDoc?.waits == true, ask: $ask) { await decided() } }
         }
         .hidesTabBar()
         .refreshable { await load() }
@@ -74,6 +74,10 @@ struct AdminListingView: View {
         top(d)
         AdminPhotoTools(listing: l) { await load() }
         autoCheck(l)
+        if let n = l.needDoc { AdminDocCard(rule: n.rule, doc: n.doc, listing: l.id, need: n, ask: $ask) { await load() } }
+        else if l.category == "services" {
+            AdminSmallButton(title: "Запросить документ на услугу", icon: "doc.badge.plus") { Task { ask = await AdminDocCard.request(l.id, nil) } }
+        }
         parts(reports: d.reports.count, edit: d.edit?.count)
         switch part {
         case 3: if let e = d.edit { AdminChangesPanel(edit: e, seller: d.seller) }

@@ -260,6 +260,8 @@ struct ListingCard: Codable, Identifiable, Hashable {
     let status: String?
     let boost: Boost?
     let seller: CardSeller?
+    /// 1.144.0: лицензия на эту услугу проверена.
+    var docOk: Bool? = nil
     /// Пример объявления (сайт 1.67.0, lib/demo.js): пометка «Пример», написать нельзя.
     let demo: Bool?
     /// Цвета и размеры (сайт 1.70.0): кружки, «S–XL», «от …».
@@ -353,6 +355,9 @@ struct Listing: Codable, Identifiable, Hashable {
     /// Автопубликация (сайт 1.139.0) и с какого времени «Опубликовать снова» ставит новую дату (раз в 7 дней). Только автору.
     var autoRenew: Bool? = nil
     var renewAt: Double? = nil
+    /// Документы на услуги (сайт 1.144.0): покупателю — проверенный, автору — какой нужен.
+    var doc: ListingDoc? = nil
+    var needDoc: DocNeed? = nil
 
     /// Снято само: прошло 30 дней публикации.
     var expired: Bool { status == "archived" && (expiresAt ?? .infinity) <= Date().timeIntervalSince1970 * 1000 }
@@ -402,6 +407,7 @@ struct Seller: Codable, Hashable {
     var joinedAt: Double? = nil
     let rep: SellerFacts?
     let badges: Badges?
+    var docs: UserDocs? = nil
     var followers: Int?
     var following: Bool?
     var style: PersonStyle? = nil
@@ -651,6 +657,7 @@ struct PublicUser: Codable, Hashable {
     var off: AccountOff? = nil
     var style: PersonStyle? = nil
     var awards: Shelf? = nil
+    var docs: UserDocs? = nil
 }
 
 struct UserResponse: Codable {

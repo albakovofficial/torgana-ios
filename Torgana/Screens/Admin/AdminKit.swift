@@ -16,6 +16,13 @@ struct ReasonAsk: Identifiable {
     var danger = true
     var extra: [String: JSONValue] = [:]
     var done = "Готово"
+    /// Текст, с которым окно открывается, и готовые официальные тексты (lib/reason-texts.js).
+    var value = ""
+    var texts: [Ready] = []
+    /// Взять официальные тексты «На исправление» с сервера.
+    var official = false
+
+    struct Ready { let label: String; let text: String; var extra: [String: JSONValue] = [:] }
 }
 
 struct ReasonSheet: View {
@@ -26,6 +33,10 @@ struct ReasonSheet: View {
     @State private var text = ""
     @State private var picked = ""
     @State private var busy = false
+    @State private var texts: [ReasonAsk.Ready] = []
+    @State private var more: [String: JSONValue] = [:]   // поля готового текста (вид документа)
+    /// Как на сервере (REASON_MAX).
+    private static let limit = 2000
     @FocusState private var focused: Bool
 
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -35,24 +46,19 @@ struct ReasonSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(ask.title).font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
                 Text(ask.hint).font(.on(14.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
-                if !ask.reasons.isEmpty {
-                    FlowLayout(spacing: 8) {
-                        ForEach(ask.reasons, id: \.self) { r in
-                            Button { picked = r; text = r; Haptic.select() } label: {
-                                Text(r).font(.on(14, .semibold)).foregroundStyle(picked == r ? T.onInk : T.text)
-                                    .padding(.horizontal, 14).frame(height: 38)
-                                    .background(Capsule().fill(picked == r ? T.ink : T.card))
-                                    .overlay(Capsule().strokeBorder(picked == r ? .clear : T.line, lineWidth: 1))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.top, 14)
+                if !texts.isEmpty {
+                    Text("Официальный текст").font(.on(13, .semibold)).foregroundStyle(T.muted).padding(.top, 14)
+                    row(texts.map { t in (t.label, { text = t.text; more = t.extra }) })
                 }
+                if !ask.reasons.isEmpty { row(ask.reasons.map { r in (r, { text = r; more = [:] }) }).padding(.top, texts.isEmpty ? 6 : 0) }
                 TextField(ask.placeholder, text: $text, axis: .vertical)
-                    .lineLimit(4...8).focused($focused)
+                    .lineLimit(4...12).focused($focused)
                     .modifier(InputBox(multiline: true)).padding(.top, 14)
-                    .onChange(of: text) { _, v in if v.count > 1000 { text = String(v.prefix(1000)) } }
+                    .onChange(of: text) { _, v in if v.count > Self.limit { text = String(v.prefix(Self.limit)) } }
+                if text.count > 200 {
+                    Text("\(text.count) из \(Self.limit)").font(.on(13, .semibold)).foregroundStyle(text.count >= Self.limit ? T.danger : T.muted).monospacedDigit()
+                        .frame(maxWidth: .infinity, alignment: .trailing).padding(.top, 6)
+                }
                 Button { Task { await send() } } label: {
                     if busy { ProgressView().tint(.white) } else { Text(ask.ok) }
                 }
@@ -65,12 +71,38 @@ struct ReasonSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
+        .task {
+            texts = ask.texts
+            if text.isEmpty { text = ask.value }
+            if ask.official, let t = try? await AdminReasonTexts.load() { texts = t.fix.map { .init(label: $0.label, text: $0.text) } }
+        }
+    }
+
+    /// Готовые варианты — одной строкой, листаются вбок: поле с текстом видно сразу.
+    private func row(_ items: [(String, () -> Void)]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(items.indices, id: \.self) { i in
+                    let on = picked == items[i].0
+                    Button { picked = items[i].0; items[i].1(); Haptic.select() } label: {
+                        Text(items[i].0).font(.on(14, .semibold)).foregroundStyle(on ? T.onInk : T.text)
+                            .padding(.horizontal, 14).frame(height: 40)
+                            .background(Capsule().fill(on ? T.ink : T.card))
+                            .overlay(Capsule().strokeBorder(on ? .clear : T.line, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 8).padding(.horizontal, 20)
+        }
+        .padding(.horizontal, -20)
     }
 
     private func send() async {
         guard trimmed.count >= ask.minText else { app.show("Напишите объяснение — его увидит автор", bad: true); return }
         busy = true; defer { busy = false }
         var body = ask.extra
+        body.merge(more) { $1 }
         body["reason"] = .string(trimmed)
         do {
             _ = try await API.shared.post(ask.url, body, as: JSONValue.self)
@@ -175,7 +207,7 @@ enum AdminAsk {
 
     static func fix(_ id: Int) -> ReasonAsk {
         ReasonAsk(title: "Отправить на исправление", hint: "Объявление скроется с показа. Автор получит уведомление с причиной и кнопку «Исправить», после правки оно снова придёт на проверку.",
-                  url: "/api/admin/listings/\(id)/reject", ok: "Отправить", reasons: fixReasons, minText: 3, placeholder: "Что исправить — увидит автор", danger: false)
+                  url: "/api/admin/listings/\(id)/reject", ok: "Отправить", reasons: fixReasons, minText: 3, placeholder: "Что исправить — увидит автор", danger: false, official: true)
     }
     static func decline(_ id: Int) -> ReasonAsk {
         ReasonAsk(title: "Отклонить объявление", hint: "Объявление снимется насовсем: автор не сможет его исправить или снова опубликовать — только удалить. Причину он увидит в уведомлении.",
@@ -184,7 +216,7 @@ enum AdminAsk {
     /// 1.106.0: пачка от одного автора — все его объявления на проверке одним решением.
     static func batchFix(_ uid: Int, _ n: Int) -> ReasonAsk {
         ReasonAsk(title: "На исправление — все \(n)", hint: "Все объявления автора на проверке скроются с показа. Он получит уведомление с причиной и сможет исправить каждое.",
-                  url: "/api/admin/users/\(uid)/pending", ok: "Отправить все", reasons: fixReasons, minText: 3, placeholder: "Что исправить — увидит автор", danger: false, extra: ["final": .bool(false)])
+                  url: "/api/admin/users/\(uid)/pending", ok: "Отправить все", reasons: fixReasons, minText: 3, placeholder: "Что исправить — увидит автор", danger: false, extra: ["final": .bool(false)], official: true)
     }
     static func batchDecline(_ uid: Int, _ n: Int) -> ReasonAsk {
         ReasonAsk(title: "Отклонить все \(n)", hint: "Все объявления автора на проверке снимутся насовсем: исправить или снова опубликовать их будет нельзя.",

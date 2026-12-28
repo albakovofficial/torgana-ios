@@ -76,6 +76,7 @@ struct AdminListingPage: Decodable {
         let chats: Int?
         let matches: [Match]
         let checks: [AdminCheck]
+        let needDoc: DocNeed?   // 1.144.0: документ на услугу
         let specs: [Spec]?
         let variants: ListingVariants?
         let video: String?

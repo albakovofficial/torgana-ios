@@ -35,6 +35,7 @@ struct EditorPriceStep: View {
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.raised))
             .padding(.top, 4)
             description.padding(.top, 8)
+            EditorDocCard(m: m)
             city.padding(.top, 8)
             if !m.city.isEmpty { placeRow.padding(.top, 8) }
         }

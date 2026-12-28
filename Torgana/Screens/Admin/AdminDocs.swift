@@ -31,7 +31,7 @@ struct AdminDocCard: View {
 
     var body: some View {
         let waived = need?.by == "waived"
-        AdminTrustCard(title: listing == nil ? rule.title : "Документ на услугу: \(rule.title.lowercased())", state: waived ? "Не нужен" : doc.label,
+        AdminTrustCard(title: listing == nil ? rule.title : "Документ на услугу: \(rule.title.lowercased())", state: waived ? "Не нужен" : need?.soft == true && doc.id == nil ? "Решите: нужен или нет" : doc.label,
                        tone: waived ? T.muted : doc.status == "verified" ? T.good : doc.status == "pending" ? T.warn : T.danger) {
             if !waived {
                 if let w = need?.words, !w.isEmpty { fact("Слова", w.joined(separator: ", ")) }
@@ -42,6 +42,7 @@ struct AdminDocCard: View {
                 FlowLayout(spacing: 8) {
                     ForEach(doc.files ?? []) { f in AdminSmallButton(title: f.name ?? "Файл", icon: "doc.text") { Task { await open(f) } } }
                     if let u = rule.url.flatMap({ $0.isEmpty ? nil : URL(string: $0) }) { AdminSmallButton(title: "Реестр", icon: "magnifyingglass") { openURL(u) } }
+                    if let u = doc.link.flatMap({ $0.hasPrefix("https://") ? URL(string: $0) : nil }) { AdminSmallButton(title: "Запись в реестре", icon: "link") { openURL(u) } }
                     if let id = doc.id {
                         if doc.status != "verified" { AdminSmallButton(title: "Документ в порядке", kind: .accent) { act("/api/admin/service-docs/\(id)/decide", ["ok": .bool(true)], "Документ проверен") } }
                         if doc.status != "rejected" { AdminSmallButton(title: doc.status == "verified" ? "Отозвать" : "Не подходит", kind: .line) { ask = Self.no(id) } }

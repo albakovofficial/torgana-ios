@@ -125,6 +125,13 @@ struct ListingView: View {
             if let text = l.description, !text.isEmpty { DescCard(text: text, edit: draft.map { d in { d.edit(.text) } }).padding(.top, 14) }
             if specs.count > 3 { MoreSpecs(path: specPath(l), specs: Array(specs.dropFirst(3))).padding(.top, 14) }
             if let w = l.doc?.warning, !w.isEmpty { Text(w).font(.on(14)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4).padding(.top, 12) }
+            if let e = l.doc?.entry {   // гиды и гостиницы: номер и ссылка на реестр — в самом объявлении, так велит закон
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(e.text).font(.on(14)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+                    if let u = e.url.flatMap(URL.init(string:)) { Link("Открыть запись в реестре", destination: u).font(.on(14, .semibold)).tint(T.accent) }
+                }
+                .padding(.horizontal, 4).padding(.top, 12)
+            }
             if let s = d.seller { seller(s, own: l.isOwner == true, doc: l.doc?.kind).padding(.top, 14).id("seller") }
             if draft == nil {
                 SafetyLine().padding(.top, 16)

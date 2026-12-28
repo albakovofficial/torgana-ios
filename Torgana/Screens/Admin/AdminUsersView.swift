@@ -162,7 +162,7 @@ struct AdminSignupList: View {
     @State private var more = false
 
     var body: some View {
-        Text("Начали регистрацию, но не закончили: не ввели код из письма или не придумали пароль. Войти они не могут. Через 7 дней запись удаляется сама.")
+        Text("Начали регистрацию, но не закончили: не ввели код из письма или не указали имя и пароль. Войти они не могут. Через час напоминаем письмом, один раз. Через 7 дней запись удаляется сама.")
             .font(.on(14)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
         if page.items.isEmpty {
             EmptyState(icon: "envelope", title: "Здесь пусто", text: "Все, кто начал регистрацию, её закончили.")
@@ -184,9 +184,8 @@ struct AdminSignupList: View {
     private func row(_ s: AdminSignup) -> some View {
         let left = max(1, Int((((s.expiresAt ?? 0) / 1000 - Date().timeIntervalSince1970) / 86400).rounded(.up)))
         let bad = s.letterError?.isEmpty == false, stage = s.stage ?? ""
-        let words: [String: String] = ["password": "Почта подтверждена", "reminded": "Напомнили письмом", "remind": "Напомним письмом"]
-        let state: String = bad ? "Письмо не ушло" : words[stage] ?? "Не ввели код"
-        let tone: Color = bad ? T.danger : stage == "password" || stage == "reminded" ? T.good : T.text2
+        let state: String = bad ? "Письмо не ушло" : stage == "password" ? "Код ввели, нет имени и пароля" : "Не ввели код"
+        let tone: Color = bad ? T.danger : stage == "password" ? T.warn : T.text2
         return HStack(alignment: .top, spacing: 12) {
             Avatar(name: s.name.isEmpty ? s.email : s.name, url: nil, size: 44)
             VStack(alignment: .leading, spacing: 3) {
@@ -198,6 +197,7 @@ struct AdminSignupList: View {
                 Text(s.name.isEmpty ? "имя ещё не указано" : s.email).font(.on(13)).foregroundStyle(T.muted).lineLimit(1).truncationMode(.middle)
                 FlowLayout(spacing: 6) {
                     chip(state, tone)
+                    if s.remindedAt != nil { chip("Напомнили письмом", T.good) }
                     chip("Удалится через \(left) \(Fmt.plural(left, "день", "дня", "дней"))", T.text2)
                 }
                 .padding(.top, 3)

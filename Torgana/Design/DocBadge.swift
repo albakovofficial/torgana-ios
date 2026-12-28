@@ -83,13 +83,13 @@ struct DocBadge: View {
     @State private var open = false
 
     var body: some View {
-        let one = kind != nil
+        let one = docs.list.first { $0.kind == kind }?.words
         Button { Haptic.select(); open = true } label: {
             HStack(spacing: 13) {
                 DocMedal(size: 56, animated: true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(one ? "Проверен" : "Документы проверены").font(.on(18, .heavy)).foregroundStyle(D.ink)
-                    Text(one ? "Лицензия на эту услугу" : docs.list.count == 1 ? docs.list[0].title : Self.count(docs.list.count)).font(.on(14, .medium)).foregroundStyle(D.sub)
+                    Text(one?.0 ?? "Документы проверены").font(.on(18, .heavy)).foregroundStyle(D.ink)
+                    Text(one?.1 ?? (docs.list.count == 1 ? docs.list[0].title : docs.count(docs.list.count))).font(.on(14, .medium)).foregroundStyle(D.sub)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 4)
@@ -112,14 +112,12 @@ struct DocBadge: View {
         .task { if UserDefaults.standard.string(forKey: "sheet") == "docs" { try? await Task.sleep(for: .seconds(1)); open = true } }   // снимки CI
         #endif
     }
-
-    static func count(_ n: Int) -> String { "\(n) \(Fmt.plural(n, "лицензия", "лицензии", "лицензий"))" }
 }
 
-/// «Лицензия проверена» — под карточкой объявления в профиле.
+/// «Документ проверен» — под карточкой объявления в профиле.
 struct DocMark: View {
     var body: some View {
-        HStack(spacing: 5) { DocMedal(size: 18); Text("Лицензия проверена").font(.on(12.5, .semibold)).foregroundStyle(D.sub).lineLimit(1).minimumScaleFactor(0.8) }
+        HStack(spacing: 5) { DocMedal(size: 18); Text("Документ проверен").font(.on(12.5, .semibold)).foregroundStyle(D.sub).lineLimit(1).minimumScaleFactor(0.8) }
     }
 }
 
@@ -135,19 +133,19 @@ private struct DocSheet: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                head(one != nil ? "Исполнитель проверен" : "Документы проверены", one != nil ? "Есть лицензия на эту услугу" : docs.list.count == 1 ? "Лицензию сверил модератор Торганы" : "Каждую лицензию сверил модератор")
+                head(one.map { $0.badge?.first ?? "Исполнитель проверен" } ?? "Документы проверены", one.map { $0.badge?.last ?? ($0.lic == false ? "Есть документ на эту услугу" : "Есть лицензия на эту услугу") } ?? (docs.list.count == 1 ? "Документ сверил модератор Торганы" : "Каждый документ сверил модератор"))
                 if let d = one {
                     steps([(d.doc, facts(d)), ("Документы сверил модератор", Fmt.day(d.at))] + person)
                     registry(d)
                     if docs.list.count > 1 {
-                        Button("Ещё \(DocBadge.count(docs.list.count - 1)) исполнителя") { withAnimation { kind = nil } }.buttonStyle(TButton(kind: .soft))
+                        Button("Ещё \(docs.count(docs.list.count - 1))") { withAnimation { kind = nil } }.buttonStyle(TButton(kind: .soft))
                     }
                 } else {
                     VStack(spacing: 0) { ForEach(docs.list) { d in lic(d); if d.id != docs.list.last?.id { T.line.frame(height: 1) } } }
                         .padding(.horizontal, 16).background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
                     if !person.isEmpty { steps(person) }
                 }
-                Text(one != nil ? "Мы проверили документы, а не качество услуги: о нём расскажут отзывы. Сам файл видит только модератор." : "Лицензия относится только к своей услуге. Мы проверили документы, а не качество работы.")
+                Text(one != nil ? "Мы проверили документы, а не качество услуги: о нём расскажут отзывы. Сам файл видит только модератор." : "Документ относится только к своей услуге. Мы проверили документы, а не качество работы.")
                     .font(.on(14)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
                 Button("Понятно") { dismiss() }.buttonStyle(TButton(kind: .dark))
             }

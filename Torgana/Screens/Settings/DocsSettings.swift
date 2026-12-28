@@ -11,7 +11,7 @@ struct DocsSettings: View {
         VStack(alignment: .leading, spacing: 14) {
             if let d {
                 if d.docs.isEmpty {
-                    Text("Документов пока нет. Они нужны только для услуг, на которые по закону требуется лицензия: медицинских, перевозки пассажиров, охраны и других.")
+                    Text("Документов пока нет. Они нужны только там, где закон требует лицензию или запись в реестре: медицина, перевозка пассажиров, охрана, экскурсии и другое.")
                         .font(.on(15)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true).panel(radius: 22, padding: 16)
                 }
                 ForEach(d.docs, id: \.kind) { x in if let r = d.rules.first(where: { $0.id == x.kind }) { row(x, r) } }
@@ -64,7 +64,7 @@ private struct DocEditSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text(rule.title).font(.on(22, .heavy)).foregroundStyle(T.text)
                 Text("\(rule.doc). Модератор сверит номер с реестром.").font(.on(15)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-                DocFields(form: $form, kind: rule.id)
+                DocFields(form: $form, rule: rule)
                 Button { Task { await save() } } label: { if busy { ProgressView().tint(.white) } else { Text("Сохранить") } }.buttonStyle(TButton(kind: .dark)).disabled(busy)
                 if doc != nil { Button("Удалить документ") { sure = true }.buttonStyle(TButton(kind: .danger)) }
             }
@@ -79,7 +79,7 @@ private struct DocEditSheet: View {
     }
 
     private func save() async {
-        if let e = form.fieldsProblem { app.show(e, bad: true); return }
+        if let e = form.fieldsProblem(rule) { app.show(e, bad: true); return }
         busy = true; defer { busy = false }
         do { try await DocAPI.save(rule.id, form); Haptic.success(); app.show("Отправлено на проверку"); dismiss(); await after() } catch { app.fail(error) }
     }

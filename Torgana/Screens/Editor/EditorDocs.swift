@@ -3,17 +3,19 @@ import SwiftUI
 // Подача: услуге по закону нужна лицензия — просим номер прямо на шаге «Цена и описание» (сайт 1.144.0, editor-docs.js).
 // Какие слова требуют документа, решает сервер.
 extension EditorModel {
-    var docKey: String { category == "services" ? "\(category)|\(autoName)|\(text)|\(attrs.sorted { $0.key < $1.key })" : "" }
+    var docKey: String { docAsk ? "\(category)|\(sub)|\(autoName)|\(text)|\(attrs.sorted { $0.key < $1.key })" : "" }
+    /// Документ бывает нужен не только услугам: скупка, гостиницы. Работа — никогда.
+    private var docAsk: Bool { !category.isEmpty && category != "jobs" }
 
     func loadDoc() async {
-        guard category == "services" else { doc = DocForm(); return }
-        let body: [String: JSONValue] = ["id": .number(Double(editId ?? 0)), "category": .string(category), "title": .string(autoName), "description": .string(text), "attrs": .object(attrsJSON)]
+        guard docAsk else { doc = DocForm(); return }
+        let body: [String: JSONValue] = ["id": .number(Double(editId ?? 0)), "category": .string(category), "subcategory": .string(sub), "title": .string(autoName), "description": .string(text), "attrs": .object(attrsJSON)]
         guard let r = try? await API.shared.post("/api/me/service-docs/check", body, as: DocCheckResult.self), !Task.isCancelled else { return }   // не ответил — проверит при отправке
         doc.take(r.need)
     }
     /// Перед объявлением: без документа сервер его не примет.
     func saveDoc() async throws {
-        if let n = doc.need, n.doc.open { try await DocAPI.save(n.rule.id, doc) }
+        if let n = doc.need, n.doc.open, !doc.skips { try await DocAPI.save(n.rule.id, doc) }
     }
 }
 
@@ -26,7 +28,7 @@ struct EditorDocCard: View {
             if let n = m.doc.need {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: "checkmark.shield").font(.system(size: 21, weight: .semibold)).foregroundStyle(n.doc.open ? T.warn : T.good)
+                        Image(systemName: "checkmark.shield").font(.system(size: 21, weight: .semibold)).foregroundStyle(!n.doc.open ? T.good : n.soft == true ? T.muted : T.warn)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(title(n)).font(.on(17, .bold)).foregroundStyle(T.text)
                             Text(why(n)).font(.on(15)).foregroundStyle(T.text2)
@@ -35,7 +37,7 @@ struct EditorDocCard: View {
                     }
                     if n.doc.open {
                         if let note = n.doc.note, !note.isEmpty { Text("Прошлый не подошёл: \(note)").font(.on(14.5, .semibold)).foregroundStyle(T.danger).fixedSize(horizontal: false, vertical: true) }
-                        DocFields(form: $m.doc, kind: n.rule.id)
+                        DocFields(form: $m.doc, rule: n.rule)
                         Button { withAnimation { noDoc.toggle() } } label: { Text("У меня нет такого документа").font(.on(15, .semibold)).foregroundStyle(T.accent).frame(minHeight: 32) }.buttonStyle(.plain)
                         if noDoc, let w = n.rule.without {
                             Text(w + ((n.words ?? []).isEmpty ? "" : " Уберите из текста: \((n.words ?? []).map { "«\($0)»" }.joined(separator: ", "))."))
@@ -45,26 +47,26 @@ struct EditorDocCard: View {
                     }
                 }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(n.doc.open ? T.warnSoft : T.goodSoft))
+                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(!n.doc.open ? AnyShapeStyle(T.goodSoft) : n.soft == true ? AnyShapeStyle(T.sunken) : AnyShapeStyle(T.warnSoft)))
                 .id("doc")
             }
         }
     }
 
     private func title(_ n: DocNeed) -> String {
-        n.doc.open ? "Нужен документ: \(n.rule.low)" : n.doc.status == "verified" ? "Документ проверен" : "Документ отправлен на проверку"
+        n.doc.open ? "\(n.soft == true ? "Возможно, нужен" : "Нужен") документ: \(n.rule.low)" : n.doc.status == "verified" ? "Документ проверен" : "Документ отправлен на проверку"
     }
     private func why(_ n: DocNeed) -> String {
         if !n.doc.open { return "\(n.rule.doc), № \(n.doc.number ?? ""). Указывать снова не нужно." }
         let w = n.words ?? []
-        return (w.isEmpty ? "" : "В тексте есть \(w.map { "«\($0)»" }.joined(separator: ", ")). ") + (n.by == "moderator" ? "Документ запросил модератор." : "Такие услуги оказывают по документу: \(n.rule.law ?? "").")
+        return (w.isEmpty ? "" : "В тексте есть \(w.map { "«\($0)»" }.joined(separator: ", ")). ") + (n.by == "moderator" ? "Документ запросил модератор." : n.soft == true ? "Если для вашей услуги он обязателен, укажите его. Если нет, отправляйте так: модератор проверит." : "Такие услуги оказывают по документу: \(n.rule.law ?? "").")
     }
 }
 
 /// Номер, на кого выдан и файлы — в подаче и в настройках.
 struct DocFields: View {
     @Binding var form: DocForm
-    let kind: String
+    let rule: DocRule
     @EnvironmentObject private var app: AppState
     @State private var importing = false
     @State private var busy = false
@@ -72,7 +74,8 @@ struct DocFields: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             field("Номер документа", "Как в реестре", $form.number)
-            field("На кого выдан", "ИП или название организации", $form.holder)
+            field("На кого выдан", rule.link == true ? "Фамилия, имя и отчество" : "ИП или название организации", $form.holder)
+            if rule.link == true { field("Ссылка на запись в реестре", "https://", $form.link).keyboardType(.URL).textInputAutocapitalization(.never) }
             ForEach(form.files) { f in
                 HStack(spacing: 10) {
                     Image(systemName: "doc.text.fill").foregroundStyle(T.accent)
@@ -91,7 +94,7 @@ struct DocFields: View {
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: DocAPI.types) { r in
             guard case .success(let url) = r else { return }
-            Task { busy = true; defer { busy = false }; do { form.files = try await DocAPI.upload(kind, url); Haptic.success() } catch { app.fail(error, "Не получилось загрузить файл") } }
+            Task { busy = true; defer { busy = false }; do { form.files = try await DocAPI.upload(rule.id, url); Haptic.success() } catch { app.fail(error, "Не получилось загрузить файл") } }
         }
     }
 

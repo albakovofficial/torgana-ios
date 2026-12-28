@@ -14,7 +14,19 @@ struct UserDocs: Codable, Hashable {
         let registry: String?
         let url: String?
         let at: Double?
+        /// false — не лицензия, а аттестация, аккредитация или запись в реестре (сайт 1.145.0).
+        var lic: Bool? = nil
+        /// Свои слова плашки: «Есть в реестре» у гостиниц.
+        var badge: [String]? = nil
         var id: String { kind }
+        var words: (String, String) {
+            if let b = badge, b.count == 2 { return (b[0], b[1]) }
+            return ("Проверен", lic == false ? "Документ на эту услугу" : "Лицензия на эту услугу")
+        }
+    }
+    /// «3 лицензии» или «3 документа», если среди них не только лицензии.
+    func count(_ n: Int) -> String {
+        list.allSatisfy { $0.lic != false } ? "\(n) \(Fmt.plural(n, "лицензия", "лицензии", "лицензий"))" : "\(n) \(Fmt.plural(n, "документ", "документа", "документов"))"
     }
     let list: [Item]
     /// «ИП подтверждён» / «Компания подтверждена», пусто — не подтверждали.
@@ -23,7 +35,13 @@ struct UserDocs: Codable, Hashable {
 }
 
 /// В объявлении: вид проверенного документа и предупреждение, которого требует закон.
-struct ListingDoc: Codable, Hashable { let kind: String; let warning: String? }
+struct ListingDoc: Codable, Hashable {
+    /// Запись в реестре, которую закон велит показывать в объявлении (гиды, гостиницы).
+    struct Entry: Codable, Hashable { let text: String; let url: String? }
+    let kind: String
+    let warning: String?
+    var entry: Entry? = nil
+}
 
 struct DocRule: Codable, Hashable, Identifiable {
     let id: String
@@ -33,6 +51,8 @@ struct DocRule: Codable, Hashable, Identifiable {
     let registry: String?
     let url: String?
     let without: String?
+    /// Нужна ссылка на запись в реестре.
+    var link: Bool? = nil
     /// «лицензия на медицинскую деятельность» — в середине фразы.
     var low: String { doc.prefix(1).lowercased() + doc.dropFirst() }
 }
@@ -43,6 +63,7 @@ struct ServiceDoc: Codable, Hashable {
     let kind: String
     let number: String?
     let holder: String?
+    var link: String? = nil
     /// "" — не указан, pending, verified, rejected
     let status: String
     let note: String?
@@ -60,6 +81,8 @@ struct DocNeed: Codable, Hashable {
     let words: [String]?
     /// "" — по словам, moderator — запросил модератор, waived — не нужен.
     let by: String?
+    /// Зависит от подробностей: автора не держим, решает модератор.
+    var soft: Bool? = nil
     let doc: ServiceDoc
     var waits: Bool { by != "waived" && doc.status != "verified" }
 }
@@ -72,6 +95,7 @@ struct DocForm: Equatable {
     var need: DocNeed?
     var number = ""
     var holder = ""
+    var link = ""
     var files: [ServiceDoc.File] = []
 
     mutating func take(_ n: DocNeed?) {
@@ -79,14 +103,18 @@ struct DocForm: Equatable {
         if let n, n.rule.id != need?.rule.id || n.doc.status != need?.doc.status { fill(n.doc) }
         need = n
     }
-    mutating func fill(_ d: ServiceDoc?) { number = d?.number ?? ""; holder = d?.holder ?? ""; files = d?.files ?? [] }
+    mutating func fill(_ d: ServiceDoc?) { number = d?.number ?? ""; holder = d?.holder ?? ""; link = d?.link ?? ""; files = d?.files ?? [] }
 
-    var fieldsProblem: String? {
+    var empty: Bool { number.isEmpty && holder.isEmpty && link.isEmpty }
+    func fieldsProblem(_ rule: DocRule?) -> String? {
         if number.count < 3 || !number.contains(where: \.isNumber) { return "Укажите номер документа — как в реестре" }
         if holder.count < 3 { return "Укажите, на кого выдан документ: ИП или организация" }
+        if rule?.link == true, !link.hasPrefix("https://") { return "Вставьте ссылку на запись в реестре: она начинается с https://" }
         return nil
     }
-    var problem: String? { need?.doc.open == true ? fieldsProblem : nil }
+    /// Отправить без документа можно, только если решает модератор.
+    var skips: Bool { need?.soft == true && empty }
+    var problem: String? { need?.doc.open == true && !skips ? fieldsProblem(need?.rule) : nil }
 }
 
 enum DocAPI {
@@ -94,7 +122,7 @@ enum DocAPI {
     static let types: [UTType] = [.pdf, .jpeg, .png, .webP]
 
     static func save(_ kind: String, _ f: DocForm) async throws {
-        let _: JSONValue = try await API.shared.send("PUT", "/api/me/service-docs/\(kind)", body: ["number": f.number, "holder": f.holder])
+        let _: JSONValue = try await API.shared.send("PUT", "/api/me/service-docs/\(kind)", body: ["number": f.number, "holder": f.holder, "link": f.link])
     }
     static func upload(_ kind: String, _ url: URL) async throws -> [ServiceDoc.File] {
         let ok = url.startAccessingSecurityScopedResource()

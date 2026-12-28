@@ -11,8 +11,7 @@ struct ProfileEditForm: View {
     @State private var photo: PhotosPickerItem?
     @State private var uploading = false
     @State private var saving = false
-    @State private var askOff = false
-    @State private var askErase = false
+    @State private var leaving = false
     @State private var verify: VerifyTarget?
 
     var body: some View {
@@ -84,10 +83,9 @@ struct ProfileEditForm: View {
             }
             // Профиль владельца площадки удалить нельзя (как на сайте).
             if app.me?.isOwner != true {
-                group("Удаление профиля") {
+                group("Аккаунт") {
                     SettingsGroup {
-                        SettingsRow(icon: "pause.fill", color: Tint.gray, title: "Удалить временно", sub: "Профиль и объявления скроются; вернуться — просто войти") { askOff = true }
-                        SettingsRow(icon: "trash.fill", color: Tint.red, title: "Удалить навсегда", sub: "Объявления, фото, избранное — без восстановления", last: true) { askErase = true }
+                        SettingsRow(icon: "trash.fill", color: Tint.red, title: "Скрыть или удалить аккаунт", sub: "После удаления есть 30 дней, чтобы передумать", last: true) { leaving = true }
                     }
                 }
             }
@@ -99,10 +97,10 @@ struct ProfileEditForm: View {
             name = me.name; phone = me.phone ?? ""
         }
         .onChange(of: photo) { _, item in if let item { Task { await upload(item) } } }
-        .confirmationDialog("Удалить профиль временно?", isPresented: $askOff, titleVisibility: .visible) {
-            Button("Удалить временно", role: .destructive) { Task { await app.dropAccount("/api/me/deactivate", done: "Профиль удалён временно. Чтобы вернуться — просто войдите") } }
-        } message: { Text("Профиль и объявления скроются, вы выйдете на всех устройствах. Вернуться можно в любой момент: просто войдите.") }
-        .eraseAlert($askErase)
+        .sheet(isPresented: $leaving) { LeaveSheet() }
+        #if DEBUG
+        .task { if ["leave", "why", "sure"].contains(UserDefaults.standard.string(forKey: "sheet")) { try? await Task.sleep(for: .seconds(1)); leaving = true } }   // снимки CI
+        #endif
     }
 
     /// Под телефоном: подтверждён раньше через Яндекс ID или VK ID — зелёная плашка (сам этот вход убран в 1.2).

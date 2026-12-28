@@ -9,6 +9,7 @@ const DIR = path.join(__dirname, 'demo');
 const now = Date.now();
 const H = 3600e3;
 const config = JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8'));
+config.leaveReasons = ['Больше не продаю и не покупаю', 'Мало покупателей', 'Завожу другой аккаунт', 'Много уведомлений и писем', 'Беспокоюсь о своих данных', 'Другая причина'];
 config.ideaTopics = ['Поиск', 'Подача', 'Чат', 'Фото и видео', 'Скорость', 'Внешний вид'];
 
 const seller = { id: 2, name: 'Анна Смирнова', avatar: null, shop: false, rating: { avg: 4.8, n: 23 } };
@@ -309,6 +310,7 @@ http.createServer((req, res) => {
     against: [{ id: 3, title: 'Диван угловой, раскладной', reason: 'Не пришёл на встречу', status: 'open', reply: null, note: '', at: now - 30 * H, canReply: true }],
     mine: [{ id: 2, title: 'Куртка зимняя Columbia', reason: 'Товар не как на фото', status: 'dismissed', reply: null, note: 'Продавец показал фото товара до отправки', at: now - 9 * 24 * H, canReply: false }] });
   if (p === '/api/me/password/check') return json(res, { ok: true });
+  if (p === '/api/me/erase') return json(res, { ok: true, deleteAt: Date.now() + 30 * 24 * H });
   if (p === '/api/auth/reset') return json(res, { valid: true });
   if (p === '/api/admin/stats') return json(res, { pending: 4, reports: 2, support: 1, appeals: 0, biz: 0, rep: 0, chats: 0, inbox: 7 });
   // Модерация в приложении (1.5): пульт «Ждут решения», «Люди», карточка пользователя — для снимков.
@@ -368,16 +370,18 @@ http.createServer((req, res) => {
       { id: 3, at: now - 26 * H, action: 'user-blocked', data: { reason: 'Спам в сообщениях' }, admin: who(1, 'Иван Тестов'), listing: null, user: who(3, 'Олег Смирнов') }] });
     const people = [{ id: 2, name: 'Мария Кузнецова', avatar: null, email: 'maria@example.com', blocked: false, isAdmin: false, emailVerified: true, listings: 14, active: 9, pending: 2, createdAt: now - 3 * 24 * H, reports: 1, bizPending: true, tmPending: false, shopPending: true },
       { id: 3, name: 'Олег Смирнов', avatar: null, email: 'oleg@example.com', blocked: true, isAdmin: false, emailVerified: true, listings: 3, active: 0, reports: 0 },
-      { id: 1, name: 'Иван Тестов', avatar: null, email: 'ivan@example.com', blocked: false, isAdmin: true, isOwner: true, emailVerified: true, listings: 6, active: 5, reports: 0 }];
+      { id: 1, name: 'Иван Тестов', avatar: null, email: 'ivan@example.com', blocked: false, isAdmin: true, isOwner: true, emailVerified: true, listings: 6, active: 5, reports: 0 },
+      { id: 11, name: 'Пётр Иванов', avatar: null, email: 'petr@example.com', blocked: false, isAdmin: false, emailVerified: true, listings: 2, active: 0, reports: 0, deactivatedAt: now - 20 * H, off: { by: 'moderator', reason: 'Подозрение на мошенничество', deleteAt: null } },
+      { id: 12, name: 'Ольга Белова', avatar: null, email: 'olga.belova@example.com', blocked: false, isAdmin: false, emailVerified: true, listings: 1, active: 0, reports: 0, deactivatedAt: now - 2 * 24 * H, off: { by: 'self', reason: 'Мало покупателей', deleteAt: now + 28 * 24 * H } }];
     if (p === '/api/admin/signups') return json(res, { total: 3, items: [
       { id: 3, name: '', email: 'olga@example.com', startedAt: now - 20 * 60000, stage: 'code', remindedAt: null, expiresAt: now + 7 * 24 * H - 60000, letter: 'sent', letterError: '' },
       { id: 2, name: 'Тимур Ахметов', email: 'timur.akhmetov@example.com', startedAt: now - 30 * H, stage: 'reminded', remindedAt: now - 28 * H, expiresAt: now + 5.7 * 24 * H, letter: 'sent', letterError: '' },
       { id: 1, name: 'Марина', email: 'marina@exampel.com', startedAt: now - 60 * H, remindedAt: now - 58 * H, expiresAt: now + 4.4 * 24 * H, letter: 'failed', letterError: 'Адрес не найден' }] });
     if (p === '/api/admin/users') {
       const f = u.searchParams.get('f') || 'all';
-      const gone = [{ id: 4, name: 'Удалённый пользователь', avatar: null, email: 'deleted-4@deleted.torgana', emailVerified: false, listings: 0, active: 0, pending: 0, reports: 0, createdAt: now - 40 * 24 * H, deletedAt: now - 2 * 24 * H }];
-      const items = f === 'biz' ? people.slice(0, 1) : f === 'blocked' ? people.slice(1, 2) : f === 'deleted' ? gone : people;
-      return json(res, { total: items.length, counts: { all: 3, new: 1, selling: 2, nomail: 0, signups: 3, reported: 1, biz: 1, blocked: 1, hidden: 0, admins: 1, deleted: 1, demo: 25 }, items });
+      const gone = [{ id: 4, name: 'Удалённый пользователь', avatar: null, email: 'deleted-4@deleted.torgana', emailVerified: false, listings: 0, active: 0, pending: 0, reports: 0, createdAt: now - 40 * 24 * H, deletedAt: now - 2 * 24 * H, off: { by: 'self', reason: '', deleteAt: null } }];
+      const items = f === 'biz' ? people.slice(0, 1) : f === 'blocked' ? people.slice(1, 2) : f === 'deleted' ? gone : f === 'modoff' ? people.slice(3, 4) : f === 'leaving' ? people.slice(4) : people;
+      return json(res, { total: items.length, counts: { all: 5, new: 1, selling: 2, nomail: 0, signups: 3, reported: 1, biz: 1, blocked: 1, modoff: 1, leaving: 1, hidden: 0, admins: 1, deleted: 1, demo: 25 }, items });
     }
     // Решения по карточке пользователя запоминаются (UI-тест ModerationTests); бизнес — только со всеми пунктами, как на сервере.
     const did = global.modDid || (global.modDid = {});
@@ -392,8 +396,9 @@ http.createServer((req, res) => {
       });
     }
     const um = p.match(/^\/api\/admin\/users\/(\d+)$/);
-    if (um) return json(res, { user: { ...people[0], phone: '+7 900 000-00-00', rep: { deals: 6, rating: { avg: 4.9, n: 8 } }, fraud: null, blockReason: null,
-        deactivatedAt: did.deactivate ? now : null, business: { status: did.business ? 'verified' : 'pending', kind: 'ip', name: 'ИП Кузнецова М. А.', inn: '772012345678', ogrn: '320774600123456', note: null, at: now - 26 * H }, trademark: null, tmReview: null,
+    const one = um && people.find((x) => x.off && x.id === +um[1]); // удалённые: модератором и сам
+    if (um) return json(res, { user: { ...people[0], ...(one || {}), phone: '+7 900 000-00-00', rep: { deals: 6, rating: { avg: 4.9, n: 8 } }, fraud: null, blockReason: null,
+        deactivatedAt: one ? one.deactivatedAt : did.deactivate ? now : null, off: one ? one.off : did.deactivate ? { by: 'moderator', reason: '', deleteAt: null } : null, business: { status: did.business ? 'verified' : 'pending', kind: 'ip', name: 'ИП Кузнецова М. А.', inn: '772012345678', ogrn: '320774600123456', note: null, at: now - 26 * H }, trademark: null, tmReview: null,
         plan: { name: 'Магазин', until: now + 20 * 24 * H, trial: false }, shop: { about: 'Одежда и обувь из Европы', cover: null, site: null },
         bizChecks: { egrul: 'Нашёл ИНН в выписке ФНС (ЕГРЮЛ/ЕГРИП), статус — действующее', name: 'Название в заявке совпадает с выпиской', ogrn: 'ОГРН или ОГРНИП в выписке тот же, что в заявке' },
         shopReview: did['shop/review'] ? null : { status: 'pending', note: '', at: now - 3 * H, diff: [{ key: 'about', label: 'Описание', was: 'Одежда и обувь из Европы', now: 'Одежда и обувь из Европы, доставка по всей России' }, { key: 'hours', label: 'Часы работы', was: '', now: 'Пн–Сб 10:00–20:00' }] } },

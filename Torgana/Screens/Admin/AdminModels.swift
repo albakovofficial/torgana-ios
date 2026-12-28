@@ -27,6 +27,7 @@ struct AdminUserRow: Decodable, Identifiable, Hashable {
     let createdAt: Double?
     let deletedAt: Double?
     let deactivatedAt: Double?
+    let off: AccountOff?
 }
 
 struct AdminUsersPage: Decodable {
@@ -52,9 +53,9 @@ struct AdminSignupsPage: Decodable { let total: Int; let items: [AdminSignup] }
 /// Фильтры списка людей — как USER_TILES и USER_CHIPS сайта (admin-users.js): главные числа — плитками, редкие списки — кнопками.
 /// «Бизнес» — вкладка раздела, а не фильтр.
 enum AdminUserFilter: String, CaseIterable, Identifiable {
-    case all, new, selling, signups, nomail, reported, blocked, hidden, admins, deleted, demo, biz
+    case all, new, selling, signups, nomail, reported, blocked, modoff, leaving, hidden, admins, deleted, demo, biz
     static let tiles: [AdminUserFilter] = [.all, .new, .selling, .signups]
-    static let chips: [AdminUserFilter] = [.nomail, .reported, .blocked, .hidden, .admins, .deleted, .demo]
+    static let chips: [AdminUserFilter] = [.nomail, .reported, .blocked, .modoff, .leaving, .hidden, .admins, .deleted, .demo]
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -63,8 +64,10 @@ enum AdminUserFilter: String, CaseIterable, Identifiable {
         case .selling: "Продают сейчас"
         case .signups: "Не закончили"
         case .nomail: "Почта не подтверждена"
+        case .modoff: "Удалены модератором"
+        case .leaving: "Удаляют аккаунт"
         case .hidden: "Скрыли профиль"
-        case .deleted: "Удалённые"
+        case .deleted: "Стёрты навсегда"
         case .demo: "Примеры"
         case .reported: "С жалобами"
         case .biz: "Заявки бизнеса"
@@ -75,7 +78,7 @@ enum AdminUserFilter: String, CaseIterable, Identifiable {
     /// Подпись под числом на плитке.
     var sub: String {
         switch self {
-        case .all: "без удалённых"
+        case .all: "без стёртых"
         case .new: "за 7 дней"
         case .selling: "есть объявления"
         case .signups: "регистрацию"
@@ -113,6 +116,7 @@ struct AdminUser: Decodable {
     let blockedAt: Double?
     let deactivatedAt: Double?
     let deletedAt: Double?
+    let off: AccountOff?
     let isAdmin: Bool?
     let isOwner: Bool?
     let rep: SellerFacts?

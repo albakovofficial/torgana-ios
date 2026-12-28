@@ -70,3 +70,18 @@ struct TextAskSheet: View {
         .onAppear { focused = true }
     }
 }
+
+/// Окно снизу по высоте содержимого.
+struct FitSheet: ViewModifier {
+    @State private var height: CGFloat = 420
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 16).padding(.top, 26).padding(.bottom, 12)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .frame(maxHeight: .infinity, alignment: .top)
+            .background(T.bg)
+            .presentationDetents([.height(height)])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(30)
+    }
+}

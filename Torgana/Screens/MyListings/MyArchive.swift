@@ -193,21 +193,6 @@ struct DraftCard: View {
     private func resume() { nav.open(path: "/new?draft=\(d.id)") }
 }
 
-/// Окно снизу по высоте содержимого.
-private struct FitSheet: ViewModifier {
-    @State private var height: CGFloat = 420
-    func body(content: Content) -> some View {
-        content
-            .padding(.horizontal, 16).padding(.top, 26).padding(.bottom, 12)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            .frame(maxHeight: .infinity, alignment: .top)
-            .background(T.bg)
-            .presentationDetents([.height(height)])
-            .presentationDragIndicator(.visible)
-            .presentationCornerRadius(30)
-    }
-}
-
 /// «Опубликовать снова»: было — станет. Дата новая и снова 30 дней — не чаще раза в 7 дней (renewAt); раньше — прежние.
 struct RepostSheet: View {
     struct Item { let id: Int; let title: String; let price: String; let status: MyStatus; let expired: Bool; let createdAt: Double?; let expiresAt: Double?; let renewAt: Double?; let autoRenew: Bool }

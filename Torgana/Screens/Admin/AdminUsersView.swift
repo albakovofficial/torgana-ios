@@ -232,7 +232,7 @@ struct AdminUserRowView: View {
                 ads
                 AdminBadges(isAdmin: u.isAdmin == true, isOwner: u.isOwner == true, blocked: u.blocked == true, reports: u.reports ?? 0,
                             biz: u.bizPending == true, tm: u.tmPending == true, shop: u.shopPending == true, mailOk: u.emailVerified == false ? false : nil,
-                            hidden: u.deactivatedAt != nil, deleted: gone).padding(.top, 3)
+                            off: u.off, deleted: gone).padding(.top, 3)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.faint)
@@ -263,7 +263,8 @@ struct AdminBadges: View {
     var reports = 0
     var biz = false, tm = false, shop = false
     var mailOk: Bool? = nil
-    var hidden = false, deleted = false
+    var off: AccountOff? = nil
+    var deleted = false
 
     var body: some View {
         let list = items
@@ -275,14 +276,19 @@ struct AdminBadges: View {
     private struct B { let text: String; let icon: String; let tone: Color }
     private var items: [B] {
         var b: [B] = []
+        // Кто удалил или скрыл аккаунт — первым (offBadge сайта).
+        if let off {
+            if off.moderator { b.append(B(text: deleted ? "Стёрт модератором" : "Удалён модератором", icon: "trash.fill", tone: T.danger)) }
+            else if deleted { b.append(B(text: "Удалил аккаунт", icon: "trash.fill", tone: T.text2)) }
+            else if let at = off.deleteAt { b.append(B(text: "Удалится \(Fmt.date(at))", icon: "trash.fill", tone: T.warn)) }
+            else { b.append(B(text: "Скрыл профиль", icon: "eye.slash.fill", tone: T.text2)) }
+        } else if deleted { b.append(B(text: "Удалён", icon: "trash.fill", tone: T.text2)) }
         if isAdmin { b.append(B(text: isOwner ? "Владелец" : "Модератор", icon: "shield", tone: T.text2)) }
         if blocked { b.append(B(text: "Заблокирован", icon: "lock.fill", tone: T.danger)) }
         if reports > 0 { b.append(B(text: "Жалоб: \(reports)", icon: "flag.fill", tone: T.warn)) }
         if biz { b.append(B(text: "Заявка бизнеса", icon: "building.2.fill", tone: T.warn)) }
         if tm { b.append(B(text: "Заявка на бренд", icon: "checkmark.seal.fill", tone: T.warn)) }
         if shop { b.append(B(text: "Витрина на проверке", icon: "storefront.fill", tone: T.warn)) }
-        if hidden { b.append(B(text: "Профиль скрыт", icon: "eye.slash.fill", tone: T.text2)) }
-        if deleted { b.append(B(text: "Удалён", icon: "trash.fill", tone: T.text2)) }
         if mailOk == false, !deleted, AppState.shared.config?.mail == true { b.append(B(text: "Почта не подтверждена", icon: "envelope", tone: T.text2)) }
         if mailOk == true { b.append(B(text: "Почта подтверждена", icon: "checkmark", tone: T.good)) }
         return b

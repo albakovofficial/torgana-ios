@@ -62,6 +62,8 @@ struct AppConfig: Codable {
     let supportFaq: [[String]]?
     /// «Идеи и предложения»: о чём идея (сайт 1.129.0).
     let ideaTopics: [String]?
+    /// Почему удаляют аккаунт — список сервера (1.142.0).
+    let leaveReasons: [String]?
     /// 1.106.0: требования к объявлению — цена (кроме loose-разделов), описание от minDesc символов, от minPhotos фото.
     let listingRules: ListingRules?
 
@@ -73,7 +75,7 @@ struct AppConfig: Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case categories, cities, priceUnits, subcategories, supportEmail, mail, supportFaq, listingRules, ideaTopics, companyCheck, vpnWall
+        case categories, cities, priceUnits, subcategories, supportEmail, mail, supportFaq, listingRules, ideaTopics, leaveReasons, companyCheck, vpnWall
         case operatorInfo = "operator"
     }
 
@@ -139,6 +141,7 @@ struct Me: Codable, Hashable {
     let rep: SellerFacts?
     let badges: Badges?
     let deactivatedAt: Double?
+    let off: AccountOff?
     let phone: String?
     let emailVerified: Bool?
     /// Владелец площадки (его профиль удалить нельзя).
@@ -644,6 +647,8 @@ struct PublicUser: Codable, Hashable {
     var block: String?
     let shop: PublicShop?
     let demo: Bool?
+    /// Только модератору: профиль удалён или скрыт.
+    var off: AccountOff? = nil
     var style: PersonStyle? = nil
     var awards: Shelf? = nil
 }

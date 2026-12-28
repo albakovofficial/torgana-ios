@@ -121,6 +121,14 @@ struct MainView: View {
     @Environment(\.scenePhase) private var phase
     @Namespace private var zoom
 
+    /// Аккаунт скрыт или удалён: открыт только экран с возвратом. Сервер старше 1.142 не присылал, кто и до какого дня.
+    private var off: AccountOff? {
+        #if DEBUG
+        if let shot = AccountOff.shot { return app.me == nil ? nil : shot }
+        #endif
+        return app.me?.deactivatedAt == nil ? nil : app.me?.off ?? AccountOff(by: "self", reason: "", deleteAt: nil)
+    }
+
     /// Вкладка гостю недоступна — на главную и шторка входа; после входа — открыть её.
     private func guestGuard() {
         let t = nav.tab
@@ -141,9 +149,9 @@ struct MainView: View {
             // Экраны — свои у каждого аккаунта: вошли, вышли или переключились — всё собирается заново, и ни лента, ни чаты,
             // ни профиль не показывают данные прошлого аккаунта (стопки экранов живут в Nav — открытое по ссылке не теряется).
             .id(app.session)
-            // Профиль временно удалён — после входа только экран «Восстановить» (как на сайте).
-            .fullScreenCover(isPresented: Binding(get: { app.me?.deactivatedAt != nil }, set: { _ in })) {
-                if let at = app.me?.deactivatedAt { DeactivatedView(at: at).environmentObject(app).environmentObject(nav) }
+            // Аккаунт скрыт или удалён — после входа только экран с возвратом (как на сайте).
+            .fullScreenCover(isPresented: Binding(get: { off != nil }, set: { _ in })) {
+                if let off { DeactivatedView(at: app.me?.deactivatedAt ?? Date().timeIntervalSince1970 * 1000, off: off).environmentObject(app).environmentObject(nav) }
             }
             if nav.barVisible && !keyboard.visible {
                 TabBar()
@@ -156,6 +164,7 @@ struct MainView: View {
         .sheet(isPresented: $app.accountsOpen) { AccountSheet() }
         .sheet(isPresented: $app.menuOpen) { SiteMenu().presentationDetents(SiteMenu.toEnd ? [.large] : [.medium, .large]).presentationDragIndicator(.visible) }
         .sheet(isPresented: $app.ideaOpen) { IdeaSheet() }
+        .sheet(item: $app.goneDay) { GoneSheet(at: $0.at) }
         .overlay { LogoutCard() }
         .overlay { AwardParty() }
         .overlay { VeilOverlay() }

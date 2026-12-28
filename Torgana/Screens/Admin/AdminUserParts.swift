@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Части карточки пользователя в модерации: действия короткими плитками (вариант «Б» владельца 25.12, как userActions
-// сайта), окно «Удалить профиль» с выбором, карточки бизнеса и галочки бренда, факты.
+// сайта), окно «Удалить» с выбором, карточки бизнеса и галочки бренда, факты.
 
 /// Что делать с пользователем — родитель решает (окна и запросы живут в AdminUserView).
 enum AdminUserAction {
@@ -22,8 +22,10 @@ struct AdminUserActions: View {
         t.append(Tile(action: .fraud, icon: "exclamationmark.triangle.fill", tone: .yellow, title: u.fraud == nil ? "Накрутка" : "Вернуть оценку"))
         t.append(u.blocked == true ? Tile(action: .block, icon: "checkmark", tone: .green, title: "Разблокировать")
                  : Tile(action: .block, icon: "lock.fill", tone: .red, title: "Заблокировать", red: true))
-        if u.deactivatedAt != nil { t.append(Tile(action: .restore, icon: "arrow.clockwise", tone: .green, title: "Восстановить")) }
-        t.append(Tile(action: .delete, icon: "trash.fill", tone: .gray, title: "Удалить"))
+        if u.deactivatedAt != nil {
+            t.append(Tile(action: .restore, icon: "arrow.clockwise", tone: .green, title: "Восстановить"))
+            t.append(Tile(action: .erase, icon: "trash.fill", tone: .gray, title: "Стереть навсегда"))
+        } else { t.append(Tile(action: .delete, icon: "trash.fill", tone: .red, title: "Удалить", red: true)) }
         return t
     }
 
@@ -54,42 +56,20 @@ struct AdminUserActions: View {
     }
 }
 
-/// «Удалить профиль»: временно (можно восстановить) или навсегда. off — уже удалён временно.
+/// «Удалить»: вернуть можно в любой день — или стереть навсегда.
 struct AdminDeleteSheet: View {
     let name: String
-    let off: Bool
     let pick: (AdminUserAction) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Удалить профиль \(name)?").font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true).padding(.bottom, 6)
-            if !off { row(.deactivate, "clock.fill", .gray, "Временно", "Профиль скроется, его можно восстановить") }
-            row(.erase, "trash.fill", .red, "Навсегда", "Личные данные и объявления сотрутся", red: true)
+            Text("Удалить аккаунт «\(name)»?").font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true).padding(.bottom, 6)
+            PickRow(icon: "trash.fill", tone: .red, title: "Удалить аккаунт", sub: "Скроется от всех, вам всё видно. Вернуть можно в любой день", red: true) { pick(.deactivate) }
+            PickRow(icon: "nosign", tone: .gray, title: "Стереть навсегда", sub: "Личные данные и объявления сотрутся, вернуть нельзя") { pick(.erase) }
             Button("Отмена") { dismiss() }.buttonStyle(TButton(kind: .soft)).padding(.top, 6)
-            Spacer(minLength: 0)
         }
-        .padding(20).padding(.top, 8)
-        .background(T.bg.ignoresSafeArea())
-        .presentationDetents([.height(off ? 270 : 350)])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(28)
-    }
-
-    private func row(_ a: AdminUserAction, _ icon: String, _ tone: Tone, _ title: String, _ sub: String, red: Bool = false) -> some View {
-        Button { pick(a) } label: {
-            HStack(spacing: 12) {
-                ToneTile(icon: icon, tone: tone, size: 38)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.on(15, .bold)).foregroundStyle(red ? T.sale : T.text)
-                    Text(sub).font(.on(13)).foregroundStyle(T.muted)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(T.faint)
-            }
-            .padding(12).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.raisedSm))
-        }
-        .buttonStyle(PressStyle())
+        .modifier(FitSheet())
     }
 }
 
@@ -150,7 +130,7 @@ struct AdminSmallButton: View {
     }
 }
 
-/// «Удалить навсегда» — нужно написать слово УДАЛИТЬ (eraseModal сайта).
+/// «Стереть навсегда» — нужно написать слово УДАЛИТЬ (eraseModal сайта).
 struct AdminEraseSheet: View {
     let name: String
     let send: (String) async throws -> Void
@@ -161,8 +141,8 @@ struct AdminEraseSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Удалить профиль \(name) навсегда?").font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
-            Text("Личные данные сотрутся, объявления с фото, избранное и подписки удалятся. Платежи останутся обезличенными для учёта и возвратов. Отменить нельзя.")
+            Text("Стереть «\(name)» навсегда?").font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+            Text("Личные данные, объявления с фото, избранное и подписки сотрутся. Платежи останутся без имени — для учёта и возвратов. Вернуть будет нельзя.")
                 .font(.on(14.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
             TextField("Напишите УДАЛИТЬ", text: $word).textInputAutocapitalization(.characters).autocorrectionDisabled().modifier(InputBox())
             Button {
@@ -172,7 +152,7 @@ struct AdminEraseSheet: View {
                     do { try await send("УДАЛИТЬ"); dismiss() } catch { if !error.isCancellation { app.show(error.userMessage(), bad: true) } }
                     busy = false
                 }
-            } label: { if busy { ProgressView().tint(.white) } else { Text("Удалить навсегда") } }
+            } label: { if busy { ProgressView().tint(.white) } else { Text("Стереть навсегда") } }
             .buttonStyle(TButton(kind: .red)).disabled(busy)
             Button("Отмена") { dismiss() }.buttonStyle(TButton(kind: .soft))
         }

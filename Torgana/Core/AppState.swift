@@ -32,6 +32,8 @@ final class AppState: ObservableObject {
     @Published var accountsOpen = false
     /// Меню из шапки (≡) и карточка «Выйти из профиля?» (решение 27.11, вариант B) — одни на всё приложение.
     @Published var menuOpen = false
+    /// Аккаунт только что удалён: окно с точным днём (GoneSheet) — человек уже вышел.
+    @Published var goneDay: GoneDay?
     @Published var ideaOpen = false   // «Что улучшить в Торгане?» (IdeaSheet)
     @Published var askLogout = false
     /// «Входим…» со знаком-монетой поверх размытого экрана (1.83, холст «Торгана — меню и код из письма», версия 3).

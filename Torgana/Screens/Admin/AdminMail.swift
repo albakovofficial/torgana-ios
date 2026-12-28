@@ -55,9 +55,11 @@ private struct MailForm: View {
     @State private var fromName: String
     @State private var replyTo: String
     private let hasPass: Bool
+    let hasKey: Bool
+    @State private var key = ""
 
     init(c: JSONValue, ctx: AdminPageCtx) {
-        self.ctx = ctx; hasPass = c["hasPass"].b
+        self.ctx = ctx; hasPass = c["hasPass"].b; hasKey = c["hasKey"].b
         _host = State(initialValue: c["host"].s); _port = State(initialValue: c["port"].s); _security = State(initialValue: c["security"].s.isEmpty ? "starttls" : c["security"].s)
         _user = State(initialValue: c["user"].s); _from = State(initialValue: c["from"].s); _fromName = State(initialValue: c["fromName"].s); _replyTo = State(initialValue: c["replyTo"].s)
     }
@@ -80,10 +82,12 @@ private struct MailForm: View {
             AdminField(label: "Имя отправителя", text: $fromName, placeholder: "Торгана")
             AdminField(label: "Ответы на письма — на адрес", text: $replyTo, placeholder: AppState.shared.config?.supportEmail ?? "support@torgana.ru",
                        help: "Если человек ответит на уведомление, письмо придёт сюда, а не на адрес отправителя. По умолчанию — адрес поддержки.", keyboard: .emailAddress)
+            AdminField(label: "Ключ API SMTP.BZ", text: $key, placeholder: hasKey ? "Сохранён — оставьте пустым, чтобы не менять" : "Ключ из личного кабинета SMTP.BZ",
+                       help: "С ключом сайт узнаёт, что письмо вернулось, и сразу говорит человеку: «Такого ящика нет — проверьте адрес».", secure: true)
             AdminSave {
-                await ctx.act("PUT", "/api/admin/mail", ["host": .string(host), "port": .string(port), "security": .string(security), "user": .string(user), "pass": .string(pass),
+                await ctx.act("PUT", "/api/admin/mail", ["apiKey": .string(key), "host": .string(host), "port": .string(port), "security": .string(security), "user": .string(user), "pass": .string(pass),
                                                        "from": .string(from), "fromName": .string(fromName), "replyTo": .string(replyTo)], ok: "Сохранено. Отправьте тестовое письмо, чтобы проверить.")
-                pass = ""
+                pass = ""; key = ""
                 await AppState.shared.loadConfig()
             }
         }

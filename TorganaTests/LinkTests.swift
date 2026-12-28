@@ -55,6 +55,16 @@ final class LinkTests: XCTestCase {
         XCTAssertEqual(SiteLink.resolve("/profile/settings#s-docs"), tab(.profile, [.settings(.docs)]))
     }
 
+    func testWorks() {
+        XCTAssertEqual(SiteLink.resolve("/w/15"), .push(.work(15)))
+        XCTAssertEqual(SiteLink.resolve("/u/7/works"), .push(.works(7)))
+        XCTAssertEqual(SiteLink.resolve("/u/7"), .push(.user(7)))
+        XCTAssertEqual(SiteLink.resolve("/profile/works"), tab(.profile, [.myWorks]))
+        XCTAssertEqual(SiteLink.resolve("/profile/works/new"), tab(.profile, [.myWorks, .workForm(nil)]))
+        XCTAssertEqual(SiteLink.resolve("/profile/works/3"), tab(.profile, [.myWorks, .workForm(3)]))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=works#w3"), .push(.admin(.works)))
+    }
+
     func testBusiness() {
         XCTAssertEqual(SiteLink.resolve("/business"), tab(.profile, [.business(.hub)]))
         XCTAssertEqual(SiteLink.resolve("/profile/business"), tab(.profile, [.business(.hub)]))

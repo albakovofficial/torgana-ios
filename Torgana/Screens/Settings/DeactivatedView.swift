@@ -62,7 +62,7 @@ struct DeactivatedView: View {
             DayTile(at: day, size: 104)
         } else {
             Image(systemName: off.moderator ? "trash" : "eye.slash").font(.system(size: 32, weight: .medium)).foregroundStyle(off.moderator ? T.danger : T.text2)
-                .frame(width: 84, height: 84).background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(off.moderator ? T.dangerSoft : T.sunken))
+                .frame(width: 84, height: 84).background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(off.moderator ? AnyShapeStyle(T.dangerSoft) : AnyShapeStyle(T.sunken)))
         }
     }
 

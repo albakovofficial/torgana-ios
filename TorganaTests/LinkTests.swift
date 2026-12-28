@@ -51,7 +51,8 @@ final class LinkTests: XCTestCase {
         XCTAssertEqual(SiteLink.resolve("/profile/settings#sp"), tab(.profile, [.settings(.password)]))
         XCTAssertEqual(SiteLink.resolve("/profile/settings#s-look"), tab(.profile, [.settings(.look)]))
         XCTAssertEqual(SiteLink.resolve("/profile/settings#s-block"), tab(.profile, [.settings(.blocks)]))
-        XCTAssertEqual(SiteLink.resolve("/profile/settings#s-biz"), tab(.profile, [.business(.hub), .business(.trust)]))
+        XCTAssertEqual(SiteLink.resolve("/profile/settings#s-biz"), tab(.profile, [.settings(.status)]))
+        XCTAssertEqual(SiteLink.resolve("/profile/settings#s-docs"), tab(.profile, [.settings(.docs)]))
     }
 
     func testBusiness() {

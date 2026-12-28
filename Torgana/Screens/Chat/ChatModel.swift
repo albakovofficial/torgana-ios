@@ -280,24 +280,18 @@ final class ChatModel: ObservableObject {
         pending = nil
     }
 
-    /// Фото — до 10 сразу, по очереди, в том порядке, в каком выбраны.
     func upload(photos items: [PhotosPickerItem]) {
-        startUpload { [self] in
-            for (i, item) in items.enumerated() {
-                guard !Task.isCancelled else { return }
-                guard let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) else { continue }
-                pending = PendingUpload(kind: .photo, preview: img.resized(maxSide: 480), note: items.count > 1 ? "Фото \(i + 1) из \(items.count)" : "Загружается")
-                do {
-                    let file = try await Uploader.upload(img)
-                    try Task.checkCancellation()
-                    try await send(["body": .string(""), "photo": .string(file)])
-                    replyTo = nil
-                } catch {
-                    AppState.shared.fail(error, "Фото не отправилось"); return
-                }
-            }
-            Haptic.tap()
-        }
+        startUpload { [self] in await Uploader.send(photos: items, pending: { pending = $0 }, deliver: deliver) }
+    }
+
+    func upload(file url: URL) {
+        startUpload { [self] in await Uploader.send(file: url, pending: { pending = $0 }, deliver: deliver) }
+    }
+
+    /// Вложение уходит своим сообщением, без набранного текста; ответ на сообщение — вместе с ним.
+    private func deliver(_ body: [String: JSONValue]) async throws {
+        try await send(body.merging(["body": .string("")]) { a, _ in a })
+        replyTo = nil
     }
 
     func upload(video item: PhotosPickerItem) {
@@ -325,24 +319,6 @@ final class ChatModel: ObservableObject {
                 Haptic.tap()
             } catch {
                 AppState.shared.fail(error, "Видео не отправилось")
-            }
-        }
-    }
-
-    func upload(file url: URL) {
-        startUpload { [self] in
-            let scoped = url.startAccessingSecurityScopedResource()
-            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-            if scoped { url.stopAccessingSecurityScopedResource() }
-            pending = PendingUpload(kind: .file, name: url.lastPathComponent, size: size, note: "Загружается")
-            do {
-                let f = try await Uploader.file(url)
-                try Task.checkCancellation()
-                try await send(["body": .string(""), "file": .string(f.file)])
-                replyTo = nil
-                Haptic.tap()
-            } catch {
-                AppState.shared.fail(error, "Файл не отправился")
             }
         }
     }

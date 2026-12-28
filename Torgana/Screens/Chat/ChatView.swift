@@ -603,7 +603,7 @@ struct ChatView: View {
         .frame(width: 300)
         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.raised))
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(T.line))
-        .shadow(color: Color(hex: 0x141E50).opacity(0.22), radius: 25, y: 16)
+        .shadow(color: .black.opacity(0.18), radius: 25, y: 16)
     }
 
     private func attachTile(_ icon: String, _ colors: [UInt32], _ title: String, _ hint: String, _ action: @escaping () -> Void) -> some View {

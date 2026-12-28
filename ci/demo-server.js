@@ -360,9 +360,9 @@ http.createServer((req, res) => {
       const m = (id, staff, body, ago, extra = {}) => ({ id, mine: staff, staff, body, photo: null, createdAt: now - ago * 60000, read: true, ...extra });
       const all = [m(1, false, 'Здравствуйте! Почему отклонили диван?', 95), m(2, true, 'Здравствуйте! Такое объявление у вас уже есть, поэтому второе отклонили.', 90),
         m(3, false, 'Поняла. Мой номер 8 900 000-00-00, позвоните', 80, { removed: { at: now, readAt: null } }), m(4, true, 'Олег, ваш вопрос решён', 78, { read: false, removed: { at: now, readAt: null } }),
-        m(5, true, 'Анна, звонить не можем, но ответим здесь. Что ещё подсказать?', 76)];
+        m(5, true, 'Анна, звонить не можем, но ответим здесь. Вот правила о повторах', 76, { file: { url: '/demo/x2-2.jpg', name: 'Правила размещения.pdf', size: 245760 } }), m(6, false, '', 75, { photo: '/demo/x3-1.jpg' })];
       const after = Number(u.searchParams.get('after') || 0);
-      return json(res, { thread: { id: 5, waiting: false, closed: false, waitSince: null, seen: seenNow, reply: { at: now - 76 * 60000, readAt: now - 70 * 60000 } }, gone: [3, 4], readUpTo: 5, messages: all.filter((x) => x.id > after),
+      return json(res, { thread: { id: 5, waiting: false, closed: false, waitSince: null, seen: seenNow, reply: null }, gone: [3, 4], readUpTo: 5, messages: all.filter((x) => x.id > after),
         user: after ? undefined : { id: 2, name: 'Анна Смирнова', email: 'anna@mail.ru', emailVerified: true, phone: '', phoneVerified: false, avatar: '', since: now - 90 * 24 * H, city: 'Казань', blocked: false, rating: '★ 4,8 · 23 отзыва', deals: 34, plan: '', biz: '',
           listings: { total: 4, active: 1, pending: 0, rejected: 1, declined: 2, other: 0 }, last: [{ id: 31, title: 'Диван трёхместный', status: 'rejected', rejectFinal: true, reason: 'Повторное объявление', price: 27500, views: 0 }], complaints: 0, asks: 2 } });
     }

@@ -20,6 +20,8 @@ final class ChatModel: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var sending = false
     @Published var replyTo: Message?
+    /// «Хочу так же»: работа мастера уйдёт с первым сообщением.
+    @Published var work: ChatWork? { didSet { if work != oldValue { ChatDrafts.update(kind) { $0.work = work } } } }
     @Published var editing: Message?                  // правка своего сообщения
     @Published private(set) var pending: PendingUpload? // вложение, которое сейчас загружается (в ленте)
 
@@ -39,6 +41,7 @@ final class ChatModel: ObservableObject {
         // Неотправленное в прошлый раз — снова в очередь: уйдёт после первого опроса (если сервер его уже принял — опрос это покажет).
         let draft = ChatDrafts.load(kind)
         restoredText = draft.text.isEmpty ? nil : draft.text
+        work = draft.work
         localID = draft.outbox.map(\.id).min().map { min($0, 0) } ?? 0
         outbox = draft.outbox.map { var m = $0; if m.sendState != .failed { m.sendState = .waiting }; return m }
     }
@@ -158,12 +161,12 @@ final class ChatModel: ObservableObject {
         localID -= 1
         let reply = replyTo.map { Quote(id: $0.id, mine: $0.mine, body: $0.body, photo: $0.photo.map(JSONValue.string), video: $0.video != nil, file: $0.file != nil, kind: $0.kind) }
         let m = Message(id: localID, mine: true, body: body, photo: nil, video: nil, file: nil, kind: nil, offerId: nil, reply: reply,
-                        createdAt: Date().timeIntervalSince1970 * 1000, read: false, editedAt: nil, sendState: .sending, sticker: sticker)
+                        createdAt: Date().timeIntervalSince1970 * 1000, read: false, editedAt: nil, sendState: .sending, sticker: sticker, work: sticker == nil ? work : nil)
         withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { outbox.append(m) }
         Haptic.tap()
         let replyID = replyTo?.id
         replyTo = nil
-        if sticker == nil { ChatDrafts.update(kind) { $0.text = "" } }
+        if sticker == nil { ChatDrafts.update(kind) { $0.text = "" }; work = nil }
         Task { await deliver(m, replyID: replyID) }
         return true
     }
@@ -196,6 +199,7 @@ final class ChatModel: ObservableObject {
         guard mine, outbox.contains(where: { $0.id == m.id }) else { return }
         var payload: [String: JSONValue] = ["body": .string(m.body ?? "")]
         if let s = m.sticker { payload["sticker"] = .string(s) }
+        if let w = m.work { payload["workId"] = .number(Double(w.id)) }
         if let replyID { payload["replyTo"] = .number(Double(replyID)) }
         if case .guest(let email, let name) = kind { payload["email"] = .string(email); payload["name"] = .string(name) }
         do {

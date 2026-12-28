@@ -257,7 +257,8 @@ struct AirNavTiles: View {
             grid([Item(id: "listings", icon: "tag.fill", tone: .blue, title: "Мои объявления") { nav.open(path: "/profile"); nav.profileTab = "ads" },
                   Item(id: "deals", icon: "list.bullet", tone: .green, title: "Мои сделки") { nav.open(path: "/profile/deals") },
                   Item(id: "reviews", icon: "star", tone: .teal, title: "Отзывы") { nav.open(path: "/profile/reviews") },
-                  Item(id: "biz", icon: BizSection.hub.icon, tone: .yellow, title: "Для бизнеса") { nav.open(path: "/profile/business") }])
+                  Item(id: "biz", icon: BizSection.hub.icon, tone: .yellow, title: "Для бизнеса") { nav.open(path: "/profile/business") }]
+                 + (app.me?.works?.can == true ? [Item(id: "works", icon: "photo.on.rectangle", tone: .teal, title: "Мои работы") { nav.open(path: "/profile/works") }] : []))
             // «Мой стиль» (28.12, владелец) — на месте «Чёрного списка»: тот остаётся в «Настройках».
             cap("АККАУНТ")
             grid([Item(id: "following", icon: "person.2.fill", tone: .purple, title: "Подписки") { nav.open(path: "/profile/following") },

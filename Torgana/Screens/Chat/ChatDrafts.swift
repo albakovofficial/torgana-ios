@@ -6,7 +6,9 @@ import Foundation
 struct ChatDraft: Codable, Equatable {
     var text = ""
     var outbox: [Message] = []
-    var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && outbox.isEmpty }
+    /// «Хочу так же»: работа, которая уйдёт с первым сообщением.
+    var work: ChatWork? = nil
+    var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && outbox.isEmpty && work == nil }
 }
 
 @MainActor

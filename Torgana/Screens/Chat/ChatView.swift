@@ -423,6 +423,7 @@ struct ChatView: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
+            if let w = m.work { WorkChip(work: w, mine: m.mine) }
             if let p = m.photo, let u = API.shared.media(p) {
                 RemoteImage(url: u).frame(width: 220, height: 220).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -539,7 +540,7 @@ struct ChatView: View {
                             .accessibilityLabel("Не отвечать")
                     }
                     .padding(.horizontal, 16).padding(.top, 10)
-                }
+                } else if let w = chat.work { WorkDraftBar(title: w.title) { chat.work = nil } }
                 HStack(alignment: .bottom, spacing: 8) {
                     if kind.guest == nil, AppState.shared.me?.deactivatedAt == nil { Button {   // без аккаунта и с удалённым — только текст
                         focused = false

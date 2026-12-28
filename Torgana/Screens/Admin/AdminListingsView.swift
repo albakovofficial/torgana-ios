@@ -66,6 +66,14 @@ struct AdminListingsView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                Button { nav.push(.admin(.works)) } label: {   // портфолио мастеров (сайт 1.147.0)
+                    HStack(spacing: 6) {
+                        Text("Работы").font(.on(14, .semibold))
+                        if let n = counts["works"], n > 0 { Text("\(n)").font(.on(13, .heavy)).foregroundStyle(T.muted) }
+                    }
+                    .foregroundStyle(T.text2).padding(.horizontal, 14).frame(height: 38)
+                }
+                .buttonStyle(.plain)
             }
             .padding(4)
         }

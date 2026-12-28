@@ -51,6 +51,7 @@ struct ProfileView: View {
                                 ShelfCard(got: style.got.sorted { ($0.at ?? 0) < ($1.at ?? 0) }.map(\.id), of: style.my == nil ? 0 : Award.all.count) { nav.push(.style(.win)) }
                                 SeasonBanner()
                             }
+                            if let w = me.works, w.can { WorksEntry(brief: w) }
                             head(me).id("tabs")
                             switch nav.profileTab {
                             case "reviews": MyTradesPanel()

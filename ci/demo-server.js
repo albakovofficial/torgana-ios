@@ -24,7 +24,7 @@ const reviewsList = [
   { id: 4, stars: 5, tags: ['Всё как на фото', 'Быстро отвечает'], text: '', at: now - 14 * 24 * H, author: { id: 10, name: 'Анна', avatar: null }, reply: null }];
 const reviewState = { can: true, until: now + 25 * 24 * H, words: ['', 'Плохо', 'Так себе', 'Нормально', 'Хорошо', 'Отлично'],
   tagsGood: ['Всё как на фото', 'Быстро отвечает', 'Честный торг', 'Пришёл вовремя', 'Хорошо упаковал', 'Вежливый'], tagsBad: ['Не как на фото', 'Долго отвечал', 'Опоздал или не пришёл', 'Грубил', 'Просил предоплату'], mine: null };
-const me = { id: 1, name: 'Иван Тестов', email: 'ivan@example.com', avatar: null, isAdmin: true, phone: '', emailVerified: true,
+const me = { id: 1, works: { can: true, n: 5 }, name: 'Иван Тестов', email: 'ivan@example.com', avatar: null, isAdmin: true, phone: '', emailVerified: true,
   pushMessages: true, pushSearches: true, pushPrices: false, pushHints: true, pushModeration: true, pushDeals: true, pushMoney: true, notifyMessages: true, notifyDigest: false, notifyModeration: true, createdAt: now - 20 * 24 * H,
   rep: { deals: 3, rating: { avg: 4.9, n: 8 } }, badges: { official: false, shop: false }, deactivatedAt: null, business: null, status: null,
   oauth: ['apple', 'yandex'], phoneVia: 'yandex', shop: { plan: 'pro', official: false, pins: [1], name: 'Иван Тестов' } };
@@ -113,6 +113,7 @@ const msgs = [
   { id: 7, mine: false, body: 'По лапам!', sticker: 'c_deal', photo: null, kind: '', createdAt: now - 0.12 * H, read: true },
   { id: 8, mine: true, body: '', photo: null, file: { url: '/demo/x2-2.jpg', name: 'Чек и гарантийный талон.pdf', size: 245760 }, kind: '', offerId: null, reply: null, createdAt: now - 0.1 * H, read: false }
 ];
+const worksDemo = require('./demo-works')({ now, H, listing, item: items[0], priv: STAT.priv, marina, msgs });
 const notices = [
   { id: 3, kind: 'price', title: 'Подешевело в избранном', body: '«iPhone 15 Pro · 256 ГБ» — 89 990 ₽ вместо 95 000 ₽', url: '/l/2', icon: 'price', tone: '', at: now - 3 * H, read: false, photo: '' },
   { id: 2, kind: 'moderation', title: 'Объявление опубликовано', body: '«Горный велосипед Merida Big Nine · 27,5″»', url: '/l/1', icon: 'check', tone: 'ok', at: now - 26 * H, read: false, photo: '' },
@@ -221,6 +222,7 @@ http.createServer((req, res) => {
   if (p === '/api/near/map') return json(res, { items: nearCards.map((c, i) => ({ id: c.id, ...nearSpots[i], title: c.title, price: c.price, priceUnit: '', photo: c.photo, place: c.metro ? `м. ${c.metro}` : c.city })), total: 8, shown: 8 });
   if (p === '/api/near') return json(res, nearPage);
   if (svcDemo(p, u, req, res, json)) return;
+  if (worksDemo(p, u, req, res, json)) return;
   if (p === '/api/listings') { const q = (u.searchParams.get('q') || '').toLowerCase(); const cat = u.searchParams.get('category'); const sb = u.searchParams.get('sub'); const list = items.filter((x) => (!sb || x.subcategory === sb) && (!u.searchParams.get('user') || x.seller.id === Number(u.searchParams.get('user')) || u.searchParams.get('user') === '4') && (!cat || x.category === cat) && (!q || q === 'а' || x.title.toLowerCase().includes(q))); return json(res, { items: list, total: list.length }); }
   // Числа на плитках подразделов (сайт 1.122.0)
   if (p === '/api/sections/tiles') { const c = u.searchParams.get('category'); const list = items.filter((x) => x.category === c);

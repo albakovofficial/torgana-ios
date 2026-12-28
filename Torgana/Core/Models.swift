@@ -142,6 +142,7 @@ struct Me: Codable, Hashable {
     let badges: Badges?
     var business: BizCheck? = nil
     var status: SellerStatus? = nil
+    var works: WorksBrief? = nil
     let deactivatedAt: Double?
     let off: AccountOff?
     let phone: String?
@@ -411,6 +412,7 @@ struct Seller: Codable, Hashable {
     let badges: Badges?
     var docs: UserDocs? = nil
     var status: SellerStatus? = nil
+    var works: WorksShelf? = nil
     var followers: Int?
     var following: Bool?
     var style: PersonStyle? = nil
@@ -512,6 +514,8 @@ struct Message: Codable, Identifiable, Hashable {
     var auto: Bool? = nil
     /// Стикер (сайт 1.140.0): имя рисунка; подпись — в body, её видят старые версии и сайт.
     var sticker: String? = nil
+    /// «Хочу так же»: работа из портфолио мастера (сайт 1.147.0).
+    var work: ChatWork? = nil
     /// 1.75.0: защита переписки (считает сервер, lib/safety.js сайта). risk — предупреждение под сообщением собеседника;
     /// links — ссылки в тексте (перед переходом — предупреждение, 1.76.0); support — сообщение «Поддержки Торганы» (видят оба);
     /// kind "sys" — строка посередине («Вы позвали поддержку», note — причина).
@@ -662,6 +666,7 @@ struct PublicUser: Codable, Hashable {
     var awards: Shelf? = nil
     var docs: UserDocs? = nil
     var status: SellerStatus? = nil
+    var works: WorksShelf? = nil
 }
 
 struct UserResponse: Codable {

@@ -122,6 +122,7 @@ struct ListingView: View {
             if draft == nil && !buyer(l) { actions(l).padding(.top, 18) }
             if !specs.isEmpty { SpecRibbon(specs: Array(specs.prefix(3))).padding(.top, 18) }
             if let pc = PartCard(l) { pc.padding(.top, 16) }   // 1.107.0: номер детали и «Подходит» у запчастей
+            if draft == nil, let s = d.seller, let w = s.works { WorksInListing(shelf: w, userId: s.id).padding(.top, 16) }
             if let text = l.description, !text.isEmpty { DescCard(text: text, edit: draft.map { d in { d.edit(.text) } }).padding(.top, 14) }
             if specs.count > 3 { MoreSpecs(path: specPath(l), specs: Array(specs.dropFirst(3))).padding(.top, 14) }
             if let w = l.doc?.warning, !w.isEmpty { Text(w).font(.on(14)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4).padding(.top, 12) }

@@ -25,25 +25,25 @@ struct InboxData: Decodable {
 
 /// Вид задачи: подпись, тон плашки и значка, группа фильтра.
 enum InboxKind: Int, CaseIterable {
-    case help, issue, support, spam, report, deal, review, pending, appeal, biz
+    case help, issue, support, spam, report, deal, review, pending, appeal, work, biz
 
     var title: String {
-        ["Позвали поддержку", "Спор по сделке", "Вопрос в поддержку", "Рассылка", "Жалоба", "Проверить сделку", "Отзыв", "Проверка", "Апелляция", "Бизнес"][rawValue]
+        ["Позвали поддержку", "Спор по сделке", "Вопрос в поддержку", "Рассылка", "Жалоба", "Проверить сделку", "Отзыв", "Проверка", "Апелляция", "Работа", "Бизнес"][rawValue]
     }
     var icon: String {
-        ["headphones", "person.2.fill", "bubble.left.fill", "megaphone.fill", "flag.fill", "person.2.fill", "star.fill", "tray.full.fill", "arrowshape.turn.up.left.fill", "building.2.fill"][rawValue]
+        ["headphones", "person.2.fill", "bubble.left.fill", "megaphone.fill", "flag.fill", "person.2.fill", "star.fill", "tray.full.fill", "arrowshape.turn.up.left.fill", "photo.on.rectangle", "building.2.fill"][rawValue]
     }
     var tone: Tone {
         switch self {
         case .help, .issue: .red
         case .support, .biz: .purple
-        case .pending: .blue
+        case .pending, .work: .blue
         default: .yellow
         }
     }
     var group: String {
         switch self {
-        case .report, .pending, .appeal: "listings"
+        case .report, .pending, .appeal, .work: "listings"
         case .biz: "biz"
         default: "people"
         }
@@ -83,7 +83,7 @@ struct InboxTask: Identifiable {
 
 enum InboxBuilder {
     static func tasks(chats: InboxData.Chats, trades: InboxData.Trades, support: InboxData.Support, reports: InboxData.Listings,
-                      pending: InboxData.Listings, appeals: InboxData.Listings, biz: AdminUsersPage) -> [InboxTask] {
+                      pending: InboxData.Listings, appeals: InboxData.Listings, works: [AdminWork], biz: AdminUsersPage) -> [InboxTask] {
         var out: [InboxTask] = []
         let chat = { (id: Int?) in "/admin?status=chats&c=\(id ?? 0)" }
         let meta = { (i: InboxData.Listing, extra: String?) in
@@ -155,6 +155,12 @@ enum InboxBuilder {
                                            InboxAction(title: "Отказать", ask: AdminAsk.appealDeny(i.id)), InboxAction(title: "Открыть", kind: .link, path: "/admin/l/\(i.id)")],
                                  quote: i.appealText.map { "«\($0)»" }))
         }
+        for w in works {   // сайт 1.147.0: портфолио
+            let n = w.reported ?? 0
+            out.append(InboxTask(kind: .work, at: w.at ?? 0, title: w.title, meta: "\(w.user.name) · \(w.kind)",
+                                 actions: [InboxAction(title: "Проверить", kind: .accent, path: "/admin?status=works")],
+                                 flag: n > 0 ? "Жалоб: \(n)" : w.checks.isEmpty ? nil : w.checks.map(\.text).joined(separator: ". "), warn: true))
+        }
         for u in biz.items {
             let what = [u.bizPending == true ? "Статус продавца" : nil, u.tmPending == true ? "Галочка бренда" : nil, u.shopPending == true ? "Витрина магазина" : nil].compactMap { $0 }.joined(separator: " · ")
             out.append(InboxTask(kind: .biz, at: 0, title: u.name, meta: what, actions: [InboxAction(title: "Проверить", kind: .accent, path: "/admin/u/\(u.id)")]))
@@ -175,7 +181,8 @@ enum InboxBuilder {
         async let reports = listings("reports")
         async let pending = listings("pending")
         async let appeals = listings("appeals")
+        async let works = (try? await api.get("/api/admin/works", as: AdminWorksPage.self))?.items ?? []   // сайт до 1.147.0 — пусто
         async let biz: AdminUsersPage = api.get("/api/admin/users", query: ["f": "biz"])
-        return try await tasks(chats: chats, trades: trades, support: support, reports: reports, pending: pending, appeals: appeals, biz: biz)
+        return try await tasks(chats: chats, trades: trades, support: support, reports: reports, pending: pending, appeals: appeals, works: works, biz: biz)
     }
 }

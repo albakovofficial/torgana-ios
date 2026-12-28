@@ -20,6 +20,8 @@ enum Route: Hashable {
     case listingStats(Int)
     /// Подписки: продавцы и их свежие объявления.
     case following
+    /// Портфолио: работа, все работы мастера, свои работы, новая (nil) или правка (сайт 1.147.0).
+    case work(Int), works(Int), myWorks, workForm(Int?)
     /// Свои сделки: засчитаны, на проверке, не засчитаны — и почему (1.77.0).
     case myDeals
     /// Награды, коллекция и «Моё оформление»; примерка вещи; новогодняя коллекция.
@@ -46,6 +48,8 @@ enum AdminRoute: Hashable {
     case user(Int)
     /// «Объявления»: вкладка раздела (на проверке, жалобы, апелляции, все статусы).
     case listings(AdminListingTab)
+    /// Портфолио на проверке.
+    case works
     /// Проверка объявления «от и до».
     case listing(Int)
     /// «Люди»: сделки (жалобы и подозрительные), чаты с поддержкой, обращения в поддержку.
@@ -101,7 +105,8 @@ enum SiteLink: Equatable {
         case "new": return .tab(.post, [], list: q["draft"])   // черновик, который продолжаем
         case "edit": if let id { return .push(.edit(id)) }
         case "l": if let id { return .push(.listing(id)) }
-        case "u": if let id { return .push(.user(id)) }
+        case "u": if let id { return .push(parts.count > 2 && parts[2] == "works" ? .works(id) : .user(id)) }
+        case "w": if let id { return .push(.work(id)) }
         case "search": return .push(.search(SearchQuery(params: q)))
         case "c" where parts.count > 1:
             var s = SearchQuery(params: q)
@@ -132,6 +137,7 @@ enum SiteLink: Equatable {
             guard parts.count == 1 else { break }
             switch q["status"] ?? "home" {
             case "home": return .push(.admin(.hub))
+            case "works": return .push(.admin(.works))
             case "users": return .push(.admin(.users(AdminUserFilter(rawValue: q["f"] ?? "") ?? .all)))
             case "biz": return .push(.admin(.users(.biz)))
             case "rep": return .push(.admin(.trades))   // «Сделки и отзывы»: адрес /admin?status=rep — как на сайте
@@ -162,6 +168,9 @@ enum SiteLink: Equatable {
         case "", "listings": return .tab(.profile, [], list: status)
         case "reviews", "reputation": return .tab(.profile, [], list: "reviews")   // «Отзывы и сделки»; /profile/reputation — старые ссылки
         case "following": return .tab(.profile, [.following])
+        case "works":
+            if p.count > 1 { return .tab(.profile, [.myWorks, .workForm(Int(p[1]))]) }   // /new — новая
+            return .tab(.profile, [.myWorks])
         case "deals": return .tab(.profile, [.myDeals]) // экран приложения; на сайте этот список — внизу /profile/reputation
         case "stats":
             if p.count > 1, let id = Int(p[1]) { return .tab(.profile, [.listingStats(id)]) }

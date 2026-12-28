@@ -21,6 +21,15 @@ struct EditorVideo: Equatable {
 extension EditorModel {
     static let videoMaxSeconds = 60.0
 
+    /// Видео подходит: до минуты и 100 МБ. Общее с портфолио (WorkForm).
+    static func checkVideo(_ url: URL) async throws -> Double {
+        let seconds = (try? await AVURLAsset(url: url).load(.duration).seconds) ?? 0
+        let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
+        if seconds > videoMaxSeconds + 1 { throw APIError(status: 0, message: "Видео длиннее минуты — обрежьте его до 60 секунд в «Фото»") }
+        if size > 100 * 1024 * 1024 { throw APIError(status: 0, message: "Видео больше 100 МБ — выберите покороче") }
+        return seconds
+    }
+
     func addVideo(_ item: PhotosPickerItem) {
         videoTask?.cancel()
         videoTouched = true
@@ -33,16 +42,12 @@ extension EditorModel {
                 return
             }
             defer { try? FileManager.default.removeItem(at: movie.url) }
-            let asset = AVURLAsset(url: movie.url)
-            let seconds = (try? await asset.load(.duration).seconds) ?? 0
-            let size = (try? FileManager.default.attributesOfItem(atPath: movie.url.path)[.size] as? Int) ?? 0
+            let seconds: Double
+            do { seconds = try await Self.checkVideo(movie.url) } catch {
+                guard let self, !Task.isCancelled else { return }
+                self.video = nil; AppState.shared.fail(error); return
+            }
             guard let self, !Task.isCancelled else { return }
-            if seconds > Self.videoMaxSeconds + 1 {
-                self.video = nil; AppState.shared.show("Видео длиннее минуты — обрежьте его до 60 секунд в «Фото»", bad: true); return
-            }
-            if size > 100 * 1024 * 1024 {
-                self.video = nil; AppState.shared.show("Видео больше 100 МБ — выберите покороче", bad: true); return
-            }
             self.video?.poster = await VideoFrame.poster(movie.url)
             self.video?.seconds = seconds
             do {

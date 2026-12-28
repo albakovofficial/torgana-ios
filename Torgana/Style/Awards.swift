@@ -217,36 +217,3 @@ struct AwardParty: View {
         }
     }
 }
-
-/// Плитки «Достижения» и «Коллекция» в профиле.
-struct StyleTile: View {
-    let icon: String
-    let colors: [UInt32]
-    let title: String
-    let to: StyleTab
-    @EnvironmentObject private var nav: Nav
-    @ObservedObject private var store = StyleStore.shared
-    static var awards: StyleTile { StyleTile(icon: "trophy.fill", colors: [0xF6C453, 0xE08A1E], title: "Достижения", to: .win) }
-    static var collection: StyleTile { StyleTile(icon: "wand.and.stars", colors: [0x9A8CF2, 0x6A55DE], title: "Коллекция", to: .col) }
-
-    var body: some View {
-        let near = store.near
-        Button { nav.push(.style(to)) } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(.white).frame(width: 40, height: 40)
-                        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LinearGradient(colors: colors.map { Color(hex: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing)))
-                    Spacer(minLength: 0)
-                    if to == .win, store.my != nil { Text("\(store.got.count) из \(store.states.count)").font(.on(17, .heavy)).foregroundStyle(T.accent) }
-                }
-                Spacer(minLength: 12)
-                Text(title).font(.on(16, .bold)).foregroundStyle(T.text)
-                Text(to == .col ? "Аватарки, рамки, обложки, стикеры" : near.flatMap { Award.of($0.id)?.title } ?? "Все награды получены").font(.on(13)).foregroundStyle(T.muted).multilineTextAlignment(.leading).lineLimit(2)
-                if to == .win, let near { Track(part: Double(near.n) / Double(near.of)).padding(.top, 9) }
-            }
-            .padding(14).frame(maxWidth: .infinity, minHeight: 148, alignment: .leading)
-            .background(T.raised, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        }
-        .buttonStyle(PressStyle())
-    }
-}

@@ -74,15 +74,18 @@ final class WorkFormModel: ObservableObject {
     func add(video item: PhotosPickerItem) {
         clipTask?.cancel(); clip = Clip()
         clipTask = Task { [weak self] in
+            guard let self else { return }
             do {
                 guard let movie = try await item.loadTransferable(type: Movie.self) else { throw APIError(status: 0, message: "Не удалось открыть видео") }
                 defer { try? FileManager.default.removeItem(at: movie.url) }
                 _ = try await EditorModel.checkVideo(movie.url)
-                self?.clip?.poster = await VideoFrame.poster(movie.url)
-                let file = try await Uploader.video(movie.url) { p in Task { @MainActor [weak self] in if self?.clip?.file == nil { self?.clip?.progress = p } } }
+                self.clip?.poster = await VideoFrame.poster(movie.url)
+                let file = try await Uploader.video(movie.url) { p in
+                    Task { @MainActor [weak self] in if self?.clip?.file == nil { self?.clip?.progress = p } }
+                }
                 try Task.checkCancellation()
-                self?.clip?.file = file; self?.clip?.progress = 1; Haptic.tap()
-            } catch is CancellationError {} catch { self?.clip = nil; AppState.shared.fail(error, "Видео не загрузилось") }
+                self.clip?.file = file; self.clip?.progress = 1; Haptic.tap()
+            } catch is CancellationError {} catch { self.clip = nil; AppState.shared.fail(error, "Видео не загрузилось") }
         }
     }
     func dropVideo() { clipTask?.cancel(); clip = nil }

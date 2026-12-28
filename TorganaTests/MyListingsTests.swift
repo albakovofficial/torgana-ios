@@ -29,6 +29,24 @@ final class MyListingsTests: XCTestCase {
         XCTAssertEqual(s.statuses(.active), [.active], "пустых статусов не показываем")
     }
 
+    /// 28.12: отклонённое насовсем — отдельно от того, что нужно исправить.
+    func testDeclinedApartFromToFix() throws {
+        let s = MyListingsStore()
+        s.items = try listings(#"[{"id":1,"title":"А","status":"rejected"},{"id":2,"title":"Б","status":"rejected","rejectFinal":true}]"#)
+        XCTAssertEqual(s.shown(.rejected).map(\.id), [1])
+        XCTAssertEqual(s.shown(.declined).map(\.id), [2])
+        XCTAssertEqual(s.toFix.map(\.id), [1])
+        XCTAssertEqual(s.statuses(.active), [.active, .rejected, .declined])
+        XCTAssertEqual(MyPlace(key: "declined")?.status, .declined)
+        XCTAssertEqual(SiteLink.resolve("/admin?status=declined"), .push(.admin(.listings(.declined))))
+    }
+
+    /// Поддержка удалила сообщение: ответ сервера несёт его номер; без поля — как раньше.
+    func testSupportGone() throws {
+        XCTAssertEqual(try JSONDecoder().decode(SupportData.self, from: Data(#"{"messages":[],"gone":[3,4]}"#.utf8)).gone, [3, 4])
+        XCTAssertNil(try JSONDecoder().decode(SupportData.self, from: Data(#"{"messages":[]}"#.utf8)).gone)
+    }
+
     func testDraftItemName() throws {
         let d = try JSONDecoder().decode(DraftItem.self, from: Data(#"{"id":7,"title":"","section":"Велосипеды","photo":null,"price":null,"filled":1,"steps":5,"left":["фото"],"updatedAt":1,"expiresAt":2}"#.utf8))
         XCTAssertEqual(d.name, "Без названия · Велосипеды")

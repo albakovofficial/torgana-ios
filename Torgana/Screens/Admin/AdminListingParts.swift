@@ -117,6 +117,7 @@ struct AdminSellerPanel: View {
                 kv("На проверке", "\(u.counts.pending)")
                 kv("Всего объявлений", "\(u.counts.total)")
                 kv("Ждут исправления", "\(u.counts.rejected)", tone: u.counts.rejected > 0 ? T.danger : nil)
+                if let n = u.counts.declined, n > 0 { kv("Отклонены", "\(n)", tone: T.danger) }
                 kv("Жалобы на продавца", "\(u.reportsAgainst ?? 0)", tone: (u.reportsAgainst ?? 0) > 0 ? T.warn : nil)
                 kv("Статус", u.blocked == true ? "заблокирован" : "активен", tone: u.blocked == true ? T.danger : nil)
             }

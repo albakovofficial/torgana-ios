@@ -340,7 +340,7 @@ http.createServer((req, res) => {
   if (p === '/api/me/password/check') return json(res, { ok: true });
   if (p === '/api/me/erase') return json(res, { ok: true, deleteAt: Date.now() + 30 * 24 * H });
   if (p === '/api/auth/reset') return json(res, { valid: true });
-  if (p === '/api/admin/stats') return json(res, { pending: 4, reports: 2, support: 1, appeals: 0, biz: 0, rep: 0, chats: 0, inbox: 7 });
+  if (p === '/api/admin/stats') return json(res, { pending: 4, reports: 2, support: 1, appeals: 0, biz: 0, rep: 0, chats: 0, inbox: 7, nodocs: 0, declined: 2 });
   // Модерация в приложении (1.5): пульт «Ждут решения», «Люди», карточка пользователя — для снимков.
   {
     const who = (id, name) => ({ id, name, avatar: null });
@@ -350,11 +350,27 @@ http.createServer((req, res) => {
     if (p === '/api/admin/trades') return json(res, { issues: [{ id: 2, at: now - 5 * H, reason: 'Не пришёл на встречу', author: who(5, 'Ирина'), target: who(6, 'Денис'), targetRole: 'seller', title: 'Велосипед горный', text: 'Договорились на 18:00, продавец не пришёл', reply: null, conversationId: 14 }],
       deals: [{ id: 3, at: now - 20 * H, title: 'Худи оверсайз', seller: who(7, 'Ольга'), buyer: who(8, 'Пётр'), conversationId: 15, flagText: 'Покупатель и продавец из одной сети' }],
       reviews: [{ id: 5, part: 'review', stars: 2, tags: ['Опоздал или не пришёл'], text: 'Опоздала на час и не предупредила. Позвоните 8 900 000-00-00 — расскажу подробнее.', reply: '', at: now - 3 * H, author: who(11, 'Марина'), seller: who(7, 'Ольга'), conversationId: 16 }] });
-    if (p === '/api/admin/support') return json(res, { items: [{ id: 4, updatedAt: now - 40 * 60000, user: who(9, 'Сергей'), pro: true, lastBody: 'Не могу добавить сотрудника в чаты', waiting: true }] });
+    const seenNow = { at: now, online: true, app: true };
+    if (p === '/api/admin/support') return json(res, { counts: { waiting: 1, all: 3, closed: 0 }, oldest: now - 40 * 60000, items: [
+      { id: 4, updatedAt: now - 40 * 60000, user: who(9, 'Сергей'), pro: true, lastBody: 'Не могу добавить сотрудника в чаты', waiting: true, waitSince: now - 40 * 60000, unread: 1, listings: 6, seen: seenNow },
+      { id: 5, updatedAt: now - 2 * H, user: who(2, 'Анна Смирнова'), lastBody: 'Анна, звонить не можем, но ответим здесь. Что ещё подсказать?', lastStaff: true, lastRead: true, closesAt: now + 70 * H, listings: 4, seen: seenNow },
+      { id: 6, updatedAt: now - 5 * H, user: who(4, 'Олег Петров'), lastBody: 'Откройте объявление и нажмите «Изменить»', lastStaff: true, lastRead: false, closesAt: now + 66 * H, listings: 2, seen: { at: now - 26 * H, online: false, app: false } }] });
+    // Обращение: удалённые модератором остаются у него с пометкой (28.12).
+    if (/^\/api\/admin\/support\/\d+$/.test(p)) {
+      const m = (id, staff, body, ago, extra = {}) => ({ id, mine: staff, staff, body, photo: null, createdAt: now - ago * 60000, read: true, ...extra });
+      const all = [m(1, false, 'Здравствуйте! Почему отклонили диван?', 95), m(2, true, 'Здравствуйте! Такое объявление у вас уже есть, поэтому второе отклонили.', 90),
+        m(3, false, 'Поняла. Мой номер 8 900 000-00-00, позвоните', 80, { removed: { at: now, readAt: null } }), m(4, true, 'Олег, ваш вопрос решён', 78, { read: false, removed: { at: now, readAt: null } }),
+        m(5, true, 'Анна, звонить не можем, но ответим здесь. Что ещё подсказать?', 76)];
+      const after = Number(u.searchParams.get('after') || 0);
+      return json(res, { thread: { id: 5, waiting: false, closed: false, waitSince: null, seen: seenNow, reply: { at: now - 76 * 60000, readAt: now - 70 * 60000 } }, gone: [3, 4], readUpTo: 5, messages: all.filter((x) => x.id > after),
+        user: after ? undefined : { id: 2, name: 'Анна Смирнова', email: 'anna@mail.ru', emailVerified: true, phone: '', phoneVerified: false, avatar: '', since: now - 90 * 24 * H, city: 'Казань', blocked: false, rating: '★ 4,8 · 23 отзыва', deals: 34, plan: '', biz: '',
+          listings: { total: 4, active: 1, pending: 0, rejected: 1, declined: 2, other: 0 }, last: [{ id: 31, title: 'Диван трёхместный', status: 'rejected', rejectFinal: true, reason: 'Повторное объявление', price: 27500, views: 0 }], complaints: 0, asks: 2 } });
+    }
     if (p === '/api/admin/listings') {
       const st = u.searchParams.get('status');
       if (st === 'reports') return json(res, { items: [ali(21, 'iPhone 13, 128 ГБ', { reports: 2, status: 'active' })] });
       if (st === 'pending') return json(res, { items: [ali(23, 'Пневматический пистолет', { flags: 'оружие' }), ali(22, 'Кроссовки Nike Air Max', { checks: [{ kind: 'contacts', text: 'Телефон в тексте' }] })] });
+      if (st === 'declined') return json(res, { items: [ali(31, 'Диван трёхместный', { status: 'rejected', rejectFinal: true, rejectReason: 'Повторное объявление' }), ali(32, 'Велосипед городской', { status: 'rejected', rejectFinal: true, rejectReason: 'Чужие фото или подделка' })] });
       return json(res, { items: [] });
     }
     // Проверка объявления «от и до» (/admin/l/:id): запрещённое, автопроверка, фото, поля, продавец, жалобы, история.

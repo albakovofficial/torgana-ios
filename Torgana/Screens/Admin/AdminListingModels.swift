@@ -94,7 +94,7 @@ struct AdminListingPage: Decodable {
         let isAdmin: Bool?
         let counts: Counts
         let reportsAgainst: Int?
-        struct Counts: Decodable { let total: Int; let active: Int; let pending: Int; let rejected: Int }
+        struct Counts: Decodable { let total: Int; let active: Int; let pending: Int; let rejected: Int; let declined: Int? }
     }
     struct Person: Decodable { let id: Int; let name: String; let isAdmin: Bool? }
     struct Event: Decodable, Identifiable { let id: Int; let kind: String; let at: Double; let actor: Person?; let data: JSONValue? }
@@ -111,13 +111,13 @@ struct AdminListingPage: Decodable {
 
 /// Вкладки раздела «Объявления»: ключ, название, счётчик из /api/admin/stats.
 enum AdminListingTab: String, CaseIterable, Identifiable {
-    case pending, reports, appeals, active, rejected, sold, archived
+    case pending, reports, appeals, active, nodocs, rejected, declined, sold, archived
     var id: String { rawValue }
     var title: String {
-        ["На проверке", "Жалобы", "Апелляции", "Опубликованные", "Отклонённые", "Проданные", "Снятые"][Self.allCases.firstIndex(of: self) ?? 0]
+        ["На проверке", "Жалобы", "Апелляции", "Опубликованные", "Без документов", "На исправлении", "Отклонённые", "Проданные", "Снятые"][Self.allCases.firstIndex(of: self) ?? 0]
     }
     /// Очереди — со счётчиком на вкладке.
-    var counted: Bool { [.pending, .reports, .appeals].contains(self) }
+    var counted: Bool { [.pending, .reports, .appeals, .nodocs, .declined].contains(self) }
     var empty: (String, String) {
         self == .pending ? ("Очередь пуста", "Все объявления проверены.") : ("Здесь пусто", "Нет объявлений в этом разделе.")
     }
@@ -132,8 +132,8 @@ enum AdminDecision {
         case "pending":
             a += [restore("Опубликовать"), InboxAction(title: "На исправление", ask: AdminAsk.fix(id)), InboxAction(title: "Отклонить", kind: .dangerLine, ask: AdminAsk.decline(id))]
         case "rejected":
-            if rejectFinal != true { a.append(InboxAction(title: "Отклонить насовсем", kind: .dangerLine, ask: AdminAsk.decline(id))) }
-            a.append(restore(appealAt != nil ? "Одобрить апелляцию" : "Восстановить"))
+            a.append(restore(appealAt != nil ? "Одобрить апелляцию" : "Опубликовать"))
+            a.append(rejectFinal == true ? InboxAction(title: "На исправление", ask: AdminAsk.fix(id)) : InboxAction(title: "Отклонить насовсем", kind: .dangerLine, ask: AdminAsk.decline(id)))
         case "active", "sold", "archived":
             a += [InboxAction(title: "На исправление", kind: .danger, ask: AdminAsk.fix(id)), InboxAction(title: "Отклонить", kind: .dangerLine, ask: AdminAsk.decline(id))]
         default: break

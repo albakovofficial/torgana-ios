@@ -29,7 +29,7 @@ struct MyPlace: Equatable {
 
 /// Статус своего объявления. Порядок и названия — как MY_STATUS сайта.
 enum MyStatus: String, CaseIterable, Identifiable {
-    case active, scheduled, pending, rejected, sold, archived
+    case active, scheduled, pending, rejected, declined, sold, archived   // declined — отклонено насовсем, у сервера это rejected + rejectFinal
 
     var id: String { rawValue }
 
@@ -39,6 +39,7 @@ enum MyStatus: String, CaseIterable, Identifiable {
         case .scheduled: return "Запланированы"
         case .pending: return "На проверке"
         case .rejected: return "На исправлении"
+        case .declined: return "Отклонённые"
         case .sold: return "Проданные"
         case .archived: return "Сняты"
         }
@@ -51,6 +52,7 @@ enum MyStatus: String, CaseIterable, Identifiable {
         case .scheduled: return ("Запланировано", .wait)
         case .pending: return ("На проверке", .wait)
         case .rejected: return ("Нужно исправить", .bad)
+        case .declined: return ("Отклонено", .bad)
         case .sold: return ("Продано", .dark)
         case .archived: return ("Снято", .off)
         }
@@ -63,12 +65,13 @@ enum MyStatus: String, CaseIterable, Identifiable {
         case .scheduled: return "Нет объявлений, ждущих выбранного времени."
         case .pending: return "Сейчас ничего не ждёт проверки."
         case .rejected: return "Нет объявлений, которые нужно исправить."
+        case .declined: return "Отклонённых объявлений нет."
         case .sold, .archived: return ""   // они в Архиве — ArchiveKind.empty
         }
     }
 
     /// В «Объявлениях» — то, что сейчас в работе; проданные и снятые — в Архиве.
-    static let live: [MyStatus] = [.active, .scheduled, .pending, .rejected]
+    static let live: [MyStatus] = [.active, .scheduled, .pending, .rejected, .declined]
 }
 
 /// Тон плашки статуса (.ml-tag сайта): ok — синий, wait — жёлтый, bad — красный, dark — чёрный, off — серый.
@@ -97,10 +100,10 @@ struct StatusTag: View {
 }
 
 extension MyListing {
-    var myStatus: MyStatus { MyStatus(rawValue: status ?? "") ?? .archived }
+    var myStatus: MyStatus { rejectFinal == true && status == "rejected" ? .declined : MyStatus(rawValue: status ?? "") ?? .archived }
 
     /// Плашка на фото.
-    var tag: (text: String, tone: TagTone) { final ? ("Отклонено", .bad) : myStatus.tag }
+    var tag: (text: String, tone: TagTone) { myStatus.tag }
 
     var archiveKind: ArchiveKind { myStatus == .sold ? .sold : expired ? .expired : .off }
 
@@ -109,7 +112,7 @@ extension MyListing {
     }
 
     /// Отклонено насовсем: ни исправить, ни обжаловать — только удалить.
-    var final: Bool { myStatus == .rejected && rejectFinal == true }
+    var final: Bool { myStatus == .declined }
 
     /// Статистика есть у того, что уже было опубликовано.
     var hasStats: Bool { [.active, .sold, .archived].contains(myStatus) }
@@ -162,7 +165,7 @@ final class MyListingsStore: ObservableObject {
     func statuses(_ open: MyStatus) -> [MyStatus] { MyStatus.live.filter { $0 == .active || $0 == open || count($0) > 0 } }
     func kinds(_ open: ArchiveKind) -> [ArchiveKind] { ArchiveKind.allCases.filter { $0 == .archived || $0 == open || count($0) > 0 } }
     /// Отклонённые — баннер «Нужно исправить» над списком.
-    var toFix: [MyListing] { items.filter { $0.myStatus == .rejected && !$0.final } }
+    var toFix: [MyListing] { items.filter { $0.myStatus == .rejected } }
 
     /// Опубликовать снова, «Продано», снять, опубликовать сейчас или отменить публикацию — PATCH со статусом.
     /// Общее для «Моих объявлений» и страницы своего объявления. true — получилось (сообщение уже показано).

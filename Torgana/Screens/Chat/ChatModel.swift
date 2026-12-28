@@ -78,10 +78,10 @@ final class ChatModel: ObservableObject {
                 if (r.typing ?? false) != typing { typing = r.typing ?? false }
             case .support:
                 let r: SupportData = try await API.shared.get("/api/support", query: ["after": String(after)])
-                merge(r.messages)
+                merge(r.messages); drop(r.gone)
             case .guest:
                 let r: SupportData = try await API.shared.get("/api/guest/support", query: ["after": String(after)])
-                merge(r.messages)
+                merge(r.messages); drop(r.gone)
                 GuestDesk.shared.seen(any: !messages.isEmpty)
             }
             error = nil
@@ -121,6 +121,12 @@ final class ChatModel: ObservableObject {
         guard let i = messages.firstIndex(where: { $0.id == id }), messages[i].body != body || messages[i].editedAt == nil else { return }
         messages[i].body = body
         messages[i].editedAt = editedAt ?? Date().timeIntervalSince1970 * 1000
+    }
+
+    /// Поддержка удалила сообщение — оно пропадает и из открытого чата.
+    private func drop(_ gone: [Int]?) {
+        guard let gone, messages.contains(where: { gone.contains($0.id) }) else { return }
+        messages.removeAll { gone.contains($0.id) }
     }
 
     private func merge(_ new: [Message]) {

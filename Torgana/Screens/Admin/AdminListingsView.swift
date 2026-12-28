@@ -107,6 +107,7 @@ struct AdminListingsView: View {
             }
             .buttonStyle(.plain)
             AdminCheckChips(flags: i.flags, checks: i.checks ?? [])
+            if i.status == "rejected", let r = i.rejectReason, !r.isEmpty { note(i.rejectFinal == true ? "Причина отказа:" : "Что исправить:", r) }
             if let n = i.reports, n > 0 { note("Жалоб:", "\(n)") }
             if i.appealAt != nil { note("Апелляция:", i.appealText ?? "") }
             AdminActionsView(list: AdminDecision.actions(id: i.id, status: i.status, rejectFinal: i.rejectFinal, appealAt: i.appealAt, reports: i.reports ?? 0, open: true),

@@ -299,7 +299,8 @@ struct AdminChatView: View {
 
     private func person(_ p: JSONValue?, _ side: String) -> some View {
         let hold = p?["holdUntil"].double ?? 0
-        let note = [p?["phone"].b == true ? "телефон подтверждён" : "без телефона", "с \(Fmt.day(p?["createdAt"].double))",
+        let seen = AdminSeen(p?["seen"])
+        let note = [AdminSeen.text(seen), p?["phone"].b == true ? "телефон подтверждён" : "без телефона", "с \(Fmt.day(p?["createdAt"].double))",
                     p?["blocked"].b == true ? "заблокирован" : "", hold > Date().timeIntervalSince1970 * 1000 ? "диалоги закрыты" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: 3) {
             Text(AdminChatText.side[side] ?? "").font(.on(12)).foregroundStyle(T.muted)

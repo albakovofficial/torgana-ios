@@ -49,6 +49,13 @@ struct UserView: View {
                             Label("Пример продавца — так выглядит профиль на Торгане", systemImage: "info.circle")
                                 .font(.on(13.5, .medium)).foregroundStyle(T.text2).padding(.top, 12)
                         }
+                        if let off = u.off {
+                            VStack(alignment: .leading, spacing: 6) {
+                                AdminBadges(off: off)
+                                Text("Профиль видно только модераторам").font(.on(13)).foregroundStyle(T.muted)
+                            }
+                            .padding(.top, 12)
+                        }
                         if u.block == "me" { blocked(u).padding(.top, 12) }
                         let sold = u.soldCount ?? 0, fans = u.followers ?? 0
                         AirInfoCard(shop: u.shop, nums: [(u.activeCount ?? 0, "в продаже"), (sold, "продано"), (fans, Fmt.plural(fans, "подписчик", "подписчика", "подписчиков"))],

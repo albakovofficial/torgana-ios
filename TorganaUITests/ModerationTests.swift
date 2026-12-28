@@ -48,22 +48,22 @@ final class ModerationTests: XCTestCase {
         print("MOD: витрина одобрена — да")
 
         tap(app.buttons["Удалить"], app, "Удалить")
-        let soft = button(app, starts: "Временно")
-        expect(soft, app, "окно «Удалить профиль» открылось")
+        let soft = button(app, starts: "Удалить аккаунт")
+        expect(soft, app, "окно «Удалить» открылось")
         soft.tap()
-        let del = app.buttons["Удалить временно"]
+        let del = app.buttons["Удалить аккаунт"]
         expect(del, app, "окно с причиной открылось после выбора")
         for _ in 0..<4 where !del.isHittable { app.swipeUp() }
         del.tap()
         let back = app.buttons["Восстановить"]
         let t = Date()
-        expect(back, app, "профиль удалён временно, есть «Восстановить»")
+        expect(back, app, "аккаунт удалён, есть «Восстановить»")
         print("MOD: карточка обновилась за \(Int(Date().timeIntervalSince(t))) с")
         tap(back, app, "Восстановить")
         let yes = app.alerts.buttons["Восстановить"]
-        expect(yes, app, "окно «Восстановить профиль?» открылось")
+        expect(yes, app, "окно «Восстановить аккаунт?» открылось")
         yes.tap()
-        XCTAssertTrue(app.buttons["Восстановить"].waitForNonExistence(timeout: 60), "профиль восстановлен")
-        print("MOD: профиль восстановлен — да")
+        XCTAssertTrue(app.buttons["Восстановить"].waitForNonExistence(timeout: 60), "аккаунт восстановлен")
+        print("MOD: аккаунт восстановлен — да")
     }
 }

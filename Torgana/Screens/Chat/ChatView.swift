@@ -205,7 +205,7 @@ struct ChatView: View {
     }
 
     private var hint: some View {
-        Text(kind.desk ? "Напишите, что случилось, — модератор ответит здесь же.\(kind.guest == nil ? " Можно приложить снимок экрана." : " Пароль и коды из писем не сообщайте — мы их не спрашиваем.")" : "Начните переписку — продавец получит уведомление.")
+        Text(kind.desk ? "Напишите, что случилось, — модератор ответит здесь же.\(kind.guest == nil && AppState.shared.me?.deactivatedAt == nil ? " Можно приложить снимок экрана." : " Пароль и коды из писем не сообщайте — мы их не спрашиваем.")" : "Начните переписку — продавец получит уведомление.")
             .font(.on(14)).foregroundStyle(T.muted).multilineTextAlignment(.center).padding(30)
     }
 
@@ -541,7 +541,7 @@ struct ChatView: View {
                     .padding(.horizontal, 16).padding(.top, 10)
                 }
                 HStack(alignment: .bottom, spacing: 8) {
-                    if kind.guest == nil { Button {   // без аккаунта — только текст
+                    if kind.guest == nil, AppState.shared.me?.deactivatedAt == nil { Button {   // без аккаунта и с удалённым — только текст
                         focused = false
                         withAnimation(.spring(duration: 0.25)) { attachOpen.toggle() }
                     } label: {

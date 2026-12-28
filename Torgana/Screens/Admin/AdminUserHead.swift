@@ -26,7 +26,7 @@ struct AdminUserHead: View {
                     Text(u.name).font(.on(22, .heavy)).foregroundStyle(T.text).lineLimit(2)
                     Text("№ \(u.id)").font(.on(14)).foregroundStyle(T.muted)
                     AdminBadges(isAdmin: u.isAdmin == true, isOwner: u.isOwner == true, blocked: u.blocked == true,
-                                reports: d.reports.against.filter { $0.resolvedAt == nil }.count, mailOk: u.emailVerified)
+                                reports: d.reports.against.filter { $0.resolvedAt == nil }.count, mailOk: u.emailVerified, off: u.off, deleted: u.deletedAt != nil)
                 }
                 Spacer(minLength: 0)
             }
@@ -98,12 +98,22 @@ struct AdminUserHead: View {
 struct AdminUserAlerts: View {
     let d: AdminUserData
     private var u: AdminUser { d.user }
+    private var mod: Bool { u.off?.moderator == true }
+    private var why: String { u.off.map { $0.reason.isEmpty ? "" : "Причина: \($0.reason). " } ?? "" }
+    private func who(_ action: String) -> String { d.log.first { $0.action == action }?.admin.map { " · \($0.name)" } ?? "" }
 
     var body: some View {
         if let at = u.deletedAt {
-            AdminBanner(title: "Профиль удалён навсегда \(Fmt.dayTime(at)).", text: "Личные данные стёрты, объявления удалены; платежи сохранены обезличенно.")
+            AdminBanner(title: mod ? "Стёрт навсегда модератором \(Fmt.dayTime(at))\(who("user-erased"))." : "Человек удалил аккаунт — стёрт навсегда \(Fmt.dayTime(at)).",
+                        text: "Личных данных и объявлений больше нет; платежи сохранены без имени.")
         } else if let at = u.deactivatedAt {
-            AdminBanner(title: "Профиль временно удалён \(Fmt.dayTime(at)).", text: "Его можно восстановить — кнопка в «Действиях».")
+            if mod {
+                AdminBanner(title: "Удалён модератором \(Fmt.dayTime(at))\(who("user-deactivated")).", text: "\(why)Для других профиля нет, вам видно всё. Восстановить можно в любой день.")
+            } else if let day = u.off?.deleteAt {
+                AdminBanner(text: "**Человек удаляет аккаунт: \(Fmt.day(day)) сотрётся навсегда.** \(why)До этого дня он может передумать сам, а вы — восстановить.")
+            } else {
+                AdminBanner(text: "**Человек скрыл профиль \(Fmt.dayTime(at)).** Вернётся сам, когда войдёт.")
+            }
         }
         if u.blocked == true {
             let by = d.log.first { $0.action == "user-blocked" }?.admin?.name

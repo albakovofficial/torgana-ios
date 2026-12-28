@@ -11,7 +11,7 @@ struct AdminUserView: View {
     @State private var ask: ReasonAsk?
     @State private var erase = false
     @State private var deleting = false
-    @State private var chosen: AdminUserAction?   // что выбрали в окне «Удалить профиль» — откроем, когда оно закроется
+    @State private var chosen: AdminUserAction?   // что выбрали в окне «Удалить» — откроем, когда оно закроется
     @State private var confirm: AdminConfirm?
     @State private var pane = 0
 
@@ -46,13 +46,13 @@ struct AdminUserView: View {
         .task { await load() }
         .sheet(item: $ask) { a in ReasonSheet(ask: a) { await load() } }
         .sheet(isPresented: $deleting, onDismiss: { if let a = chosen, let d { chosen = nil; act(a, d) } }) {
-            if let u = d?.user { AdminDeleteSheet(name: u.name, off: u.deactivatedAt != nil) { chosen = $0; deleting = false } }
+            if let u = d?.user { AdminDeleteSheet(name: u.name) { chosen = $0; deleting = false } }
         }
         .sheet(isPresented: $erase) {
             if let u = d?.user {
                 AdminEraseSheet(name: u.name) { word in
                     _ = try await API.shared.post("/api/admin/users/\(u.id)/erase", ["confirm": word], as: JSONValue.self)
-                    app.show("Профиль удалён навсегда"); await load()
+                    app.show("Аккаунт стёрт навсегда"); await load()
                 }
             }
         }
@@ -109,13 +109,13 @@ struct AdminUserView: View {
             } else { ask = AdminAsk.block(u.id) }
         case .delete: deleting = true
         case .deactivate:
-            ask = ReasonAsk(title: "Удалить профиль \(u.name) временно?",
-                            hint: "Профиль и объявления скроются, пользователь выйдет на всех устройствах. Вернуть можно здесь же или сам пользователь — войдя и нажав «Восстановить».",
-                            url: "/api/admin/users/\(u.id)/deactivate", ok: "Удалить временно", reasons: ["Просьба пользователя", "Нарушение правил площадки", "Подозрение на мошенничество"],
-                            minText: 0, placeholder: "Причина — для журнала (необязательно)", done: "Профиль временно удалён")
+            ask = ReasonAsk(title: "Удалить аккаунт «\(u.name)»?",
+                            hint: "Профиль и объявления скроются от всех, человек выйдет на всех устройствах. У вас всё останется, вернуть можно в любой день. Причину он увидит в письме и при входе.",
+                            url: "/api/admin/users/\(u.id)/deactivate", ok: "Удалить аккаунт", reasons: ["Просьба пользователя", "Нарушение правил площадки", "Подозрение на мошенничество"],
+                            minText: 0, placeholder: "Причина (необязательно)", done: "Аккаунт удалён")
         case .restore:
-            confirm = AdminConfirm(title: "Восстановить профиль?", text: "Профиль снова будет виден. Объявления останутся в архиве — пользователь опубликует их сам.", button: "Восстановить") {
-                await AdminAct.post("/api/admin/users/\(u.id)/restore", ok: "Профиль восстановлен") { await load() }
+            confirm = AdminConfirm(title: "Восстановить аккаунт?", text: "Профиль и объявления вернутся, как были до удаления. Человеку придёт письмо.", button: "Восстановить") {
+                await AdminAct.post("/api/admin/users/\(u.id)/restore", ok: "Аккаунт восстановлен") { await load() }
             }
         case .erase: erase = true
         }

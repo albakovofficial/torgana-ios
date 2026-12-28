@@ -1,17 +1,10 @@
 import SwiftUI
 import AuthenticationServices
 
-// Общее для экрана входа: градиентная шапка и кнопка Apple. 1.2: вход через Яндекс ID и VK ID убран (13 декабря);
+// Общее для экрана входа: кнопка Apple. 1.2: вход через Яндекс ID и VK ID убран (13 декабря);
 // 1.3: шторка входа для гостя, плашки категорий и значок письма удалены — гостю сразу экран входа (14 декабря).
 
 // MARK: - Общее для экрана входа
-
-/// Фирменный переход цвета шапки входа.
-struct AuthGradient: View {
-    var body: some View {
-        LinearGradient(colors: [Color(hex: 0x3654D6), Color(hex: 0x2A47C9), Color(hex: 0x2A47C9)], startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-}
 
 /// «Продолжить с Apple» — широкая кнопка; под ней — согласие.
 struct AuthButtons: View {

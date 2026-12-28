@@ -2,16 +2,6 @@ import SwiftUI
 
 // Части страницы объявления, которые есть и в профиле продавца: плашки, галочка.
 
-/// Значок 16 и текст через 6 — строки «просмотров» и «в избранном» сайта.
-struct MetaLabel: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 6) {
-            configuration.icon.font(.system(size: 13, weight: .regular)).frame(width: 16)
-            configuration.title
-        }
-    }
-}
-
 /// Плашка со значком в кружке: 28 точек, 13/700.
 struct Pill: View {
     let icon: String

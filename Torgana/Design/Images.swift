@@ -120,7 +120,7 @@ struct RemoteImage: View {
                 }
             }
         }
-        .onGeometryChange(for: Int.self) { g in Self.bucket(max(g.size.width, g.size.height) * s) } action: { grow($0) }
+        .onGeometryChange(for: Int.self) { g in Self.bucket(max(g.size.width, g.size.height) * s) } action: { px = $0 }
         .task(id: Want(url: url, px: want, retry: shown == nil ? net.restored : 0)) {
             guard let url else { image = nil; loaded = nil; return }
             guard want > 0 else { return }
@@ -129,14 +129,6 @@ struct RemoteImage: View {
             guard !Task.isCancelled, let img else { return }
             withAnimation(.easeOut(duration: 0.2)) { image = img; loaded = url }
         }
-    }
-
-    /// Картинка «во всю рамку» сама раздвигает то, что мы меряем, поэтому размер только растёт, а показанная копия остаётся, пока грузится
-    /// крупная. До 2.4 копия из памяти в одном размере без следующего давала «есть фото — нет фото» без конца: приложение замирало.
-    private func grow(_ new: Int) {
-        guard new > px else { return }
-        if loaded != url, let url, let c = ImageCache.shared.cached(url, px: px) { image = c; loaded = url }
-        px = new
     }
 
     nonisolated static func bucket(_ px: CGFloat) -> Int {

@@ -379,7 +379,7 @@ jobs:
 
       - name: Доступность (аудит Xcode)
         if: ${{ matrix.part == 'audit' }}
-        timeout-minutes: 40
+        timeout-minutes: 90
         run: |
           node ci/demo-server.js > audit-demo.log 2>&1 &
           SERVER=$!

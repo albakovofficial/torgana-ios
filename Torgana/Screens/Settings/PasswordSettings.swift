@@ -18,7 +18,7 @@ struct PasswordSettings: View {
     var body: some View {
         SettingsGroup(title: "Пароль") {
             if Self.noPassword(app.me) {
-                SettingsRow(icon: "key.fill", color: Tint.sky, title: "Задать пароль", sub: "Входа через Apple больше нет. Код придёт на \(app.me?.email ?? "вашу почту")", last: true) { Nav.shared.push(.forgot) }
+                SettingsRow(icon: "key.fill", color: Tint.sky, title: "Задать пароль", sub: "Входа через Apple больше нет", last: true) { Nav.shared.push(.forgot) }
             } else {
                 SettingsRow(icon: "lock.fill", color: Tint.sky, title: "Сменить пароль", sub: "Другие устройства выйдут из аккаунта", last: true) { figureOpen { change = PasswordChange() } }
             }

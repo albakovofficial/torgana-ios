@@ -155,9 +155,30 @@ final class ContentTests: XCTestCase {
         """
         let s = try? JSONDecoder().decode(ListingStats.self, from: Data(json.utf8))
         XCTAssertNotNil(s)
-        XCTAssertEqual(s?.sourceRows.map(\.share).reduce(0, +), 100)
-        XCTAssertEqual(s?.sourceRows.map(\.key), ["search", "home", "category", "external"], "реклама и прочее — только если были")
+        let rows = StatSources(s?.sources ?? [:]).rows
+        XCTAssertEqual(rows.map(\.share).reduce(0, +), 100)
+        XCTAssertEqual(rows.map(\.key), ["search", "home", "category", "external"], "реклама и прочее — только если были")
         XCTAssertEqual(s?.fromList, 3)
+    }
+
+    /// 2.4: статистика магазина — те же показатели, что на сайте.
+    func testShopStats() throws {
+        let json = """
+        {"period": 30, "totals": {"impressions": 200, "views": 30, "favs": 2}, "prev": {"impressions": 100, "views": 40, "favs": 2},
+         "daily": [{"day": "2026-12-06", "impressions": 1, "views": 1, "favs": 0}], "sources": {"search": 20, "external": 10},
+         "listings": [{"id": 1, "title": "Диван", "price": 100, "photo": null, "impressions": 200, "views": 30, "favs": 2, "listViews": 20}],
+         "funnel": null, "active": 1, "favNow": 5}
+        """
+        let s = try JSONDecoder().decode(ShopStats.self, from: Data(json.utf8))
+        XCTAssertEqual(StatSources(s.sources).ctr(of: s.totals.impressions), 10)
+        XCTAssertEqual(StatSources.pct(12.54), "12,5"); XCTAssertEqual(StatSources.pct(12), "12")
+        XCTAssertEqual(s.listings.first?.impressions, 200)
+    }
+
+    /// Набранная цена — с пробелами по тысячам, пустое поле остаётся пустым.
+    func testTypedPrice() {
+        XCTAssertEqual(Fmt.typed("89990"), "89\u{00A0}990"); XCTAssertEqual(Fmt.typed("1 250 000 ₽"), "1\u{00A0}250\u{00A0}000")
+        XCTAssertEqual(Fmt.typed(""), ""); XCTAssertEqual(Fmt.typed("0"), "0")
     }
 
     func testMyListingDecodesSiteFields() throws {

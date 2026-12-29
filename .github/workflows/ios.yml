@@ -412,9 +412,9 @@ jobs:
           pid="${out##*: }"
           echo "pid $pid"
           # Память после каждого круга по одним и тем же экранам: кеш картинок наполняется в первых кругах, дальше роста быть не должно.
-          n=1
+          n=1; TOUR="/tmp/tour.txt $HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/tmp/tour.txt"   # путь --stdout симулятор считает от своей папки
           for i in $(seq 1 300); do
-            if grep -q "TOUR ROUND $n" /tmp/tour.txt 2>/dev/null; then echo "круг $n: $(ps -o rss= -p "$pid" | awk '{printf "%.0f МБ", $1/1024}'), живая память $(footprint -p "$pid" 2>/dev/null | grep -oE 'Footprint: [0-9.]+ [KMG]B' | head -1)"; n=$((n+1)); fi
+            if grep -qs "TOUR ROUND $n" $TOUR; then echo "круг $n: $(ps -o rss= -p "$pid" | awk '{printf "%.0f МБ", $1/1024}'), живая память $(footprint -p "$pid" 2>/dev/null | grep -oE 'Footprint: [0-9.]+ [KMG]B' | head -1)"; n=$((n+1)); fi
             [ $n -gt 8 ] && break
             sleep 2
           done
@@ -424,6 +424,7 @@ jobs:
             grep -qE "leaks? for|total leaked" leaks.txt && break
             echo "попытка $i: $(tail -1 leaks-err.txt | cut -c1-160)"
           done
+          echo "обход: объявление открыто $(grep -c "GET /api/listings/5" leaks-demo.log) раз, переписка — $(grep -c "GET /api/conversations/1" leaks-demo.log)"
           echo "=== leaks: строк $(wc -l < leaks.txt | tr -d ' ')"
           grep -E "leaks? for|total leaked" leaks.txt || true
           grep -E "^ *(Leak|ROOT LEAK|ROOT CYCLE|[0-9]+ \(.*(ROOT|CYCLE))" leaks.txt | sed -E 's/0x[0-9a-f]+//g' | sort | uniq -c | sort -rn | head -60 || true

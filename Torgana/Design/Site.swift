@@ -78,7 +78,7 @@ struct SearchCapsule: View {
                 field(text)
                 if !text.wrappedValue.isEmpty {
                     Button { text.wrappedValue = ""; onGo() } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint).padding(.horizontal, 6) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(QuietStyle()).accessibilityLabel("Очистить")
                 }
             } else {
                 Button(action: onField) {

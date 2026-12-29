@@ -19,7 +19,7 @@ enum ScreenshotAids {
             for t in [Tab.favorites, .messages, .post, .profile, .home] { await step { nav.tab = t } }
             await step { AppState.shared.menuOpen = true }
             await step { AppState.shared.menuOpen = false }
-            NSLog("TOUR ROUND %d", round)
+            FileHandle.standardError.write(Data("TOUR ROUND \(round)\n".utf8))
         }
         print("TOUR DONE")
     }

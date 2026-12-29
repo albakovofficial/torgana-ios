@@ -22,6 +22,8 @@ struct AdminSupportThread: View {
     @State private var uploading: Task<Void, Never>?
     @State private var viewer: PhotoViewer.Start?
 
+    @State private var work = false   // «Ещё разбираемся»: ответ за нами, вопрос сам не закроется
+
     private static let quick: [(String, (String) -> String)] = [
         ("Здравствуйте! Разбираемся", { n in "Здравствуйте\(n.isEmpty ? "" : ", \(n)")! Разбираемся, скоро ответим." }),
         ("Пришлите скриншот", { _ in "Пришлите, пожалуйста, скриншот — так разберёмся быстрее." }),
@@ -32,6 +34,7 @@ struct AdminSupportThread: View {
         VStack(spacing: 0) {
             if let user {
                 head(user)
+                if let a = about { SupportAboutCard(about: a) { nav.open(path: thread?["about"]?["adminUrl"]?.string ?? "/admin") }.padding(.horizontal, 12).padding(.bottom, 6) }
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(spacing: 8) {   // не Lazy: высоты фото и файлов нужны сразу, иначе чат не докручивается до конца
@@ -50,8 +53,14 @@ struct AdminSupportThread: View {
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
+                        if thread?["no"].n ?? 0 > 0 {
+                            Button { Haptic.select(); work.toggle() } label: { Label("Ещё разбираемся", systemImage: "clock").labelStyle(TightLabel()) }
+                                .font(.on(13.5, .semibold)).foregroundStyle(work ? .white : T.text).padding(.horizontal, 12).frame(height: 32)
+                                .background { if work { Capsule().fill(T.accentFill) } else { Capsule().fill(T.sunken) } }.buttonStyle(.plain)
+                                .accessibilityHint("Вопрос останется за нами и сам не закроется").accessibilityAddTraits(work ? .isSelected : [])
+                        }
                         ForEach(Self.quick.indices, id: \.self) { i in
-                            Button(Self.quick[i].0) { text = Self.quick[i].1(String((user["name"].s).split(separator: " ").first ?? "")) }
+                            Button(Self.quick[i].0) { text = Self.quick[i].1(String((user["name"].s).split(separator: " ").first ?? "")); work = i == 0 && thread?["no"].n ?? 0 > 0 }
                                 .font(.on(13.5, .semibold)).foregroundStyle(T.text).padding(.horizontal, 12).frame(height: 32)
                                 .background(Capsule().fill(T.sunken)).buttonStyle(.plain)
                         }
@@ -75,7 +84,7 @@ struct AdminSupportThread: View {
             await load()
             while !Task.isCancelled { try? await Task.sleep(for: .seconds(4)); if !Task.isCancelled { await load() } }
         }
-        .sheet(isPresented: $who) { if let user { AdminWhoSheet(u: user, seen: seen, ask: $ask) } }
+        .sheet(isPresented: $who) { if let user { AdminWhoSheet(u: user, seen: seen, thread: id, ask: $ask) } }
         .adminConfirm($confirm)
         .fullScreenCover(item: $viewer) { PhotoViewer(start: $0) }
         .onDisappear { uploading?.cancel() }
@@ -107,7 +116,8 @@ struct AdminSupportThread: View {
     }
 
     private func deliver(_ body: [String: JSONValue]) async throws {
-        _ = try await API.shared.post("/api/admin/support/\(id)/messages", body, as: JSONValue.self)
+        _ = try await API.shared.post("/api/admin/support/\(id)/messages", body.merging(["work": .bool(work)]) { a, _ in a }, as: JSONValue.self)
+        work = false
         await load()
     }
 
@@ -118,6 +128,11 @@ struct AdminSupportThread: View {
     }
 
     private var seen: AdminSeen? { AdminSeen(thread?["seen"]) }
+    /// К чему приложен вопрос: объявление, продавец, платёж.
+    private var about: SupportAbout? {
+        guard let a = thread?["about"], let title = a["title"]?.string else { return nil }
+        return SupportAbout(ref: a["ref"].s, kind: a["kind"].s, title: title, sub: a["sub"]?.string, photo: a["photo"]?.string, url: nil)
+    }
 
     /// Удалить у пользователя (у модераторов остаётся с пометкой) или вернуть.
     private func mark(_ mid: Int, remove: Bool) async {
@@ -148,32 +163,40 @@ struct AdminSupportThread: View {
         let closed = thread?["closed"].b == true
         do {
             _ = try await API.shared.post("/api/admin/support/\(id)/\(closed ? "reopen" : "close")", [String: String](), as: JSONValue.self)
-            Haptic.success(); app.show(closed ? "Обращение снова открыто" : "Обращение закрыто")
+            Haptic.success(); app.show(closed ? "Вопрос снова открыт" : "Вопрос закрыт")
             messages = []; await load()
         } catch { if !error.isCancellation { app.show(error.userMessage(), bad: true) } }
     }
 
     private func head(_ u: JSONValue) -> some View {
-        HStack(spacing: 10) {
-            BackButton()
-            Button { who = true } label: {
-                HStack(spacing: 10) {
-                    AdminAvatar(name: u["name"].s, url: u["avatar"]?.string, size: 38, seen: seen)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(u["name"].s).font(.on(15.5, .bold)).foregroundStyle(T.text).lineLimit(1)
-                        (Text(AdminSeen.text(seen)).foregroundStyle(seen?.online == true ? T.good : T.muted) + Text(" · \(AdminSupportText.state(thread))").foregroundStyle(T.muted))
-                            .font(.on(12.5)).lineLimit(1)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                BackButton()
+                Button { who = true } label: {
+                    HStack(spacing: 10) {
+                        AdminAvatar(name: u["name"].s, url: u["avatar"]?.string, size: 38, seen: seen)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(u["name"].s).font(.on(15.5, .bold)).foregroundStyle(T.text).lineLimit(1)
+                            Text(AdminSeen.text(seen)).foregroundStyle(seen?.online == true ? T.good : T.muted).font(.on(12.5)).lineLimit(1)
+                        }
+                        Image(systemName: "info.circle").foregroundStyle(T.muted)
                     }
-                    Image(systemName: "info.circle").foregroundStyle(T.muted)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Кто пишет")
+                Spacer(minLength: 0)
+                Button { Task { await toggleDone() } } label: {
+                    if thread?["closed"].b == true { Text("Открыть снова") } else { Label("Решено", systemImage: "checkmark") }
+                }
+                .buttonStyle(TButton(kind: thread?["closed"].b == true ? .line : .accent, height: 36, full: false))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Кто пишет")
-            Spacer(minLength: 0)
-            Button { Task { await toggleDone() } } label: {
-                if thread?["closed"].b == true { Text("Открыть снова") } else { Label("Решено", systemImage: "checkmark") }
+            // Номер, состояние и тема — своей строкой: рядом с «Решено» им тесно.
+            HStack(spacing: 8) {
+                AdminSupportChip(x: thread)
+                if thread?["no"].n ?? 0 > 0 { AdminSupportTopic(x: thread) }
+                Text(AdminSupportText.tail(thread)).font(.on(12.5)).foregroundStyle(T.muted).lineLimit(1)
             }
-            .buttonStyle(TButton(kind: thread?["closed"].b == true ? .line : .accent, height: 36, full: false))
+            .padding(.leading, 4)
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
     }

@@ -247,6 +247,9 @@ enum Fmt {
         return base
     }
 
+    /// «31 декабря» — число и месяц не расходятся по строкам.
+    static func dayMonth(_ ms: Double) -> String { (ruDates["d MMMM"]?.string(from: Date(timeIntervalSince1970: ms / 1000)) ?? "").replacingOccurrences(of: " ", with: "\u{00A0}") }
+
     /// «сегодня», «вчера», «3 ноября», «3 ноября 2025»
     static func day(_ ms: Double?) -> String {
         guard let ms else { return "" }

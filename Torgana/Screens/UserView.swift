@@ -223,7 +223,7 @@ struct UserView: View {
             AirCapsMenu(url: API.shared.url("/u/\(u.id)"), title: u.shop?.name ?? u.name,
                         write: canWrite(u) ? writeAction(u) : nil,
                         danger: app.me == nil ? [] : [
-                            .init(id: "report", icon: "flag", title: "Пожаловаться") { nav.push(.support) },
+                            .init(id: "report", icon: "flag", title: "Пожаловаться") { nav.push(.supportNew(about: "u\(u.id)")) },
                             .init(id: "block", icon: u.block == "me" ? "hand.raised.slash" : "nosign", title: u.block == "me" ? "Убрать из чёрного списка" : "В чёрный список") { confirmBlock = true }
                         ]) { withAnimation(.easeOut(duration: 0.2)) { moreOpen = false } }
         }

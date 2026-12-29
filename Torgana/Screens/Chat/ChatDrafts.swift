@@ -16,6 +16,7 @@ enum ChatDrafts {
         switch kind {
         case .conv(let id): return "chat.draft.\(uid).\(id)"
         case .support: return "chat.draft.\(uid).support"
+        case .ask(let id, _): return id.map { "chat.draft.\(uid).ask.\($0)" }   // чистый лист — всегда с начала
         case .guest: return nil
         }
     }

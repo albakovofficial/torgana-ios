@@ -279,6 +279,10 @@ struct MyCard: View {
                                      + (l.review?.line ?? "Модератор проверит объявление — обычно это несколько часов.")))
         case .rejected, .declined:
             noteBox(T.dangerSoft, rejectText)
+            if l.final {
+                Button { nav.push(.supportNew(about: "l\(l.id)")) } label: { Label("Написать в поддержку", systemImage: "bubble.left") }
+                    .buttonStyle(TButton(kind: .tint, height: 44))
+            }
         default: EmptyView()
         }
     }
@@ -286,7 +290,7 @@ struct MyCard: View {
     private var rejectText: Text {
         if l.final {
             return Text("Отклонено модерацией: ").fontWeight(.bold) + Text(l.rejectReason.flatMap { $0.isEmpty ? nil : $0 } ?? "причина не указана")
-                + Text(". Исправить или опубликовать снова нельзя — только удалить. Не согласны — напишите в поддержку.")
+                + Text(". Исправить или опубликовать снова нельзя — только удалить. Не согласны — напишите нам.")
         }
         var t = Text("Причина: ").fontWeight(.bold) + Text(l.rejectReason.flatMap { $0.isEmpty ? nil : $0 } ?? "не указана")
         if l.appealAt != nil { t = t + Text(" · апелляция отправлена") }

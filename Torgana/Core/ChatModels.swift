@@ -42,6 +42,8 @@ struct SupportSummary: Codable, Hashable {
     let updatedAt: Double?
     let lastMine: Int?
     let unread: Int?
+    /// Открытый вопрос: waiting, work или answered (сайт с 1.152.0); нет открытого — nil.
+    var state: String? = nil
 }
 
 /// support — nil, пока в поддержке нет ни одного сообщения (и на сервере до этой версии).
@@ -137,10 +139,10 @@ struct ChatData: Codable {
     let now: Double?
 }
 
-struct SentMessage: Codable { let message: Message }
+struct SentMessage: Codable { let message: Message; var question: SupportQuestion? = nil }   // question — вопрос в поддержку, куда оно ушло
 struct OfferResult: Codable { let offers: [Offer]? }
 /// Переписка с поддержкой — те же сообщения, что в обычном чате (без ответов и предложений цены).
-struct SupportData: Codable { let messages: [Message]; var gone: [Int]? = nil }   // gone — удалённые модератором: убираем с экрана
+struct SupportData: Codable { let messages: [Message]; var gone: [Int]? = nil; var question: SupportQuestion? = nil }   // gone — удалённые модератором: убираем с экрана
 struct UploadResult: Codable { let file: String; let url: String? }
 struct VideoStart: Codable { let file: String; let chunk: Int }
 struct VideoPart: Codable { let received: Int?; let ready: Bool? }

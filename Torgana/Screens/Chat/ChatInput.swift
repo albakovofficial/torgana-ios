@@ -78,7 +78,7 @@ extension ChatView {
                     .disabled(chat.pending != nil || chat.editing != nil)
                     .opacity(chat.pending != nil || chat.editing != nil ? 0.4 : 1)
                     .accessibilityLabel(attachOpen ? "Закрыть" : "Фото, видео, файл") }
-                    TextField("Сообщение", text: $text, axis: .vertical)
+                    TextField(prompt, text: $text, axis: .vertical)
                         .font(.on(16))
                         .lineLimit(1...5)
                         .focused($focused)
@@ -150,6 +150,9 @@ extension ChatView {
         }
         .buttonStyle(.plain)
     }
+
+    /// Подсказка в поле: на чистом листе поддержки — что написать.
+    var prompt: String { if case .ask = kind, chat.askID == nil { return "Напишите, что случилось" } else { return "Сообщение" } }
 
     var canSend: Bool { !chat.sending && chat.pending == nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 

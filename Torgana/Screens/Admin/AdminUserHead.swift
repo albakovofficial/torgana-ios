@@ -24,7 +24,7 @@ struct AdminUserHead: View {
                 AdminAvatar(name: u.name, url: u.avatar, size: 64, seen: u.seen)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(u.name).font(.on(22, .heavy)).foregroundStyle(T.text).lineLimit(2)
-                    (Text("№ \(u.id)").foregroundStyle(T.muted) + Text(u.deletedAt == nil ? " · \(AdminSeen.text(u.seen))" : "").foregroundStyle(u.seen?.online == true ? T.good : T.muted)).font(.on(14))
+                    (Text("№ \(String(u.id))").foregroundStyle(T.muted) + Text(u.deletedAt == nil ? " · \(AdminSeen.text(u.seen))" : "").foregroundStyle(u.seen?.online == true ? T.good : T.muted)).font(.on(14))
                     AdminBadges(isAdmin: u.isAdmin == true, isOwner: u.isOwner == true, blocked: u.blocked == true,
                                 reports: d.reports.against.filter { $0.resolvedAt == nil }.count, mailOk: u.emailVerified, off: u.off, deleted: u.deletedAt != nil)
                 }

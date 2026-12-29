@@ -71,7 +71,10 @@ final class EditorModel: ObservableObject {
     var uploading: Bool { photos.contains { $0.file == nil && !$0.failed } }
     /// Видео ещё грузится (EditorVideo.swift).
     var videoUploading: Bool { video.map { $0.file == nil && !$0.failed && $0.server == nil } ?? false }
-    @Published var video: EditorVideo?
+    /// Копию выбранного ролика храним, пока он в форме: убрали или заменили — удаляем.
+    @Published var video: EditorVideo? { didSet { if let old = oldValue?.source, old != video?.source { try? FileManager.default.removeItem(at: old) } } }
+    /// Окно обрезки (VideoTrim.swift).
+    @Published var trim: TrimAsk?
     /// Видео меняли — только тогда шлём поле video (без поля сервер оставит прежнее видео объявления).
     var videoTouched = false
     var videoTask: Task<Void, Never>?
@@ -420,6 +423,17 @@ final class EditorModel: ObservableObject {
         if ["doc", "guide", "waste"].contains(shot), step == 0, app.config != nil {
             category = "services"; attrs = [:]; city = "Санкт-Петербург"; price = "2500"
             text = ["guide": "Обзорные экскурсии по центру.", "waste": "Вывоз мусора на Газели."][shot] ?? "Делаю лечебный массаж спины и шеи. Опыт 10 лет, принимаю в своём кабинете у метро."; jump = "text"; step = 3; return
+        }
+        // «/new#sheet-trim» — окно обрезки на ролике демо-сервера (полторы минуты)
+        if shot == "trim" || shot == "trimmed", step == 0, app.config != nil, let url = API.shared.media("/demo/long.mp4") {
+            category = "electronics"; sub = "phones"; go(1)
+            Task {
+                guard let (tmp, _) = try? await URLSession.shared.download(from: url) else { return }
+                let copy = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp4")
+                try? FileManager.default.moveItem(at: tmp, to: copy)
+                if shot == "trim" { picked(copy, total: 90) } else { sendVideo(copy, total: 90, range: VideoRange(from: 20, to: 52)) }
+            }
+            return
         }
         let n = UserDefaults.standard.integer(forKey: "step")
         guard n > 0, step == 0, app.config != nil else { return }

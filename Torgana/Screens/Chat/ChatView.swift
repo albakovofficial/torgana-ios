@@ -11,7 +11,9 @@ import UniformTypeIdentifiers
 struct ChatView: View {
     /// guest — аккаунта ещё нет: пишет в поддержку с экрана, где вводят код (28.12); ответ — сюда и на почту.
     enum Kind: Hashable {
-        case conv(Int), support, guest(email: String, name: String)
+        /// ask — вопрос в поддержку: свой чат и номер; без номера — чистый лист (about — к чему приложить). support — общая
+        /// лента: сервер до 1.152.0 и удалённый аккаунт.
+        case conv(Int), support, ask(Int?, about: String?), guest(email: String, name: String)
         var desk: Bool { if case .conv = self { return false } else { return true } }
         var guest: String? { if case .guest(let email, _) = self { return email } else { return nil } }
     }
@@ -44,6 +46,9 @@ struct ChatView: View {
     @ObservedObject var style = StyleStore.shared   // фон чата и цвет своих сообщений
     @State var stickersOpen = false
     @State var effect: DealArt?            // сделка подтверждена — эффект поверх переписки
+    @State var hintNow: SupportHint?       // новый вопрос в поддержку: готовый ответ, пока человек пишет
+    @State var room: CGFloat = 0           // высота ленты — приветствие поддержки стоит посередине
+    @ObservedObject var past = SupportStore.shared   // есть ли прошлые вопросы — кнопка «Архив»
 
     init(kind: Kind) {
         self.kind = kind
@@ -90,13 +95,14 @@ struct ChatView: View {
                         }
                         if chat.messages.isEmpty, chat.outbox.isEmpty, let e = chat.error {
                             LoadFailed(title: "Переписка не загрузилась", error: e) { await chat.poll() }.padding(.top, 40).flipped()
-                        } else if chat.messages.isEmpty && chat.error == nil {
+                        } else if chat.messages.isEmpty, chat.error == nil, chat.outbox.isEmpty || chat.convId != nil {
                             Group { if chat.data == nil && chat.convId != nil { SkeletonChat() } else { hint } }.flipped()
                         }
                     }
                     .padding(.horizontal, 12).padding(.vertical, 10)
                 }
                 .flipped()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
                 .background { if !kind.desk { ChatWall(id: style.worn.wall) } }
                 .scrollDismissesKeyboard(.interactively)
                 .simultaneousGesture(TapGesture().onEnded { focused = false; if stickersOpen { withAnimation(.easeOut(duration: 0.2)) { stickersOpen = false } } }) // касание по переписке — убрать клавиатуру
@@ -148,8 +154,11 @@ struct ChatView: View {
             }
             if chat.safety?.help == "wait", chat.safety?.closed == nil { HelpWaitBanner() }
             if let d = chat.deal, let cid = chat.convId { DealBar(deal: d, conversationId: cid, seller: chat.data?.other) { what, body in await chat.dealAction(what, body) } reload: { await chat.reloadDeal() } }
-            composer
-                .task(id: chat.data?.conversation?.role ?? "") { await loadTemplates() }
+            if case .ask = kind { supportBar }
+            if chat.question?.closed != true {
+                composer
+                    .task(id: chat.data?.conversation?.role ?? "") { await loadTemplates() }
+            }
         }
         .background(T.bg.ignoresSafeArea())
         .overlay { if let effect { DealEffect(art: effect) { self.effect = nil }.id(effect).ignoresSafeArea() } }
@@ -205,7 +214,9 @@ struct ChatView: View {
     }
 
     @ViewBuilder var hint: some View {
-        if kind.desk { SupportHello(guest: kind.guest != nil) { text = $0; focused = true } } else {
+        if case .ask(let id, _) = kind {
+            if id == nil, chat.askID == nil { SupportStart(writing: !text.isEmpty).frame(minHeight: max(0, room - 24)) } else { SkeletonChat() }
+        } else if kind.desk { SupportHello(guest: kind.guest != nil) { text = $0; focused = true } } else {
             Text("Начните переписку — продавец получит уведомление.")
                 .font(.on(14)).foregroundStyle(T.muted).multilineTextAlignment(.center).padding(30)
         }
@@ -258,7 +269,7 @@ struct ChatView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 BackButton()
-                if kind.desk {
+                if case .ask = kind { supportHeader } else if kind.desk {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 4) {
                             Text("Поддержка Торганы").font(.on(19, .heavy)).foregroundStyle(T.text).lineLimit(1)
@@ -314,6 +325,7 @@ struct ChatView: View {
                 }
             }
             if let l = chat.data?.listing { listingCard(l) }
+            if let a = chat.question?.about { SupportAboutCard(about: a) { if let u = a.url, !u.isEmpty { nav.open(path: u) } } }
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.cover))

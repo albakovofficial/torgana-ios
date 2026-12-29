@@ -22,8 +22,8 @@ struct AdminPeopleTabs: View {
     @State private var counts: [String: Int] = [:]
 
     var body: some View {
-        AdminTabs(items: [("users", "Люди", 0), ("rep", "Сделки и отзывы", counts["rep"] ?? 0), ("chats", "Чаты", counts["chats"] ?? 0),
-                          ("support", "Поддержка", counts["support"] ?? 0), ("biz", "Бизнес", counts["biz"] ?? 0)], current: current) { k in
+        AdminTabRows(items: [("users", "Люди", 0), ("chats", "Чаты", counts["chats"] ?? 0), ("support", "Поддержка", counts["support"] ?? 0),
+                             ("rep", "Сделки и отзывы", counts["rep"] ?? 0), ("biz", "Бизнес", counts["biz"] ?? 0)], current: current) { k in
             if let local, ["users", "biz"].contains(k), ["users", "biz"].contains(current) { local(k); return }
             switch k {
             case "rep": nav.replaceTop(.admin(.trades))
@@ -263,7 +263,7 @@ struct AdminChatView: View {
                 Button { if let l = d["listing"]?["id"]?.int { nav.push(.admin(.listing(l))) } } label: {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(d["listing"]?["title"].s.isEmpty == false ? d["listing"]?["title"].s ?? "" : "Объявление удалено").font(.on(16, .bold)).foregroundStyle(T.text).lineLimit(1)
-                        Text("диалог № \(d["id"].n)").font(.on(12.5)).foregroundStyle(T.muted)
+                        Text("диалог № \(String(d["id"].n))").font(.on(12.5)).foregroundStyle(T.muted)
                     }
                 }
                 .buttonStyle(.plain)

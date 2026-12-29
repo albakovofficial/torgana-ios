@@ -160,6 +160,9 @@ http.createServer((req, res) => {
   if (!p.startsWith('/demo/')) console.log(new Date().toISOString().slice(11, 23), req.method, req.url);
   if (p.startsWith('/demo/')) { const f = path.join(DIR, path.basename(p)); if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'image/jpeg' }); return fs.createReadStream(f).pipe(res); } }
   if (p === '/api/config') return json(res, config);
+  // Видео в подаче («/new#sheet-trimmed»): принимаем как настоящий сервер, сам файл не храним.
+  if (p === '/api/videos') return json(res, { file: 'clip.mov', chunk: 8388608 });
+  if (p.startsWith('/api/videos/')) { let n = 0; req.on('data', (d) => { n += d.length; }); req.on('end', () => json(res, { received: n, ready: true, url: '/demo/long.mp4', duration: 32 })); return; }
   // Проверка входа и регистрации (AUTH_FLOW=1, UI-тест AuthFlowTests): как на сервере — без куки tg_sid никто не вошёл;
   // регистрация и вход неподтверждённой почтой просят код из письма (здесь он всегда 123456), код и вход паролем ставят куку.
   if (process.env.AUTH_FLOW) {
@@ -237,7 +240,7 @@ http.createServer((req, res) => {
   if (m) { const c = items.find((x) => x.id === Number(m[1])) || items[0]; return json(res, listing(c)); }
   if (p === '/api/favorites') return json(res, { items: items.filter((x) => x.isFav) });
   if (p === '/api/my/style') { if (req.method === 'GET') return json(res, demoStyle); let b = ''; req.on('data', (d) => { b += d; }); return req.on('end', () => { Object.assign(demoStyle.worn, JSON.parse(b || '{}')); json(res, demoStyle); }); }
-  if (p === '/api/conversations') return json(res, { items: convs });
+  if (p === '/api/conversations') return json(res, { items: convs, support: { lastBody: 'Здравствуйте, Анна! На втором фото виден номер телефона', updatedAt: now - 2 * H, lastMine: 0, unread: 1, state: 'answered' } });
   m = /^\/api\/conversations\/(\d+)$/.exec(p);
   if (m && m[1] === '2') { // 1.1: чат магазина — шаблоны над полем, автоответ и подпись сотрудника (видно только магазину)
     const after = Number(u.searchParams.get('after') || 0);
@@ -291,7 +294,21 @@ http.createServer((req, res) => {
 <span>Наименование</span><b>ИП Албаков</b>
 <span>Email для обращений</span><b><a href="mailto:support@torgana.ru">support@torgana.ru</a></b>
 </div>` });
-  if (p === '/api/support') return json(res, { messages: [] });
+  // Поддержка (сайт 1.152.0): у каждого вопроса свой чат и номер. /messages/support?t=1 — закрыт, 2 — есть ответ, 3 — открыт, ?new=1 — чистый лист, ?list=1 — архив.
+  const sq = (id, state, text, extra = {}) => ({ id, no: 1000 + id, name: 'Вопрос', state, text, closesAt: null, closedAt: null, why: '', about: null, at: now, unread: 0, ...extra });
+  const asks = [sq(3, 'waiting', 'Покупатель прислал странную ссылку на оплату'),
+    sq(2, 'answered', 'Почему отклонили объявление?', { closesAt: now + 48 * H, unread: 1, about: { ref: 'l1', kind: 'listing', title: 'Горный велосипед, рама M', sub: '34 000 ₽', photo: '/demo/x2-1.jpg', url: '/l/1' } }),
+    sq(1, 'closed', 'Не приходит письмо с кодом', { closedAt: now - 72 * H, why: 'quiet' })];
+  if (p === '/api/support/questions') return json(res, { items: asks });
+  if (p === '/api/support/hint') { const t = u.searchParams.get('q') || ''; return json(res, { faq: /отклон/.test(t) ? [['Почему отклонили объявление?', 'Причина видна в профиле, в разделе «На исправлении». Исправьте объявление или подайте апелляцию.']] : [], topic: /ссылк|обман/.test(t) ? 'fraud' : 'other', about: u.searchParams.get('about') ? asks[1].about : undefined }); }
+  if (p === '/api/support') {
+    const m = (id, mine, body, ago) => ({ id, mine, body, createdAt: now - ago * 60000, read: true, staff: !mine });
+    const all = { 1: [m(1, true, 'Не приходит письмо с кодом', 8640), m(2, false, 'Письмо вернулось: в адресе опечатка. Поправьте почту в «Настройках», и код придёт.', 8600)],
+      2: [m(3, true, 'Почему отклонили объявление?', 1300), m(4, false, 'Здравствуйте, Анна! На втором фото виден номер телефона. Замените это фото и отправьте объявление снова.', 1240)],
+      3: [m(5, true, 'Покупатель прислал странную ссылку на оплату', 60)] };
+    const t = Number(u.searchParams.get('t')) || 0; const after = Number(u.searchParams.get('after') || 0);
+    return json(res, { messages: (all[t] || []).filter((x) => x.id > after), question: asks.find((x) => x.id === t) });
+  }
   // Человек без аккаунта: код не пришёл — пишет в поддержку с экрана, где вводят код (сайт 1.141.0).
   if (p === '/api/guest/support') return json(res, { unread: 0, messages: [{ id: 1, mine: true, body: 'Не приходит код', createdAt: now - 9 * 60000, read: true },
     { id: 2, mine: false, staff: true, body: 'Здравствуйте, Анна! Отправили новый код. Посмотрите и в папке «Спам» — письмо от Торганы.', createdAt: now - 4 * 60000, read: true }] });
@@ -356,10 +373,12 @@ http.createServer((req, res) => {
       deals: [{ id: 3, at: now - 20 * H, title: 'Худи оверсайз', seller: who(7, 'Ольга'), buyer: who(8, 'Пётр'), conversationId: 15, flagText: 'Покупатель и продавец из одной сети' }],
       reviews: [{ id: 5, part: 'review', stars: 2, tags: ['Опоздал или не пришёл'], text: 'Опоздала на час и не предупредила. Позвоните 8 900 000-00-00 — расскажу подробнее.', reply: '', at: now - 3 * H, author: who(11, 'Марина'), seller: who(7, 'Ольга'), conversationId: 16 }] });
     const seenNow = { at: now, online: true, app: true };
-    if (p === '/api/admin/support') return json(res, { counts: { waiting: 1, all: 3, closed: 0 }, oldest: now - 40 * 60000, items: [
-      { id: 4, updatedAt: now - 40 * 60000, user: who(9, 'Сергей'), pro: true, lastBody: 'Не могу добавить сотрудника в чаты', waiting: true, waitSince: now - 40 * 60000, unread: 1, listings: 6, seen: seenNow },
-      { id: 5, updatedAt: now - 2 * H, user: who(2, 'Анна Смирнова'), lastBody: 'Анна, звонить не можем, но ответим здесь. Что ещё подсказать?', lastStaff: true, lastRead: true, closesAt: now + 70 * H, listings: 4, seen: seenNow },
-      { id: 6, updatedAt: now - 5 * H, user: who(4, 'Олег Петров'), lastBody: 'Откройте объявление и нажмите «Изменить»', lastStaff: true, lastRead: false, closesAt: now + 66 * H, listings: 2, seen: { at: now - 26 * H, online: false, app: false } }] });
+    if (p === '/api/admin/support') return json(res, { counts: { waiting: 3, all: 4, closed: 0 }, work: 1, helped: { total: 4, yes: 3 }, oldest: now - 40 * 60000, items: [
+      { id: 3, no: 1003, topic: 'Обман', hot: true, updatedAt: now - 90 * 60000, user: who(3, 'Мария'), lastBody: 'Покупатель прислал странную ссылку на оплату', waiting: true, waitSince: now - 90 * 60000, unread: 1, listings: 0, seen: seenNow },
+      { id: 7, no: 1007, topic: 'Объявления', updatedAt: now - 3 * H, user: who(6, 'Денис'), lastBody: 'Разбираемся, скоро ответим', lastStaff: true, work: true, waitSince: now - 3 * H, listings: 1, seen: seenNow },
+      { id: 4, no: 1004, topic: 'Тарифы и продвижение', updatedAt: now - 40 * 60000, user: who(9, 'Сергей'), pro: true, lastBody: 'Не могу добавить сотрудника в чаты', waiting: true, waitSince: now - 40 * 60000, unread: 1, listings: 6, seen: seenNow },
+      { id: 5, no: 1005, topic: 'Объявления', updatedAt: now - 2 * H, user: who(2, 'Анна Смирнова'), lastBody: 'Анна, звонить не можем, но ответим здесь. Что ещё подсказать?', lastStaff: true, lastRead: true, closesAt: now + 70 * H, listings: 4, seen: seenNow },
+      { id: 6, no: 1006, topic: 'Объявления', updatedAt: now - 5 * H, user: who(4, 'Олег Петров'), lastBody: 'Откройте объявление и нажмите «Изменить»', lastStaff: true, lastRead: false, closesAt: now + 66 * H, listings: 2, seen: { at: now - 26 * H, online: false, app: false } }] });
     // Обращение: удалённые модератором остаются у него с пометкой (28.12).
     if (/^\/api\/admin\/support\/\d+$/.test(p)) {
       const m = (id, staff, body, ago, extra = {}) => ({ id, mine: staff, staff, body, photo: null, createdAt: now - ago * 60000, read: true, ...extra });
@@ -367,9 +386,9 @@ http.createServer((req, res) => {
         m(3, false, 'Поняла. Мой номер 8 900 000-00-00, позвоните', 80, { removed: { at: now, readAt: null } }), m(4, true, 'Олег, ваш вопрос решён', 78, { read: false, removed: { at: now, readAt: null } }),
         m(5, true, 'Анна, звонить не можем, но ответим здесь. Вот правила о повторах', 76, { file: { url: '/demo/x2-2.jpg', name: 'Правила размещения.pdf', size: 245760 } }), m(6, false, '', 75, { photo: '/demo/x3-1.jpg' })];
       const after = Number(u.searchParams.get('after') || 0);
-      return json(res, { thread: { id: 5, waiting: false, closed: false, waitSince: null, seen: seenNow, reply: null }, gone: [3, 4], readUpTo: 5, messages: all.filter((x) => x.id > after),
+      return json(res, { thread: { id: 5, no: 1005, topic: 'Объявления', waiting: false, closed: false, waitSince: null, closesAt: now + 48 * H, about: { ref: 'l31', kind: 'listing', title: 'Диван трёхместный', sub: '27 500 ₽', photo: '/demo/x3-1.jpg', url: '/l/31', adminUrl: '/admin/l/31' }, seen: seenNow, reply: null }, gone: [3, 4], readUpTo: 5, messages: all.filter((x) => x.id > after),
         user: after ? undefined : { id: 2, name: 'Анна Смирнова', email: 'anna@mail.ru', emailVerified: true, phone: '', phoneVerified: false, avatar: '', since: now - 90 * 24 * H, city: 'Казань', blocked: false, rating: '★ 4,8 · 23 отзыва', deals: 34, plan: '', biz: '',
-          listings: { total: 4, active: 1, pending: 0, rejected: 1, declined: 2, other: 0 }, last: [{ id: 31, title: 'Диван трёхместный', status: 'rejected', rejectFinal: true, reason: 'Повторное объявление', price: 27500, views: 0 }], complaints: 0, asks: 2 } });
+          listings: { total: 4, active: 1, pending: 0, rejected: 1, declined: 2, other: 0 }, last: [{ id: 31, title: 'Диван трёхместный', status: 'rejected', rejectFinal: true, reason: 'Повторное объявление', price: 27500, views: 0 }], complaints: 0, asks: 2, past: [{ id: 5, no: 1005, topic: 'Объявления', at: now, state: 'answered' }, { id: 2, no: 1002, topic: 'Обман', hot: true, at: now - 200 * H, state: 'closed' }] } });
     }
     if (p === '/api/admin/listings') {
       const st = u.searchParams.get('status');

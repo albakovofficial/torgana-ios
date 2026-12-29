@@ -9,7 +9,8 @@ enum Route: Hashable {
     case listing(Int)
     case search(SearchQuery)
     case chat(Int)
-    case support
+    /// Поддержка: открытый вопрос или чистый лист; новый вопрос (about — к чему он: l12, u5); чат вопроса; архив.
+    case support, supportNew(about: String?), supportQuestion(Int), supportArchive
     case notices
     case edit(Int)
     case user(Int)
@@ -109,7 +110,11 @@ enum SiteLink: Equatable {
             return .push(.search(s))
         case "messages":
             if parts.count == 1 { return .tab(.messages, []) }
-            if parts[1] == "support" { return .tab(.messages, [.support]) }
+            if parts[1] == "support" {
+                if let t = Int(q["t"] ?? "") { return .tab(.messages, [.supportQuestion(t)]) }
+                if q["list"] != nil { return .tab(.messages, [.supportArchive]) }
+                return .tab(.messages, [q["new"] != nil || q["about"] != nil ? .supportNew(about: q["about"]) : .support])
+            }
             if let id { return .tab(.messages, [.chat(id)]) }
         case "profile": return profile(Array(parts.dropFirst()), hash: hash, status: q["status"])
         case "business": return .tab(.profile, [.business(.hub)])

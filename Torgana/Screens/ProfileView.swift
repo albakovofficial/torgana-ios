@@ -27,7 +27,8 @@ struct ProfileView: View {
                         } corner: {
                             HStack(spacing: 8) {
                                 Spacer()
-                                ShareLink(item: API.shared.url("/u/\(me.id)"), subject: Text(me.name)) { AirCircle(icon: "square.and.arrow.up") }
+                                ShareButton(url: API.shared.url("/u/\(me.id)"), title: "\(shop?.name ?? me.name) на Торгане", photo: me.avatar) { AirCircle(icon: "square.and.arrow.up") }
+                                    .buttonStyle(.plain)
                                     .accessibilityLabel("Поделиться профилем")
                                 Button { nav.push(shop != nil ? .business(.shop) : .settings(.profile)) } label: { AirCircle(icon: "pencil") }
                                     .buttonStyle(.plain)

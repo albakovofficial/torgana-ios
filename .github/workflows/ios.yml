@@ -164,12 +164,20 @@ jobs:
         if: ${{ matrix.part == 'tests' }}
         run: |
           xcrun simctl boot "$UDID" || true   # запущенный здесь симулятор не выключится после тестов — дальше не грузим второй раз
-          set -o pipefail
           xcodebuild test-without-building \
             -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -only-testing:TorganaTests \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|Test Case .* (passed|failed)|Executed|TEST (EXECUTE )?(SUCCEEDED|FAILED)" || true
-          grep -qE "TEST (EXECUTE )?SUCCEEDED" test.log || { grep -vE "^ *(builtin|/Applications|cd |export )" test.log | tail -60 | cut -c1-400; exit 1; }
+            CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || true
+          # Печатаем из готового файла: при выводе на ходу журнал обрывался на середине, и было не видно, что запускалось (29.12).
+          export LC_ALL=C
+          grep -aE "error:|Test Case .* (passed|failed)|Executed|TEST (EXECUTE )?(SUCCEEDED|FAILED)" test.log || true
+          grep -aqE "TEST (EXECUTE )?SUCCEEDED" test.log || { grep -avE "^ *(builtin|/Applications|cd |export )" test.log | tail -60 | cut -c1-400; exit 1; }
+          # Каждый набор тестов обязан отработать: молча пропущенный — это ошибка.
+          bad=0
+          for c in $(sed -nE 's/^.*class ([A-Za-z0-9]+): XCTestCase.*/\1/p' TorganaTests/*.swift); do
+            grep -aqE "TorganaTests\.$c [A-Za-z0-9_]+\]' passed" test.log || { bad=1; echo "::error::Тесты $c не запускались"; }
+          done
+          exit $bad
 
       # Каждый раз, около минуты: экран сам проходит регистрацию и вход, демо-сервер подтверждает, что человек вошёл.
       # После тестов, на том же Mac: симулятор уже прогрет (отдельно вход шёл 16 минут вместо трёх-четырёх, 25.12).
@@ -232,7 +240,7 @@ jobs:
           [ -n "$ROUTES" ] || ROUTES="/ /c/electronics /l/5"
           # Наборы: «all» — всё; части — чтобы снимать одновременно на разных Mac: «all-user» (покупатель и продавец), «all-profile» (профиль, бизнес, вход, помощь),
           # «all-admin» (модерация); «main» — главные экраны (для SE, Pro Max), «main-xl» — они же самым крупным шрифтом.
-          ALL_USER="/ /#offline /c/electronics /c/electronics/phones /search?q=%D0%B0 /search?q=%D0%B0#sheet-filters /search?q=%D0%B0#sheet-city /search?q=%D1%8A%D1%8A%D1%8A /?tab=near /?tab=near#map /?tab=near#list /l/5 /l/5#bottom /l/5#sheet-report /l/5#sheet-price /l/9#variants /l/10 /l/41 /u/2 /u/3 /u/4#bottom /u/5 /u/15 /favorites /notices /messages /messages#swipe /messages/1 /messages/1#attach /messages/1#kb /messages/1#help /messages/1#review /messages/1#thanks /messages/1#stickers /messages/3 /messages/4 /messages/5 /messages/support /new /new#sheet-cats /new#step1 /new#step1#variants /new#step2 /new#step3 /new#step4 /new#place /new#sheet-doc /new#sheet-sent /edit/10"
+          ALL_USER="/ /#offline /c/electronics /c/electronics/phones /search?q=%D0%B0 /search?q=%D0%B0#sheet-filters /search?q=%D0%B0#sheet-city /search?q=%D1%8A%D1%8A%D1%8A /?tab=near /?tab=near#map /?tab=near#list /l/5 /l/5#bottom /l/5#sheet-report /l/5#sheet-price /l/9#variants /l/10 /l/41 /u/2 /u/3 /u/4#bottom /u/5 /u/15 /favorites /notices /messages /messages#swipe /messages/1 /messages/1#attach /messages/1#kb /messages/1#help /messages/1#review /messages/1#thanks /messages/1#stickers /messages/3 /messages/4 /messages/5 /messages/support /new /new#sheet-cats /new#step1 /new#step1#variants /new#step2 /new#step3 /new#step4 /new#place /new#sheet-doc /new#sheet-trim /new#sheet-trimmed /new#sheet-sent /edit/10"
           ALL_PROFILE="/profile /profile?status=active#bottom /profile?status=scheduled#bottom /profile?status=rejected#bottom /profile?status=declined#bottom /profile?status=drafts#bottom /profile?status=archived#bottom /profile/stats/1 /profile/reviews#bottom /profile/deals /profile/following /profile/settings#sf /profile/settings#sf#sheet-why /profile/settings#sf#sheet-sure /profile/settings#sn /profile/settings#sp /profile/settings#s-look /profile/settings#s-block /profile/settings#s-docs /profile/settings#s-biz /profile/settings#s-biz#sheet-self /menu /logout /ideas /accounts /profile/business /profile/business#noplan /profile/business/shop /profile/business/stats /profile/business/staff /profile/business/replies /style /style/col /style/my /style/season /style/try/frame/dragon /login /register /register#sheet-code /register#sheet-desk /forgot /reset?token=demo /ask /#sheet-offdate /#sheet-offmod /#update /#vpn /#age-ask /page/help /page/sell /page/safety /page/support /page/rules /page/contacts /unsubscribe?t=demo&k=messages /neizvestno"
           ALL_ADMIN="/admin /admin?status=pending /admin?status=reports /admin?status=appeals /admin?status=active /admin?status=nodocs /admin?status=rejected /admin?status=declined /admin?status=sold /admin?status=archived /admin/l/1 /admin/l/1#bottom /admin?status=users /admin?status=biz /admin/u/2 /admin/u/2#bottom /admin?status=rep /admin?status=chats /admin?status=chats&c=1 /admin?status=support /admin?status=support&t=5 /admin?status=dash /admin?status=audience /admin?status=sources /admin?status=payments /admin?status=billing /admin?status=ads /admin?status=settings /admin?status=log /admin?status=notify /admin?status=mail /admin?status=apns /admin?status=seo /admin?status=backup /admin?status=demo /admin?status=news /admin?status=site /admin/device"
           MAIN="/ /search?q=%D0%B0 /l/5 /l/5#bottom /messages/1 /profile /new /new#step1 /new#step3 /login /register /admin /admin/l/1"

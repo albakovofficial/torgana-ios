@@ -373,7 +373,7 @@ http.createServer((req, res) => {
       deals: [{ id: 3, at: now - 20 * H, title: 'Худи оверсайз', seller: who(7, 'Ольга'), buyer: who(8, 'Пётр'), conversationId: 15, flagText: 'Покупатель и продавец из одной сети' }],
       reviews: [{ id: 5, part: 'review', stars: 2, tags: ['Опоздал или не пришёл'], text: 'Опоздала на час и не предупредила. Позвоните 8 900 000-00-00 — расскажу подробнее.', reply: '', at: now - 3 * H, author: who(11, 'Марина'), seller: who(7, 'Ольга'), conversationId: 16 }] });
     const seenNow = { at: now, online: true, app: true };
-    if (p === '/api/admin/support') return json(res, { counts: { waiting: 2, all: 4, closed: 0 }, work: 1, helped: { total: 4, yes: 3 }, oldest: now - 40 * 60000, items: [
+    if (p === '/api/admin/support') return json(res, { counts: { waiting: 3, all: 4, closed: 0 }, work: 1, helped: { total: 4, yes: 3 }, oldest: now - 40 * 60000, items: [
       { id: 3, no: 1003, topic: 'Обман', hot: true, updatedAt: now - 90 * 60000, user: who(3, 'Мария'), lastBody: 'Покупатель прислал странную ссылку на оплату', waiting: true, waitSince: now - 90 * 60000, unread: 1, listings: 0, seen: seenNow },
       { id: 7, no: 1007, topic: 'Объявления', updatedAt: now - 3 * H, user: who(6, 'Денис'), lastBody: 'Разбираемся, скоро ответим', lastStaff: true, work: true, waitSince: now - 3 * H, listings: 1, seen: seenNow },
       { id: 4, no: 1004, topic: 'Тарифы и продвижение', updatedAt: now - 40 * 60000, user: who(9, 'Сергей'), pro: true, lastBody: 'Не могу добавить сотрудника в чаты', waiting: true, waitSince: now - 40 * 60000, unread: 1, listings: 6, seen: seenNow },

@@ -125,7 +125,7 @@ struct AdminSupportTopic: View {
     let x: JSONValue?
     var body: some View {
         let topic = x?["topic"]?.string ?? ""
-        (Text("№ \(x?["no"].n ?? 0)\(topic.isEmpty ? "" : " · ")").foregroundStyle(T.text2) + Text(topic).foregroundStyle(x?["hot"].b == true ? T.danger : T.text2))
+        (Text("№ \(String(x?["no"].n ?? 0))\(topic.isEmpty ? "" : " · ")").foregroundStyle(T.text2) + Text(topic).foregroundStyle(x?["hot"].b == true ? T.danger : T.text2))
             .font(.on(13, .bold)).lineLimit(1)
     }
 }

@@ -104,7 +104,7 @@ struct SupportArchive: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(q.text.flatMap { $0.isEmpty ? nil : $0 } ?? q.name).font(.on(16, .semibold)).foregroundStyle(T.text).lineLimit(1)
-                Text(q.closed ? "№ \(q.no), закрыт \(Fmt.dayMonth(q.closedAt ?? 0))" : "№ \(q.no)").font(.on(14)).foregroundStyle(T.text2).lineLimit(1)
+                Text(q.closed ? "№ \(String(q.no)), закрыт \(Fmt.dayMonth(q.closedAt ?? 0))" : "№ \(String(q.no))").font(.on(14)).foregroundStyle(T.text2).lineLimit(1)
             }
             Spacer(minLength: 0)
             if (q.unread ?? 0) > 0 { Circle().fill(T.hot).frame(width: 10, height: 10).accessibilityLabel("Новый ответ") }

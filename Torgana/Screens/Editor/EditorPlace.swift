@@ -103,7 +103,7 @@ struct EditorPlaceSheet: View {
                         .onSubmit { Task { await go(text) } }
                     if !text.isEmpty {
                         Button { text = ""; typed = false; hints.list = [] } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 17)).foregroundStyle(T.faint) }
-                            .buttonStyle(.plain).accessibilityLabel("Очистить")
+                            .buttonStyle(QuietStyle()).accessibilityLabel("Очистить")
                     }
                 }
                 .padding(.horizontal, 16).frame(height: 52)

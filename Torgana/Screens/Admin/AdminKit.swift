@@ -85,9 +85,9 @@ struct ReasonSheet: View {
                 ForEach(items.indices, id: \.self) { i in
                     let on = picked == items[i].0
                     Button { picked = items[i].0; items[i].1(); Haptic.select() } label: {
-                        Text(items[i].0).font(.on(14, .semibold)).foregroundStyle(on ? T.onInk : T.text)
+                        Text(items[i].0).font(.on(14, .semibold)).foregroundStyle(on ? .white : T.text)
                             .padding(.horizontal, 14).frame(height: 40)
-                            .background(Capsule().fill(on ? T.ink : T.card))
+                            .background(Capsule().fill(on ? T.accentFill : T.card))
                             .overlay(Capsule().strokeBorder(on ? .clear : T.line, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
@@ -152,7 +152,7 @@ struct AdminActionsView: View {
             }
             .buttonStyle(.plain)
         } else {
-            let kind: TButton.Kind = switch a.kind { case .accent: .accent; case .danger: .red; case .dangerLine: .danger; default: .soft }
+            let kind: TButton.Kind = switch a.kind { case .accent: .accent; case .warn: .warn; case .danger: .red; case .dangerLine: .danger; default: .soft }
             Button { run(a) } label: { if busy == a.id { ProgressView() } else { Text(a.title).lineLimit(1).minimumScaleFactor(0.7) } }
                 .buttonStyle(TButton(kind: kind, height: 42)).disabled(busy != nil)
         }

@@ -75,13 +75,16 @@ struct TextAskSheet: View {
 struct FitSheet: ViewModifier {
     @State private var height: CGFloat = 420
     func body(content: Content) -> some View {
-        content
-            .padding(.horizontal, 16).padding(.top, 26).padding(.bottom, 12)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            .frame(maxHeight: .infinity, alignment: .top)
-            .background(T.bg)
-            .presentationDetents([.height(height)])
-            .presentationDragIndicator(.visible)
-            .presentationCornerRadius(30)
+        // В прокрутке содержимое получает столько места, сколько ему нужно: с крупным шрифтом строки не налезают друг на друга.
+        ScrollView {
+            content
+                .padding(.horizontal, 16).padding(.top, 26).padding(.bottom, 12)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(T.bg)
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(30)
     }
 }

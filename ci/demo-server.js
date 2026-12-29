@@ -212,7 +212,8 @@ http.createServer((req, res) => {
   if (p === '/api/my/replies') return json(res, { items: ['Да, товар в наличии. Можно забрать сегодня до 20:00.', 'Отправляем СДЭК и Почтой по всей России.', 'Мы на Тверской, 12. Работаем пн–пт с 9 до 20.', 'При самовывозе — скидка 5%.'], max: 30, custom: true });
   if (p === '/api/my/shop/stats') { const n = Number(u.searchParams.get('days') || 30); return json(res, { period: n, totals: { impressions: 18400, views: 1240, favs: 41 }, prev: { impressions: 15100, views: 1410, favs: 38 },
     funnel: { impressions: 48210, views: 6930, chats: 412, deals: 57 },
-    daily: Array.from({ length: n }, (_, i) => ({ day: `d${i}`, impressions: 500, views: 20 + Math.round(30 * Math.abs(Math.sin(i / 3))), favs: 1 })), active: 6,
+    daily: Array.from({ length: n }, (_, i) => ({ day: new Date(now - (n - 1 - i) * 24 * H).toISOString().slice(0, 10), impressions: 500, views: 20 + Math.round(30 * Math.abs(Math.sin(i / 3))), favs: i % 4 ? 0 : 1 })), active: 6, favNow: 87,
+    sources: { search: 520, home: 310, category: 190, ad: 60, external: 110, other: 50 },
     listings: items.slice(0, 5).map((x, i) => ({ id: x.id, title: x.title, photo: x.photo, views: 412 - i * 60, favs: 31 - i * 4, impressions: 4000 })) }); }
   if (p === '/api/me') return json(res, { user: me, unread: 2, notices: 2, fresh: { price: 1, follow: 0 } });
   // «Рядом» (сайт 1.128.0, lib/near.js): Казань и соседние города
@@ -340,6 +341,10 @@ http.createServer((req, res) => {
   if (p === '/api/me/password/check') return json(res, { ok: true });
   if (p === '/api/me/erase') return json(res, { ok: true, deleteAt: Date.now() + 30 * 24 * H });
   if (p === '/api/auth/reset') return json(res, { valid: true });
+  const news = [{ id: 2, title: 'Разделы с объёмными картинками', body: 'Выбирать раздел стало проще: у каждого своя картинка.', image: '/uploads/cover-wide.jpg', at: now - 3 * 24 * H },
+    { id: 1, title: 'Отзывы о продавцах', body: 'После сделки покупатель может оценить продавца и написать, что понравилось.', image: '', at: now - 9 * 24 * H }];
+  if (p === '/api/news') return json(res, { items: news, fresh: 0 });
+  if (p === '/api/admin/news') return json(res, { items: news });
   if (p === '/api/admin/stats') return json(res, { pending: 4, reports: 2, support: 1, appeals: 0, biz: 0, rep: 0, chats: 0, inbox: 7, nodocs: 0, declined: 2 });
   // Модерация в приложении (1.5): пульт «Ждут решения», «Люди», карточка пользователя — для снимков.
   {

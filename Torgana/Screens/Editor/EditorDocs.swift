@@ -84,7 +84,7 @@ struct DocFields: View {
                     Image(systemName: "doc.text.fill").foregroundStyle(T.accent)
                     Text(f.name ?? "Файл").font(.on(15, .semibold)).foregroundStyle(T.text).lineLimit(1)
                     Spacer(minLength: 6)
-                    Button("Удалить") { Task { do { form.files = try await DocAPI.remove(f.id) } catch { app.fail(error) } } }.font(.on(14, .semibold)).foregroundStyle(T.danger).buttonStyle(.plain)
+                    Button("Удалить") { Task { do { form.files = try await DocAPI.remove(f.id) } catch { app.fail(error) } } }.font(.on(14, .semibold)).foregroundStyle(T.danger).buttonStyle(QuietStyle())
                 }
                 .padding(.horizontal, 14).frame(height: 48).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.card))
             }

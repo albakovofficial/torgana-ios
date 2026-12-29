@@ -102,7 +102,7 @@ struct LeaveSheet: View {
         .modifier(InputBox()).accessibilityLabel(word ? "Напишите УДАЛИТЬ" : "Пароль от аккаунта").accessibilityIdentifier("leave-proof")
         .onChange(of: proof) { _, _ in error = nil }
         if let error { Text(error).font(.on(14, .semibold)).foregroundStyle(T.danger).padding(.top, 8) }
-        if !word { Button("Забыли пароль?") { dismiss(); nav.push(.forgot) }.font(.on(14, .semibold)).foregroundStyle(T.accent).buttonStyle(.plain).padding(.top, 10) }
+        if !word { Button("Забыли пароль?") { dismiss(); nav.push(.forgot) }.font(.on(14, .semibold)).foregroundStyle(T.accent).buttonStyle(QuietStyle()).padding(.top, 10) }
         pair("Удалить аккаунт", kind: .red, on: ready) {
             let body = word ? ["reason": reason, "confirm": "УДАЛИТЬ"] : ["reason": reason, "password": proof]
             let r = try await API.shared.post("/api/me/erase", body, as: Erased.self)

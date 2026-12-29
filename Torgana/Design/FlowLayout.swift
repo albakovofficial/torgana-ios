@@ -50,8 +50,8 @@ struct PairGrid<Item, Cell: View>: View {
         Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
             ForEach(Array(stride(from: 0, to: items.count, by: 2)), id: \.self) { i in
                 GridRow(alignment: .top) {
-                    cell(items[i])
-                    if i + 1 < items.count { cell(items[i + 1]) } else { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+                    cell(items[i]).gridCellColumns(i + 1 < items.count ? 1 : 2)   // лишняя последняя — на всю ширину, без дыры
+                    if i + 1 < items.count { cell(items[i + 1]) }
                 }
             }
         }

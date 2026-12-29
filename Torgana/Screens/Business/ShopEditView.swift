@@ -42,7 +42,7 @@ struct ShopEditView: View {
                             Image(systemName: "pin.fill").foregroundStyle(T.accent)
                             Text(p.title).font(.on(15, .medium)).foregroundStyle(T.text).lineLimit(1)
                             Spacer()
-                            Button("Открепить") { Task { await unpin(p.id) } }.font(.on(14, .semibold)).foregroundStyle(T.danger).buttonStyle(.plain)
+                            Button("Открепить") { Task { await unpin(p.id) } }.font(.on(14, .semibold)).foregroundStyle(T.danger).buttonStyle(QuietStyle())
                         }
                         .padding(.horizontal, 14).frame(height: 50)
                         .overlay(alignment: .bottom) { if i < pinned.count - 1 { T.line.frame(height: 1).padding(.leading, 14) } }

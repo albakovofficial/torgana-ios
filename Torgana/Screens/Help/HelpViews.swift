@@ -38,7 +38,7 @@ struct HelpHubView: View {
                         Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundStyle(T.muted)
                         TextField("Найти ответ", text: $q).font(.on(16)).submitLabel(.search)
                         if !q.isEmpty {
-                            Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(.plain)
+                            Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(QuietStyle())
                                 .accessibilityLabel("Очистить поиск")
                         }
                     }
@@ -199,6 +199,7 @@ struct TopicTile: View {
                     HStack(spacing: 12) {
                         ToneTile(icon: topic.icon, tone: topic.tone, size: 40)
                         Text(topic.title).font(.on(14.5, .bold)).foregroundStyle(T.text).multilineTextAlignment(.leading)
+                            .lineLimit(topic.title.contains(" ") ? 2 : 1).minimumScaleFactor(0.75)   // «Безопасность» не рвётся посреди слова
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 12)

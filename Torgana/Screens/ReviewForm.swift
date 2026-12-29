@@ -138,17 +138,21 @@ struct ReviewAskBanner: View {
     @MainActor static var openFor: Int?
     @EnvironmentObject private var nav: Nav
     @State private var ask: Ask?
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         VStack(spacing: 0) {   // пустой VStack живёт и без баннера — запрос в .task уходит
             if let a = ask {
-                HStack(spacing: 12) {
-                    Avatar(name: a.seller.name, url: a.seller.avatar, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Оцените продавца").font(.on(15.5, .bold)).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.85)
-                        Text("\(a.seller.name) · \(a.title)").font(.on(13.5)).foregroundStyle(T.muted).lineLimit(1)
+                let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                row {
+                    HStack(spacing: 12) {
+                        Avatar(name: a.seller.name, url: a.seller.avatar, size: 44)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Оцените продавца").font(.on(15.5, .bold)).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.7)
+                            Text("\(a.seller.name) · \(a.title)").font(.on(13.5)).foregroundStyle(T.muted).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 6)
                     Button("Оценить") { ReviewAskBanner.openFor = a.conversationId; nav.push(.chat(a.conversationId)) }
                         .buttonStyle(TButton(kind: .accent, height: 36, full: false))
                         .fixedSize()

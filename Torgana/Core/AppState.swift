@@ -12,7 +12,7 @@ final class AppState: ObservableObject {
     @Published var meKnown = false
     /// Чей сейчас вход — по нему экраны собираются заново (MainView .id). При запуске — аккаунт сохранённой сессии,
     /// чтобы ответ /api/me с тем же человеком не пересобирал уже открытые экраны.
-    @Published private(set) var session: Int? = Accounts.shared.owner(sid: CookieSync.shared.savedSid)
+    @Published private(set) var session: Int? = Accounts.shared.owner(sid: SessionStore.shared.savedSid)
     @Published var config: AppConfig?
     @Published var unread = 0
     @Published var notices = 0
@@ -60,9 +60,9 @@ final class AppState: ObservableObject {
         guard !started else { return }
         started = true
         RateAsk.launched()
-        // Вошли или вышли (на странице сайта или в родном экране) — обновляем профиль.
-        CookieSync.shared.onChange = { [weak self] in Task { await self?.refreshMe() } }
-        CookieSync.shared.start()
+        // Нашёлся вход из первой версии приложения — обновляем профиль.
+        SessionStore.shared.onChange = { [weak self] in Task { await self?.refreshMe() } }
+        SessionStore.shared.start()
         restore()
         #if DEBUG
         // Снимок вуали загрузки (-veil YES -loaderAt 0.6): вуаль без конца, кадр остановлен.
@@ -156,7 +156,7 @@ final class AppState: ObservableObject {
     private func restore() {
         if let c: AppConfig = Kept.read("/api/config") { config = c }
         if let r: Towns = Kept.read("/api/cities") { towns = r.cities }
-        guard CookieSync.shared.hasSession, let id = session, let r: MeResponse = Kept.read("/api/me"), let u = r.user, u.id == id else { return }
+        guard SessionStore.shared.hasSession, let id = session, let r: MeResponse = Kept.read("/api/me"), let u = r.user, u.id == id else { return }
         me = u
         unread = r.unread ?? 0
         notices = r.notices ?? 0
@@ -168,19 +168,19 @@ final class AppState: ObservableObject {
         // или переключения аккаунта, вернул бы прежнего человека. «Никто не вошёл» на запрос без сессии, когда сессия
         // уже появилась (вход прямо сейчас), — тоже устарел: иначе он стёр бы только что полученный вход.
         meAsk += 1
-        let n = meAsk, epoch = CookieSync.shared.epoch, hadSession = CookieSync.shared.hasSession
+        let n = meAsk, epoch = SessionStore.shared.epoch, hadSession = SessionStore.shared.hasSession
         guard let r: MeResponse = try? await API.shared.get("/api/me", keep: true) else { return }   // нет сети — профиль не трогаем
-        guard n == meAsk, epoch == CookieSync.shared.epoch else { return }
-        if r.user == nil && !hadSession && CookieSync.shared.hasSession { return }
+        guard n == meAsk, epoch == SessionStore.shared.epoch else { return }
+        if r.user == nil && !hadSession && SessionStore.shared.hasSession { return }
         lastMe = Date()
         var lost: Int?
-        if r.user == nil && CookieSync.shared.hasSession {
+        if r.user == nil && SessionStore.shared.hasSession {
             // Сервер не узнал сессию (вышли на сайте, удалили профиль навсегда или временно, истёк срок) — только тогда
             // она стирается, а аккаунт уходит из списка (ниже, Accounts.lost).
-            lost = Accounts.shared.owner(sid: CookieSync.shared.current?.value) ?? me?.id
-            await CookieSync.shared.drop()
+            lost = Accounts.shared.owner(sid: SessionStore.shared.current?.value) ?? me?.id
+            SessionStore.shared.drop()
         } else {
-            CookieSync.shared.remember()
+            SessionStore.shared.remember()
         }
         let changed = me?.id != r.user?.id, first = !meKnown
         // Раз в 30 секунд — менять только то, что изменилось: иначе перерисовывались бы все экраны, что следят за профилем
@@ -303,7 +303,7 @@ final class AppState: ObservableObject {
         await PushManager.shared.forget()
         _ = try? await API.shared.post("/api/auth/logout")
         favs = [:]
-        await CookieSync.shared.drop()
+        SessionStore.shared.drop()
         await refreshMe()
         if let id { await Accounts.shared.lost(id) }
     }

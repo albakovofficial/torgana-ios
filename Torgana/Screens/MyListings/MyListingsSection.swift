@@ -63,7 +63,12 @@ struct MyListingsSection: View {
     }
 
     // Раздел — вдавленная дорожка, выбранный приподнят (как вкладки главной), с числом.
+    // С самым крупным шрифтом три названия в ряд не помещаются: тогда они мельче (раньше профиль становился шире экрана).
     private var tabs: some View {
+        ViewThatFits(in: .horizontal) { tabRow(fit: false); tabRow(fit: true) }
+    }
+
+    private func tabRow(fit: Bool) -> some View {
         HStack(spacing: 2) {
             ForEach(MyTab.allCases) { t in
                 let on = nav.my.tab == t, n = store.count(t)
@@ -72,7 +77,7 @@ struct MyListingsSection: View {
                         Text(t.title).font(.on(14.5, on ? .bold : .semibold)).foregroundStyle(on ? T.text : T.muted)
                         if n > 0 { Text("\(n)").font(.on(13, .bold)).foregroundStyle(on ? T.accent : T.muted) }
                     }
-                    .lineLimit(1).fixedSize()
+                    .lineLimit(1).minimumScaleFactor(fit ? 0.5 : 1).fixedSize(horizontal: !fit, vertical: false)
                     .padding(.horizontal, 8)
                     .frame(maxWidth: .infinity).frame(height: 44)
                     .background(Capsule().fill(T.raisedSm).opacity(on ? 1 : 0))
@@ -207,8 +212,10 @@ struct MyCard: View {
     private var place: String { [l.city, live ? nil : Fmt.day(l.createdAt)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
 
     /// Белая плашка на фото (статус, «Закреплено»).
+    /// Белая плашка поверх фото — белая и в тёмной теме, поэтому и буквы на ней — цветами светлой.
     private func chip<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        content().padding(.horizontal, 11).frame(height: 28).background(Capsule().fill(.white.opacity(0.95)))
+        content().environment(\.colorScheme, .light)
+            .padding(.horizontal, 11).frame(height: 28).background(Capsule().fill(.white.opacity(0.95)))
     }
 
     // Город — слева, просмотры и «в избранном» — справа.

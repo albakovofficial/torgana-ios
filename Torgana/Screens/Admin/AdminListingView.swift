@@ -10,6 +10,7 @@ struct AdminListingView: View {
     let id: Int
     @EnvironmentObject private var nav: Nav
     @State private var d: AdminListingPage?
+    @Environment(\.dynamicTypeSize) private var size
     @State private var error: String?
     @State private var ask: ReasonAsk?
     @State private var part = 0   // 0 — объявление, 1 — продавец, 2 — история, 3 — изменения (1.104.0)
@@ -159,7 +160,7 @@ struct AdminListingView: View {
             if bad > 0 {
                 HStack(spacing: 4) {
                     Text("Слова подсвечены в тексте.").font(.on(12.5)).foregroundStyle(T.muted)
-                    Button("Правила") { nav.push(.page("rules")) }.font(.on(12.5, .bold)).buttonStyle(.plain).underline()
+                    Button("Правила") { nav.push(.page("rules")) }.font(.on(12.5, .bold)).buttonStyle(QuietStyle()).underline()
                 }
                 .padding(.top, 8)
             }
@@ -173,7 +174,7 @@ struct AdminListingView: View {
                 .frame(width: 26, height: 26).background(Circle().fill(r.color.opacity(0.14)))
             Text(text).font(.on(14)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             Spacer(minLength: 0)
-            if let ref { Button("открыть") { nav.push(.admin(.listing(ref))) }.font(.on(13.5, .bold)).buttonStyle(.plain).padding(.top, 4) }
+            if let ref { Button("открыть") { nav.push(.admin(.listing(ref))) }.font(.on(13.5, .bold)).buttonStyle(QuietStyle()).padding(.top, 4) }
         }
         .padding(.vertical, 8)
         .overlay(alignment: .top) { T.line.frame(height: 1) }
@@ -183,9 +184,9 @@ struct AdminListingView: View {
         let l = d.listing
         let tone: Color = l.status == "active" ? T.accent : l.status == "rejected" ? T.danger : T.text2
         return HStack(spacing: 10) {
-            Text(AdminStatus.label(l.status, final: l.rejectFinal)).font(.on(12.5, .bold)).foregroundStyle(tone)
+            Text(AdminStatus.label(l.status, final: l.rejectFinal)).font(.on(12.5, .bold)).foregroundStyle(tone).lineLimit(1).fixedSize()
                 .padding(.horizontal, 10).frame(height: 26).background(Capsule().fill(tone.opacity(0.12)))
-            Text("№ \(l.id)").font(.on(14)).foregroundStyle(T.muted)
+            if !size.isAccessibilitySize { Text("№ \(l.id)").font(.on(14)).foregroundStyle(T.muted) }   // с крупным шрифтом место — кнопке
             Spacer(minLength: 0)
             if l.status == "active" {
                 Button("На сайте") { nav.push(.listing(l.id)) }.buttonStyle(TButton(kind: .line, height: 36, full: false))

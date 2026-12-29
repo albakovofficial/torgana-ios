@@ -41,7 +41,7 @@ struct UserView: View {
                                 side: canWrite(u) ? AnyView(AirWriteCircle(label: u.shop != nil ? "Написать магазину" : "Написать продавцу") { write(u) }) : nil, style: u.style) {
                             if u.demo != true { AirFollow(on: u.following == true, dark: u.shop?.cover != nil || u.style?.coverId != nil) { follow(u) } }
                         } corner: {
-                            HStack { BackButton(); Spacer(); more(u) }
+                            HStack { BackButton(onCover: true); Spacer(); more(u) }
                         } actions: { EmptyView() }
                         .padding(.horizontal, -20)   // шапка во всю ширину экрана
                         .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < 140 } action: { scrolled = $0 }
@@ -154,7 +154,7 @@ struct UserView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.muted)
                     TextField("Поиск в магазине", text: $q).font(.on(15.5)).submitLabel(.search)
-                    if !q.isEmpty { Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(.plain) }
+                    if !q.isEmpty { Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(QuietStyle()).accessibilityLabel("Очистить") }
                 }
                 .padding(.horizontal, 14).frame(height: 44)
                 .background(Capsule().fill(T.sunken))
@@ -190,8 +190,8 @@ struct UserView: View {
                 Image(systemName: "nosign").font(.system(size: 16, weight: .semibold)).foregroundStyle(T.danger)
                     .frame(width: 36, height: 36).background(Circle().fill(T.raised))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Вы заблокировали \(u.name)").font(.on(14.5, .bold)).foregroundStyle(T.text)
-                    Text("Он не может писать вам, его объявлений нет в вашей ленте и поиске.").font(.on(13)).foregroundStyle(T.text2)
+                    Text("\(u.name) — в чёрном списке").font(.on(14.5, .bold)).foregroundStyle(T.text)
+                    Text("Писать вам нельзя, объявлений этого продавца нет в вашей ленте и поиске.").font(.on(13)).foregroundStyle(T.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)

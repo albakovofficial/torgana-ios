@@ -56,9 +56,9 @@ struct AdminHub: View {
                             Text(t).font(.on(14, .semibold))
                             Text("\(n)").font(.on(14, .bold)).opacity(0.65)
                         }
-                        .foregroundStyle(filter == k ? T.onInk : T.text2)
+                        .foregroundStyle(filter == k ? .white : T.text2)
                         .padding(.horizontal, 14).frame(height: 36)
-                        .background(Capsule().fill(filter == k ? T.ink : T.surface))
+                        .background(Capsule().fill(filter == k ? T.accentFill : T.surface))
                     }
                     .buttonStyle(.plain)
                 }

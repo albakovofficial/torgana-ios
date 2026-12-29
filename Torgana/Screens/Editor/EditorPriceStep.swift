@@ -15,7 +15,7 @@ struct EditorPriceStep: View {
             Group {
                 EditorFieldHead(label: m.loose ? "Цена" : "Цена · 0 ₽ — отдаю даром", required: m.rules != nil && !m.loose, done: !m.price.filter(\.isNumber).isEmpty)
                 HStack(spacing: 8) {
-                    TextField("0", text: $m.price).keyboardType(.numberPad).font(.on(30, .heavy))
+                    TextField("0", text: $m.price.grouped).keyboardType(.numberPad).font(.on(30, .heavy))
                     Text("₽").font(.on(30, .heavy)).foregroundStyle(T.faint)
                 }
                 .padding(.horizontal, 20).frame(height: 68)
@@ -106,7 +106,7 @@ struct EditorPriceStep: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 EditorFieldHead(label: "Место на карте", required: false, done: !m.place.isEmpty)
-                if !m.place.isEmpty { Button("Убрать") { Haptic.select(); m.place = EditorPlace() }.font(.on(13, .bold)).foregroundStyle(T.accent).buttonStyle(.plain) }
+                if !m.place.isEmpty { Button("Убрать") { Haptic.select(); m.place = EditorPlace() }.font(.on(13, .bold)).foregroundStyle(T.accent).buttonStyle(QuietStyle()) }
             }
             pickRow("map", m.place.isEmpty ? "" : m.place.title, "Улица или район") { placeOpen = true }
         }
@@ -128,7 +128,7 @@ struct EditorPriceStep: View {
 
     private func toggle(_ t: String, _ icon: String, _ on: Binding<Bool>, last: Bool = false) -> some View {
         Toggle(isOn: on) {
-            Label(t, systemImage: icon).font(.on(15, .semibold)).foregroundStyle(T.text)
+            Label { Text(t) } icon: { Image(systemName: icon).accessibilityHidden(true) }.font(.on(15, .semibold)).foregroundStyle(T.text)
         }
         .tint(T.accentFill)
         .padding(.horizontal, 16).frame(height: 52)

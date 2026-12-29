@@ -124,7 +124,6 @@ struct AdminUser: Decodable {
     let rep: SellerFacts?
     /// 21.12: оценка скрыта за накрутку — до когда и за что.
     let fraud: Fraud?
-    let phoneVerified: Bool?
     let business: BizCheck?
     var serviceDocs: [AdminUserDoc]? = nil   // 1.144.0
     let trademark: Trademark?

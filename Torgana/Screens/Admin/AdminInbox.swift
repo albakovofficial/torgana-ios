@@ -52,8 +52,8 @@ enum InboxKind: Int, CaseIterable {
 
 /// Кнопка задачи: ссылка, запрос сразу или окно с причиной.
 struct InboxAction: Identifiable {
-    /// danger — красная заливка; dangerLine — светло-красная с красным текстом («Отклонить» сайта).
-    enum Kind { case accent, soft, danger, dangerLine, link }
+    /// warn — «На исправление», жёлтая; dangerLine — «Отклонить», светло-красная: цвета решений везде одни. danger — красная заливка.
+    enum Kind { case accent, soft, warn, danger, dangerLine, link }
     let id = UUID()
     let title: String
     var kind: Kind = .soft
@@ -121,7 +121,7 @@ enum InboxBuilder {
         for i in reports.items {
             let n = i.reports ?? 0
             out.append(InboxTask(kind: .report, at: i.updatedAt ?? 0, title: i.title, meta: meta(i, "\(n) \(Fmt.plural(n, "жалоба", "жалобы", "жалоб"))"),
-                                 actions: [InboxAction(title: "На исправление", kind: .danger, ask: AdminAsk.fix(i.id)), InboxAction(title: "Отклонить", ask: AdminAsk.decline(i.id)),
+                                 actions: [InboxAction(title: "На исправление", kind: .warn, ask: AdminAsk.fix(i.id)), InboxAction(title: "Отклонить", kind: .dangerLine, ask: AdminAsk.decline(i.id)),
                                            InboxAction(title: "Нарушений нет", ask: AdminAsk.dismissReports(i.id)), InboxAction(title: "Открыть", kind: .link, path: "/admin/l/\(i.id)")]))
         }
         for x in trades.deals {

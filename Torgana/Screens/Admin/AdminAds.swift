@@ -215,8 +215,8 @@ struct AdminGiftSheet: View {
                         ForEach(tags, id: \.self) { t in
                             let on = picked.contains(t)
                             Button(t) { if on { picked.remove(t) } else if picked.count < 2 { picked.insert(t) } }
-                                .font(.on(14, .semibold)).foregroundStyle(on ? T.onInk : T.text)
-                                .padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(on ? T.ink : T.surface)).buttonStyle(.plain)
+                                .font(.on(14, .semibold)).foregroundStyle(on ? .white : T.text)
+                                .padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(on ? T.accentFill : T.surface)).buttonStyle(.plain)
                         }
                     }
                 }

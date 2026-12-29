@@ -150,7 +150,7 @@ struct ListingView: View {
     /// «Изменить» в превью подачи.
     @ViewBuilder private func editLink(_ f: Field) -> some View {
         if let draft {
-            Button("Изменить") { draft.edit(f) }.font(.on(15, .semibold)).foregroundStyle(T.accent).buttonStyle(.plain)
+            Button("Изменить") { draft.edit(f) }.font(.on(15, .semibold)).foregroundStyle(T.accent).buttonStyle(QuietStyle())
         }
     }
 

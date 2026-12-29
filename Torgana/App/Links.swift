@@ -2,8 +2,7 @@ import Foundation
 
 // Адреса сайта → экраны приложения. Один разбор для всего: ссылки в приложении, push, уведомления, Universal Links
 // (сайт открывает в приложении любой путь, кроме /api, /.well-known и /uploads — apple-app-site-association),
-// ссылки torgana://, переходы со страниц сайта внутри приложения. Страница сайта (.web) — только разделы модерации,
-// которые ещё не перенесены в приложение (модерация целиком нативная — 15.12; .web — запасной путь для неизвестных адресов).
+// ссылки torgana://. Все разделы — экраны приложения; адрес, которого эта версия не знает, — экран .unknown.
 
 /// Экран в стопке вкладки.
 enum Route: Hashable {
@@ -35,11 +34,11 @@ enum Route: Hashable {
     case mail(MailLink)
     /// Модерация (1.5, решение владельца 15.12 — нативно): пульт, люди, карточка пользователя.
     case admin(AdminRoute)
-    /// Страница сайта — только разделы модерации, которые ещё не перенесены в приложение.
-    case web(String)
+    /// Адрес, которого эта версия приложения не знает: экран с кнопкой «Открыть на сайте».
+    case unknown(String)
 }
 
-/// Экраны модерации в приложении. Остальные её разделы пока открываются страницей сайта.
+/// Экраны модерации в приложении.
 enum AdminRoute: Hashable {
     case hub
     case users(AdminUserFilter)
@@ -53,7 +52,7 @@ enum AdminRoute: Hashable {
     /// «Статистика»: сводка (dash) или «Откуда приходят» (sources).
     case stats(String)
     /// «Настройки» и их разделы; money — платежи (payments), реклама (ads, «ads:7» — с выбранным пользователем), оплата (billing).
-    case settings, money(String), log, notify, mail, apns, seo, backup, demo, site
+    case settings, money(String), log, notify, mail, apns, seo, backup, demo, news, site
     /// Подтверждение устройства кодом из письма (защита входа в модерацию).
     case device
 }
@@ -86,7 +85,7 @@ enum SiteLink: Equatable {
 
     static func resolve(_ raw: String) -> SiteLink {
         let clean = raw.hasPrefix("/") ? raw : "/" + raw
-        guard let comps = URLComponents(string: clean) else { return .push(.web(clean)) }
+        guard let comps = URLComponents(string: clean) else { return .push(.unknown(clean)) }
         let path = comps.path.count > 1 && comps.path.hasSuffix("/") ? String(comps.path.dropLast()) : (comps.path.isEmpty ? "/" : comps.path)
         let hash = comps.fragment ?? ""
         let q = Dictionary((comps.queryItems ?? []).compactMap { i in i.value.map { (i.name, $0) } }, uniquingKeysWith: { a, _ in a })
@@ -148,12 +147,13 @@ enum SiteLink: Equatable {
             case "seo": return .push(.admin(.seo))
             case "backup": return .push(.admin(.backup))
             case "demo": return .push(.admin(.demo))
+            case "news": return .push(.admin(.news))
             case "site": return .push(.admin(.site))
             case let s: if let t = AdminListingTab(rawValue: s) { return .push(.admin(.listings(t))) }
             }
         default: break
         }
-        return .push(.web(clean))
+        return .push(.unknown(clean))
     }
 
     /// /profile/… — всё в вкладке «Профиль».

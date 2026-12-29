@@ -27,7 +27,7 @@ on:
         type: boolean
         default: false
       shots:
-        description: 'Снимать эти экраны (адреса через пробел, например «/profile/following /page/help»); пусто — главные, «all» — все, «none» — не снимать'
+        description: 'Снимать эти экраны (адреса через пробел, например «/profile/following /page/help»); пусто — три главных, «all» — все (частями: all-user, all-profile, all-admin), «main» — главные, «main-xl» — крупным шрифтом, «none» — не снимать'
         type: string
         default: ''
       audit:
@@ -89,12 +89,12 @@ jobs:
           if [ "$SHOTS" != none ] && [ "$EVENT" != schedule ]; then parts="$parts,\"shots-light\",\"shots-dark\""; fi
           if [ "$auth" = true ]; then parts="$parts,\"finger\""; fi
           if [ "$auth" = true ] || git diff --name-only origin/main...HEAD | grep -qE '^(Torgana/Screens/Admin/|TorganaUITests/Moderation)'; then parts="$parts,\"moderation\""; fi
-          if [ "$AUDIT" = true ]; then parts="$parts,\"audit\""; fi
+          if [ "$AUDIT" = true ]; then parts="$parts,\"audit\",\"leaks\""; fi
           echo "go=$go" >> "$GITHUB_OUTPUT"; echo "parts=[$parts]" >> "$GITHUB_OUTPUT"
           echo "Проверять: $go, части: $parts" | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
-    name: ${{ matrix.part == 'tests' && 'Сборка, тесты и вход' || matrix.part == 'shots-light' && 'Снимки, светлая тема' || matrix.part == 'shots-dark' && 'Снимки, тёмная тема' || matrix.part == 'finger' && 'Вход пальцем' || matrix.part == 'moderation' && 'Модерация пальцем' || 'Аудит' }}
+    name: ${{ matrix.part == 'tests' && 'Сборка, тесты и вход' || matrix.part == 'shots-light' && 'Снимки, светлая тема' || matrix.part == 'shots-dark' && 'Снимки, тёмная тема' || matrix.part == 'finger' && 'Вход пальцем' || matrix.part == 'moderation' && 'Модерация пальцем' || matrix.part == 'leaks' && 'Утечки памяти' || 'Доступность' }}
     # Для выгрузки в TestFlight отдельная проверочная сборка не нужна: архив и так всё собирает (и Mac на GitHub бывает в дефиците).
     needs: plan
     if: ${{ needs.plan.outputs.go == 'true' }}
@@ -103,7 +103,7 @@ jobs:
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
-    timeout-minutes: 110  # снимки ждут загрузки каждого экрана — 82 экрана идут ~60 минут
+    timeout-minutes: 180  # снимки ждут загрузки каждого экрана — 82 экрана идут ~60 минут
     permissions:
       contents: write
     steps:
@@ -230,7 +230,20 @@ jobs:
           set -f   # адреса с «?» — не шаблоны файлов
           ROUTES="${{ inputs.shots }}"
           [ -n "$ROUTES" ] || ROUTES="/ /c/electronics /l/5"
-          [ "$ROUTES" != all ] || ROUTES="/ /l/5 /l/5#bottom /search?q=%D0%B0 /favorites /messages /messages/1 /messages/1#attach /profile /profile?status=active#bottom /profile?status=scheduled#bottom /profile?status=rejected#bottom /profile/stats/1 /profile/reviews#bottom /profile/following /profile/settings#sf /profile/settings#sn /profile/settings#sp /menu /logout /new /new#step1 /new#step2 /new#step3 /new#step4 /profile/business /profile/business/shop /profile/settings#s-biz /profile/business/stats /accounts /u/2 /u/3 /u/4#bottom /u/5 /page/help /page/safety /page/rules /page/contacts /forgot /reset?token=demo /login /register /ask"
+          # Наборы: «all» — всё; части — чтобы снимать одновременно на разных Mac: «all-user» (покупатель и продавец), «all-profile» (профиль, бизнес, вход, помощь),
+          # «all-admin» (модерация); «main» — главные экраны (для SE, Pro Max), «main-xl» — они же самым крупным шрифтом.
+          ALL_USER="/ /#offline /c/electronics /c/electronics/phones /search?q=%D0%B0 /search?q=%D0%B0#sheet-filters /search?q=%D0%B0#sheet-city /search?q=%D1%8A%D1%8A%D1%8A /?tab=near /?tab=near#map /?tab=near#list /l/5 /l/5#bottom /l/5#sheet-report /l/5#sheet-price /l/9#variants /l/10 /l/41 /u/2 /u/3 /u/4#bottom /u/5 /u/15 /favorites /notices /messages /messages#swipe /messages/1 /messages/1#attach /messages/1#kb /messages/1#help /messages/1#review /messages/1#thanks /messages/1#stickers /messages/3 /messages/4 /messages/5 /messages/support /new /new#sheet-cats /new#step1 /new#step1#variants /new#step2 /new#step3 /new#step4 /new#place /new#sheet-doc /new#sheet-sent /edit/10"
+          ALL_PROFILE="/profile /profile?status=active#bottom /profile?status=scheduled#bottom /profile?status=rejected#bottom /profile?status=declined#bottom /profile?status=drafts#bottom /profile?status=archived#bottom /profile/stats/1 /profile/reviews#bottom /profile/deals /profile/following /profile/settings#sf /profile/settings#sf#sheet-why /profile/settings#sf#sheet-sure /profile/settings#sn /profile/settings#sp /profile/settings#s-look /profile/settings#s-block /profile/settings#s-docs /profile/settings#s-biz /profile/settings#s-biz#sheet-self /menu /logout /ideas /accounts /profile/business /profile/business#noplan /profile/business/shop /profile/business/stats /profile/business/staff /profile/business/replies /style /style/col /style/my /style/season /style/try/frame/dragon /login /register /register#sheet-code /register#sheet-desk /forgot /reset?token=demo /ask /#sheet-offdate /#sheet-offmod /#update /#vpn /#age-ask /page/help /page/sell /page/safety /page/support /page/rules /page/contacts /unsubscribe?t=demo&k=messages /neizvestno"
+          ALL_ADMIN="/admin /admin?status=pending /admin?status=reports /admin?status=appeals /admin?status=active /admin?status=nodocs /admin?status=rejected /admin?status=declined /admin?status=sold /admin?status=archived /admin/l/1 /admin/l/1#bottom /admin?status=users /admin?status=biz /admin/u/2 /admin/u/2#bottom /admin?status=rep /admin?status=chats /admin?status=chats&c=1 /admin?status=support /admin?status=support&t=5 /admin?status=dash /admin?status=audience /admin?status=sources /admin?status=payments /admin?status=billing /admin?status=ads /admin?status=settings /admin?status=log /admin?status=notify /admin?status=mail /admin?status=apns /admin?status=seo /admin?status=backup /admin?status=demo /admin?status=news /admin?status=site /admin/device"
+          MAIN="/ /search?q=%D0%B0 /l/5 /l/5#bottom /messages/1 /profile /new /new#step1 /new#step3 /login /register /admin /admin/l/1"
+          case "$ROUTES" in
+            all) ROUTES="$ALL_USER $ALL_PROFILE $ALL_ADMIN" ;;
+            all-user) ROUTES="$ALL_USER" ;;
+            all-profile) ROUTES="$ALL_PROFILE" ;;
+            all-admin) ROUTES="$ALL_ADMIN" ;;
+            main) ROUTES="$MAIN" ;;
+            main-xl) R=""; for x in $MAIN; do case "$x" in *"#"*) ;; *) R="$R $x#xl" ;; esac; done; ROUTES="$R" ;;
+          esac
           for mode in ${{ matrix.part == 'shots-dark' && 'dark' || 'light' }}; do
             xcrun simctl ui "$UDID" appearance $mode
             for r in $ROUTES; do
@@ -287,6 +300,9 @@ jobs:
                 xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route "$route" $extra $vx > /dev/null \
                   || { sleep 5; xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route "$route" $extra $vx > /dev/null || true; }
                 for w in $(seq 1 40); do sleep 1; [ "$(stat -f%z demo.log)" -gt "$start" ] && break; done
+                # «Избранное» приложение спрашивает, когда узнало, кто вошёл: до этого экран подачи ещё не открыт, а перегруженный Mac
+                # делает паузы до минуты — тишина в это время ничего не значит
+                case "$extra" in *offline*|*introAt*|*veil*|*update*|*vpn*) ;; *) for w in $(seq 1 90); do tail -c "+$((start + 1))" demo.log | grep -q "GET /api/favorites" && break; sleep 1; done ;; esac
                 # тишина — 6 секунд подряд без новых запросов (экран объявления догружает данные позже остальных)
                 last=0; quiet=0; for w in $(seq 1 30); do cur=$(stat -f%z demo.log); if [ "$cur" = "$last" ]; then quiet=$((quiet+1)); [ $quiet -ge 3 ] && break; else quiet=0; fi; last=$cur; sleep 2; done
                 sleep 2; [[ "$route" != /style* && "$route" != /messages/1 && "$route" != /u/* && "$route" != /l/* ]] || sleep 14   # живые рисунки: медленному симулятору нужно время
@@ -312,7 +328,7 @@ jobs:
           cd shots
           git init -q && git checkout -q -b "$BRANCH"
           git add . && git -c user.name=ci -c user.email=ci@torgana.ru commit -qm "снимки ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$BRANCH"
+          for i in 1 2 3 4 5; do git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$BRANCH" && exit 0; sleep $((i * 15)); done; exit 1   # у машины бывает короткий обрыв сети
 
       # Сбой здесь — красный запуск (24.12: раньше сбой не был виден).
       - name: Вход пальцем и клавиатурой (UI-тест)
@@ -364,9 +380,9 @@ jobs:
           for f in sample-*.txt; do [ -f "$f" ] || continue; echo "=== $f"; sed -n '/Call graph/,/Total number/p' "$f" | head -70 | cut -c1-200; done
           grep -qE "TEST (EXECUTE )?SUCCEEDED" mod.log
 
-      - name: Доступность (аудит Xcode) и утечки памяти
+      - name: Доступность (аудит Xcode)
         if: ${{ matrix.part == 'audit' }}
-        timeout-minutes: 40
+        timeout-minutes: 90
         run: |
           node ci/demo-server.js > audit-demo.log 2>&1 &
           SERVER=$!
@@ -374,22 +390,44 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building \
             -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -only-testing:TorganaUITests \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -only-testing:TorganaUITests/AccessibilityAudit \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1500 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee audit.log | grep -E "AUDIT|error:|Test Case .* (passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)" || true
           grep -o "AUDIT .*" audit.log | sort -u > audit.txt || true
           echo "=== Находок аудита: $(wc -l < audit.txt | tr -d ' ')"; cat audit.txt
-          # Утечки: приложение само проходит главные экраны туда и обратно (-tour YES, ~2,5 минуты), потом leaks.
+          kill $SERVER || true
+
+      # Приложение само проходит главные экраны туда и обратно (-tour YES, ~2,5 минуты), потом смотрим память.
+      - name: Утечки памяти
+        if: ${{ matrix.part == 'leaks' }}
+        timeout-minutes: 40
+        run: |
+          node ci/demo-server.js > leaks-demo.log 2>&1 &
+          SERVER=$!
           APP=$(ls -d build/Build/Products/Debug-iphonesimulator/Torgana.app | head -1)
           xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" || true
           xcrun simctl install "$UDID" "$APP"
-          out=$(xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route / -tour YES)
+          out=$(xcrun simctl launch --terminate-running-process --stdout=/tmp/tour.txt --stderr=/tmp/tour.txt "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route / -tour YES -rounds 8)
           pid="${out##*: }"
           echo "pid $pid"
-          sleep 170
-          sudo leaks "$pid" > leaks.txt 2>&1 || true
-          echo "=== leaks"; grep -E "Process [0-9]+: [0-9]+ leaks? for" leaks.txt || true
-          grep -E "^(Leak|ROOT LEAK|ROOT CYCLE)" leaks.txt | sed -E 's/0x[0-9a-f]+//g' | sort | uniq -c | sort -rn | head -60 || true
+          # Память после каждого круга по одним и тем же экранам: кеш картинок наполняется в первых кругах, дальше роста быть не должно.
+          n=1; TOUR="/tmp/tour.txt $HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/tmp/tour.txt"   # путь --stdout симулятор считает от своей папки
+          for i in $(seq 1 300); do
+            if grep -qs "TOUR ROUND $n" $TOUR; then echo "круг $n: $(ps -o rss= -p "$pid" | awk '{printf "%.0f МБ", $1/1024}'), живая память $(footprint -p "$pid" 2>/dev/null | grep -oE 'Footprint: [0-9.]+ [KMG]B' | head -1)"; n=$((n+1)); fi
+            [ $n -gt 8 ] && break
+            sleep 2
+          done
+          for i in 1 2 3 4 5; do
+            sleep 5
+            sudo leaks "$pid" > leaks.txt 2> leaks-err.txt || true
+            grep -qE "leaks? for|total leaked" leaks.txt && break
+            echo "попытка $i: $(tail -1 leaks-err.txt | cut -c1-160)"
+          done
+          echo "обход: объявление открыто $(grep -c "GET /api/listings/5" leaks-demo.log) раз, переписка — $(grep -c "GET /api/conversations/1" leaks-demo.log)"
+          echo "=== leaks: строк $(wc -l < leaks.txt | tr -d ' ')"
+          grep -E "leaks? for|total leaked" leaks.txt || true
+          grep -E "^ *(Leak|ROOT LEAK|ROOT CYCLE|[0-9]+ \(.*(ROOT|CYCLE))" leaks.txt | sed -E 's/0x[0-9a-f]+//g' | sort | uniq -c | sort -rn | head -60 || true
           xcrun simctl terminate "$UDID" ru.torgana.app || true
           kill $SERVER || true
 

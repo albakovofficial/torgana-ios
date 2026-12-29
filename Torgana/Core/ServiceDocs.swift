@@ -67,7 +67,6 @@ struct ServiceDoc: Codable, Hashable {
     /// "" — не указан, pending, verified, rejected
     let status: String
     let note: String?
-    let decidedAt: Double?
     let files: [File]?
 
     /// Указывать (снова) нужно: ещё не указан или не подошёл.

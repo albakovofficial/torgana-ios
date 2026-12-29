@@ -2,7 +2,7 @@ import XCTest
 @testable import Torgana
 
 // Каждый адрес сайта ведёт в родной экран: ссылки, push, уведомления и Universal Links разбирает SiteLink.resolve.
-// Страница сайта (.web) — только модерация и неизвестные адреса.
+// Неизвестный адрес — экран .unknown с кнопкой «Открыть на сайте».
 
 final class LinkTests: XCTestCase {
     private func tab(_ t: Tab, _ stack: [Route] = [], list: String? = nil) -> SiteLink { .tab(t, stack, list: list) }
@@ -76,8 +76,8 @@ final class LinkTests: XCTestCase {
         XCTAssertEqual(SiteLink.resolve("/unsubscribe?t=x&k=digest"), .push(.mail(MailLink(kind: .unsubscribe, params: ["t": "x", "k": "digest"]))))
     }
 
-    /// Модерация: пульт, люди и карточка пользователя — нативные (1.5), остальные разделы пока страницей сайта.
-    func testOnlyModerationStaysWeb() {
+    /// Все разделы сайта и модерации открываются экранами приложения.
+    func testEverythingIsNative() {
         XCTAssertEqual(SiteLink.resolve("/admin"), .push(.admin(.hub)))
         XCTAssertEqual(SiteLink.resolve("/admin?status=users&f=blocked"), .push(.admin(.users(.blocked))))
         XCTAssertEqual(SiteLink.resolve("/admin?status=biz"), .push(.admin(.users(.biz))))
@@ -91,13 +91,15 @@ final class LinkTests: XCTestCase {
         XCTAssertEqual(SiteLink.resolve("/admin?status=ads"), .push(.admin(.money("ads"))))
         XCTAssertEqual(SiteLink.resolve("/admin?status=backup"), .push(.admin(.backup)))
         XCTAssertEqual(SiteLink.resolve("/admin/device"), .push(.admin(.device)))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=news"), .push(.admin(.news)))
+        XCTAssertEqual(SiteLink.resolve("/something/new"), .push(.unknown("/something/new")))
         let native = ["/", "/l/1", "/search", "/c/home", "/favorites", "/new", "/edit/1", "/messages", "/messages/1", "/messages/support", "/u/1",
                       "/profile", "/profile/listings", "/profile/reviews", "/profile/following", "/profile/stats/1", "/profile/settings",
                       "/profile/settings#sp", "/profile/business", "/profile/business/shop", "/profile/business/stats", "/business",
                       "/page/help", "/page/search", "/page/sell", "/page/safety", "/page/deals", "/page/support", "/page/rules", "/page/terms",
                       "/page/privacy", "/page/consent", "/page/contacts", "/login", "/register", "/forgot", "/reset?token=1", "/verify?token=1"]
         for p in native {
-            if case .push(.web) = SiteLink.resolve(p) { XCTFail("\(p) открывает страницу сайта") }
+            if case .push(.unknown) = SiteLink.resolve(p) { XCTFail("\(p) не открывается в приложении") }
         }
     }
 
@@ -153,9 +155,30 @@ final class ContentTests: XCTestCase {
         """
         let s = try? JSONDecoder().decode(ListingStats.self, from: Data(json.utf8))
         XCTAssertNotNil(s)
-        XCTAssertEqual(s?.sourceRows.map(\.share).reduce(0, +), 100)
-        XCTAssertEqual(s?.sourceRows.map(\.key), ["search", "home", "category", "external"], "реклама и прочее — только если были")
+        let rows = StatSources(s?.sources ?? [:]).rows
+        XCTAssertEqual(rows.map(\.share).reduce(0, +), 100)
+        XCTAssertEqual(rows.map(\.key), ["search", "home", "category", "external"], "реклама и прочее — только если были")
         XCTAssertEqual(s?.fromList, 3)
+    }
+
+    /// 2.4: статистика магазина — те же показатели, что на сайте.
+    func testShopStats() throws {
+        let json = """
+        {"period": 30, "totals": {"impressions": 200, "views": 30, "favs": 2}, "prev": {"impressions": 100, "views": 40, "favs": 2},
+         "daily": [{"day": "2026-12-06", "impressions": 1, "views": 1, "favs": 0}], "sources": {"search": 20, "external": 10},
+         "listings": [{"id": 1, "title": "Диван", "price": 100, "photo": null, "impressions": 200, "views": 30, "favs": 2, "listViews": 20}],
+         "funnel": null, "active": 1, "favNow": 5}
+        """
+        let s = try JSONDecoder().decode(ShopStats.self, from: Data(json.utf8))
+        XCTAssertEqual(StatSources(s.sources).ctr(of: s.totals.impressions), 10)
+        XCTAssertEqual(StatSources.pct(12.54), "12,5"); XCTAssertEqual(StatSources.pct(12), "12")
+        XCTAssertEqual(s.listings.first?.impressions, 200)
+    }
+
+    /// Набранная цена — с пробелами по тысячам, пустое поле остаётся пустым.
+    func testTypedPrice() {
+        XCTAssertEqual(Fmt.typed("89990"), "89\u{00A0}990"); XCTAssertEqual(Fmt.typed("1 250 000 ₽"), "1\u{00A0}250\u{00A0}000")
+        XCTAssertEqual(Fmt.typed(""), ""); XCTAssertEqual(Fmt.typed("0"), "0")
     }
 
     func testMyListingDecodesSiteFields() throws {

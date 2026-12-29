@@ -175,8 +175,7 @@ struct RepliesView: View {
                         Text("один раз, если пишут в нерабочее время").font(.on(12.5)).foregroundStyle(T.muted)
                     }
                     Spacer(minLength: 6)
-                    Toggle("Автоответ", isOn: Binding(get: { a.on }, set: { v in auto?.on = v; Task { await saveAuto() } }))
-                        .labelsHidden().tint(T.good)
+                    SoftSwitch(title: "Автоответ", isOn: Binding(get: { a.on }, set: { v in auto?.on = v; Task { await saveAuto() } }))
                 }
                 .padding(.horizontal, 16).frame(minHeight: 62)
             }
@@ -203,7 +202,7 @@ struct RepliesView: View {
         let h = a.hours.indices.contains(i) ? a.hours[i] : nil
         return HStack(spacing: 10) {
             Text(Self.week[i]).font(.on(15, .semibold)).foregroundStyle(T.text).frame(width: 30, alignment: .leading)
-            Toggle("Работаем", isOn: Binding(get: { h != nil }, set: { v in auto?.hours[i] = v ? [540, 1200] : nil })).labelsHidden().tint(T.good)
+            SoftSwitch(title: "\(Self.week[i]): работаем", isOn: Binding(get: { h != nil }, set: { v in auto?.hours[i] = v ? [540, 1200] : nil }))
             Spacer(minLength: 4)
             if let h {
                 time(Binding(get: { h[0] }, set: { auto?.hours[i] = [$0, max(h[1], $0 + 30)] }))

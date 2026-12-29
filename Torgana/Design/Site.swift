@@ -14,7 +14,7 @@ extension T {
     static let page = LinearGradient(stops: [.init(color: pageTop, location: 0), .init(color: bg, location: 1)], startPoint: .top, endPoint: .bottom)
 }
 
-/// Фон страницы сайта: голубоватый верх на 340 точек, дальше — фон темы.
+/// Фон страницы, как на сайте: голубоватый верх на 340 точек, дальше — фон темы.
 struct SiteBackground: View {
     var body: some View {
         VStack(spacing: 0) {
@@ -78,7 +78,7 @@ struct SearchCapsule: View {
                 field(text)
                 if !text.wrappedValue.isEmpty {
                     Button { text.wrappedValue = ""; onGo() } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint).padding(.horizontal, 6) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(QuietStyle()).accessibilityLabel("Очистить")
                 }
             } else {
                 Button(action: onField) {
@@ -224,15 +224,19 @@ struct TabScroll<Content: View>: View {
 /// Кнопка «назад» на всех экранах (решение 25.11): круглая стрелка без подписи и без «хлебных крошек».
 /// По умолчанию закрывает экран; можно передать своё действие.
 struct BackButton: View {
+    /// На обложке рядом с «⋯» — такой же белый кружок (в тёмной теме тоже).
+    var onCover = false
     var action: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Button { if let action { action() } else { dismiss() } } label: {
-            Image(systemName: "chevron.left").font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(T.raised))
-                .shadow(color: Color(hex: 0x1C1B19).opacity(0.08), radius: 7, y: 3)
+            if onCover { AirCircle(icon: "chevron.left") } else {
+                Image(systemName: "chevron.left").font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(T.raised))
+                    .shadow(color: Color(hex: 0x1C1B19).opacity(0.08), radius: 7, y: 3)
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Назад")

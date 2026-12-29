@@ -117,7 +117,7 @@ struct DealBar: View {
         if let t = issueText {
             Label(t, systemImage: "exclamationmark.triangle").font(.on(13, .medium)).foregroundStyle(T.muted)
         } else if canProblem {
-            Button("Что-то пошло не так") { issueOpen = true }.font(.on(13.5, .semibold)).foregroundStyle(T.muted).buttonStyle(.plain)
+            Button("Что-то пошло не так") { issueOpen = true }.font(.on(13.5, .semibold)).foregroundStyle(T.muted).buttonStyle(QuietStyle())
                 .sheet(isPresented: $issueOpen) {
                     IssueSheet(reasons: deal.reasons ?? []) { reason, text in
                         await send("issue", ["reason": .string(reason), "text": .string(text)])

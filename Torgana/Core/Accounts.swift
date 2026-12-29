@@ -2,7 +2,7 @@ import Foundation
 
 // Несколько аккаунтов на одном iPhone (решение 26.11: шторка из профиля + долгое нажатие на вкладку «Профиль»).
 // Сессия каждого вошедшего аккаунта хранится в Связке ключей; переключение — без пароля: его сессия становится
-// текущей (родные экраны, страницы сайта). «Добавить аккаунт» не выходит из текущего на сервере — к нему можно
+// текущей. «Добавить аккаунт» не выходит из текущего на сервере — к нему можно
 // вернуться. Непрочитанные у остальных — запросом /api/me с их сессией, не трогая текущую.
 // Аккаунт, которого больше нет (вышли, удалили профиль навсегда или временно, вход истёк), сразу убирается из списка,
 // а приложение переходит в следующий сохранённый — без повторного входа (lost).
@@ -38,7 +38,7 @@ final class Accounts: ObservableObject {
 
     /// Профиль загрузился — запомнить аккаунт и его текущую (возможно, продлённую) сессию.
     func remember(_ me: Me) {
-        guard let c = CookieSync.shared.current else { return }
+        guard let c = SessionStore.shared.current else { return }
         let a = Saved(id: me.id, name: me.name, avatar: me.avatar, email: me.email,
                       verified: me.badges?.sealed == true, sid: c.value, exp: c.expires)
         if let i = list.firstIndex(where: { $0.id == me.id }) {
@@ -86,7 +86,7 @@ final class Accounts: ObservableObject {
     }
 
     private func use(_ a: Saved) async {
-        await CookieSync.shared.use(a.sid, expires: a.exp)
+        SessionStore.shared.use(a.sid, expires: a.exp)
         AppState.shared.favs = [:]
         await AppState.shared.refreshMe()
     }
@@ -96,7 +96,7 @@ final class Accounts: ObservableObject {
         let app = AppState.shared
         addingFrom = app.me?.id
         await PushManager.shared.forget()
-        await CookieSync.shared.drop()
+        SessionStore.shared.drop()
         app.favs = [:]
         await app.refreshMe()
         app.loginFull = .login   // 1.3: сразу экран входа, без шторки
@@ -116,7 +116,7 @@ final class Accounts: ObservableObject {
             var req = URLRequest(url: API.shared.url("/api/me"))
             req.setValue("tg_sid=\(a.sid)", forHTTPHeaderField: "Cookie")
             req.setValue("application/json", forHTTPHeaderField: "Accept")
-            req.setValue("TorganaApp/\(WebController.appVersion) (iOS; native)", forHTTPHeaderField: "User-Agent")
+            req.setValue("TorganaApp/\(AppInfo.version) (iOS; native)", forHTTPHeaderField: "User-Agent")
             req.setValue("1", forHTTPHeaderField: "X-Torgana-Peek")   // проверка значка, а не заход: в посещаемости не считается
             guard let (data, resp) = try? await Self.session.data(for: req), let r = try? JSONDecoder().decode(R.self, from: data) else { continue }
             if r.user == nil { forget(a.id); continue }   // вышли, удалили профиль или вход истёк

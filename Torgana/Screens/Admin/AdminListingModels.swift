@@ -130,12 +130,12 @@ enum AdminDecision {
         let restore = { (t: String) in InboxAction(title: t, kind: .accent, post: "/api/admin/listings/\(id)/restore", ok: "Опубликовано") }
         switch status {
         case "pending":
-            a += [restore("Опубликовать"), InboxAction(title: "На исправление", ask: AdminAsk.fix(id)), InboxAction(title: "Отклонить", kind: .dangerLine, ask: AdminAsk.decline(id))]
+            a += [restore("Опубликовать"), InboxAction(title: "На исправление", kind: .warn, ask: AdminAsk.fix(id)), InboxAction(title: "Отклонить", kind: .dangerLine, ask: AdminAsk.decline(id))]
         case "rejected":
             a.append(restore(appealAt != nil ? "Одобрить апелляцию" : "Опубликовать"))
-            a.append(rejectFinal == true ? InboxAction(title: "На исправление", ask: AdminAsk.fix(id)) : InboxAction(title: "Отклонить насовсем", kind: .dangerLine, ask: AdminAsk.decline(id)))
+            a.append(rejectFinal == true ? InboxAction(title: "На исправление", kind: .warn, ask: AdminAsk.fix(id)) : InboxAction(title: "Отклонить насовсем", kind: .dangerLine, ask: AdminAsk.decline(id)))
         case "active", "sold", "archived":
-            a += [InboxAction(title: "На исправление", kind: .danger, ask: AdminAsk.fix(id)), InboxAction(title: "Отклонить", kind: .dangerLine, ask: AdminAsk.decline(id))]
+            a += [InboxAction(title: "На исправление", kind: .warn, ask: AdminAsk.fix(id)), InboxAction(title: "Отклонить", kind: .dangerLine, ask: AdminAsk.decline(id))]
         default: break
         }
         if appealAt != nil { a.append(InboxAction(title: "Отказать по апелляции", ask: AdminAsk.appealDeny(id))) }

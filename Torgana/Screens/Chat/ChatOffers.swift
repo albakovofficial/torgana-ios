@@ -26,7 +26,7 @@ struct OfferCard: View {
             .padding(.top, 4)
             if offer.status == "pending" && role != "staff" {   // сотрудник магазина на предложения цены не отвечает — это делает владелец
                 if mine {
-                    Button("Отозвать") { onAction("withdraw") }.font(.on(14, .semibold)).foregroundStyle(T.muted).buttonStyle(.plain).padding(.top, 8)
+                    Button("Отозвать") { onAction("withdraw") }.font(.on(14, .semibold)).foregroundStyle(T.muted).buttonStyle(QuietStyle()).padding(.top, 8)
                 } else {
                     HStack(spacing: 8) {
                         Button("Принять") { onAction("accept") }.buttonStyle(TButton(kind: .accent, height: 38))
@@ -104,7 +104,7 @@ struct PriceSheet: View {
             SoftSheetHeader(title: title, left: ("Отмена", { dismiss() })).padding(.horizontal, -16)
             if !hint.isEmpty { Text(hint).font(.on(15)).foregroundStyle(T.muted) }
             HStack {
-                TextField("Сумма", text: $value).keyboardType(.numberPad).font(.on(28, .bold)).focused($focused)
+                TextField("Сумма", text: $value.grouped).keyboardType(.numberPad).font(.on(28, .bold)).focused($focused)
                 Text("₽").font(.on(28, .bold)).foregroundStyle(T.muted)
             }
             .padding(.horizontal, 18).frame(height: 64)

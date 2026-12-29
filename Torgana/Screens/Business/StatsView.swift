@@ -1,7 +1,6 @@
 import SwiftUI
-import Charts
 
-// Статистика магазина: 7/30/90 дней, график просмотров, лучшие объявления, выгрузка в Excel
+// Статистика магазина (renderShopStats сайта): 7/30/90 дней, показы и переходы, путь покупателя, откуда приходили, объявления, выгрузка.
 struct StatsView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
@@ -13,35 +12,14 @@ struct StatsView: View {
         VStack(alignment: .leading, spacing: 14) {
             Seg(items: [("7", "7 дней"), ("30", "30 дней"), ("90", "90 дней")], value: $days)
             if let s {
-                PairGrid(items: [("Показы в ленте", s.totals.impressions, Optional(s.prev.impressions)), ("Просмотры", s.totals.views, s.prev.views),
-                                 ("В избранное", s.totals.favs, s.prev.favs), ("Объявлений", s.active ?? 0, nil)]) { m in metric(m.0, m.1, m.2) }
-                Chart(Array(s.daily.enumerated()), id: \.offset) { _, d in
-                    BarMark(x: .value("День", d.day), y: .value("Просмотры", d.views)).foregroundStyle(T.accent).cornerRadius(3)
+                kpis(s)
+                StatCard(title: "Переходы по дням") {
+                    DailyChart(daily: s.daily)
+                    if s.totals.views == 0 { Text("За этот период переходов ещё не было.").font(.on(14)).foregroundStyle(T.muted) }
                 }
-                .chartXAxis(.hidden)
-                .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine(); AxisValueLabel() } }
-                .frame(height: 150)
-                .panel(radius: 20, padding: 14)
                 if let f = s.funnel { funnel(f) }
-                if !s.listings.isEmpty {
-                    SettingsGroup(title: "Лучшие объявления") {
-                        ForEach(Array(s.listings.prefix(5).enumerated()), id: \.element.id) { i, l in
-                            Button { nav.push(.listing(l.id)) } label: {
-                                HStack(spacing: 12) {
-                                    RemoteImage(url: API.shared.media(l.photo)).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(l.title).font(.on(14.5, .semibold)).foregroundStyle(T.text).lineLimit(1)
-                                        Text("\(Fmt.number(l.views)) \(Fmt.plural(l.views, "просмотр", "просмотра", "просмотров")) · \(l.favs) в избранном").font(.on(12.5)).foregroundStyle(T.muted)
-                                    }
-                                    Spacer(minLength: 0)
-                                }
-                                .padding(.horizontal, 14).frame(minHeight: 60).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .overlay(alignment: .bottom) { if i < min(5, s.listings.count) - 1 { T.line.opacity(0.6).frame(height: 1).padding(.leading, 70) } }
-                        }
-                    }
-                }
+                SourcesCard(sources: s.sources)
+                listings(s.listings)
                 Button { Task { await export() } } label: {
                     if exporting { ProgressView() } else { Label("Выгрузить в Excel", systemImage: "tablecells") }
                 }
@@ -82,10 +60,46 @@ struct StatsView: View {
         .panel(radius: 20, padding: 16)
     }
 
-    // Плитка: число, стрелка вверх (зелёная) или вниз (красная) с процентом и «было N за прошлую неделю» — как на сайте.
-    private func metric(_ title: String, _ n: Int, _ prev: Int?) -> some View {
-        KpiTile(title: title, value: Fmt.number(n), sub: prev == nil ? "активных сейчас" : nil,
-                trend: prev.map { (n, $0, Int(days) ?? 30) })
+    // Те же четыре числа, что на сайте и в статистике объявления: стрелка и процент — к прошлому такому же периоду.
+    private func kpis(_ s: ShopStats) -> some View {
+        let ctr = StatSources(s.sources).ctr(of: s.totals.impressions)
+        let n = Int(days) ?? 30, active = s.active ?? 0
+        return PairGrid(items: [
+            KpiTile(title: "Показы", value: Fmt.number(s.totals.impressions), sub: "в поиске, ленте и категориях", trend: (s.totals.impressions, s.prev.impressions, n)),
+            KpiTile(title: "Переходы", value: Fmt.number(s.totals.views), sub: "\(active) \(Fmt.plural(active, "активное объявление", "активных объявления", "активных объявлений"))",
+                    trend: (s.totals.views, s.prev.views, n), accent: true),
+            KpiTile(title: "Из показа в переход", value: ctr.map { "\(StatSources.pct($0))%" } ?? "—", sub: ctr == nil ? "появится после первых показов" : "доля открывших карточку"),
+            KpiTile(title: "В избранное", value: Fmt.number(s.totals.favs), sub: "сейчас в избранном у \(Fmt.number(s.favNow ?? 0))", trend: (s.totals.favs, s.prev.favs, n))
+        ]) { $0 }
+    }
+
+    /// Объявления: показы и переходы за период; все — в выгрузке.
+    private func listings(_ all: [ShopStats.Item]) -> some View {
+        StatCard(title: "Объявления") {
+            if all.isEmpty { Text("Опубликованных объявлений пока нет.").font(.on(14)).foregroundStyle(T.muted) } else {
+                VStack(spacing: 0) {
+                    HStack(spacing: 8) { Spacer(); Text("показы").frame(width: 62, alignment: .trailing); Text("переходы").frame(width: 70, alignment: .trailing) }
+                        .font(.on(12)).foregroundStyle(T.muted).accessibilityHidden(true)
+                    ForEach(all.prefix(12)) { l in
+                        Button { nav.push(.listingStats(l.id)) } label: {
+                            HStack(spacing: 8) {
+                                RemoteImage(url: API.shared.media(l.photo)).frame(width: 40, height: 40).background(T.surface).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                Text(l.title).font(.on(14, .semibold)).foregroundStyle(T.text).lineLimit(2).multilineTextAlignment(.leading)
+                                Spacer(minLength: 0)
+                                Text(Fmt.number(l.impressions)).font(.on(14)).foregroundStyle(T.text2).frame(width: 62, alignment: .trailing)
+                                Text(Fmt.number(l.views)).font(.on(14, .bold)).foregroundStyle(T.text).frame(width: 70, alignment: .trailing)
+                            }
+                            .frame(minHeight: 56).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(l.title): показы \(l.impressions), переходы \(l.views)")
+                        .accessibilityAddTraits(.isButton)
+                    }
+                }
+                if all.count > 12 { Text("Все \(all.count) — в выгрузке Excel.").font(.on(13)).foregroundStyle(T.muted) }
+            }
+        }
     }
 
     private func load() async {
@@ -100,7 +114,7 @@ struct StatsView: View {
             let data = try await API.shared.data("/api/my/shop/stats.csv", query: ["days": days])
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("torgana-stats-\(days).csv")
             try data.write(to: url)
-            Bridge.present([url])
+            ShareSheet.present([url])
         } catch { app.fail(error, "Не получилось выгрузить") }
     }
 }

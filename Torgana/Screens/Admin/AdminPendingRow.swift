@@ -116,7 +116,7 @@ struct AdminDecisionButtons: View {
 
     private func pill(_ title: String, _ tone: (fg: Color, bg: Color), _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.on(14.5, .bold)).foregroundStyle(tone.fg).lineLimit(1).fixedSize()
+            Text(title).font(.on(14.5, .bold)).foregroundStyle(tone.fg).lineLimit(1).minimumScaleFactor(0.6)
                 .padding(.horizontal, 8).frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(tone.bg))
         }
         .buttonStyle(.plain)

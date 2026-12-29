@@ -18,7 +18,7 @@ struct EditorCategoryStep: View {
                     .autocorrectionDisabled().submitLabel(.search)
                     .onSubmit { if let f = found.first { choose(f.cat, f.sub) } }
                 if !q.isEmpty {
-                    Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(.plain)
+                    Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(QuietStyle())
                         .accessibilityLabel("Стереть")
                 }
             }

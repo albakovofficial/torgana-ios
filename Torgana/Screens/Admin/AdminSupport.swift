@@ -53,7 +53,7 @@ struct AdminSupportView: View {
             Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium)).foregroundStyle(T.muted)
             TextField("Имя, почта или текст", text: $query).font(.on(16)).submitLabel(.search)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().onSubmit { key += 1 }
-            if !query.isEmpty { Button { query = ""; key += 1 } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(.plain) }
+            if !query.isEmpty { Button { query = ""; key += 1 } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(QuietStyle()).accessibilityLabel("Очистить") }
         }
         .padding(.horizontal, 16).frame(height: 50)
         .background(Capsule().fill(T.raised))
@@ -113,7 +113,6 @@ struct AdminWhoSheet: View {
                 FlowLayout(spacing: 6) {
                     if !u["rating"].s.isEmpty { chip("\(u["rating"].s)\(u["deals"].n > 0 ? " · \(u["deals"].n) \(Fmt.plural(u["deals"].n, "сделка", "сделки", "сделок"))" : "")", T.good) }
                     if u["guest"].b { chip(u["signup"]?["going"].b == true ? "Регистрация не закончена" : "Регистрации нет", T.text2) } else {
-                    chip("Телефон \(u["phoneVerified"].b ? "подтверждён" : "не подтверждён")", u["phoneVerified"].b ? T.good : T.text2)
                     chip(u["plan"].s.isEmpty ? "Без тарифа" : u["plan"].s, u["plan"].s.isEmpty ? T.text2 : T.hot)
                     }
                     if !u["biz"].s.isEmpty { chip(u["biz"].s, T.good) }

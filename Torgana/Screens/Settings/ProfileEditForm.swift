@@ -105,29 +105,14 @@ struct ProfileEditForm: View {
         #endif
     }
 
-    /// Под телефоном: подтверждён раньше через Яндекс ID или VK ID — зелёная плашка (сам этот вход убран в 1.2).
-    @ViewBuilder private var phoneNote: some View {
-        if let via = app.me?.phoneVia, !via.isEmpty {
-            note("checkmark.shield.fill", T.good, T.goodSoft, "Подтверждён через \(via == "vk" ? "VK ID" : "Яндекс ID") — у объявлений значок «Телефон подтверждён». Другим пользователям номер не показывается.")
-        } else {
-            Text("Телефон виден только вам и модераторам — покупателям его не показываем.").font(.on(12.5)).foregroundStyle(T.muted).padding(.horizontal, 8)
-        }
+    private var phoneNote: some View {
+        Text("Телефон виден только вам и модераторам — покупателям его не показываем.").font(.on(12.5)).foregroundStyle(T.muted).padding(.horizontal, 8)
     }
 
     private var statusSub: String {
         guard let b = app.me?.business else { return "Самозанятый, ИП или компания" }
         return ["pending": "Заявка на проверке", "rejected": "Не подтверждён"][b.status] ?? b.title ?? ""
     }
-    private func note(_ icon: String, _ tint: Color, _ fill: Color, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: icon).font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
-            Text(text).font(.on(13)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(fill))
-    }
-
     private struct VerifyTarget: Identifiable { let email: String; var id: String { email } }
 
     /// Письмо с кодом на почту профиля и окно ввода кода.

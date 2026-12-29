@@ -29,6 +29,18 @@ struct NewsPane: View {
     }
 }
 
+/// Картинка новости — на всю ширину, 9 : 5.
+struct NewsPicture: View {
+    let url: URL
+    var body: some View {
+        Color.clear.aspectRatio(9 / 5, contentMode: .fit)
+            .overlay(RemoteImage(url: url, maxPixel: 1200))
+            .background(T.surface)
+            .clipped()
+            .accessibilityHidden(true)
+    }
+}
+
 private struct NewsCard: View {
     let n: NewsItem
     @State private var open = false
@@ -43,11 +55,7 @@ private struct NewsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let url = API.shared.media(n.image) {
-                Color.clear.aspectRatio(9 / 5, contentMode: .fit)
-                    .overlay(RemoteImage(url: url, maxPixel: 1200))
-                    .background(T.surface)
-                    .clipped()
-                    .accessibilityHidden(true)
+                NewsPicture(url: url)
             }
             VStack(alignment: .leading, spacing: hasPic ? 6 : 8) {
                 Text(day).font(.on(12.5, .semibold)).foregroundStyle(T.muted)

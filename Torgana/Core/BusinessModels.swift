@@ -50,7 +50,6 @@ struct BizAuto: Decodable { let on: Bool; let plan: String?; let months: Int?; l
 struct BizBudget: Decodable {
     struct Item: Decodable, Identifiable { let id: String; let title: String; let amount: Int; let at: Double? }
     let total: Int
-    let spent: Int
     let left: Int
     let renews: Double?
     let items: [Item]
@@ -77,7 +76,7 @@ struct AutoReply: Codable {
 }
 /// Шаблоны ответов (GET/PUT /api/my/replies).
 /// place — место встречи продавца (сайт 1.119.0): кнопка «Место встречи» над полем ввода вставляет «Встретиться можно здесь: …».
-struct ReplyList: Decodable { let items: [String]; let max: Int?; let readOnly: Bool?; var place: String? = nil }
+struct ReplyList: Decodable { let items: [String]; let max: Int?; var place: String? = nil }
 struct BizPlan: Decodable { let id: String; let name: String; let until: Double; let trial: Bool? }
 /// Заявка на проверку ИП или компании: status — pending, verified, rejected.
 struct ShopInfo: Decodable {
@@ -123,13 +122,14 @@ struct VerifyDoc: Decodable, Identifiable { let id: Int; let kind: String; let k
 
 struct ShopStats: Decodable {
     struct Sum: Decodable { let impressions: Int; let views: Int; let favs: Int }
-    struct Day: Decodable { let day: String; let views: Int }
-    struct Item: Decodable, Identifiable { let id: Int; let title: String; let photo: String?; let views: Int; let favs: Int }
+    struct Item: Decodable, Identifiable { let id: Int; let title: String; let photo: String?; let impressions: Int; let views: Int }
     let totals: Sum
     let prev: Sum
-    let daily: [Day]
+    let daily: [ListingStats.Day]
+    let sources: [String: Int]
     let listings: [Item]
     let active: Int?
+    let favNow: Int?
     /// 1.72.0 («Магазин Про»): путь покупателя — показы → переходы → чаты → сделки.
     let funnel: Funnel?
     struct Funnel: Decodable { let impressions: Int; let views: Int; let chats: Int; let deals: Int }

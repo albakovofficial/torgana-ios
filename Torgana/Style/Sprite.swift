@@ -33,14 +33,14 @@ enum StyleImages {
     private static func read(_ name: String) -> UIImage? { Bundle.main.path(forResource: name, ofType: "webp").flatMap { UIImage(contentsOfFile: $0)?.preparingForDisplay() } }
 }
 
-/// Неподвижная картинка коллекции, вписанная целиком (fill — на всё место).
+/// Неподвижная картинка коллекции, вписанная целиком (fill — на всё место). VoiceOver её не читает: название есть у кнопки или рядом.
 struct StyleImage: View {
     let name: String
     var fill = true
     @State private var img: UIImage?
     var body: some View {
         Group {
-            if let i = img ?? StyleImages.cached(name) { Image(uiImage: i).resizable().interpolation(.high).aspectRatio(contentMode: fill ? .fill : .fit) } else { Color.clear }
+            if let i = img ?? StyleImages.cached(name) { Image(uiImage: i).resizable().interpolation(.high).aspectRatio(contentMode: fill ? .fill : .fit).accessibilityHidden(true) } else { Color.clear }
         }
         .task(id: name) { img = await StyleImages.load(name) }
     }

@@ -20,14 +20,14 @@ struct ListingHead: View {
                 Text(price).font(.on(40, .heavy)).foregroundStyle(sale == nil ? T.text : T.sale).kerning(-1.6).minimumScaleFactor(0.6).lineLimit(1)
             }
             if let sale, let was { HStack(spacing: 10) { OldPrice(text: was, size: 17); SaleChip(sale: sale) } }
-            if let editPrice { Button("Изменить цену", action: editPrice).font(.on(14, .semibold)).foregroundStyle(T.accent).buttonStyle(.plain) }
+            if let editPrice { Button("Изменить цену", action: editPrice).font(.on(14, .semibold)).foregroundStyle(T.accent).buttonStyle(QuietStyle()) }
             Text(l.title).font(.on(19, .medium)).foregroundStyle(T.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Text(place).font(.on(13.5)).foregroundStyle(T.muted).multilineTextAlignment(.center)
             if !tags.isEmpty {
                 FlowLayout(spacing: 8) {
                     ForEach(tags, id: \.1) { t in
                         HStack(spacing: 6) {
-                            Image(systemName: t.0).font(.system(size: 13, weight: .semibold))
+                            Image(systemName: t.0).font(.system(size: 13, weight: .semibold)).accessibilityHidden(true)
                             Text(t.1).font(.on(13.5, .semibold))
                         }
                         .foregroundStyle(t.1 == "Торг уместен" ? T.good : T.text2)
@@ -74,7 +74,7 @@ struct DescCard: View {
             HStack {
                 Text("Описание").font(.on(20, .bold)).foregroundStyle(T.text)
                 Spacer()
-                if let edit { Button("Изменить", action: edit).font(.on(15, .semibold)).foregroundStyle(T.accent).buttonStyle(.plain) }
+                if let edit { Button("Изменить", action: edit).font(.on(15, .semibold)).foregroundStyle(T.accent).buttonStyle(QuietStyle()) }
             }
             Text(text).font(.on(16)).foregroundStyle(T.text).lineSpacing(5).lineLimit(open ? nil : 4).textSelection(.enabled)
             if text.count > 160 {

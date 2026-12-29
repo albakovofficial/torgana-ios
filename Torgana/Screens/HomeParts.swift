@@ -104,13 +104,16 @@ struct HomeCategories: View {
 /// «Продайте ненужное — Разместить».
 struct HomeSellBanner: View {
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
+        // Крупный шрифт — кнопка под словами, а не вместо них.
+        let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))
         Button(action: action) {
-            HStack(spacing: 14) {
+            row {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Продайте ненужное").font(.on(18, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
-                    Text("Бесплатно и за пару минут").font(.on(13.5)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.8)
+                    Text("Продайте ненужное").font(.on(18, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("Бесплатно и за пару минут").font(.on(13.5)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Label("Разместить", systemImage: "plus").font(.on(14.5, .heavy)).foregroundStyle(.white)

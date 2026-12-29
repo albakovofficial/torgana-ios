@@ -96,7 +96,7 @@ private struct ItemCard: View {
             Spacer(minLength: 0)
             if many {
                 Button(role: .destructive) { withAnimation(.snappy) { m.removeColor(item.id) } } label: {
-                    Image(systemName: "trash").font(.system(size: 15, weight: .medium)).foregroundStyle(T.muted).frame(width: 36, height: 36)
+                    Image(systemName: "trash").font(.system(size: 15, weight: .medium)).foregroundStyle(T.muted).frame(width: 36, height: 36).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Убрать цвет \(item.color)")
@@ -193,7 +193,7 @@ private struct ItemCard: View {
                     Text(m.axisCaption(s.v)).font(.on(15, .bold)).foregroundStyle(s.out ? T.muted : T.text).strikethrough(s.out)
                         .frame(minWidth: 30, alignment: .leading)
                     HStack(spacing: 4) {
-                        TextField("Общая", text: Binding(get: { m.price(of: s.v, in: item.id) }, set: { m.setPrice($0, of: s.v, in: item.id) }))
+                        TextField("Общая", text: Binding(get: { m.price(of: s.v, in: item.id) }, set: { m.setPrice($0, of: s.v, in: item.id) }).grouped)
                             .keyboardType(.numberPad).font(.on(15, .semibold))
                         Text("₽").font(.on(14)).foregroundStyle(T.muted)
                     }
@@ -212,12 +212,7 @@ private struct ItemCard: View {
                     .disabled(s.out).opacity(s.out ? 0.5 : 1)
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("Сколько на складе: \(m.axisCaption(s.v))")
-                    Toggle(isOn: Binding(get: { !s.out }, set: { m.setOut(!$0, of: s.v, in: item.id) })) {
-                        Text(s.out ? "Нет" : "Есть")
-                    }
-                    .labelsHidden()
-                    .toggleStyle(SoftToggle()).fixedSize()
-                    .accessibilityLabel("\(m.axisCaption(s.v)) в наличии")
+                    SoftSwitch(title: "\(m.axisCaption(s.v)) в наличии", isOn: Binding(get: { !s.out }, set: { m.setOut(!$0, of: s.v, in: item.id) }))
                 }
                 .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 6)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.sunken))

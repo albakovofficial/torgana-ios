@@ -52,6 +52,7 @@ struct EditorView: View {
         .onAppear { syncDock() }
         .onChange(of: m.done) { _, _ in syncDock() }
         .onChange(of: app.me?.id) { _, _ in syncDock() }
+        .onChange(of: app.meKnown) { _, _ in syncDock() }
         // Заполненное — сразу в черновик (новое объявление): выгрузка приложения ничего не теряет.
         .onChange(of: m.draft) { _, d in if editId == nil && m.loaded && m.done == nil { EditorDrafts.save(d, server: m.serverDraft) } }
         // Сеть вернулась — догрузить фото и отправить, если отправку оборвало.
@@ -95,8 +96,9 @@ struct EditorView: View {
         .padding(.horizontal, 20)
     }
 
-    /// Пока заполняют форму, вместо нижнего меню — панель «Далее» / «Опубликовать».
-    private func syncDock() { if editId == nil { nav.editorDock = app.me != nil && m.done == nil } }
+    /// Пока заполняют форму, вместо нижнего меню — панель «Далее» / «Опубликовать». Кто вошёл, ещё не знаем — тоже она:
+    /// иначе при медленной связи меню закрывало «Далее».
+    private func syncDock() { if editId == nil { nav.editorDock = (app.me != nil || !app.meKnown) && m.done == nil } }
 
     // MARK: шаги (решение 26.11): стрелка и заголовок шага, тонкие полоски, без пояснений; шаг 3 — превью страницы объявления.
     private var wizard: some View {

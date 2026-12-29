@@ -10,6 +10,7 @@ struct AdminListingView: View {
     let id: Int
     @EnvironmentObject private var nav: Nav
     @State private var d: AdminListingPage?
+    @Environment(\.dynamicTypeSize) private var size
     @State private var error: String?
     @State private var ask: ReasonAsk?
     @State private var part = 0   // 0 — объявление, 1 — продавец, 2 — история, 3 — изменения (1.104.0)
@@ -185,7 +186,7 @@ struct AdminListingView: View {
         return HStack(spacing: 10) {
             Text(AdminStatus.label(l.status, final: l.rejectFinal)).font(.on(12.5, .bold)).foregroundStyle(tone).lineLimit(1).fixedSize()
                 .padding(.horizontal, 10).frame(height: 26).background(Capsule().fill(tone.opacity(0.12)))
-            Text("№ \(l.id)").font(.on(14)).foregroundStyle(T.muted)
+            if !size.isAccessibilitySize { Text("№ \(l.id)").font(.on(14)).foregroundStyle(T.muted) }   // с крупным шрифтом место — кнопке
             Spacer(minLength: 0)
             if l.status == "active" {
                 Button("На сайте") { nav.push(.listing(l.id)) }.buttonStyle(TButton(kind: .line, height: 36, full: false))

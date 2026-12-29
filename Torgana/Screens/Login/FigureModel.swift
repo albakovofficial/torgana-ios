@@ -127,7 +127,7 @@ final class FigureModel: ObservableObject {
     @Published private(set) var hop: CGFloat = 0
     @Published private(set) var ripple = 0
     @Published private(set) var nudge: CGFloat = 0
-    @Published var agreed = false
+    @Published var agreed: Set<FigureAgree.Item> = []       // какие согласия отмечены
     @Published var focused = false
     @Published private(set) var until = Date.distantPast
     @Published private(set) var fails = 0
@@ -148,7 +148,8 @@ final class FigureModel: ObservableObject {
         until = s.until
     }
 
-    var ready: Bool { step.valid(value) && (!step.consent || agreed) }
+    var ready: Bool { step.valid(value) && (!step.consent || allAgreed) }
+    var allAgreed: Bool { agreed.count == FigureAgree.Item.allCases.count }
     private var calm: Bool { UIAccessibility.isReduceMotionEnabled }
     private func pause(_ ms: Double) async { try? await Task.sleep(for: .milliseconds(calm ? min(ms, 60) : ms)) }
     /// Круг загрузки виден хотя бы столько: кнопка успевает сжаться. Ответ пришёл позже — не ждём ни мгновения.
@@ -208,7 +209,7 @@ final class FigureModel: ObservableObject {
 
     func advance() async {
         guard !busy, !over, step.valid(value) else { return }
-        if step.consent && !agreed { nudge += 1; Haptic.warning(); return }
+        if step.consent && !allAgreed { nudge += 1; Haptic.warning(); return }
         busy = true
         failed = false
         if step.instant {

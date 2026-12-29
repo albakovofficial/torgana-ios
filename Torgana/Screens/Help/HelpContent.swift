@@ -141,7 +141,7 @@ enum HelpContent {
     static let docs: [(slug: String, title: String, icon: String, tone: Tone)] = [
         ("rules", "Правила площадки", "list.bullet", .teal), ("terms", "Пользовательское соглашение", "doc.text.fill", .blue),
         ("privacy", "Конфиденциальность", "lock.fill", .purple), ("consent", "Согласие на обработку данных", "checkmark", .green),
-        ("contacts", "Реквизиты и контакты", "storefront.fill", .gray)
+        ("public", "Согласие на показ данных всем", "eye.fill", .yellow), ("contacts", "Реквизиты и контакты", "storefront.fill", .gray)
     ]
 
     static func doc(_ slug: String) -> (slug: String, title: String, icon: String, tone: Tone)? { docs.first { $0.slug == slug } }

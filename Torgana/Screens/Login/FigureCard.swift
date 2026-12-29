@@ -14,7 +14,7 @@ struct FigureCard: View {
     private static let pad: CGFloat = 22
 
     private var segOn: Bool { card.step.seg != nil && !card.focused && !card.over }
-    private var low: CGFloat { card.step.consent ? 42 : card.step.help ? 50 : card.step.low }
+    private var low: CGFloat { card.step.consent ? FigureAgree.height + 8 : card.step.help ? 50 : card.step.low }
     private var height: CGFloat { 428 + low + (segOn ? 50 : 0) - (card.over && !card.stuck ? 60 : 0) }
 
     var body: some View {
@@ -53,7 +53,7 @@ struct FigureCard: View {
             row.padding(.top, 228)
             note.padding(.top, 301)
             if card.step.help && !card.over { CodeHelp(step: card.step) { card.focused = false }.padding(.top, 325).transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.26).delay(0.3)), removal: .opacity.animation(.easeOut(duration: 0.12)))) }
-            if card.step.consent && !card.over { consent.padding(.top, 331).transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.26).delay(0.3)), removal: .opacity.animation(.easeOut(duration: 0.12)))) }
+            if card.step.consent && !card.over { FigureAgree(card: card, openDoc: openDoc).padding(.leading, 24).padding(.trailing, Self.pad).padding(.top, 331).transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.26).delay(0.3)), removal: .opacity.animation(.easeOut(duration: 0.12)))) }
             button.padding(.top, 336 + low)
         }
     }
@@ -252,30 +252,6 @@ struct FigureCard: View {
         .frame(maxWidth: .infinity).frame(height: 58)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(FigFX.okBg).overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(FigFX.okLine, lineWidth: 1)))
         .padding(.horizontal, Self.pad)
-    }
-
-    /// Согласие: квадратик — отдельная кнопка (нажатие по ссылке открывает документ, а не ставит галочку).
-    private var consent: some View {
-        HStack(spacing: 11) {
-            Button { card.agreed.toggle(); Haptic.tap() } label: {
-                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(card.agreed ? AnyShapeStyle(T.accentFill) : AnyShapeStyle(FigFX.well))
-                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(T.muted.opacity(card.agreed ? 0 : 0.85), lineWidth: 1.3))
-                    .overlay { Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy)).foregroundStyle(.white).scaleEffect(card.agreed ? 1 : 0.3).opacity(card.agreed ? 1 : 0) }
-                    .frame(width: 24, height: 24).frame(width: 44, height: 44).contentShape(Rectangle()).padding(-10)
-                    .animation(.spring(response: 0.35, dampingFraction: 0.6), value: card.agreed)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Согласен с правилами и на обработку персональных данных")
-            .accessibilityValue(card.agreed ? "отмечено" : "не отмечено")
-            .accessibilityIdentifier("auth-consent")
-            Text("Согласен с [правилами](torgana-doc://rules) и на [обработку персональных данных](torgana-doc://consent)")
-                .font(.on(12.5, .medium)).foregroundStyle(T.muted).tint(T.accent).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                .environment(\.openURL, OpenURLAction { url in openDoc(url.host ?? ""); return .handled })
-            Spacer(minLength: 0)
-        }
-        .modifier(FigKick(t: card.nudge, keys: [(0, 0), (0.2, -6), (0.4, 5), (0.6, -3), (0.8, 2), (1, 0)], how: .slide))
-        .animation(.linear(duration: 0.38), value: card.nudge)
-        .padding(.leading, 24).padding(.trailing, Self.pad)
     }
 
     // MARK: - Кнопка

@@ -325,7 +325,7 @@ jobs:
           cd shots
           git init -q && git checkout -q -b "$BRANCH"
           git add . && git -c user.name=ci -c user.email=ci@torgana.ru commit -qm "снимки ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$BRANCH"
+          for i in 1 2 3 4 5; do git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$BRANCH" && exit 0; sleep $((i * 15)); done; exit 1   # у машины бывает короткий обрыв сети
 
       # Сбой здесь — красный запуск (24.12: раньше сбой не был виден).
       - name: Вход пальцем и клавиатурой (UI-тест)
@@ -397,7 +397,7 @@ jobs:
       # Приложение само проходит главные экраны туда и обратно (-tour YES, ~2,5 минуты), потом смотрим память.
       - name: Утечки памяти
         if: ${{ matrix.part == 'leaks' }}
-        timeout-minutes: 25
+        timeout-minutes: 40
         run: |
           node ci/demo-server.js > leaks-demo.log 2>&1 &
           SERVER=$!
@@ -405,13 +405,24 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" || true
           xcrun simctl install "$UDID" "$APP"
-          out=$(SIMCTL_CHILD_MallocStackLogging=lite xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route / -tour YES)
+          out=$(xcrun simctl launch --terminate-running-process --stdout=/tmp/tour.txt --stderr=/tmp/tour.txt "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route / -tour YES -rounds 8)
           pid="${out##*: }"
           echo "pid $pid"
-          for i in 1 2 3 4 5 6; do sleep 30; ps -o rss=,etime= -p "$pid" | awk -v n=$i '{printf "%d: %.0f МБ, %s\n", n, $1/1024, $2}'; done
-          sudo leaks "$pid" > leaks.txt 2> leaks-err.txt || true
+          # Память после каждого круга по одним и тем же экранам: кеш картинок наполняется в первых кругах, дальше роста быть не должно.
+          n=1
+          for i in $(seq 1 300); do
+            if grep -q "TOUR ROUND $n" /tmp/tour.txt 2>/dev/null; then echo "круг $n: $(ps -o rss= -p "$pid" | awk '{printf "%.0f МБ", $1/1024}'), живая память $(footprint -p "$pid" 2>/dev/null | grep -oE 'Footprint: [0-9.]+ [KMG]B' | head -1)"; n=$((n+1)); fi
+            [ $n -gt 8 ] && break
+            sleep 2
+          done
+          for i in 1 2 3 4 5; do
+            sleep 5
+            sudo leaks "$pid" > leaks.txt 2> leaks-err.txt || true
+            grep -qE "leaks? for|total leaked" leaks.txt && break
+            echo "попытка $i: $(tail -1 leaks-err.txt | cut -c1-160)"
+          done
           echo "=== leaks: строк $(wc -l < leaks.txt | tr -d ' ')"
-          grep -E "leaks? for|total leaked" leaks.txt || { head -40 leaks.txt; head -20 leaks-err.txt; }
+          grep -E "leaks? for|total leaked" leaks.txt || true
           grep -E "^ *(Leak|ROOT LEAK|ROOT CYCLE|[0-9]+ \(.*(ROOT|CYCLE))" leaks.txt | sed -E 's/0x[0-9a-f]+//g' | sort | uniq -c | sort -rn | head -60 || true
           xcrun simctl terminate "$UDID" ru.torgana.app || true
           kill $SERVER || true

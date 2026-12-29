@@ -256,9 +256,7 @@ struct ListingView: View {
             editLink(.price)
             if draft == nil {
                 if l.isOwner != true { FavButton(id: l.id, initial: l.isFav, size: 44, shadow: true) }
-                ShareButton(url: API.shared.url("/l/\(l.id)"), title: l.title,
-                            note: [VariantText.price(l.price, unit: l.priceUnit, from: l.variants?.priceFrom == true), l.city ?? ""].filter { !$0.isEmpty }.joined(separator: ", "),
-                            photo: l.photos?.first) {
+                ShareButton(url: API.shared.url("/l/\(l.id)"), title: l.title, photo: l.photos?.first) {
                     RoundIcon(icon: "square.and.arrow.up")
                 }
                 .buttonStyle(.plain)

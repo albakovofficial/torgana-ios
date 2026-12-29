@@ -1,7 +1,7 @@
 import XCTest
 @testable import Torgana
 
-// Поддержка с номерами вопросов (29.12) и текст «Поделиться».
+// Поддержка с номерами вопросов (29.12) и ссылка «Поделиться».
 final class SupportTests: XCTestCase {
     private func decode<T: Decodable>(_ json: String) throws -> T { try JSONDecoder().decode(T.self, from: Data(json.utf8)) }
 
@@ -34,10 +34,14 @@ final class SupportTests: XCTestCase {
         XCTAssertTrue(AppConfig.shown(["Сколько висит объявление?", "30 дней. Потом его можно бесплатно опубликовать снова."]))
     }
 
-    /// Название, цена и адрес — отдельными строками, адрес последним.
-    func testShareText() {
+    /// «Поделиться» и «Скопировать» — только адрес, без названия и цены.
+    @MainActor func testSharedLinkIsOnlyURL() {
         let url = URL(string: "https://torgana.ru/l/132")!
-        XCTAssertEqual(ShareText.make("Щенок · девочка", note: "120 000 ₽, Москва", url: url), "Щенок · девочка\n120 000 ₽, Москва\nhttps://torgana.ru/l/132")
-        XCTAssertEqual(ShareText.make("Анна на Торгане", url: url), "Анна на Торгане\nhttps://torgana.ru/l/132")
+        let link = SharedLink(url: url, title: "Щенок · девочка")
+        let sheet = UIActivityViewController(activityItems: [link], applicationActivities: nil)
+        XCTAssertEqual(link.activityViewControllerPlaceholderItem(sheet) as? URL, url)
+        XCTAssertEqual(link.activityViewController(sheet, itemForActivityType: .message) as? URL, url)
+        XCTAssertEqual(link.activityViewController(sheet, itemForActivityType: nil) as? URL, url)
+        XCTAssertEqual(link.activityViewController(sheet, itemForActivityType: .copyToPasteboard) as? String, "https://torgana.ru/l/132")
     }
 }

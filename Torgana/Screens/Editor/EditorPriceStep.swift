@@ -106,7 +106,7 @@ struct EditorPriceStep: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 EditorFieldHead(label: "Место на карте", required: false, done: !m.place.isEmpty)
-                if !m.place.isEmpty { Button("Убрать") { Haptic.select(); m.place = EditorPlace() }.font(.on(13, .bold)).foregroundStyle(T.accent).buttonStyle(.plain) }
+                if !m.place.isEmpty { Button("Убрать") { Haptic.select(); m.place = EditorPlace() }.font(.on(13, .bold)).foregroundStyle(T.accent).buttonStyle(QuietStyle()) }
             }
             pickRow("map", m.place.isEmpty ? "" : m.place.title, "Улица или район") { placeOpen = true }
         }

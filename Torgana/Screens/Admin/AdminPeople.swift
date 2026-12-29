@@ -96,7 +96,7 @@ struct AdminTradesView: View {
                 Button("Не подтвердилась") { Task { await ctx.act("/api/admin/issues/\(id)", ["decision": .string("dismiss")], ok: "Жалоба закрыта") } }
                     .buttonStyle(TButton(kind: .soft, height: 40))
             }
-            if let c = x["conversationId"]?.int { Button("Открыть чат") { nav.push(.admin(.chat(c))) }.font(.on(14, .bold)).foregroundStyle(T.accent).buttonStyle(.plain) }
+            if let c = x["conversationId"]?.int { Button("Открыть чат") { nav.push(.admin(.chat(c))) }.font(.on(14, .bold)).foregroundStyle(T.accent).buttonStyle(QuietStyle()) }
         }
         .padding(.top, 6)
     }
@@ -123,7 +123,7 @@ struct AdminTradesView: View {
                 }
                 .buttonStyle(TButton(kind: .soft, height: 40))
             }
-            if let c = x["conversationId"]?.int { Button("Открыть чат") { nav.push(.admin(.chat(c))) }.font(.on(14, .bold)).foregroundStyle(T.accent).buttonStyle(.plain) }
+            if let c = x["conversationId"]?.int { Button("Открыть чат") { nav.push(.admin(.chat(c))) }.font(.on(14, .bold)).foregroundStyle(T.accent).buttonStyle(QuietStyle()) }
         }
         .padding(.top, 6)
     }
@@ -141,7 +141,7 @@ struct AdminTradesView: View {
                 Button("Не засчитывать") { Task { await ctx.act("/api/admin/deals/\(id)", ["decision": .string("drop")], ok: "Не засчитана") } }
                     .buttonStyle(TButton(kind: .line, height: 40))
             }
-            if let c = x["conversationId"]?.int { Button("Открыть чат") { nav.push(.admin(.chat(c))) }.font(.on(14, .bold)).foregroundStyle(T.accent).buttonStyle(.plain) }
+            if let c = x["conversationId"]?.int { Button("Открыть чат") { nav.push(.admin(.chat(c))) }.font(.on(14, .bold)).foregroundStyle(T.accent).buttonStyle(QuietStyle()) }
         }
         .padding(.top, 6)
     }

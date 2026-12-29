@@ -26,7 +26,7 @@ struct OfferCard: View {
             .padding(.top, 4)
             if offer.status == "pending" && role != "staff" {   // сотрудник магазина на предложения цены не отвечает — это делает владелец
                 if mine {
-                    Button("Отозвать") { onAction("withdraw") }.font(.on(14, .semibold)).foregroundStyle(T.muted).buttonStyle(.plain).padding(.top, 8)
+                    Button("Отозвать") { onAction("withdraw") }.font(.on(14, .semibold)).foregroundStyle(T.muted).buttonStyle(QuietStyle()).padding(.top, 8)
                 } else {
                     HStack(spacing: 8) {
                         Button("Принять") { onAction("accept") }.buttonStyle(TButton(kind: .accent, height: 38))

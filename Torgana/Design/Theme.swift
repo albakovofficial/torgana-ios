@@ -295,6 +295,14 @@ struct PressStyle: ButtonStyle {
     }
 }
 
+/// Кнопка-надпись без подложки («Изменить», «Отозвать»): нажимается и место вокруг букв, а на экране она занимает столько же.
+struct QuietStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.padding(.vertical, 12).padding(.horizontal, 6).contentShape(Rectangle()).padding(.vertical, -12).padding(.horizontal, -6)
+            .opacity(configuration.isPressed ? 0.55 : 1)
+    }
+}
+
 extension Binding where Value == String {
     /// Поле цены: на экране — с пробелами по тысячам, внутри — только цифры.
     var grouped: Binding<String> {

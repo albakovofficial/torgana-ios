@@ -154,7 +154,7 @@ struct UserView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.muted)
                     TextField("Поиск в магазине", text: $q).font(.on(15.5)).submitLabel(.search)
-                    if !q.isEmpty { Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(.plain) }
+                    if !q.isEmpty { Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(QuietStyle()).accessibilityLabel("Очистить") }
                 }
                 .padding(.horizontal, 14).frame(height: 44)
                 .background(Capsule().fill(T.sunken))

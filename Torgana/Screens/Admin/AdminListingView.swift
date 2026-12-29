@@ -160,7 +160,7 @@ struct AdminListingView: View {
             if bad > 0 {
                 HStack(spacing: 4) {
                     Text("Слова подсвечены в тексте.").font(.on(12.5)).foregroundStyle(T.muted)
-                    Button("Правила") { nav.push(.page("rules")) }.font(.on(12.5, .bold)).buttonStyle(.plain).underline()
+                    Button("Правила") { nav.push(.page("rules")) }.font(.on(12.5, .bold)).buttonStyle(QuietStyle()).underline()
                 }
                 .padding(.top, 8)
             }
@@ -174,7 +174,7 @@ struct AdminListingView: View {
                 .frame(width: 26, height: 26).background(Circle().fill(r.color.opacity(0.14)))
             Text(text).font(.on(14)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             Spacer(minLength: 0)
-            if let ref { Button("открыть") { nav.push(.admin(.listing(ref))) }.font(.on(13.5, .bold)).buttonStyle(.plain).padding(.top, 4) }
+            if let ref { Button("открыть") { nav.push(.admin(.listing(ref))) }.font(.on(13.5, .bold)).buttonStyle(QuietStyle()).padding(.top, 4) }
         }
         .padding(.vertical, 8)
         .overlay(alignment: .top) { T.line.frame(height: 1) }

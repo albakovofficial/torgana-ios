@@ -96,7 +96,7 @@ private struct ItemCard: View {
             Spacer(minLength: 0)
             if many {
                 Button(role: .destructive) { withAnimation(.snappy) { m.removeColor(item.id) } } label: {
-                    Image(systemName: "trash").font(.system(size: 15, weight: .medium)).foregroundStyle(T.muted).frame(width: 36, height: 36)
+                    Image(systemName: "trash").font(.system(size: 15, weight: .medium)).foregroundStyle(T.muted).frame(width: 36, height: 36).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Убрать цвет \(item.color)")

@@ -23,7 +23,7 @@ struct SearchMore: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(title).font(.on(20, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Button("Все") { nav.push(.search(target)) }.font(.on(15, .bold)).foregroundStyle(T.accent).buttonStyle(.plain)
+                    Button("Все") { nav.push(.search(target)) }.font(.on(15, .bold)).foregroundStyle(T.accent).buttonStyle(QuietStyle())
                 }
                 ListingGrid(items: items)
             }

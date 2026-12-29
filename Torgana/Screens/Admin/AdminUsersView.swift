@@ -65,7 +65,7 @@ struct AdminUsersView: View {
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .onSubmit { Task { await load() } }
             if !query.isEmpty {
-                Button { query = ""; Task { await load() } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(.plain)
+                Button { query = ""; Task { await load() } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(QuietStyle()).accessibilityLabel("Очистить")
             }
         }
         .padding(.horizontal, 16).frame(height: 50)

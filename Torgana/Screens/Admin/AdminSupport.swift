@@ -53,7 +53,7 @@ struct AdminSupportView: View {
             Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium)).foregroundStyle(T.muted)
             TextField("Имя, почта или текст", text: $query).font(.on(16)).submitLabel(.search)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().onSubmit { key += 1 }
-            if !query.isEmpty { Button { query = ""; key += 1 } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(.plain) }
+            if !query.isEmpty { Button { query = ""; key += 1 } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(QuietStyle()).accessibilityLabel("Очистить") }
         }
         .padding(.horizontal, 16).frame(height: 50)
         .background(Capsule().fill(T.raised))

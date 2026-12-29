@@ -43,7 +43,7 @@ struct BrandView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.accentSoft))
-            Button("Убрать галочку") { Task { await withdraw("Галочка убрана") } }.font(.on(14, .semibold)).foregroundStyle(T.danger).buttonStyle(.plain)
+            Button("Убрать галочку") { Task { await withdraw("Галочка убрана") } }.font(.on(14, .semibold)).foregroundStyle(T.danger).buttonStyle(QuietStyle())
         }
     }
 
@@ -57,7 +57,7 @@ struct BrandView: View {
             .padding(16)
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.warnSoft))
             docs(d, locked: true)
-            Button("Отозвать заявку") { Task { await withdraw("Заявка отозвана") } }.font(.on(14, .semibold)).foregroundStyle(T.danger).buttonStyle(.plain)
+            Button("Отозвать заявку") { Task { await withdraw("Заявка отозвана") } }.font(.on(14, .semibold)).foregroundStyle(T.danger).buttonStyle(QuietStyle())
         }
     }
 
@@ -101,9 +101,9 @@ struct BrandView: View {
                         Spacer(minLength: 6)
                         if !locked {
                             if let doc = have.first {
-                                Button("Удалить") { Task { await remove(doc.id) } }.font(.on(13.5, .semibold)).foregroundStyle(T.danger).buttonStyle(.plain)
+                                Button("Удалить") { Task { await remove(doc.id) } }.font(.on(13.5, .semibold)).foregroundStyle(T.danger).buttonStyle(QuietStyle())
                             } else {
-                                Button("Добавить") { importing = kind }.font(.on(13.5, .semibold)).foregroundStyle(T.accent).buttonStyle(.plain)
+                                Button("Добавить") { importing = kind }.font(.on(13.5, .semibold)).foregroundStyle(T.accent).buttonStyle(QuietStyle())
                             }
                         }
                     }

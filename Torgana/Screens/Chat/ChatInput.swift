@@ -47,7 +47,7 @@ extension ChatView {
                             Text(e.body ?? "").font(.on(13)).foregroundStyle(T.text2).lineLimit(1)
                         }
                         Spacer()
-                        Button { chat.editing = nil; text = "" } label: { Image(systemName: "xmark").foregroundStyle(T.muted) }.buttonStyle(.plain)
+                        Button { chat.editing = nil; text = "" } label: { Image(systemName: "xmark").foregroundStyle(T.muted) }.buttonStyle(QuietStyle())
                             .accessibilityLabel("Отменить изменение")
                     }
                     .padding(.horizontal, 16).padding(.top, 10)
@@ -59,7 +59,7 @@ extension ChatView {
                             Text(!(r.body ?? "").isEmpty ? r.body! : r.video != nil ? "Видео" : r.file.map { "📎 " + $0.name } ?? "Фото").font(.on(13)).foregroundStyle(T.text2).lineLimit(1)
                         }
                         Spacer()
-                        Button { chat.replyTo = nil } label: { Image(systemName: "xmark").foregroundStyle(T.muted) }.buttonStyle(.plain)
+                        Button { chat.replyTo = nil } label: { Image(systemName: "xmark").foregroundStyle(T.muted) }.buttonStyle(QuietStyle())
                             .accessibilityLabel("Не отвечать")
                     }
                     .padding(.horizontal, 16).padding(.top, 10)
@@ -72,7 +72,7 @@ extension ChatView {
                         Image(systemName: "plus").font(.system(size: 22, weight: attachOpen ? .semibold : .regular))
                             .foregroundStyle(attachOpen ? T.accent : T.muted)
                             .rotationEffect(.degrees(attachOpen ? 45 : 0))
-                            .frame(width: 44, height: 44)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(chat.pending != nil || chat.editing != nil)

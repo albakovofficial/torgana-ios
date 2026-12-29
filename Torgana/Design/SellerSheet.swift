@@ -150,7 +150,7 @@ struct SellerSheet: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(d.doc).font(.on(14.5, .semibold)).foregroundStyle(T.text)
                     Text(facts(d)).font(.on(14.5)).foregroundStyle(T.text2)
-                    if let u = link(d) { Button("Посмотреть в реестре") { openURL(u) }.font(.on(14.5, .semibold)).foregroundStyle(T.accent).buttonStyle(.plain).frame(minHeight: 40) }
+                    if let u = link(d) { Button("Посмотреть в реестре") { openURL(u) }.font(.on(14.5, .semibold)).foregroundStyle(T.accent).buttonStyle(QuietStyle()).frame(minHeight: 40) }
                 }
                 .fixedSize(horizontal: false, vertical: true).padding(.leading, 52).padding(.bottom, 14)
             }

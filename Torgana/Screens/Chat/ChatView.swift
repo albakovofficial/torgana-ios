@@ -304,7 +304,7 @@ struct ChatView: View {
                                 Label(chat.data?.block == "me" ? "Разблокировать" : "Заблокировать", systemImage: "hand.raised")
                             }
                         } label: {
-                            Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold)).foregroundStyle(T.text).frame(width: 40, height: 40)
+                            Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold)).foregroundStyle(T.text).frame(width: 40, height: 40).contentShape(Rectangle())
                         }
                         .accessibilityLabel("Ещё")
                         Button { nav.push(.user(o.id)) } label: { Avatar(name: o.name, url: o.avatar, size: 44, style: o.style).padding(o.style?.frameId == nil ? 0 : 9) }

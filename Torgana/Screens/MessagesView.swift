@@ -52,7 +52,7 @@ struct MessagesView: View {
             Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .medium)).foregroundStyle(T.faint)
             TextField("Поиск по перепискам", text: $query).font(.on(16)).submitLabel(.search).autocorrectionDisabled()
             if !query.isEmpty {
-                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(.plain)
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(QuietStyle())
                     .accessibilityLabel("Очистить поиск")
             }
         }

@@ -160,6 +160,9 @@ http.createServer((req, res) => {
   if (!p.startsWith('/demo/')) console.log(new Date().toISOString().slice(11, 23), req.method, req.url);
   if (p.startsWith('/demo/')) { const f = path.join(DIR, path.basename(p)); if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'image/jpeg' }); return fs.createReadStream(f).pipe(res); } }
   if (p === '/api/config') return json(res, config);
+  // Видео в подаче («/new#sheet-trimmed»): принимаем как настоящий сервер, сам файл не храним.
+  if (p === '/api/videos') return json(res, { file: 'clip.mov', chunk: 8388608 });
+  if (p.startsWith('/api/videos/')) { let n = 0; req.on('data', (d) => { n += d.length; }); req.on('end', () => json(res, { received: n, ready: true, url: '/demo/long.mp4', duration: 32 })); return; }
   // Проверка входа и регистрации (AUTH_FLOW=1, UI-тест AuthFlowTests): как на сервере — без куки tg_sid никто не вошёл;
   // регистрация и вход неподтверждённой почтой просят код из письма (здесь он всегда 123456), код и вход паролем ставят куку.
   if (process.env.AUTH_FLOW) {

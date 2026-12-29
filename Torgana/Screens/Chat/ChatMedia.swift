@@ -93,11 +93,11 @@ extension Uploader {
 
 /// Кадр из начала видео (до 600 px) — обложка в ленте переписки и превью загрузки.
 enum VideoFrame {
-    static func poster(_ url: URL) async -> UIImage? {
+    static func poster(_ url: URL, at t: Double = 0.1) async -> UIImage? {
         let gen = AVAssetImageGenerator(asset: AVURLAsset(url: url))
         gen.appliesPreferredTrackTransform = true
         gen.maximumSize = CGSize(width: 600, height: 600)
-        guard let cg = try? await gen.image(at: CMTime(seconds: 0.1, preferredTimescale: 600)).image else { return nil }
+        guard let cg = try? await gen.image(at: CMTime(seconds: t, preferredTimescale: 600)).image else { return nil }
         return UIImage(cgImage: cg)
     }
 }

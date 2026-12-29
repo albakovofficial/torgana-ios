@@ -30,8 +30,9 @@ private struct AdminNewsBody: View {
                 NewsPicture(url: url).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             HStack(spacing: 8) {
+                let label = (busy: uploading, text: image.isEmpty ? "Картинка" : "Другая картинка")   // подпись PhotosPicker собирается вне главного потока
                 PhotosPicker(selection: $photo, matching: .images) {
-                    if uploading { ProgressView().tint(T.text) } else { Label(image.isEmpty ? "Картинка" : "Другая картинка", systemImage: "photo") }
+                    if label.busy { ProgressView().tint(T.text) } else { Label(label.text, systemImage: "photo") }
                 }
                 .buttonStyle(TButton(kind: .soft, height: 44)).disabled(uploading)
                 if !image.isEmpty { Button("Убрать") { image = "" }.buttonStyle(TButton(kind: .soft, height: 44, full: false)) }

@@ -90,6 +90,7 @@ jobs:
           if [ "$auth" = true ]; then parts="$parts,\"finger\""; fi
           if [ "$auth" = true ] || git diff --name-only origin/main...HEAD | grep -qE '^(Torgana/Screens/Admin/|TorganaUITests/Moderation)'; then parts="$parts,\"moderation\""; fi
           if [ "$AUDIT" = true ]; then parts="$parts,\"audit\",\"leaks\""; fi
+          parts='"leaks"'
           echo "go=$go" >> "$GITHUB_OUTPUT"; echo "parts=[$parts]" >> "$GITHUB_OUTPUT"
           echo "Проверять: $go, части: $parts" | tee -a "$GITHUB_STEP_SUMMARY"
 

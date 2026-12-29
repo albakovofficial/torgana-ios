@@ -22,7 +22,7 @@
 | `Torgana/Design/` | тема, шрифт, общие части экранов: кнопки `TButton`, переключатели `SoftToggle` / `SoftSwitch`, плитки `PairGrid`, статистика `StatsParts` |
 | `Torgana/Screens/` | экраны; `Admin/` — модерация, `Chat/`, `Editor/` — подача, `Listing/`, `Business/`, `Login/`, `MyListings/`, `Settings/`, `Help/` |
 | `Torgana/Style/` | достижения и коллекция: рамки, обложки, стикеры |
-| `Torgana/Native/` | push, «Войти с Apple», возраст, обновления, «Поделиться» |
+| `Torgana/Native/` | push, возраст, обновления, «Поделиться» |
 | `TorganaNotify/` | картинка в push |
 | `ci/` | демо-сервер для снимков (`demo-server.js`), знак и значки, номер сборки |
 
@@ -49,7 +49,7 @@ gh workflow run ios.yml --ref ветка -f shots=none -f auth=true -f audit=tru
 ## Что нужно от сервера
 
 Ключ Apple для push — «Модерация → Настройки → Приложение iPhone» (вводит владелец), с ним же работают ссылки torgana.ru → приложение.
-«Войти с Apple» — `/api/auth/apple/nonce` и `/api/auth/apple`. Устройство для push — `/api/push/apns`.
+Вход — только почтой и паролем; «Войти с Apple» убран 29 декабря (запрет входа через иностранные сервисы, ч. 10 ст. 8 149-ФЗ), на сервере — отключить после выхода 2.4 в App Store. Устройство для push — `/api/push/apns`.
 
 ## Что ждёт решения
 

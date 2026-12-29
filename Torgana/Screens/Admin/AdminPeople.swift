@@ -277,7 +277,7 @@ struct AdminChatView: View {
                     .buttonStyle(TButton(kind: .soft, height: 36, full: false))
                 } else {
                     Button { Task { await act("/api/admin/chats/\(id)/join") } } label: { Label("Подключиться", systemImage: "headphones") }
-                        .buttonStyle(TButton(kind: .accent, height: 36, full: false))
+                        .buttonStyle(TButton(kind: .accent, height: 36, full: false)).fixedSize()
                 }
             }
             HStack(alignment: .top, spacing: 10) { person(d["buyer"], "buyer"); person(d["seller"], "seller") }
@@ -300,7 +300,7 @@ struct AdminChatView: View {
     private func person(_ p: JSONValue?, _ side: String) -> some View {
         let hold = p?["holdUntil"].double ?? 0
         let seen = AdminSeen(p?["seen"])
-        let note = [AdminSeen.text(seen), p?["phone"].b == true ? "телефон подтверждён" : "без телефона", "с \(Fmt.day(p?["createdAt"].double))",
+        let note = [AdminSeen.text(seen), "на Торгане с \(Fmt.day(p?["createdAt"].double))",
                     p?["blocked"].b == true ? "заблокирован" : "", hold > Date().timeIntervalSince1970 * 1000 ? "диалоги закрыты" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: 3) {
             Text(AdminChatText.side[side] ?? "").font(.on(12)).foregroundStyle(T.muted)

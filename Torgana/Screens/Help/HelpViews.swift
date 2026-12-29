@@ -199,6 +199,7 @@ struct TopicTile: View {
                     HStack(spacing: 12) {
                         ToneTile(icon: topic.icon, tone: topic.tone, size: 40)
                         Text(topic.title).font(.on(14.5, .bold)).foregroundStyle(T.text).multilineTextAlignment(.leading)
+                            .lineLimit(topic.title.contains(" ") ? 2 : 1).minimumScaleFactor(0.75)   // «Безопасность» не рвётся посреди слова
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 12)

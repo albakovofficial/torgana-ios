@@ -183,7 +183,7 @@ struct AdminListingView: View {
         let l = d.listing
         let tone: Color = l.status == "active" ? T.accent : l.status == "rejected" ? T.danger : T.text2
         return HStack(spacing: 10) {
-            Text(AdminStatus.label(l.status, final: l.rejectFinal)).font(.on(12.5, .bold)).foregroundStyle(tone)
+            Text(AdminStatus.label(l.status, final: l.rejectFinal)).font(.on(12.5, .bold)).foregroundStyle(tone).lineLimit(1).fixedSize()
                 .padding(.horizontal, 10).frame(height: 26).background(Capsule().fill(tone.opacity(0.12)))
             Text("№ \(l.id)").font(.on(14)).foregroundStyle(T.muted)
             Spacer(minLength: 0)

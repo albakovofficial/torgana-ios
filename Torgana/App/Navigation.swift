@@ -262,10 +262,11 @@ struct RouteView: View {
             case .seo: AdminSeoView()
             case .backup: AdminBackupView()
             case .demo: AdminDemoView()
+            case .news: AdminNewsView()
             case .site: AdminSiteView()
             case .device: AdminDeviceView()
             }
-        case .web(let path): WebScreen(path: path)
+        case .unknown(let path): UnknownPage(path: path)
         }
     }
 }

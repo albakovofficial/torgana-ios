@@ -21,7 +21,7 @@ extension AppState {
     func withVeil(_ title: String? = nil, atLeast: Double = 0, _ work: @escaping @MainActor () async -> Void) async {
         let v = Veil(title: title)
         veil = v
-        // Работа может ждать систему, которая не ответит никогда (хранилище кук WKWebView, Core/Timeout.swift):
+        // Работа может ждать систему, которая не ответит никогда (Core/Timeout.swift):
         // тогда вуаль не держим дольше 30 с — работа доделается без неё.
         let from = Date()
         _ = await atMost(30) { await work() }

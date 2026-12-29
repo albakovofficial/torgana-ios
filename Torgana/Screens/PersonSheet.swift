@@ -23,7 +23,7 @@ struct ReviewsHowLink: View {
     }
 }
 
-/// Переписка: нажали на имя (решение 27.11) — карточка собеседника: оценка по отзывам (21.12), «Телефон подтверждён»,
+/// Переписка: нажали на имя (решение 27.11) — карточка собеседника: оценка по отзывам (21.12),
 /// частые метки, жалобы, напоминание о безопасности, «Отзывы о продавце» и «Профиль и все объявления».
 struct ChatPersonSheet: View {
     let person: Person
@@ -41,9 +41,6 @@ struct ChatPersonSheet: View {
                     Avatar(name: person.name, url: person.avatar, size: 48, style: person.style).padding(person.style?.frameId == nil ? 0 : 10)
                     VStack(alignment: .leading, spacing: 4) {
                         ShinyName(text: person.name, id: person.style?.nameId, size: 19)
-                        if user?.badges?.phone == true {
-                            Pill(icon: "checkmark", text: "Телефон подтверждён", tint: T.good, fill: AnyShapeStyle(T.goodSoft), iconFill: AnyShapeStyle(T.good))
-                        }
                     }
                 }
                 if let user {

@@ -1,9 +1,11 @@
 import Foundation
-import WebKit
-import Security
 
-// Связь с сервером torgana.ru — те же /api/…, что у сайта. Вход — та же кука сессии (tg_sid), что у сайта внутри приложения:
-// куки WKWebView и URLSession синхронизируются (CookieSync), поэтому вошли в одном месте — вошли везде.
+/// Версия приложения («2.4») — для сервера и проверки обновлений.
+enum AppInfo {
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0" }
+}
+
+// Связь с сервером torgana.ru — те же /api/…, что у сайта. Вход — кука сессии tg_sid (Session.swift).
 struct APIError: LocalizedError {
     let status: Int
     let message: String
@@ -42,7 +44,7 @@ final class API: Sendable {
         // за VPN и замораживают связь (27.12). Картинки — своим соединением (ImageCache), чтобы не задерживать данные.
         cfg.httpMaximumConnectionsPerHost = 2
         cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
-        cfg.httpAdditionalHeaders = ["User-Agent": "TorganaApp/\(WebController.appVersion) (iOS; native)"]
+        cfg.httpAdditionalHeaders = ["User-Agent": "TorganaApp/\(AppInfo.version) (iOS; native)"]
         session = URLSession(configuration: cfg)
     }
 
@@ -86,26 +88,7 @@ final class API: Sendable {
         try await send(method, path, query: query, body: Optional<[String: String]>.none, raw: data)
     }
 
-    /// 22.12: адреса сайта 1.118 («отзывы вместо репутации») и прежние имена — для сайта 1.117, пока он не обновлён.
-    /// Новый адрес ответил 404 — повторяем по прежнему (сайт 1.118 держит прежние как псевдонимы, так что это только переход).
-    static func legacy(_ path: String) -> String? {
-        switch path {
-        case "/api/admin/trades": return "/api/admin/reputation"
-        case "/api/my/trades": return "/api/my/reputation"
-        default:
-            if path.hasPrefix("/api/admin/users/"), path.hasSuffix("/fraud") { return String(path.dropLast("fraud".count)) + "rep-reset" }
-            return nil
-        }
-    }
-
     func send<R: Decodable, B: Encodable>(_ method: String, _ path: String, query: [String: String] = [:], body: B?, raw: Data? = nil, keep: Bool = false) async throws -> R {
-        do { return try await sendOnce(method, path, query: query, body: body, raw: raw, keep: keep) } catch let e as APIError where e.status == 404 {
-            guard let old = Self.legacy(path) else { throw e }
-            return try await sendOnce(method, old, query: query, body: body, raw: raw, keep: keep)
-        }
-    }
-
-    private func sendOnce<R: Decodable, B: Encodable>(_ method: String, _ path: String, query: [String: String], body: B?, raw: Data?, keep: Bool) async throws -> R {
         var comps = URLComponents(url: url(path), resolvingAgainstBaseURL: true)!
         if !query.isEmpty { comps.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) } }
         var req = URLRequest(url: comps.url!)
@@ -205,159 +188,4 @@ enum JSONValue: Codable, Hashable, Sendable {
     var int: Int? { if case .number(let n) = self { return Int(n) } else { return nil } }
     var bool: Bool? { if case .bool(let b) = self { return b } else { return nil } }
     var string: String? { if case .string(let s) = self { return s } else { return nil } }
-}
-
-// Сессия (кука tg_sid): WKWebView (страницы сайта) ⇄ URLSession (родные экраны) ⇄ Связка ключей.
-// Выход решает только сервер: /api/me ответил «никто не вошёл» при нашей куке — или вы сами нажали «Выйти».
-// Пустое хранилище кук WKWebView ничего не значит: при холодном запуске оно бывает пустым, пока WebKit не прочитал
-// диск, — раньше это принималось за выход, и через пару часов (iOS выгрузила приложение) приходилось входить заново.
-@MainActor
-final class CookieSync: NSObject, WKHTTPCookieStoreObserver {
-    static let shared = CookieSync()
-    private var store: WKHTTPCookieStore { WKWebsiteDataStore.default().httpCookieStore }
-    private var lastSid: String?
-    var onChange: (@MainActor () -> Void)?
-
-    private let name = "tg_sid"
-    private var host: String { Router.shared.baseURL.host ?? "torgana.ru" }
-    private func ours(_ c: HTTPCookie) -> Bool { c.domain.hasSuffix(host) || host.hasSuffix(c.domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))) }
-    private var sid: HTTPCookie? { (HTTPCookieStorage.shared.cookies ?? []).first { $0.name == name && ours($0) } }
-    var hasSession: Bool { sid != nil }
-    /// Сессия, с которой приложение запустится, — до start(): из кук или из Связки ключей.
-    var savedSid: String? { sid?.value ?? SessionVault.load(host: host)?.value }
-
-    private var adopting = false   // пока отдаём сессию страницам сайта, их старую куку не забираем
-    /// Номер смены сессии приложением (переключение аккаунта, выход, вход на странице сайта). Продление сессии
-    /// сервером (Set-Cookie) его не меняет. Ответ, запрошенный до смены, к новому человеку не относится.
-    private(set) var epoch = 0
-
-    /// Запуск: сессия из Связки ключей — родным экранам и страницам сайта, до первого запроса.
-    func start() {
-        #if DEBUG
-        if UserDefaults.standard.bool(forKey: "freshSession") {   // UI-тест входа (AuthFlowTests): каждый запуск — без сессии
-            for c in HTTPCookieStorage.shared.cookies ?? [] where c.name == name { HTTPCookieStorage.shared.deleteCookie(c) }
-            SessionVault.clear()
-        }
-        #endif
-        if sid == nil, let saved = SessionVault.load(host: host) { HTTPCookieStorage.shared.setCookie(saved) }
-        store.add(self)
-        Task {
-            #if DEBUG
-            // …и без сессии страниц сайта: 25.12 она успевала вернуть прошлого человека, и проверка входа не засчитывалась.
-            if UserDefaults.standard.bool(forKey: "freshSession") {
-                for c in await atMost(5, { [store] in await store.allCookies() }) ?? [] where c.name == name && ours(c) && c.value != sid?.value { await store.deleteCookie(c) }
-            }
-            #endif
-            if sid != nil { await adoptNative() }
-            await pullFromWeb()
-        }
-    }
-
-    /// Страница сайта вошла (или вошла другим профилем) — забираем её сессию. Нет куки у сайта — спрашиваем сервер.
-    func pullFromWeb() async {
-        let store = self.store
-        guard let cookies = await atMost(2, { await store.allCookies() }) else { return }
-        guard !adopting else { return }
-        guard let web = cookies.first(where: { $0.name == name && ours($0) && !$0.value.isEmpty }) else {
-            if lastSid != nil { onChange?() }   // вышли на странице сайта? проверит /api/me
-            return
-        }
-        guard web.value != lastSid else { return }
-        HTTPCookieStorage.shared.setCookie(web)
-        SessionVault.save(web)
-        if lastSid != nil { epoch += 1 }
-        lastSid = web.value
-        onChange?()
-    }
-
-    /// Вошли в родном экране: сессия (её поставил ответ сервера) — в Связку ключей и страницам сайта.
-    func adoptNative() async {
-        guard let c = sid else { return }
-        SessionVault.save(c)
-        lastSid = c.value
-        adopting = true
-        // Хранилище кук страниц сайта может не ответить, пока ни одной страницы не открывали, — не ждём больше 2 с.
-        let store = self.store
-        _ = await atMost(2) { await store.setCookie(c) }
-        adopting = false
-    }
-
-    /// Ответ сервера продлил сессию (1.59.3: Set-Cookie на /api/me) — запомнить новый срок.
-    func remember() { if let c = sid, c.value == lastSid { SessionVault.save(c) } }
-
-    /// Текущая сессия — её запоминает список аккаунтов.
-    var current: (value: String, expires: Double)? {
-        guard let c = sid else { return nil }
-        return (c.value, c.expiresDate?.timeIntervalSince1970 ?? Date().addingTimeInterval(30 * 86400).timeIntervalSince1970)
-    }
-
-    /// Переключиться на сохранённый аккаунт: его сессия — родным экранам, страницам сайта и в Связку ключей.
-    func use(_ value: String, expires: Double) async {
-        await drop()
-        epoch += 1
-        guard let c = SessionVault.cookie(value, expires: expires, host: host) else { return }
-        HTTPCookieStorage.shared.setCookie(c)
-        await adoptNative()
-    }
-
-    /// Выход: «Выйти», удаление профиля или сервер не узнал сессию.
-    func drop() async {
-        epoch += 1
-        for c in HTTPCookieStorage.shared.cookies ?? [] where c.name == name && ours(c) { HTTPCookieStorage.shared.deleteCookie(c) }
-        SessionVault.clear()
-        Kept.forget("/api/me")
-        lastSid = nil
-        for c in await store.allCookies() where c.name == name && ours(c) { await store.deleteCookie(c) }
-    }
-
-    // WebKit сообщает об изменении кук на главном потоке.
-    nonisolated func cookiesDidChange(in cookieStore: WKHTTPCookieStore) {
-        Task { @MainActor in await self.pullFromWeb() }
-    }
-}
-
-/// Запись в Связке ключей (только этот iPhone, после первой разблокировки): текущая сессия и сохранённые аккаунты.
-enum Keychain {
-    private static func query(_ account: String) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "ru.torgana.session", kSecAttrAccount as String: account]
-    }
-    static func write(_ account: String, _ data: Data) {
-        SecItemDelete(query(account) as CFDictionary)
-        var add = query(account)
-        add[kSecValueData as String] = data
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(add as CFDictionary, nil)
-    }
-    static func read(_ account: String) -> Data? {
-        var q = query(account)
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess else { return nil }
-        return out as? Data
-    }
-    static func delete(_ account: String) { SecItemDelete(query(account) as CFDictionary) }
-}
-
-/// Сессия в Связке ключей: переживает выгрузку приложения и не зависит от того, успели ли куки записаться на диск.
-enum SessionVault {
-    static func save(_ c: HTTPCookie) {
-        let exp = c.expiresDate?.timeIntervalSince1970 ?? Date().addingTimeInterval(30 * 86400).timeIntervalSince1970
-        guard let data = try? JSONEncoder().encode(["v": c.value, "exp": String(exp)]) else { return }
-        Keychain.write("tg_sid", data)
-    }
-
-    static func load(host: String) -> HTTPCookie? {
-        guard let data = Keychain.read("tg_sid"), let d = try? JSONDecoder().decode([String: String].self, from: data),
-              let v = d["v"], let exp = Double(d["exp"] ?? ""), exp > Date().timeIntervalSince1970 else { return nil }
-        return cookie(v, expires: exp, host: host)
-    }
-
-    /// Кука сессии сайта — та же, что ставит сервер (tg_sid, HttpOnly, Secure).
-    static func cookie(_ value: String, expires: Double, host: String) -> HTTPCookie? {
-        HTTPCookie(properties: [.name: "tg_sid", .value: value, .domain: host, .path: "/", .secure: "TRUE",
-                                .expires: Date(timeIntervalSince1970: expires), HTTPCookiePropertyKey("HttpOnly"): "TRUE"])
-    }
-
-    static func clear() { Keychain.delete("tg_sid") }
 }

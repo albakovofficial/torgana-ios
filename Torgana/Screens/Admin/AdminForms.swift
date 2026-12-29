@@ -202,19 +202,17 @@ struct AdminPick: View {
     }
 }
 
-/// Плитки цифр (stats сайта): два в ряд.
+/// Плитки цифр (stats сайта): два в ряд, в ряду — одной высоты.
 struct AdminTiles: View {
     let items: [(String, String)]
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-            ForEach(items.indices, id: \.self) { i in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(items[i].0).font(.on(22, .heavy)).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(items[i].1).font(.on(12.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(14).frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
+        PairGrid(items: items) { value, label in
+            VStack(alignment: .leading, spacing: 4) {
+                Text(value).font(.on(22, .heavy)).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.6)
+                Text(label).font(.on(12.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
             }
+            .padding(14).frame(maxWidth: .infinity, minHeight: 84, maxHeight: .infinity, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.sunken))
         }
     }
 }
@@ -304,7 +302,7 @@ struct AdminBanner: View {
     }
 }
 
-/// Капсулы выбора (chip / seg сайта): выбранная — тёмная.
+/// Капсулы выбора (chip / seg сайта): выбранная — кобальтовая, как во всём приложении.
 struct AdminChips: View {
     let items: [(String, String)]
     @Binding var value: String
@@ -314,8 +312,8 @@ struct AdminChips: View {
             HStack(spacing: 8) {
                 ForEach(items, id: \.0) { k, t in
                     Button { value = k; Haptic.select(); onChange?() } label: {
-                        Text(t).font(.on(14, .semibold)).foregroundStyle(value == k ? T.onInk : T.text2)
-                            .padding(.horizontal, 14).frame(height: 36).background(Capsule().fill(value == k ? T.ink : T.surface))
+                        Text(t).font(.on(14, .semibold)).foregroundStyle(value == k ? .white : T.text2)
+                            .padding(.horizontal, 14).frame(height: 36).background(Capsule().fill(value == k ? T.accentFill : T.surface))
                     }
                     .buttonStyle(.plain)
                 }

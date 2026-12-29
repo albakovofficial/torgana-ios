@@ -266,8 +266,8 @@ struct DraftPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Продолжить черновик?").font(.on(22, .heavy)).foregroundStyle(T.text)
-                Text("Вы начали и не закончили").font(.on(15)).foregroundStyle(T.muted)
+                Text("Продолжить черновик?").font(.on(22, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+                Text("Вы начали и не закончили").font(.on(15)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 4).padding(.bottom, 6)
             ForEach(items.prefix(4)) { d in

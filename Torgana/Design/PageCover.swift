@@ -1,8 +1,7 @@
 import SwiftUI
 
 // Шапка внутренних страниц (решение 27.11, «одна строка»): мягкая скруглённая обложка, в ней «‹», заголовок,
-// подпись под ним и значок раздела справа. Та же шапка на сайте — cover.js (.pcover): страницы сайта внутри
-// приложения отдают её заголовок, подпись, значок и тон через data-атрибуты, а рисует её приложение.
+// подпись под ним и значок раздела справа. Та же шапка на сайте — cover.js (.pcover).
 
 extension T {
     /// Фон обложки (20.12, мягкий стиль): тёплый материал сверху вниз, без голубой подложки — как --cover сайта.
@@ -102,26 +101,4 @@ extension PageCover where Below == EmptyView {
     init(title: String, sub: String? = nil, icon: String? = nil, tone: Tone = .blue, back: (() -> Void)? = nil) {
         self.init(title: title, sub: sub, icon: icon, tone: tone, back: back) { EmptyView() }
     }
-}
-
-/// Шапка страницы сайта (data-атрибуты .pcover): значок сайта переводится в символ SF.
-struct WebCover: Equatable {
-    var title = ""
-    var sub = ""
-    var icon = ""
-    var tone = ""
-
-    var symbol: String? {
-        if icon.isEmpty { return nil }
-        return Self.symbols[icon] ?? "doc.text.fill"
-    }
-
-    var toneValue: Tone { Tone(rawValue: tone) ?? .blue }
-
-    private static let symbols = [
-        "info": "info", "search": "magnifyingglass", "tag": "tag.fill", "shield": "shield.fill", "handshake": "asset:Handshake",
-        "list": "list.bullet", "chat": "bubble.left.and.bubble.right.fill", "edit": "doc.text.fill", "lock": "lock.fill",
-        "check": "checkmark", "store": "storefront.fill", "chart": "chart.bar.fill", "users": "person.2.fill",
-        "heart": "heart.fill", "gear": "gearshape.fill"
-    ]
 }

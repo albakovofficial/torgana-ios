@@ -198,8 +198,8 @@ struct FiltersSheet: View {
 
                     SoftSectionTitle(text: "Цена, ₽")
                     HStack(spacing: 10) {
-                        TextField("от", text: $draft.min).keyboardType(.numberPad).modifier(InputBox())
-                        TextField("до", text: $draft.max).keyboardType(.numberPad).modifier(InputBox())
+                        TextField("от", text: $draft.min.grouped).keyboardType(.numberPad).modifier(InputBox())
+                        TextField("до", text: $draft.max.grouped).keyboardType(.numberPad).modifier(InputBox())
                     }
 
                     if let sub = subs.first(where: { $0.id == draft.sub }), let fields = sub.fields,

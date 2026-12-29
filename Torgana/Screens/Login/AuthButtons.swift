@@ -15,9 +15,9 @@ struct AuthButtons: View {
             Button { Task { await apple() } } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "apple.logo").font(.system(size: 19, weight: .medium))
-                    Text("Продолжить с Apple").font(.on(16.5, .semibold))
+                    Text("Продолжить с Apple").font(.on(16.5, .semibold)).lineLimit(1).minimumScaleFactor(0.6)
                 }
-                .frame(maxWidth: .infinity).frame(height: 50).foregroundStyle(.white)
+                .padding(.horizontal, 14).frame(maxWidth: .infinity).frame(height: 50).foregroundStyle(.white)
                 .background(Capsule().fill(Color.black))
                 .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 1))
             }
@@ -46,7 +46,7 @@ struct AuthButtons: View {
     @MainActor
     static func signedIn() async {
         Haptic.success()
-        await CookieSync.shared.adoptNative()
+        SessionStore.shared.adopt()
         await AppState.shared.refreshMe()
     }
 }

@@ -14,7 +14,6 @@ struct FieldDef: Codable, Hashable {
     let type: String          // select | number | text
     let options: [String]?
     let unit: String?
-    let popular: [String]?
     let req: Bool?
     let placeholder: String?
     let min: Double?
@@ -91,7 +90,6 @@ struct SellerFacts: Codable, Hashable {
     let complaints: Int?
     let reply: ReplySpeed?
     let tags: [TagCount]?
-    let regulars: Int?
     /// 21.12: оценка по отзывам (Reviews.swift): средняя — с трёх отзывов.
     let rating: Rating?
 }
@@ -119,7 +117,6 @@ struct PublicShop: Codable, Hashable {
 
 
 struct Badges: Codable, Hashable {
-    let phone: Bool?
     let shop: Bool?
     let official: Bool?
     /// «ИП проверен» / «Компания проверена» и галочка бренда (товарный знак).
@@ -148,9 +145,8 @@ struct Me: Codable, Hashable {
     let emailVerified: Bool?
     /// Владелец площадки (его профиль удалить нельзя).
     let isOwner: Bool?
-    /// Привязанные сервисы входа: apple. Телефон, подтверждённый раньше через Яндекс ID или VK ID, — phoneVia (vk, yandex).
+    /// Привязанные сервисы входа: apple.
     let oauth: [String]?
-    let phoneVia: String?
     /// Витрина (тариф «Магазин» или официальный аккаунт): закреплённые объявления — у «Магазин Про».
     let shop: MeShop?
     /// 1.100.0: тариф (для подписи «Тариф «Магазин Про» до 15 января»), подписчики и дата регистрации — в своей карточке.
@@ -424,258 +420,3 @@ struct ListingResponse: Codable {
 
 struct FavResult: Codable { let fav: Bool; let favCount: Int? }
 struct IdResult: Codable { let id: Int }
-
-// MARK: - Сообщения
-
-struct Person: Codable, Hashable {
-    let id: Int
-    let name: String
-    let avatar: String?
-    let rep: SellerFacts?
-    /// Значки собеседника в переписке (печать у имени официального аккаунта и бренда).
-    let badges: Badges?
-    /// Что надето из коллекции: аватарка, рамка, обложка, имя (сайт 1.140.0).
-    var style: PersonStyle? = nil
-}
-
-struct ConvItem: Codable, Identifiable, Hashable {
-    let id: Int
-    let listingId: Int?
-    let title: String?
-    let price: Int?
-    let priceUnit: String?
-    let status: String?
-    let photo: String?
-    let other: Person?
-    let lastBody: String?
-    let unread: Int?
-    let updatedAt: Double?
-    let role: String?
-    let blocked: Bool?
-    let lastMine: Int?
-    /// 1.72.0: чат магазина, где я сотрудник.
-    let shop: ShopRef?
-}
-
-/// Магазин, в чатах которого человек — сотрудник (1.72.0).
-struct ShopRef: Codable, Hashable { let id: Int; let name: String }
-
-/// Строка «Поддержка Торганы» в списке сообщений — как обычный чат: последнее сообщение, время, непрочитанные ответы.
-/// lastMine, как в переписках: 0 — последнее от поддержки, 1 — моё отправлено, 2 — моё прочитано.
-struct SupportSummary: Codable, Hashable {
-    let lastBody: String?
-    let updatedAt: Double?
-    let lastMine: Int?
-    let unread: Int?
-}
-
-/// support — nil, пока в поддержке нет ни одного сообщения (и на сервере до этой версии).
-struct ConvList: Codable { let items: [ConvItem]; let support: SupportSummary? }
-
-struct Quote: Codable, Hashable {
-    let id: Int
-    let mine: Bool?
-    let body: String?
-    let photo: JSONValue?
-    let video: Bool?
-    let file: Bool?
-    let kind: String?
-}
-
-struct Offer: Codable, Hashable, Identifiable {
-    let id: Int
-    let price: Int
-    let listingPrice: Int?
-    let status: String          // pending, accepted, declined, withdrawn, countered
-    let bySeller: Bool?
-    let parentId: Int?
-    let createdAt: Double?
-}
-
-struct Message: Codable, Identifiable, Hashable {
-    let id: Int
-    let mine: Bool
-    var body: String?
-    let photo: String?
-    let video: String?          // 1.57.0: видео (адрес /uploads/…)
-    let file: ChatFile?         // 1.57.0: документ
-    let kind: String?
-    let offerId: Int?
-    let reply: Quote?
-    let createdAt: Double?
-    let read: Bool?
-    var editedAt: Double?       // 1.57.0: изменено
-    /// Только в приложении: своё сообщение ещё летит на сервер или не отправилось (сервер такого поля не шлёт).
-    var sendState: SendState? = nil
-    /// 1.72.0: кто из сотрудников ответил (видно только магазину) и автоответ магазина.
-    var by: String? = nil
-    var auto: Bool? = nil
-    /// Стикер (сайт 1.140.0): имя рисунка; подпись — в body, её видят старые версии и сайт.
-    var sticker: String? = nil
-    /// 1.75.0: защита переписки (считает сервер, lib/safety.js сайта). risk — предупреждение под сообщением собеседника;
-    /// links — ссылки в тексте (перед переходом — предупреждение, 1.76.0); support — сообщение «Поддержки Торганы» (видят оба);
-    /// kind "sys" — строка посередине («Вы позвали поддержку», note — причина).
-    var risk: MessageRisk? = nil
-    var links: [String]? = nil
-    var support: Bool? = nil
-    var note: String? = nil
-    var isSys: Bool { kind == "sys" }
-    /// sending — летит; waiting — нет сети, уйдёт само, когда появится; failed — сервер не принял (нажать — повторить).
-    enum SendState: String, Codable { case sending, waiting, failed }
-}
-
-struct ChatFile: Codable, Hashable { let url: String; let name: String; let size: Int }
-/// Предупреждение под сообщением: k — link, card, prepay, messenger, code; text — что сказать человеку.
-struct MessageRisk: Codable, Hashable { let k: String; let text: String }
-/// Состояние чата: help — "wait" (поддержку позвали) или "in" (поддержка в чате); closed — чат закрыт модератором.
-struct ChatSafety: Codable, Equatable {
-    let help: String?
-    let closed: String?
-}
-/// Правка сообщения, пришедшая при опросе (GET …?edits=).
-struct MessageEdit: Codable, Hashable { let id: Int; let body: String; let editedAt: Double? }
-
-struct ChatListing: Codable, Hashable {
-    let id: Int
-    let title: String
-    let price: Int?
-    let priceUnit: String?
-    let status: String?
-    let bargain: Bool?
-    let delivery: Bool?
-    let photo: String?
-    let city: String?
-}
-
-struct ChatData: Codable {
-    struct Conv: Codable { let id: Int; let role: String?; let staff: Bool?; let shop: ShopRef? }
-    let conversation: Conv?
-    let listing: ChatListing?
-    let other: Person?
-    let block: String?          // "me" — я заблокировал, "them" — меня
-    let offers: [Offer]?
-    let deal: DealState?        // «Сделка состоялась?» и отметки — ChatDeal.swift
-    let safety: ChatSafety?     // 1.75.0: поддержка в чате, закрыт ли чат
-    let readUpTo: Int?
-    let typing: Bool?
-    let messages: [Message]
-    let edited: [MessageEdit]?
-    let now: Double?
-}
-
-struct SentMessage: Codable { let message: Message }
-struct OfferResult: Codable { let offers: [Offer]? }
-/// Переписка с поддержкой — те же сообщения, что в обычном чате (без ответов и предложений цены).
-struct SupportData: Codable { let messages: [Message]; var gone: [Int]? = nil }   // gone — удалённые модератором: убираем с экрана
-struct UploadResult: Codable { let file: String; let url: String? }
-struct VideoStart: Codable { let file: String; let chunk: Int }
-struct VideoPart: Codable { let received: Int?; let ready: Bool? }
-
-// MARK: - Профиль
-
-/// Своё объявление в «Моих объявлениях» — карточка плюс просмотры, причина отклонения, апелляция, очередь проверки.
-struct MyListing: Codable, Identifiable, Hashable {
-    let id: Int
-    let title: String
-    let price: Int?
-    let priceUnit: String?
-    let city: String?
-    let photo: String?
-    let status: String?          // active, scheduled, pending, rejected, sold, archived
-    let createdAt: Double?
-    let views: Int?
-    let favCount: Int?
-    let rejectReason: String?
-    /// Отклонено насовсем (сайт 1.82.0): исправить и обжаловать нельзя, только удалить.
-    let rejectFinal: Bool?
-    let expiresAt: Double?
-    /// Запланированное: когда опубликуется (проверено модератором).
-    let publishAt: Double?
-    let appealAt: Double?
-    let appealReply: String?
-    /// На проверке: на что похоже («проверяем внимательнее») и сколько ждать.
-    let flags: String?
-    let review: ReviewEta?
-    let promo: MyPromo?
-    /// Цвета и размеры (сайт 1.70.0): «от …», если в наличии разные цены.
-    let variants: CardVariants?
-    /// Скидка магазина (сайт 1.95.0); ставит и снимает автор с тарифом.
-    var sale: Sale?
-    /// Автопубликация (сайт 1.139.0): через 30 дней выйдет снова само; renewAt — с какого времени «Опубликовать снова»
-    /// ставит новую дату (не чаще раза в 7 дней); updatedAt — когда сняли или продали.
-    var autoRenew: Bool? = nil
-    var renewAt: Double? = nil
-    var updatedAt: Double? = nil
-    var priceText: String { VariantText.price(sale?.price ?? price, unit: priceUnit, from: variants?.priceFrom == true) }
-
-    /// Снято само: прошло 30 дней публикации.
-    var expired: Bool { status == "archived" && (expiresAt ?? .infinity) <= Date().timeIntervalSince1970 * 1000 }
-}
-
-/// Сколько ждать проверки (reviewEta сервера): медиана решений, место в очереди, ночь.
-struct ReviewEta: Codable, Hashable {
-    let median: Double?
-    let place: Int?
-    let night: Bool?
-}
-
-/// Реклама объявления (блок «Реклама»): статус и до какого времени.
-struct MyPromo: Codable, Hashable { let status: String?; let endsAt: Double? }
-
-struct MyListings: Codable { let items: [MyListing] }
-
-struct Notice: Codable, Identifiable, Hashable {
-    let id: Int
-    let kind: String?
-    let title: String
-    let body: String?
-    let url: String?
-    let icon: String?
-    let tone: String?
-    let at: Double?
-    let read: Bool?
-    let photo: String?
-}
-
-struct NoticeList: Codable { let items: [Notice]; let unread: Int? }
-
-// MARK: - Страница продавца
-
-struct PublicUser: Codable, Hashable {
-    let id: Int
-    let name: String
-    let avatar: String?
-    let activeCount: Int?
-    /// 1.100.0 «Воздух»: «продано» в карточке продавца и «На Торгане с …».
-    var soldCount: Int? = nil
-    var joinedAt: Double? = nil
-    let rep: SellerFacts?
-    let badges: Badges?
-    var followers: Int?
-    var following: Bool?
-    var block: String?
-    let shop: PublicShop?
-    let demo: Bool?
-    /// Только модератору: профиль удалён или скрыт.
-    var off: AccountOff? = nil
-    var style: PersonStyle? = nil
-    var awards: Shelf? = nil
-    var docs: UserDocs? = nil
-    var status: SellerStatus? = nil
-}
-
-struct UserResponse: Codable {
-    let user: PublicUser
-    /// Разделы витрины магазина (подкатегория или категория и число объявлений) и закреплённые («Магазин Про»).
-    let sections: [ShopSection]?
-    let pinned: [ListingCard]?
-}
-
-struct ShopSection: Codable, Hashable {
-    let sub: String?
-    let category: String?
-    let name: String
-    let n: Int
-    var key: String { sub.map { "sub:\($0)" } ?? "category:\(category ?? "")" }
-}
-struct FollowResult: Codable { let following: Bool; let followers: Int? }

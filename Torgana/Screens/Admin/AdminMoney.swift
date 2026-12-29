@@ -132,8 +132,8 @@ struct AdminRefundSheet: View {
                 AdminField(label: "Сумма, ₽", text: $amount, help: "До \(AdminText.rub(left)). За неиспользованные дни: стоимость ÷ дни × оставшиеся полные дни.", keyboard: .numberPad)
                 FlowLayout(spacing: 8) {
                     ForEach(["Неиспользованные дни", "Продвижение остановлено модератором", "Ошибочная оплата", "Технический сбой"], id: \.self) { r in
-                        Button(r) { reason = r }.font(.on(14, .semibold)).foregroundStyle(reason == r ? T.onInk : T.text)
-                            .padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(reason == r ? T.ink : T.surface)).buttonStyle(.plain)
+                        Button(r) { reason = r }.font(.on(14, .semibold)).foregroundStyle(reason == r ? .white : T.text)
+                            .padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(reason == r ? T.accentFill : T.surface)).buttonStyle(.plain)
                     }
                 }
                 AdminField(label: "Причина — её увидит покупатель в письме", text: $reason, lines: 3)

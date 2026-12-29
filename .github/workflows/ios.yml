@@ -89,12 +89,12 @@ jobs:
           if [ "$SHOTS" != none ] && [ "$EVENT" != schedule ]; then parts="$parts,\"shots-light\",\"shots-dark\""; fi
           if [ "$auth" = true ]; then parts="$parts,\"finger\""; fi
           if [ "$auth" = true ] || git diff --name-only origin/main...HEAD | grep -qE '^(Torgana/Screens/Admin/|TorganaUITests/Moderation)'; then parts="$parts,\"moderation\""; fi
-          if [ "$AUDIT" = true ]; then parts="$parts,\"audit\""; fi
+          if [ "$AUDIT" = true ]; then parts="$parts,\"audit\",\"leaks\""; fi
           echo "go=$go" >> "$GITHUB_OUTPUT"; echo "parts=[$parts]" >> "$GITHUB_OUTPUT"
           echo "Проверять: $go, части: $parts" | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
-    name: ${{ matrix.part == 'tests' && 'Сборка, тесты и вход' || matrix.part == 'shots-light' && 'Снимки, светлая тема' || matrix.part == 'shots-dark' && 'Снимки, тёмная тема' || matrix.part == 'finger' && 'Вход пальцем' || matrix.part == 'moderation' && 'Модерация пальцем' || 'Аудит' }}
+    name: ${{ matrix.part == 'tests' && 'Сборка, тесты и вход' || matrix.part == 'shots-light' && 'Снимки, светлая тема' || matrix.part == 'shots-dark' && 'Снимки, тёмная тема' || matrix.part == 'finger' && 'Вход пальцем' || matrix.part == 'moderation' && 'Модерация пальцем' || matrix.part == 'leaks' && 'Утечки памяти' || 'Доступность' }}
     # Для выгрузки в TestFlight отдельная проверочная сборка не нужна: архив и так всё собирает (и Mac на GitHub бывает в дефиците).
     needs: plan
     if: ${{ needs.plan.outputs.go == 'true' }}
@@ -233,8 +233,8 @@ jobs:
           # Наборы: «all» — всё; части — чтобы снимать одновременно на разных Mac: «all-user» (покупатель и продавец), «all-profile» (профиль, бизнес, вход, помощь),
           # «all-admin» (модерация); «main» — главные экраны (для SE, Pro Max), «main-xl» — они же самым крупным шрифтом.
           ALL_USER="/ /#offline /c/electronics /c/electronics/phones /search?q=%D0%B0 /search?q=%D0%B0#sheet-filters /search?q=%D0%B0#sheet-city /search?q=%D1%8A%D1%8A%D1%8A /?tab=near /?tab=near#map /?tab=near#list /l/5 /l/5#bottom /l/5#sheet-report /l/5#sheet-price /l/9#variants /l/10 /l/41 /u/2 /u/3 /u/4#bottom /u/5 /u/15 /favorites /notices /messages /messages#swipe /messages/1 /messages/1#attach /messages/1#kb /messages/1#help /messages/1#review /messages/1#thanks /messages/1#stickers /messages/3 /messages/4 /messages/5 /messages/support /new /new#sheet-cats /new#step1 /new#step1#variants /new#step2 /new#step3 /new#step4 /new#place /new#sheet-doc /new#sheet-sent /edit/10"
-          ALL_PROFILE="/profile /profile?status=active#bottom /profile?status=scheduled#bottom /profile?status=rejected#bottom /profile?status=declined#bottom /profile?status=drafts#bottom /profile?status=archived#bottom /profile/stats/1 /profile/reviews#bottom /profile/deals /profile/following /profile/settings#sf /profile/settings#sf#sheet-why /profile/settings#sf#sheet-sure /profile/settings#sn /profile/settings#sp /profile/settings#s-look /profile/settings#s-block /profile/settings#s-docs /profile/settings#s-biz /profile/settings#s-biz#sheet-self /menu /logout /ideas /accounts /profile/business /profile/business#noplan /profile/business/shop /profile/business/stats /profile/business/staff /profile/business/replies /style /style/col /style/my /style/season /style/try/frame/dragon /login /register /register#sheet-code /register#sheet-desk /forgot /reset?token=demo /ask /#sheet-offdate /#sheet-offmod /#update /#vpn /#age-ask /page/help /page/sell /page/safety /page/support /page/rules /page/contacts /unsubscribe?t=demo&k=messages"
-          ALL_ADMIN="/admin /admin?status=pending /admin?status=reports /admin?status=appeals /admin?status=active /admin?status=nodocs /admin?status=rejected /admin?status=declined /admin?status=sold /admin?status=archived /admin/l/1 /admin/l/1#bottom /admin?status=users /admin?status=biz /admin/u/2 /admin/u/2#bottom /admin?status=rep /admin?status=chats /admin?status=chats&c=1 /admin?status=support /admin?status=support&t=5 /admin?status=dash /admin?status=audience /admin?status=sources /admin?status=payments /admin?status=billing /admin?status=ads /admin?status=settings /admin?status=log /admin?status=notify /admin?status=mail /admin?status=apns /admin?status=seo /admin?status=backup /admin?status=demo /admin?status=site /admin/device"
+          ALL_PROFILE="/profile /profile?status=active#bottom /profile?status=scheduled#bottom /profile?status=rejected#bottom /profile?status=declined#bottom /profile?status=drafts#bottom /profile?status=archived#bottom /profile/stats/1 /profile/reviews#bottom /profile/deals /profile/following /profile/settings#sf /profile/settings#sf#sheet-why /profile/settings#sf#sheet-sure /profile/settings#sn /profile/settings#sp /profile/settings#s-look /profile/settings#s-block /profile/settings#s-docs /profile/settings#s-biz /profile/settings#s-biz#sheet-self /menu /logout /ideas /accounts /profile/business /profile/business#noplan /profile/business/shop /profile/business/stats /profile/business/staff /profile/business/replies /style /style/col /style/my /style/season /style/try/frame/dragon /login /register /register#sheet-code /register#sheet-desk /forgot /reset?token=demo /ask /#sheet-offdate /#sheet-offmod /#update /#vpn /#age-ask /page/help /page/sell /page/safety /page/support /page/rules /page/contacts /unsubscribe?t=demo&k=messages /neizvestno"
+          ALL_ADMIN="/admin /admin?status=pending /admin?status=reports /admin?status=appeals /admin?status=active /admin?status=nodocs /admin?status=rejected /admin?status=declined /admin?status=sold /admin?status=archived /admin/l/1 /admin/l/1#bottom /admin?status=users /admin?status=biz /admin/u/2 /admin/u/2#bottom /admin?status=rep /admin?status=chats /admin?status=chats&c=1 /admin?status=support /admin?status=support&t=5 /admin?status=dash /admin?status=audience /admin?status=sources /admin?status=payments /admin?status=billing /admin?status=ads /admin?status=settings /admin?status=log /admin?status=notify /admin?status=mail /admin?status=apns /admin?status=seo /admin?status=backup /admin?status=demo /admin?status=news /admin?status=site /admin/device"
           MAIN="/ /search?q=%D0%B0 /l/5 /l/5#bottom /messages/1 /profile /new /new#step1 /new#step3 /login /register /admin /admin/l/1"
           case "$ROUTES" in
             all) ROUTES="$ALL_USER $ALL_PROFILE $ALL_ADMIN" ;;
@@ -377,7 +377,7 @@ jobs:
           for f in sample-*.txt; do [ -f "$f" ] || continue; echo "=== $f"; sed -n '/Call graph/,/Total number/p' "$f" | head -70 | cut -c1-200; done
           grep -qE "TEST (EXECUTE )?SUCCEEDED" mod.log
 
-      - name: Доступность (аудит Xcode) и утечки памяти
+      - name: Доступность (аудит Xcode)
         if: ${{ matrix.part == 'audit' }}
         timeout-minutes: 40
         run: |
@@ -387,22 +387,32 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building \
             -project Torgana.xcodeproj -scheme Torgana -configuration Debug \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -only-testing:TorganaUITests \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -only-testing:TorganaUITests/AccessibilityAudit \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1500 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee audit.log | grep -E "AUDIT|error:|Test Case .* (passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)" || true
           grep -o "AUDIT .*" audit.log | sort -u > audit.txt || true
           echo "=== Находок аудита: $(wc -l < audit.txt | tr -d ' ')"; cat audit.txt
-          # Утечки: приложение само проходит главные экраны туда и обратно (-tour YES, ~2,5 минуты), потом leaks.
+          kill $SERVER || true
+
+      # Приложение само проходит главные экраны туда и обратно (-tour YES, ~2,5 минуты), потом смотрим память.
+      - name: Утечки памяти
+        if: ${{ matrix.part == 'leaks' }}
+        timeout-minutes: 25
+        run: |
+          node ci/demo-server.js > leaks-demo.log 2>&1 &
+          SERVER=$!
           APP=$(ls -d build/Build/Products/Debug-iphonesimulator/Torgana.app | head -1)
           xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" || true
           xcrun simctl install "$UDID" "$APP"
-          out=$(xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route / -tour YES)
+          out=$(SIMCTL_CHILD_MallocStackLogging=lite xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route / -tour YES)
           pid="${out##*: }"
           echo "pid $pid"
-          sleep 170
-          sudo leaks "$pid" > leaks.txt 2>&1 || true
-          echo "=== leaks"; grep -E "Process [0-9]+: [0-9]+ leaks? for" leaks.txt || true
-          grep -E "^(Leak|ROOT LEAK|ROOT CYCLE)" leaks.txt | sed -E 's/0x[0-9a-f]+//g' | sort | uniq -c | sort -rn | head -60 || true
+          for i in 1 2 3 4 5 6; do sleep 30; ps -o rss=,etime= -p "$pid" | awk -v n=$i '{printf "%d: %.0f МБ, %s\n", n, $1/1024, $2}'; done
+          sudo leaks "$pid" > leaks.txt 2> leaks-err.txt || true
+          echo "=== leaks: строк $(wc -l < leaks.txt | tr -d ' ')"
+          grep -E "leaks? for|total leaked" leaks.txt || { head -40 leaks.txt; head -20 leaks-err.txt; }
+          grep -E "^ *(Leak|ROOT LEAK|ROOT CYCLE|[0-9]+ \(.*(ROOT|CYCLE))" leaks.txt | sed -E 's/0x[0-9a-f]+//g' | sort | uniq -c | sort -rn | head -60 || true
           xcrun simctl terminate "$UDID" ru.torgana.app || true
           kill $SERVER || true
 

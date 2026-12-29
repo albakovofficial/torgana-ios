@@ -85,9 +85,9 @@ struct ReasonSheet: View {
                 ForEach(items.indices, id: \.self) { i in
                     let on = picked == items[i].0
                     Button { picked = items[i].0; items[i].1(); Haptic.select() } label: {
-                        Text(items[i].0).font(.on(14, .semibold)).foregroundStyle(on ? T.onInk : T.text)
+                        Text(items[i].0).font(.on(14, .semibold)).foregroundStyle(on ? .white : T.text)
                             .padding(.horizontal, 14).frame(height: 40)
-                            .background(Capsule().fill(on ? T.ink : T.card))
+                            .background(Capsule().fill(on ? T.accentFill : T.card))
                             .overlay(Capsule().strokeBorder(on ? .clear : T.line, lineWidth: 1))
                     }
                     .buttonStyle(.plain)

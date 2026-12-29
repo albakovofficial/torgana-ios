@@ -104,7 +104,7 @@ struct PriceSheet: View {
             SoftSheetHeader(title: title, left: ("Отмена", { dismiss() })).padding(.horizontal, -16)
             if !hint.isEmpty { Text(hint).font(.on(15)).foregroundStyle(T.muted) }
             HStack {
-                TextField("Сумма", text: $value).keyboardType(.numberPad).font(.on(28, .bold)).focused($focused)
+                TextField("Сумма", text: $value.grouped).keyboardType(.numberPad).font(.on(28, .bold)).focused($focused)
                 Text("₽").font(.on(28, .bold)).foregroundStyle(T.muted)
             }
             .padding(.horizontal, 18).frame(height: 64)

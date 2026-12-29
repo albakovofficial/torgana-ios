@@ -17,6 +17,7 @@ struct AdminSettingsHub: View {
                 (.admin(.seo), "magnifyingglass", "Поиск и статистика", "Вебмастер, Метрика, карта сайта"),
                 (.admin(.backup), "lock.shield.fill", "Копии и безопасность", "Резервные копии базы, защита входа"),
                 (.admin(.demo), "photo.fill", "Примеры объявлений", "Добавить или удалить 50 примеров"),
+                (.admin(.news), "sparkles", "Новости Торганы", "Что люди видят в колокольчике"),
                 (.admin(.site), "arrow.clockwise", "Версия сайта", "Обновления и откат")]
     }
 

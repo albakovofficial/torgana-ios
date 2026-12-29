@@ -27,7 +27,7 @@ struct ListingHead: View {
                 FlowLayout(spacing: 8) {
                     ForEach(tags, id: \.1) { t in
                         HStack(spacing: 6) {
-                            Image(systemName: t.0).font(.system(size: 13, weight: .semibold))
+                            Image(systemName: t.0).font(.system(size: 13, weight: .semibold)).accessibilityHidden(true)
                             Text(t.1).font(.on(13.5, .semibold))
                         }
                         .foregroundStyle(t.1 == "Торг уместен" ? T.good : T.text2)

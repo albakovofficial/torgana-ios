@@ -88,7 +88,6 @@ enum T {
 
     // Радиусы: --r-card, --r-md, --r-sm
     static let rCard: CGFloat = 28
-    static let rMd: CGFloat = 20
     static let rSm: CGFloat = 14
 }
 
@@ -123,8 +122,8 @@ struct TButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.on(16, .semibold))
-            .lineLimit(1)
-            .padding(.horizontal, 22)
+            .lineLimit(1).minimumScaleFactor(0.6)   // с самым крупным шрифтом надпись мельчает, а не обрезается
+            .padding(.horizontal, full ? 14 : 22)
             .frame(maxWidth: full ? .infinity : nil)
             .frame(height: height)
             .foregroundStyle(fg)
@@ -180,6 +179,8 @@ extension View {
 struct SoftToggle: ToggleStyle {
     /// На серой плашке вдавленная дорожка не видна — выключенный переключатель серый.
     var solid = false
+    /// Только сам переключатель: подпись стоит рядом своей строкой, а эта — для VoiceOver.
+    var bare = false
     func makeBody(configuration: Configuration) -> some View {
         let on = configuration.isOn
         return Button {
@@ -187,13 +188,13 @@ struct SoftToggle: ToggleStyle {
             withAnimation(.snappy(duration: 0.22)) { configuration.isOn.toggle() }
         } label: {
             HStack(spacing: 10) {
-                configuration.label
-                Spacer(minLength: 0)
+                if !bare { configuration.label; Spacer(minLength: 0) }
                 ZStack(alignment: on ? .trailing : .leading) {
                     if on { Capsule().fill(T.accentFill.shadow(.inner(color: .black.opacity(0.25), radius: 3, x: 2, y: 2))) }
                     else if solid { Capsule().fill(Color.dyn(0x8A909E, 0x5A5F6B)) }
                     else { Capsule().fill(T.sunken) }
-                    Circle().fill(solid ? AnyShapeStyle(.white) : AnyShapeStyle(T.raisedSm)).frame(width: 24, height: 24).padding(3)
+                    Circle().fill(Color.dyn(0xFFFFFF, 0xE9EAED)).shadow(color: .black.opacity(0.22), radius: 1.5, y: 1)   // и в тёмной теме светлый: тёмный терялся
+                        .frame(width: 24, height: 24).padding(3)
                 }
                 .frame(width: 52, height: 30)
             }
@@ -202,6 +203,13 @@ struct SoftToggle: ToggleStyle {
         .buttonStyle(.plain)
         .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
     }
+}
+
+/// Переключатель без подписи на экране; title читает VoiceOver.
+struct SoftSwitch: View {
+    let title: String
+    @Binding var isOn: Bool
+    var body: some View { Toggle(title, isOn: $isOn).toggleStyle(SoftToggle(bare: true)).fixedSize() }
 }
 
 enum Fmt {
@@ -224,6 +232,9 @@ enum Fmt {
 
     /// «45 000»: разряды через неразрывный пробел.
     static func number(_ n: Int) -> String { numbers.string(from: NSNumber(value: n)) ?? String(n) }
+
+    /// Набранная цена с пробелами: «89990» → «89 990».
+    static func typed(_ s: String) -> String { let d = s.filter(\.isNumber); return Int(d).map(number) ?? d }
 
     /// «45 000 ₽», «35 000 ₽ / мес», «Цена не указана»
     static func price(_ value: Int?, unit: String? = nil) -> String {
@@ -279,5 +290,12 @@ enum Fmt {
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.scaleEffect(configuration.isPressed ? 0.985 : 1).animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+extension Binding where Value == String {
+    /// Поле цены: на экране — с пробелами по тысячам, внутри — только цифры.
+    var grouped: Binding<String> {
+        Binding(get: { Fmt.typed(wrappedValue) }, set: { wrappedValue = String($0.filter(\.isNumber).prefix(11)) })
     }
 }

@@ -2,7 +2,7 @@ import XCTest
 @testable import Torgana
 
 // Каждый адрес сайта ведёт в родной экран: ссылки, push, уведомления и Universal Links разбирает SiteLink.resolve.
-// Страница сайта (.web) — только модерация и неизвестные адреса.
+// Неизвестный адрес — экран .unknown с кнопкой «Открыть на сайте».
 
 final class LinkTests: XCTestCase {
     private func tab(_ t: Tab, _ stack: [Route] = [], list: String? = nil) -> SiteLink { .tab(t, stack, list: list) }
@@ -76,8 +76,8 @@ final class LinkTests: XCTestCase {
         XCTAssertEqual(SiteLink.resolve("/unsubscribe?t=x&k=digest"), .push(.mail(MailLink(kind: .unsubscribe, params: ["t": "x", "k": "digest"]))))
     }
 
-    /// Модерация: пульт, люди и карточка пользователя — нативные (1.5), остальные разделы пока страницей сайта.
-    func testOnlyModerationStaysWeb() {
+    /// Все разделы сайта и модерации открываются экранами приложения.
+    func testEverythingIsNative() {
         XCTAssertEqual(SiteLink.resolve("/admin"), .push(.admin(.hub)))
         XCTAssertEqual(SiteLink.resolve("/admin?status=users&f=blocked"), .push(.admin(.users(.blocked))))
         XCTAssertEqual(SiteLink.resolve("/admin?status=biz"), .push(.admin(.users(.biz))))
@@ -91,13 +91,15 @@ final class LinkTests: XCTestCase {
         XCTAssertEqual(SiteLink.resolve("/admin?status=ads"), .push(.admin(.money("ads"))))
         XCTAssertEqual(SiteLink.resolve("/admin?status=backup"), .push(.admin(.backup)))
         XCTAssertEqual(SiteLink.resolve("/admin/device"), .push(.admin(.device)))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=news"), .push(.admin(.news)))
+        XCTAssertEqual(SiteLink.resolve("/something/new"), .push(.unknown("/something/new")))
         let native = ["/", "/l/1", "/search", "/c/home", "/favorites", "/new", "/edit/1", "/messages", "/messages/1", "/messages/support", "/u/1",
                       "/profile", "/profile/listings", "/profile/reviews", "/profile/following", "/profile/stats/1", "/profile/settings",
                       "/profile/settings#sp", "/profile/business", "/profile/business/shop", "/profile/business/stats", "/business",
                       "/page/help", "/page/search", "/page/sell", "/page/safety", "/page/deals", "/page/support", "/page/rules", "/page/terms",
                       "/page/privacy", "/page/consent", "/page/contacts", "/login", "/register", "/forgot", "/reset?token=1", "/verify?token=1"]
         for p in native {
-            if case .push(.web) = SiteLink.resolve(p) { XCTFail("\(p) открывает страницу сайта") }
+            if case .push(.unknown) = SiteLink.resolve(p) { XCTFail("\(p) не открывается в приложении") }
         }
     }
 

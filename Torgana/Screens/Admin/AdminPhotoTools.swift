@@ -146,8 +146,8 @@ struct AdminCropSheet: View {
             HStack(spacing: 8) {
                 ForEach(Self.ratios, id: \.0) { t, r in
                     Button { ratio = r; reset() } label: {
-                        Text(t).font(.on(14, .semibold)).foregroundStyle(ratio == r ? T.onInk : T.text)
-                            .padding(.horizontal, 14).frame(height: 36).background(Capsule().fill(ratio == r ? T.ink : T.surface))
+                        Text(t).font(.on(14, .semibold)).foregroundStyle(ratio == r ? .white : T.text)
+                            .padding(.horizontal, 14).frame(height: 36).background(Capsule().fill(ratio == r ? T.accentFill : T.surface))
                     }
                     .buttonStyle(.plain)
                 }

@@ -80,11 +80,11 @@ private struct NotifyMe: View {
                     }
                     Spacer(minLength: 6)
                     Button("Пробное") { Task { await ctx.act("/api/admin/push/test", ["key": .string(firstKey(k["k"].s))], ok: "Отправлено — проверьте iPhone") } }
-                        .buttonStyle(TButton(kind: .line, height: 32, full: false)).font(.on(13, .semibold)).disabled(!canTest)
-                    Toggle("", isOn: Binding(get: { push.contains(k["k"].s) }, set: { v in
+                        .buttonStyle(TButton(kind: .line, height: 32, full: false)).font(.on(13, .semibold)).fixedSize().disabled(!canTest)
+                    SoftSwitch(title: k["name"].s, isOn: Binding(get: { push.contains(k["k"].s) }, set: { v in
                         if v { push.insert(k["k"].s) } else { push.remove(k["k"].s) }
                         Task { await ctx.act("PUT", "/api/admin/me/notify", ["push": .array(push.sorted().map { .string($0) })], ok: "Сохранено") }
-                    })).labelsHidden().tint(T.accentFill)
+                    }))
                 }
             }
         }

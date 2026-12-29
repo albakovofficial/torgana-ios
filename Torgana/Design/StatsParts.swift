@@ -132,3 +132,66 @@ struct WarmTip: View {
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.warnSoft))
     }
 }
+
+/// Откуда переходили: доли, которые в сумме дают ровно 100, и доля «из показа в переход».
+struct StatSources {
+    let sources: [String: Int]
+    init(_ sources: [String: Int]) { self.sources = sources }
+
+    /// Переходы из выдачи — только с тех страниц, где считаются показы.
+    var fromList: Int { ["search", "home", "category", "ad"].reduce(0) { $0 + (sources[$1] ?? 0) } }
+    func ctr(of impressions: Int) -> Double? { impressions > 0 ? min(100, Double(fromList) / Double(impressions) * 100) : nil }
+
+    /// 12,5 → «12,5», 12,0 → «12».
+    static func pct(_ x: Double) -> String {
+        String(format: "%.1f", (x * 10).rounded() / 10).replacingOccurrences(of: ".", with: ",").replacingOccurrences(of: ",0", with: "")
+    }
+
+    struct Row { let key: String; let icon: String; let label: String; let share: Int }
+    private static let kinds = [("search", "magnifyingglass", "Поиск"), ("home", "house", "Главная лента"), ("category", "tag", "Категории"),
+                                ("ad", "megaphone", "Блок «Реклама»"), ("external", "square.and.arrow.up", "Прямые заходы и ссылки извне"),
+                                ("other", "chevron.right", "Другие страницы Торганы")]
+
+    /// Метод наибольшего остатка (как shares() сайта).
+    var rows: [Row] {
+        guard sources.values.reduce(0, +) > 0 else { return [] }
+        let rows = Self.kinds.filter { (sources[$0.0] ?? 0) > 0 || !["other", "ad"].contains($0.0) }
+        let vals = rows.map { sources[$0.0] ?? 0 }
+        let sum = vals.reduce(0, +)
+        let raw = vals.map { sum > 0 ? Double($0) * 100 / Double(sum) : 0 }
+        var out = raw.map { Int($0) }
+        var rest = 100 - out.reduce(0, +)
+        for i in raw.indices.sorted(by: { raw[$0] - Double(out[$0]) > raw[$1] - Double(out[$1]) }) where rest > 0 && vals[i] > 0 {
+            out[i] += 1; rest -= 1
+        }
+        return rows.indices.map { Row(key: rows[$0].0, icon: rows[$0].1, label: rows[$0].2, share: out[$0]) }
+    }
+}
+
+struct SourcesCard: View {
+    let sources: [String: Int]
+    var body: some View {
+        StatCard(title: "Откуда переходили") {
+            let rows = StatSources(sources).rows
+            if rows.isEmpty {
+                Text("Появится после первых переходов.").font(.on(14)).foregroundStyle(T.muted)
+            } else {
+                ForEach(rows, id: \.key) { r in
+                    HStack(spacing: 12) {
+                        Image(systemName: r.icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(T.text)
+                            .frame(width: 34, height: 34).background(Circle().fill(T.sunken))
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack {
+                                Text(r.label).font(.on(14)).foregroundStyle(T.text2)
+                                Spacer()
+                                Text("\(r.share)%").font(.on(14, .bold)).foregroundStyle(T.text)
+                            }
+                            StatTrack(fraction: Double(r.share) / 100, dark: true)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+}

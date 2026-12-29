@@ -55,9 +55,9 @@ struct MyDealsView: View {
                             Text(title).font(.on(14, .semibold))
                             Text("\(n[k] ?? 0)").font(.on(14, .bold)).opacity(0.7)
                         }
-                        .foregroundStyle(on ? T.bg : T.text2)
+                        .foregroundStyle(on ? .white : T.text2)
                         .padding(.horizontal, 13).frame(height: 34)
-                        .background(Capsule().fill(on ? T.text : T.surface))
+                        .background(Capsule().fill(on ? T.accentFill : T.surface))
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(on ? .isSelected : [])

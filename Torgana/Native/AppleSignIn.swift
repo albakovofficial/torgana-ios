@@ -2,9 +2,8 @@ import AuthenticationServices
 import CryptoKit
 import UIKit
 
-// «Войти с Apple». Сайт присылает { type: 'auth.apple', nonce }, приложение показывает системное окно Apple
-// и возвращает сайту событие 'auth.apple' с identityToken. Сайт отправляет его на сервер (POST /api/auth/apple),
-// сервер проверяет подпись Apple (JWKS, RS256), aud = ru.torgana.app и nonce: в токене лежит SHA-256 от nonce.
+// «Войти с Apple»: системное окно Apple и ответ для сервера (POST /api/auth/apple). Сервер проверяет подпись Apple
+// (JWKS, RS256), aud = ru.torgana.app и nonce: в токене лежит SHA-256 от nonce.
 @MainActor
 final class AppleSignIn: NSObject {
     static let shared = AppleSignIn()
@@ -12,15 +11,6 @@ final class AppleSignIn: NSObject {
     private var rawNonce: String?
 
     private override init() { super.init() }
-
-    /// Вход со страницы сайта (мост auth.apple): nonce прислал сайт, ответ уходит ему же (webDone / webFailed).
-    func start(nonce: String?) {
-        let request = makeRequest(nonce: nonce)
-        let controller = ASAuthorizationController(authorizationRequests: [request])
-        controller.delegate = self
-        controller.presentationContextProvider = self
-        controller.performRequests()
-    }
 
     // MARK: родной экран входа (SignInWithAppleButton)
     // Одноразовый nonce выдаёт сервер (POST /api/auth/apple/nonce) — берём заранее: кнопка Apple не ждёт сети.
@@ -96,7 +86,7 @@ final class AppleSignIn: NSObject {
     }
 
     /// Что отправить на сервер (POST /api/auth/apple): токен Apple, nonce, имя и почта —
-    /// их Apple отдаёт только при самом первом входе, поэтому они уходят сразу. Один и тот же для родного экрана и сайта.
+    /// их Apple отдаёт только при самом первом входе, поэтому они уходят сразу.
     private func payload(_ authorization: ASAuthorization) -> [String: JSONValue]? {
         guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
               let tokenData = credential.identityToken,
@@ -119,38 +109,6 @@ final class AppleSignIn: NSObject {
             return UUID().uuidString + UUID().uuidString
         }
         return bytes.map { String(format: "%02x", $0) }.joined()
-    }
-}
-
-// Вход со страницы сайта (мост auth.apple). Apple отвечает на главном потоке.
-extension AppleSignIn: ASAuthorizationControllerDelegate {
-    nonisolated func authorizationController(controller: ASAuthorizationController,
-                                             didCompleteWithAuthorization authorization: ASAuthorization) {
-        MainActor.assumeIsolated { webDone(authorization) }
-    }
-
-    nonisolated func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
-        MainActor.assumeIsolated { webFailed(error) }
-    }
-
-    private func webDone(_ authorization: ASAuthorization) {
-        guard let p = payload(authorization) else {
-            WebController.shared.send(["type": "auth.apple.error", "code": "no_token"])
-            return
-        }
-        var message: [String: Any] = ["type": "auth.apple"]
-        for (k, v) in p { if let text = v.string { message[k] = text } }
-        WebController.shared.send(message)
-    }
-
-    private func webFailed(_ error: Error) {
-        rawNonce = nil
-        let canceled = (error as? ASAuthorizationError)?.code == .canceled
-        WebController.shared.send([
-            "type": "auth.apple.error",
-            "code": canceled ? "canceled" : "failed",
-            "message": error.localizedDescription
-        ])
     }
 }
 

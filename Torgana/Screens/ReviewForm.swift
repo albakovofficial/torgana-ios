@@ -19,6 +19,7 @@ struct ReviewFormSheet: View {
     @State private var sent = false
     @State private var pops = [CGFloat](repeating: 0, count: 6)   // каждый +1 — звезда выпрыгивает
     @State private var error: String?
+    @State private var agree = AgreePublic()
 
     private var tags: [String] { stars >= 4 ? state.tagsGood : stars > 0 ? state.tagsBad : [] }
 
@@ -99,6 +100,7 @@ struct ReviewFormSheet: View {
                     .onChange(of: text) { _, v in if v.count > 1000 { text = String(v.prefix(1000)) }; error = nil }
                 Text("Пишите о продавце, а не о товаре. Текст проверит модератор. Отзыв можно изменить в течение 30 дней после сделки.")
                     .font(.on(13)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+                AgreePublicRow(state: $agree, what: "отзывы")
                 if let error { Text(error).font(.on(13, .medium)).foregroundStyle(T.danger) }
                 SendButton(title: state.mine == nil ? "Отправить отзыв" : "Сохранить", phase: phase) { Task { await send() } }
                     .disabled(stars == 0)
@@ -118,10 +120,12 @@ struct ReviewFormSheet: View {
     }
 
     private func send() async {
+        guard agree.ok else { agree.ask(); return }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let body: [String: JSONValue] = ["stars": .number(Double(stars)), "tags": .array(picked.map { .string($0) }), "text": .string(t)]
+        let body = ["stars": JSONValue.number(Double(stars)), "tags": .array(picked.map { .string($0) }), "text": .string(t)].merging(agree.body) { $1 }
         do {
             try await SendButton.run($phase) { _ = try await API.shared.post("/api/conversations/\(conversationId)/review", body, as: JSONValue.self) }
+            if AgreePublic.needed { Task { await AppState.shared.refreshMe() } }
             done()
             withAnimation(.easeInOut(duration: 0.25)) { sent = true }
         } catch {

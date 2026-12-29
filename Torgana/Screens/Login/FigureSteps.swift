@@ -18,7 +18,7 @@ final class FigureDraft {
 @MainActor
 enum FigureSteps {
     private struct AuthResult: Decodable { let needCode: Bool?; let email: String?; var wait: Int?; var exists: Bool? }
-    private struct FinishBody: Encodable { var ticket: String?; var email: String?; let name: String; let password: String; let consent: Bool; let `public`: Bool; let src: String }
+    private struct FinishBody: Encodable { var ticket: String?; var email: String?; let name: String; let password: String; let consent: Bool; let src: String }
 
     private static func clean(_ s: String) -> String { s.trimmingCharacters(in: .whitespaces) }
     private static func wait(_ r: JSONValue, _ gap: Int) -> Date { Date().addingTimeInterval(Double(r["wait"]?.int ?? gap)) }
@@ -28,12 +28,11 @@ enum FigureSteps {
     static func auth(register: Bool, post: Bool = false) -> FigureModel {
         let d = FigureDraft()
         d.post = post
-        #if DEBUG   // снимки CI: «/register#sheet-code» — шаг с кодом, «#sheet-desk» — ещё и чат с поддержкой, «#sheet-mail» — длинная почта, «#sheet-pass» — пароль и согласия
+        #if DEBUG   // снимки CI: «/register#sheet-code» — шаг с кодом, «#sheet-desk» — ещё и чат с поддержкой, «#sheet-mail» — длинная почта, «#sheet-pass» — пароль и согласие
         let shot = UserDefaults.standard.string(forKey: "sheet") ?? ""
         if register, ["code", "desk", "mail", "pass"].contains(shot) {
             d.email = "anna.konstantinova.vladimirovna@mail.ru"; d.name = "Анна"; d.until = Date().addingTimeInterval(60)
             let m = FigureModel(start: ["mail": "upMail", "pass": "upPass"][shot] ?? "upCode") { auth($0, d) }
-            if shot == "pass" { m.agreed = [.rules, .consent] }
             return m
         }
         #endif
@@ -95,7 +94,7 @@ enum FigureSteps {
             return FigStep(id: id, fig: .lock, kind: .password, title: "Придумайте пароль", sub: "Он защитит ваш аккаунт.", label: "Пароль", content: .newPassword, access: "auth-password",
                            user: d.email, note: .rules, cta: "Создать аккаунт", busy: "Создаём аккаунт…", dots: (4, 4), prev: "upName", consent: true, shut: true,
                            valid: FigRules.strong, submit: { pass in
-                let body = FinishBody(ticket: d.token.isEmpty ? nil : d.token, email: d.token.isEmpty ? d.email : nil, name: d.name, password: pass, consent: true, public: true, src: "ios")
+                let body = FinishBody(ticket: d.token.isEmpty ? nil : d.token, email: d.token.isEmpty ? d.email : nil, name: d.name, password: pass, consent: true, src: "ios")
                 let _: JSONValue = try await API.shared.post(d.token.isEmpty ? "/api/auth/register" : "/api/auth/finish", body)
                 return .done(entered(true, post: d.post))
             })

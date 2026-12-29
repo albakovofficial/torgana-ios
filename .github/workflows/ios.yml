@@ -270,7 +270,9 @@ jobs:
               for try in 1 2 3; do
                 # «…#attach» — тот же экран с открытыми плитками «+» (-attach YES); «#bottom» — объявление у блока продавца; «/new#stepN» — шаг подачи с примером (-step N)
                 # «#noplan» (где угодно в суффиксе) — «Для бизнеса» без тарифа: демо-сервер смотрит на /tmp/demo-noplan
-                rr="$r"; rm -f /tmp/demo-noplan
+                rr="$r"; rm -f /tmp/demo-noplan /tmp/demo-agree
+                # «#agree» — согласие показывать имя и фото всем ещё не дано: строка с галочкой в подаче и отзыве
+                if [[ "$rr" == *"#agree"* ]]; then touch /tmp/demo-agree; rr="${rr/\#agree/}"; fi
                 if [[ "$rr" == *"#noplan"* ]]; then touch /tmp/demo-noplan; rr="${rr/\#noplan/}"; fi
                 # «#variants» (где угодно в суффиксе) — объявление прокручено к выбору цвета и размера, подача — с примером пальто
                 vx=""; if [[ "$rr" == *"#variants"* ]]; then vx="-variants YES"; rr="${rr/\#variants/}"; fi

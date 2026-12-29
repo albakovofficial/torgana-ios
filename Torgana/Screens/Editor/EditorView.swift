@@ -136,6 +136,7 @@ struct EditorView: View {
             // Панель «Далее» — частью безопасной зоны: прокрутка знает о ней и не прячет под ней поле, в котором печатают
             // (над клавиатурой панель поднимается вместе с ней).
             .safeAreaInset(edge: .bottom, spacing: 0) { dock }
+            .onChange(of: m.agree.nudge) { _, _ in withAnimation { proxy.scrollTo("agree", anchor: .center) } }   // не отметили согласие — показываем строку
             .onChange(of: m.step) { _, _ in
                 let to = m.jump ?? "top"
                 m.jump = nil

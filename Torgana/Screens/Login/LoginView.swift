@@ -66,9 +66,9 @@ struct LoginView: View {
             await fill("upMail", "anna.\(Int(Date().timeIntervalSince1970))@test.local")
             await fill("upCode", "123456")
             await fill("upName", "Анна")
-            await fill("upPass", "Password123")             // без всех согласий дальше не пускает
+            await fill("upPass", "Password123")             // без согласия дальше не пускает
             guard card.step.id == "upPass", !card.busy else { return }
-            card.agreed = Set(FigureAgree.Item.allCases)
+            card.agreed = true
             await card.advance()
         } else {
             await fill("inMail", "ivan@example.com")

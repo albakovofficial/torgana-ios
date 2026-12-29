@@ -22,7 +22,7 @@ struct AdminMoneyTabs: View {
     let current: String
     @EnvironmentObject private var nav: Nav
     var body: some View {
-        AdminTabs(items: [("payments", "Платежи", 0), ("ads", "Реклама", 0), ("billing", "Настройки оплаты", 0)], current: current) { nav.replaceTop(.admin(.money($0))) }
+        AdminTabRows(items: [("payments", "Платежи", 0), ("ads", "Реклама", 0), ("billing", "Настройки оплаты", 0)], current: current) { nav.replaceTop(.admin(.money($0))) }
     }
 }
 

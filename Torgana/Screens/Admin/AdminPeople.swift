@@ -22,8 +22,8 @@ struct AdminPeopleTabs: View {
     @State private var counts: [String: Int] = [:]
 
     var body: some View {
-        AdminTabs(items: [("users", "Люди", 0), ("rep", "Сделки и отзывы", counts["rep"] ?? 0), ("chats", "Чаты", counts["chats"] ?? 0),
-                          ("support", "Поддержка", counts["support"] ?? 0), ("biz", "Бизнес", counts["biz"] ?? 0)], current: current) { k in
+        AdminTabRows(items: [("users", "Люди", 0), ("chats", "Чаты", counts["chats"] ?? 0), ("support", "Поддержка", counts["support"] ?? 0),
+                             ("rep", "Сделки и отзывы", counts["rep"] ?? 0), ("biz", "Бизнес", counts["biz"] ?? 0)], current: current) { k in
             if let local, ["users", "biz"].contains(k), ["users", "biz"].contains(current) { local(k); return }
             switch k {
             case "rep": nav.replaceTop(.admin(.trades))

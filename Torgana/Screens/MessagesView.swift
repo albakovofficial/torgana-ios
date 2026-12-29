@@ -113,7 +113,9 @@ struct MessagesView: View {
                 }
                 HStack(spacing: 6) {
                     if let s = support {
-                        if let mine = s.lastMine, mine > 0 { Ticks(read: mine == 2) }
+                        if let st = s.state {   // открытый вопрос: «Открыт», «Есть ответ»
+                            Text(SupportQuestion.word(st)).font(.on(15, .bold)).foregroundStyle(st == "answered" ? T.good : T.accent).fixedSize()
+                        } else if let mine = s.lastMine, mine > 0 { Ticks(read: mine == 2) }
                         Text(s.lastBody ?? "").font(.on(15, unread ? .medium : .regular)).foregroundStyle(unread ? T.text : T.muted).lineLimit(1)
                     } else {
                         Text("Отвечают люди, а не боты").font(.on(15)).foregroundStyle(T.muted).lineLimit(1)

@@ -338,6 +338,72 @@ struct AdminTabStrip<Content: View>: View {
     }
 }
 
+/// Кнопки в несколько строк, каждая строка — во всю ширину.
+struct FillRows: Layout {
+    var spacing: CGFloat = 8
+
+    private func rows(_ width: CGFloat, _ subviews: Subviews) -> [[(LayoutSubview, CGSize)]] {
+        var out: [[(LayoutSubview, CGSize)]] = [[]]
+        var x: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > 0, x + s.width > width + 0.5 { out.append([]); x = 0 }
+            out[out.count - 1].append((v, s))
+            x += s.width + spacing
+        }
+        return out.filter { !$0.isEmpty }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(0, +)
+        let r = rows(width, subviews)
+        return CGSize(width: width, height: r.map { $0.map(\.1.height).max() ?? 0 }.reduce(0, +) + spacing * CGFloat(max(0, r.count - 1)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for r in rows(max(proposal.width ?? bounds.width, bounds.width), subviews) {
+            let h = r.map(\.1.height).max() ?? 0
+            let extra = max(0, bounds.width - r.map(\.1.width).reduce(0, +) - spacing * CGFloat(r.count - 1)) / CGFloat(r.count)
+            var x = bounds.minX
+            for (v, s) in r {
+                v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: s.width + extra, height: h))
+                x += s.width + extra + spacing
+            }
+            y += h + spacing
+        }
+    }
+}
+
+/// Разделы модерации кнопками в две строки (29.12, выбор владельца): ничего не прячется за краем.
+struct AdminTabRows: View {
+    let items: [(String, String, Int)]
+    let current: String
+    let pick: (String) -> Void
+
+    var body: some View {
+        FillRows {
+            ForEach(items, id: \.0) { k, t, n in
+                let on = k == current
+                Button { if !on { Haptic.select(); pick(k) } } label: {
+                    HStack(spacing: 8) {
+                        Text(t).font(.on(15.5, on ? .bold : .semibold)).foregroundStyle(on ? .white : T.text).lineLimit(1)
+                        if n > 0 {
+                            Text("\(n)").font(.on(13, .heavy)).foregroundStyle(on ? Color(hex: 0x2A47C9) : T.accent)
+                                .padding(.horizontal, 6).frame(minWidth: 22, minHeight: 22).background(Capsule().fill(on ? .white : T.accentSoft))
+                        }
+                    }
+                    .padding(.horizontal, 16).frame(maxWidth: .infinity).frame(height: 48)
+                    .background { if on { Capsule().fill(T.accentFill) } else { Capsule().fill(T.raisedSm) } }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+}
+
 struct AdminTabs: View {
     let items: [(String, String, Int)]
     let current: String

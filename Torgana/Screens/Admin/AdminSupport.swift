@@ -12,7 +12,30 @@ enum AdminSupportText {
     static func ago(_ t: Double?) -> String { dur(now - (t ?? now)) }
     static func ads(_ n: Int) -> String { "\(Fmt.number(n)) \(Fmt.plural(n, "объявление", "объявления", "объявлений"))" }
     static func state(_ x: JSONValue?) -> String {
-        x?["waiting"].b == true ? "ждёт ответа \(ago(x?["waitSince"].double))" : x?["closed"].b == true ? "закрыто" : "отвечено"
+        x?["waiting"].b == true ? "ждёт \(ago(x?["waitSince"].double))" : x?["work"].b == true ? "в работе \(ago(x?["waitSince"].double))" : x?["closed"].b == true ? "закрыто" : "отвечено"
+    }
+    static func tone(_ x: JSONValue?) -> Color {
+        if x?["waiting"].b == true { return now - (x?["waitSince"].double ?? now) >= 3_600_000 ? T.danger : T.warn }
+        return x?["work"].b == true ? T.accent : x?["closed"].b == true ? T.muted : T.good
+    }
+    /// «закрылся сам», «помогли» — у закрытого; «закроется сам через 2 дн» — у отвеченного.
+    static func tail(_ x: JSONValue?) -> String {
+        if x?["closed"].b == true {
+            let why = ["quiet": "закрылся сам", "user": "закрыл человек", "staff": "решено"][x?["why"]?.string ?? ""] ?? "закрыто"
+            return x?["helped"]?.bool.map { "\(why), \($0 ? "помогли" : "не помогли")" } ?? why
+        }
+        guard x?["waiting"].b != true, x?["work"].b != true, let t = x?["closesAt"]?.double else { return "" }
+        return "закроется сам через \(dur(t - now))"
+    }
+}
+
+/// Состояние вопроса цветом: «ждёт 1 ч», «в работе 3 ч», «отвечено», «закрыто».
+struct AdminSupportChip: View {
+    let x: JSONValue?
+    var body: some View {
+        let tone = AdminSupportText.tone(x)
+        Text(AdminSupportText.state(x)).font(.on(11.5, .bold)).foregroundStyle(tone).lineLimit(1).fixedSize()
+            .padding(.horizontal, 8).frame(height: 22).background(Capsule().fill(tone.opacity(0.12)))
     }
 }
 
@@ -28,13 +51,13 @@ struct AdminSupportView: View {
         }) { d, _ in
             AdminPeopleTabs(current: "support")
             let waiting = d["counts"]?["waiting"].n ?? 0
-            Text(waiting > 0 ? "\(waiting) \(Fmt.plural(waiting, "ждёт", "ждут", "ждут")) ответа · самое старое — \(AdminSupportText.ago(d["oldest"].double))" : "Все ответы даны")
+            Text(summary(d, waiting))
                 .font(.on(14)).foregroundStyle(T.muted)
             search
             AdminTabs(items: [("waiting", "Ждут ответа", waiting), ("all", "Все", 0), ("closed", "Закрытые", 0)], current: filter) { k in filter = k; key += 1 }
             if d["items"].arr.isEmpty {
                 EmptyState(icon: "bubble.left.and.bubble.right", title: query.isEmpty ? (filter == "waiting" ? "Никто не ждёт" : "Пусто") : "Ничего не нашлось",
-                           text: filter == "waiting" ? "Все ответы даны — никто не ждёт." : filter == "closed" ? "Закрытых обращений нет." : "Пользователи пишут в закреплённый диалог «Поддержка Торганы».")
+                           text: filter == "waiting" ? "Все ответы даны — никто не ждёт." : filter == "closed" ? "Закрытых вопросов нет." : "Пользователи пишут в закреплённый диалог «Поддержка Торганы».")
             } else {
                 VStack(spacing: 0) {
                     ForEach(d["items"].arr.indices, id: \.self) { i in
@@ -48,10 +71,17 @@ struct AdminSupportView: View {
         .id(key)
     }
 
+    /// «1 ждёт ответа, 1 в работе, помогли 3 из 4»
+    private func summary(_ d: JSONValue, _ all: Int) -> String {
+        let work = d["work"].n, n = all - work, total = d["helped"]?["total"].n ?? 0, yes = d["helped"]?["yes"].n ?? 0
+        return [n > 0 ? "\(n) \(Fmt.plural(n, "ждёт", "ждут", "ждут")) ответа" : work > 0 ? "" : "Все ответы даны", work > 0 ? "\(work) в работе" : "",
+                total > 0 ? "помогли \(total < 10 ? "\(yes) из \(total)" : "\(Int((Double(yes) / Double(total) * 100).rounded()))% людей")" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
     private var search: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium)).foregroundStyle(T.muted)
-            TextField("Имя, почта или текст", text: $query).font(.on(16)).submitLabel(.search)
+            TextField("Имя, почта, номер или текст", text: $query).font(.on(16)).submitLabel(.search)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().onSubmit { key += 1 }
             if !query.isEmpty { Button { query = ""; key += 1 } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.faint) }.buttonStyle(QuietStyle()).accessibilityLabel("Очистить") }
         }
@@ -60,11 +90,8 @@ struct AdminSupportView: View {
     }
 
     private func row(_ x: JSONValue) -> some View {
-        let late = x["waiting"].b && AdminSupportText.now - (x["waitSince"].double ?? AdminSupportText.now) >= 3_600_000
-        let chip = x["waiting"].b ? "ждёт \(AdminSupportText.ago(x["waitSince"].double))" : x["closed"].b ? "закрыто" : "отвечено"
-        let tone: Color = x["waiting"].b ? (late ? T.danger : T.warn) : x["closed"].b ? T.muted : T.good
-        let meta = x["guest"].b ? "ещё без аккаунта" : x["waiting"].b ? [x["rating"].s, x["biz"].s, AdminSupportText.ads(x["listings"].n)].filter { !$0.isEmpty }.joined(separator: " · ")
-            : x["closed"].b ? "закрыто · \(Fmt.day(x["updatedAt"].double))" : "\(Fmt.day(x["updatedAt"].double)) · закроется само через \(AdminSupportText.dur((x["closesAt"].double ?? 0) - AdminSupportText.now))"
+        let meta = x["guest"].b ? "ещё без аккаунта" : x["waiting"].b || x["work"].b ? [x["rating"].s, x["biz"].s, AdminSupportText.ads(x["listings"].n)].filter { !$0.isEmpty }.joined(separator: " · ")
+            : [Fmt.day(x[x["closed"].b ? "closedAt" : "updatedAt"].double ?? x["updatedAt"].double), AdminSupportText.tail(x)].filter { !$0.isEmpty }.joined(separator: " · ")
         return Button { nav.push(.admin(.supportThread(x["id"].n))) } label: {
             HStack(alignment: .top, spacing: 12) {
                 AdminAvatar(name: x["user"]?["name"].s ?? "", url: x["user"]?["avatar"]?.string, size: 44, seen: AdminSeen(x["seen"]))
@@ -73,8 +100,9 @@ struct AdminSupportView: View {
                         Text(x["user"]?["name"].s ?? "").font(.on(15, .bold)).foregroundStyle(T.text).lineLimit(1)
                         if x["pro"].b { Text("Магазин Про").font(.on(11, .bold)).foregroundStyle(T.hot).padding(.horizontal, 7).frame(height: 20).background(Capsule().fill(T.hot.opacity(0.12))) }
                         Spacer(minLength: 4)
-                        Text(chip).font(.on(11.5, .bold)).foregroundStyle(tone).padding(.horizontal, 8).frame(height: 22).background(Capsule().fill(tone.opacity(0.12)))
+                        AdminSupportChip(x: x)
                     }
+                    if x["no"].n > 0 { AdminSupportTopic(x: x) }
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         if x["lastStaff"].b { Ticks(read: x["lastRead"].b) }
                         Text("\(x["lastStaff"].b ? "Вы: " : "")\(x["lastBody"].s.isEmpty ? "—" : x["lastBody"].s)").font(.on(14)).foregroundStyle(T.text2).lineLimit(2)
@@ -92,10 +120,22 @@ struct AdminSupportView: View {
     }
 }
 
+/// «№ 1003 · Обман»: обман — красным.
+struct AdminSupportTopic: View {
+    let x: JSONValue?
+    var body: some View {
+        let topic = x?["topic"]?.string ?? ""
+        (Text("№ \(x?["no"].n ?? 0)\(topic.isEmpty ? "" : " · ")").foregroundStyle(T.text2) + Text(topic).foregroundStyle(x?["hot"].b == true ? T.danger : T.text2))
+            .font(.on(13, .bold)).lineLimit(1)
+    }
+}
+
 /// «Кто пишет»: человек, плашки, почта и телефон, объявления, жалобы, обращения; профиль и блокировка.
 struct AdminWhoSheet: View {
     let u: JSONValue
     var seen: AdminSeen?
+    /// Открытый сейчас вопрос — в «Другие вопросы» не попадает.
+    var thread = 0
     @Binding var ask: ReasonAsk?
     @EnvironmentObject private var nav: Nav
     @Environment(\.dismiss) private var dismiss
@@ -123,7 +163,23 @@ struct AdminWhoSheet: View {
                         + (u["phone"].s.isEmpty ? [] : [("Телефон", phone(u["phone"].s), nil)])
                         + [("Объявления", listings(u["listings"]), nil),
                            ("Жалобы на объявления", u["complaints"].n > 0 ? "\(u["complaints"].n)" : "нет", u["complaints"].n > 0 ? T.danger : nil),
-                           ("Обращений в поддержку", "\(max(1, u["asks"].n))", nil)])
+                           ("Вопросов в поддержку", "\(max(1, u["asks"].n))", nil)])
+                let others = u["past"].arr.filter { $0["id"].n != thread }
+                if !others.isEmpty {
+                    Text("Другие вопросы").font(.on(16, .heavy)).foregroundStyle(T.text)
+                    ForEach(others.indices, id: \.self) { i in
+                        let p = others[i]
+                        Button { dismiss(); nav.push(.admin(.supportThread(p["id"].n))) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                AdminSupportTopic(x: p)
+                                Text("\(Fmt.day(p["at"].double)) · \(["waiting": "ждёт ответа", "work": "разбираемся", "answered": "отвечено"][p["state"].s] ?? "закрыт")").font(.on(13)).foregroundStyle(T.muted)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.sunken))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
                 if !u["last"].arr.isEmpty {
                     Text("Объявления").font(.on(16, .heavy)).foregroundStyle(T.text)
                     ForEach(u["last"].arr.indices, id: \.self) { i in

@@ -39,7 +39,7 @@ struct MyActions: View {
             Button { ask.appeal = true } label: { Label("Подать апелляцию", systemImage: "bubble.left") }
         }
         if s == .active {
-            ShareLink(item: API.shared.url("/l/\(l.id)"), subject: Text(l.title), message: Text("\(l.title) — \(l.priceText)")) {
+            ShareButton(url: API.shared.url("/l/\(l.id)"), title: l.title, note: [l.priceText, l.city ?? ""].filter { !$0.isEmpty }.joined(separator: ", "), inMenu: true) {
                 Label("Поделиться", systemImage: "square.and.arrow.up")
             }
             if app.me?.shop?.canPin == true {

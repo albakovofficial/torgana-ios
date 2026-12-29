@@ -22,6 +22,12 @@ final class ChatModel: ObservableObject {
     @Published var replyTo: Message?
     @Published var editing: Message?                  // правка своего сообщения
     @Published private(set) var pending: PendingUpload? // вложение, которое сейчас загружается (в ленте)
+    /// Поддержка: вопрос, чей это чат. nil — чистый лист: номер появится с первым сообщением.
+    @Published private(set) var question: SupportQuestion?
+    /// К чему приложат новый вопрос (карточка над полем, можно убрать).
+    @Published var about: SupportAbout?
+    private(set) var askID: Int?
+    private var asking = false
 
     private var uploadTask: Task<Void, Never>?
     private var uploadID = UUID()
@@ -36,6 +42,7 @@ final class ChatModel: ObservableObject {
 
     init(kind: ChatView.Kind) {
         self.kind = kind
+        if case .ask(let id, _) = kind { askID = id }
         // Неотправленное в прошлый раз — снова в очередь: уйдёт после первого опроса (если сервер его уже принял — опрос это покажет).
         let draft = ChatDrafts.load(kind)
         restoredText = draft.text.isEmpty ? nil : draft.text
@@ -79,6 +86,11 @@ final class ChatModel: ObservableObject {
             case .support:
                 let r: SupportData = try await API.shared.get("/api/support", query: ["after": String(after)])
                 merge(r.messages); drop(r.gone)
+            case .ask:
+                guard let askID else { break }   // чистый лист — спрашивать нечего
+                let r: SupportData = try await API.shared.get("/api/support", query: ["t": String(askID), "after": String(after)])
+                if let q = r.question, q != question { question = q }
+                merge(r.messages); drop(r.gone)
             case .guest:
                 let r: SupportData = try await API.shared.get("/api/guest/support", query: ["after": String(after)])
                 merge(r.messages); drop(r.gone)
@@ -86,7 +98,7 @@ final class ChatModel: ObservableObject {
             }
             error = nil
             // Прочитали — число на вкладке «Сообщения» и на значке приложения сразу, а не через полминуты.
-            if !seenReported, convId != nil { seenReported = true; Task { await AppState.shared.refreshMe() } }
+            if !seenReported, convId != nil || askID != nil { seenReported = true; Task { await AppState.shared.refreshMe() } }
             // Опрос прошёл — связь есть: ждавшее сети уходит (уже принятое сервером опрос убрал из очереди выше).
             flushWaiting()
         } catch {
@@ -205,10 +217,10 @@ final class ChatModel: ObservableObject {
         if let replyID { payload["replyTo"] = .number(Double(replyID)) }
         if case .guest(let email, let name) = kind { payload["email"] = .string(email); payload["name"] = .string(name) }
         do {
-            let r: SentMessage = try await API.shared.post(path, payload)
+            let sent = try await post(payload)
             withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
                 outbox.removeAll { $0.id == m.id }
-                merge([r.message])
+                merge([sent])
             }
         } catch {
             guard let i = outbox.firstIndex(where: { $0.id == m.id }) else { return }
@@ -246,7 +258,7 @@ final class ChatModel: ObservableObject {
     private var path: String {
         switch kind {
         case .conv(let id): return "/api/conversations/\(id)/messages"
-        case .support: return "/api/support/messages"
+        case .support, .ask: return "/api/support/messages"
         case .guest: return "/api/guest/support"
         }
     }
@@ -255,8 +267,37 @@ final class ChatModel: ObservableObject {
     private func send(_ fields: [String: JSONValue]) async throws {
         var payload = fields
         if let r = replyTo { payload["replyTo"] = .number(Double(r.id)) }
+        let sent = try await post(payload)
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { merge([sent]) }
+    }
+
+    /// Запрос на отправку. На чистом листе поддержки первое сообщение заводит вопрос, остальные ждут его номера —
+    /// иначе два быстрых сообщения завели бы два вопроса.
+    private func post(_ fields: [String: JSONValue]) async throws -> Message {
+        var payload = fields
+        if case .ask = kind {
+            while askID == nil, asking { try await Task.sleep(nanoseconds: 60_000_000) }
+            if let askID { payload["t"] = .number(Double(askID)) } else {
+                asking = true
+                payload["new"] = .bool(true)
+                if let about { payload["about"] = .string(about.ref) }
+            }
+        }
+        defer { asking = false }
         let r: SentMessage = try await API.shared.post(path, payload)
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { merge([r.message]) }
+        if let q = r.question, case .ask = kind { askID = q.id; about = nil; withAnimation(.easeOut(duration: 0.2)) { question = q } }
+        return r.message
+    }
+
+    /// «Помогло?»: «Да» закрывает вопрос, «Нет» возвращает его модератору.
+    func rate(_ yes: Bool) async {
+        guard let askID else { return }
+        do {
+            let r: SupportRated = try await API.shared.post("/api/support/\(askID)/helped", ["yes": yes])
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { question = r.question }
+            if yes { Haptic.success() } else { Haptic.tap() }
+            await poll()
+        } catch { AppState.shared.fail(error) }
     }
 
     func pingTyping(_ t: String) {

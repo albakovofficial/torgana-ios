@@ -13,7 +13,7 @@ struct AdminStatsView: View {
 
     private var dash: some View {
         AdminPage(title: "Статистика", icon: "chart.bar.fill", load: { try await API.shared.get("/api/admin/dashboard") }) { d, _ in
-            AdminTabs(items: Self.tabs, current: "dash") { k in nav.replaceTop(.admin(.stats(k))) }
+            AdminTabRows(items: Self.tabs, current: "dash") { k in nav.replaceTop(.admin(.stats(k))) }
             Text(Self.today).font(.on(14)).foregroundStyle(T.muted)
             let speed = d["speed"], tot = d["totals"], today = d["today"]
             tile("\(AdminText.dur(speed?["median"].double))", "время проверки",
@@ -172,7 +172,7 @@ struct AdminAudienceView: View {
 
     var body: some View {
         AdminPage(title: "Статистика", icon: "chart.bar.fill", load: { try await API.shared.get("/api/admin/audience", query: ["days": days]) }) { d, _ in
-            AdminTabs(items: AdminStatsView.tabs, current: "audience") { k in nav.replaceTop(.admin(.stats(k))) }
+            AdminTabRows(items: AdminStatsView.tabs, current: "audience") { k in nav.replaceTop(.admin(.stats(k))) }
             AdminChips(items: [("7", "7 дней"), ("30", "30 дней"), ("90", "90 дней")], value: $days) { key += 1 }
             let s = d["summary"]
             let since = d["since"].s
@@ -319,7 +319,7 @@ struct AdminSourcesView: View {
 
     var body: some View {
         AdminPage(title: "Статистика", icon: "chart.bar.fill", load: { try await API.shared.get("/api/admin/sources", query: ["days": days]) }) { d, _ in
-            AdminTabs(items: AdminStatsView.tabs, current: "sources") { k in nav.replaceTop(.admin(.stats(k))) }
+            AdminTabRows(items: AdminStatsView.tabs, current: "sources") { k in nav.replaceTop(.admin(.stats(k))) }
             AdminChips(items: [("7", "7 дней"), ("30", "30 дней"), ("90", "90 дней"), ("365", "Год")], value: $days) { key += 1 }
             let t = d["total"]
             AdminTiles(items: [(Fmt.number(t?["visits"].n ?? 0), "заходов"), (Fmt.number(t?["signups"].n ?? 0), "регистраций"),

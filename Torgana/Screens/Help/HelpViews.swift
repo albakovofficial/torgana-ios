@@ -30,7 +30,7 @@ struct HelpHubView: View {
 
     var body: some View {
         let topics = HelpContent.topics.filter { hit($0.title, $0.sub) }
-        let faq = (app.config?.supportFaq ?? []).enumerated().filter { $0.element.count == 2 && hit($0.element[0], $0.element[1]) }
+        let faq = (app.config?.faq ?? []).enumerated().filter { hit($0.element[0], $0.element[1]) }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 PageCover(title: "Помощь и безопасность", sub: "Всё о покупках, продаже и защите от мошенников.", icon: "info", tone: .blue) {
@@ -223,7 +223,7 @@ struct TopicTile: View {
 }
 
 /// Частый вопрос (details сайта): вопрос и стрелка, ответ раскрывается.
-private struct FaqRow: View {
+struct FaqRow: View {
     let q: String
     let a: String
     let open: Bool

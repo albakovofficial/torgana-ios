@@ -39,7 +39,7 @@ struct AirCapsMenu: View {
                 .accessibilityAddTraits(.isButton)
             VStack(spacing: 14) {
                 HStack(alignment: .top, spacing: 0) {
-                    ShareLink(item: url, subject: Text(title)) { circle("square.and.arrow.up", Color(hex: 0x2A47C9), "Поделиться") }
+                    ShareButton(url: url, title: "\(title) на Торгане") { circle("square.and.arrow.up", Color(hex: 0x2A47C9), "Поделиться") }
                     Button { UIPasteboard.general.url = url; app.show("Ссылка скопирована"); close() } label: { circle("link", Color(hex: 0x7B61F0), "Ссылка") }
                     if let write { Button { close(); write() } label: { circle("message.fill", Color(hex: 0x27A06A), "Написать") } }
                 }

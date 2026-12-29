@@ -276,8 +276,11 @@ jobs:
                 vx=""; if [[ "$rr" == *"#variants"* ]]; then vx="-variants YES"; rr="${rr/\#variants/}"; fi
                 # «#furniture» — подача с примером дивана: короткая форма, название из характеристик видно целиком
                 if [[ "$rr" == *"#furniture"* ]]; then vx="$vx -furniture YES"; rr="${rr/\#furniture/}"; fi
-                route="$rr"; extra=""
+                route="$rr"; extra=""; base=http://127.0.0.1:8787
                 case "$rr" in
+                  # шаги входа и регистрации гостя (#sheet-code|mail|desk|pass): демо-сервер, где ещё никто не вошёл
+                  "/register#sheet-"*) route="/register"; base=http://127.0.0.1:8788; extra="-sheet ${rr##*#sheet-} -freshSession YES"
+                    curl -s -o /dev/null $base/api/config || { AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js >> film.log 2>&1 & sleep 2; } ;;
                   "/?tab=near"*) route="/?tab=near"; extra="-city Казань"; [[ "$rr" != *"#map" ]] || extra="$extra -nearMap YES"; [[ "$rr" != *"#list" ]] || extra="$extra -nearList YES" ;;  # «Рядом»: круг, карта (#map) или объявления (#list)
                   "/new#place") route="/new"; extra="-step 3 -sheet place" ;;   # подача: «Где товар?» с картой
                   "/new#where") route="/new"; extra="-step 3 -sheet where" ;;   # подача: выбранное место
@@ -305,12 +308,12 @@ jobs:
                 # ждём, пока экран сходит за данными и запросы к демо-серверу затихнут: иначе на медленном симуляторе снимаются крутилка и «Пока пусто»
                 start=$(stat -f%z demo.log)
                 # симулятор иногда отказывает в запуске (FBSOpenApplicationServiceErrorDomain) — подождать и запустить ещё раз
-                xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route "$route" $extra $vx > /dev/null \
-                  || { sleep 5; xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base http://127.0.0.1:8787 -route "$route" $extra $vx > /dev/null || true; }
+                xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base $base -route "$route" $extra $vx > /dev/null \
+                  || { sleep 5; xcrun simctl launch --terminate-running-process "$UDID" ru.torgana.app -base $base -route "$route" $extra $vx > /dev/null || true; }
                 for w in $(seq 1 40); do sleep 1; [ "$(stat -f%z demo.log)" -gt "$start" ] && break; done
                 # «Избранное» приложение спрашивает, когда узнало, кто вошёл: до этого экран подачи ещё не открыт, а перегруженный Mac
                 # делает паузы до минуты — тишина в это время ничего не значит
-                case "$extra" in *offline*|*introAt*|*veil*|*update*|*vpn*) ;; *) for w in $(seq 1 90); do tail -c "+$((start + 1))" demo.log | grep -q "GET /api/favorites" && break; sleep 1; done ;; esac
+                case "$extra" in *offline*|*introAt*|*veil*|*update*|*vpn*|*freshSession*) ;; *) for w in $(seq 1 90); do tail -c "+$((start + 1))" demo.log | grep -q "GET /api/favorites" && break; sleep 1; done ;; esac
                 # тишина — 6 секунд подряд без новых запросов (экран объявления догружает данные позже остальных)
                 last=0; quiet=0; for w in $(seq 1 30); do cur=$(stat -f%z demo.log); if [ "$cur" = "$last" ]; then quiet=$((quiet+1)); [ $quiet -ge 3 ] && break; else quiet=0; fi; last=$cur; sleep 2; done
                 sleep 2; [[ "$route" != /style* && "$route" != /messages/1 && "$route" != /u/* && "$route" != /l/* ]] || sleep 14   # живые рисунки: медленному симулятору нужно время

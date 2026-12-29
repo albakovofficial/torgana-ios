@@ -80,7 +80,7 @@ struct PageCover<Below: View>: View {
             HStack(alignment: .top, spacing: 12) {
                 BackButton(action: back)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.on(23, .heavy)).foregroundStyle(T.text).lineLimit(2).minimumScaleFactor(0.8)
+                    Text(title).font(.on(23, .heavy)).foregroundStyle(T.text).lineLimit(3).minimumScaleFactor(0.8)
                     if let sub, !sub.isEmpty {
                         Text(sub).font(.on(14.5)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true)
                     }

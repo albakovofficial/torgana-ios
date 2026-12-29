@@ -114,7 +114,7 @@ extension Font {
 // Кнопки: тёмная, фирменная (кобальт), мягкая (приподнятая, при нажатии вдавливается), line — как мягкая,
 // мягкая фирменная (tint: приподнятая с синим текстом — «Предложить цену» рядом с «Написать»).
 struct TButton: ButtonStyle {
-    enum Kind { case dark, accent, soft, tint, line, danger, red }
+    enum Kind { case dark, accent, soft, tint, line, warn, danger, red }
     var kind: Kind = .dark
     var height: CGFloat = 52
     var full = true
@@ -140,6 +140,7 @@ struct TButton: ButtonStyle {
         case .soft: return T.text
         case .tint: return T.accent
         case .line: return T.text
+        case .warn: return T.warn
         case .danger: return T.danger
         case .red: return .white
         }
@@ -152,6 +153,7 @@ struct TButton: ButtonStyle {
         case .accent: Capsule().fill(T.accentRaised).opacity(pressed ? 0.88 : 1)
         case .soft, .line: Capsule().fill(pressed ? T.btnOn : T.btn)
         case .tint: Capsule().fill(pressed ? T.btnTintOn : T.btnTint)
+        case .warn: Capsule().fill(T.warnSoft)
         case .danger: Capsule().fill(T.dangerSoft)
         case .red: Capsule().fill(LinearGradient(colors: [Color(hex: 0xEC6A55), Color(hex: 0xD9442F)], startPoint: .top, endPoint: .bottom)).opacity(pressed ? 0.88 : 1)
         }

@@ -27,7 +27,7 @@ const reviewState = { can: true, until: now + 25 * 24 * H, words: ['', 'Плох
 const me = { id: 1, name: 'Иван Тестов', email: 'ivan@example.com', avatar: null, isAdmin: true, phone: '', emailVerified: true,
   pushMessages: true, pushSearches: true, pushPrices: false, pushHints: true, pushModeration: true, pushDeals: true, pushMoney: true, notifyMessages: true, notifyDigest: false, notifyModeration: true, createdAt: now - 20 * 24 * H,
   rep: { deals: 3, rating: { avg: 4.9, n: 8 } }, badges: { official: false, shop: false }, deactivatedAt: null, business: null, status: null,
-  oauth: ['apple', 'yandex'], phoneVia: 'yandex', shop: { plan: 'pro', official: false, pins: [1], name: 'Иван Тестов' } };
+  oauth: ['apple'], phoneVia: '', shop: { plan: 'pro', official: false, pins: [1], name: 'Иван Тестов' } };
 // Объявления — с объёмными фото примеров сайта (1.67.0, demo/photos в репозитории сайта): снимки годятся для App Store.
 // Названия — как их собирает сайт из характеристик (1.71.0).
 const items = [

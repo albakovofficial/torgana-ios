@@ -165,7 +165,7 @@ final class ContentTests: XCTestCase {
         XCTAssertEqual(s?.fromList, 3)
     }
 
-    /// 2.4: статистика магазина — те же показатели, что на сайте.
+    /// 2.3: статистика магазина — те же показатели, что на сайте.
     func testShopStats() throws {
         let json = """
         {"period": 30, "totals": {"impressions": 200, "views": 30, "favs": 2}, "prev": {"impressions": 100, "views": 40, "favs": 2},

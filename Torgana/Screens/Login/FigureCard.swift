@@ -14,8 +14,9 @@ struct FigureCard: View {
     private static let pad: CGFloat = 22
 
     private var segOn: Bool { card.step.seg != nil && !card.focused && !card.over }
-    private var low: CGFloat { card.step.consent ? 42 : card.step.help ? 50 : card.step.low }
-    private var height: CGFloat { 428 + low + (segOn ? 50 : 0) - (card.over && !card.stuck ? 60 : 0) }
+    private var low: CGFloat { card.step.consent ? 32 : card.step.help ? 50 : card.step.low }
+    private var asks: Bool { card.step.consent && !card.over }
+    private var height: CGFloat { 428 + low + (asks ? 26 : 0) + (segOn ? 50 : 0) - (card.over && !card.stuck ? 60 : 0) }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -53,7 +54,10 @@ struct FigureCard: View {
             row.padding(.top, 228)
             note.padding(.top, 301)
             if card.step.help && !card.over { CodeHelp(step: card.step) { card.focused = false }.padding(.top, 325).transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.26).delay(0.3)), removal: .opacity.animation(.easeOut(duration: 0.12)))) }
-            if card.step.consent && !card.over { consent.padding(.top, 331).transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.26).delay(0.3)), removal: .opacity.animation(.easeOut(duration: 0.12)))) }
+            if asks {
+                consent.padding(.top, 331).transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.26).delay(0.3)), removal: .opacity.animation(.easeOut(duration: 0.12))))
+                terms.padding(.top, 336 + low + 64).transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.26).delay(0.3)), removal: .opacity.animation(.easeOut(duration: 0.12))))
+            }
             button.padding(.top, 336 + low)
         }
     }
@@ -254,7 +258,8 @@ struct FigureCard: View {
         .padding(.horizontal, Self.pad)
     }
 
-    /// Согласие: квадратик — отдельная кнопка (нажатие по ссылке открывает документ, а не ставит галочку).
+    /// Согласие на обработку данных — галочкой, соглашение и правила — строкой под кнопкой (30.12), как на сайте.
+    /// Квадратик — отдельная кнопка: нажатие по ссылке открывает документ, а не ставит галочку.
     private var consent: some View {
         HStack(spacing: 11) {
             Button { card.agreed.toggle(); Haptic.tap() } label: {
@@ -265,17 +270,31 @@ struct FigureCard: View {
                     .animation(.spring(response: 0.35, dampingFraction: 0.6), value: card.agreed)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Согласен с правилами и на обработку персональных данных")
+            .accessibilityLabel("Согласие на обработку моих данных")
             .accessibilityValue(card.agreed ? "отмечено" : "не отмечено")
             .accessibilityIdentifier("auth-consent")
-            Text("Согласен с [правилами](torgana-doc://rules) и на [обработку персональных данных](torgana-doc://consent)")
-                .font(.on(12.5, .medium)).foregroundStyle(T.muted).tint(T.accent).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                .environment(\.openURL, OpenURLAction { url in openDoc(url.host ?? ""); return .handled })
+            Text("Согласие на [обработку моих данных](torgana-doc://consent)").lineLimit(1).minimumScaleFactor(0.8).modifier(docText)
             Spacer(minLength: 0)
         }
+        .frame(height: 24)
         .modifier(FigKick(t: card.nudge, keys: [(0, 0), (0.2, -6), (0.4, 5), (0.6, -3), (0.8, 2), (1, 0)], how: .slide))
         .animation(.linear(duration: 0.38), value: card.nudge)
         .padding(.leading, 24).padding(.trailing, Self.pad)
+    }
+
+    private var terms: some View {
+        Text("Создавая аккаунт, вы принимаете\n[соглашение](torgana-doc://terms) и [правила](torgana-doc://rules)")
+            .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8).modifier(docText)
+            .frame(maxWidth: .infinity).frame(height: 34).padding(.horizontal, Self.pad)
+    }
+
+    private var docText: DocText { DocText(open: openDoc) }
+    private struct DocText: ViewModifier {
+        let open: (String) -> Void
+        func body(content: Content) -> some View {
+            content.font(.on(12.5, .medium)).foregroundStyle(T.muted).tint(T.accent)
+                .environment(\.openURL, OpenURLAction { url in open(url.host ?? ""); return .handled })
+        }
     }
 
     // MARK: - Кнопка

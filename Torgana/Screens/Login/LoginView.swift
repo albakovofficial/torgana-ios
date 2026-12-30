@@ -3,7 +3,7 @@ import SwiftUI
 // Вход и регистрация (26.12, по видео владельца и макету «Торгана: вид в приложении»): карточка с фигурой, одно поле за раз,
 // кнопка сжимается в круг, фигура показывает итог. Вход: почта → пароль (→ код, если почта не подтверждена). Регистрация:
 // почта → код из письма → имя → пароль с согласием (28.12). Успех — вспышка, «Вы вошли», затем наша загрузка «Открываем Торгану».
-// Карточка — FigureCard.swift, шаги — FigureSteps.swift. Шторки «Войдите, чтобы…» нет (1.3): гостю сразу этот экран.
+// Карточка — FigureCard.swift, шаги — FigureSteps.swift. Вход — только почтой и паролем: Apple убран 29.12 (ч. 10 ст. 8 149-ФЗ). Шторки «Войдите, чтобы…» нет (1.3): гостю сразу этот экран.
 struct LoginView: View {
     /// post — новый человек пришёл разместить объявление: регистрация со своими словами.
     enum Mode { case login, register, post }
@@ -20,16 +20,7 @@ struct LoginView: View {
     }
 
     var body: some View {
-        FigureScroll(card: card, seg: [("Вход", "inMail"), ("Регистрация", "upMail")], openDoc: { doc = $0 }) {
-            if card.step.seg != nil && !card.focused && !card.over {   // при вводе — только карточка
-                VStack(spacing: 10) {
-                    Text("или").font(.on(13, .semibold)).foregroundStyle(T.faint)
-                    AuthButtons()
-                }
-                .padding(.horizontal, 18).padding(.top, 22)
-                .transition(.opacity)
-            }
-        }
+        FigureScroll(card: card, seg: [("Вход", "inMail"), ("Регистрация", "upMail")], openDoc: { doc = $0 }) { EmptyView() }
         .safeAreaInset(edge: .top) { topBar }
         .background(T.bg.ignoresSafeArea())
         // Загрузка «Открываем Торгану» — поверх экрана входа (он открыт поверх приложения, где вуаль своя, та же).
@@ -39,7 +30,6 @@ struct LoginView: View {
             DocView(slug: d.slug, close: { doc = nil }).presentationDragIndicator(.visible)
         }
         .onChange(of: app.me?.id) { _, id in if id != nil { app.loginFull = nil; dismiss() } }
-        .task { await AppleSignIn.shared.prefetchNonce() }
         #if DEBUG
         .task { if UserDefaults.standard.bool(forKey: "autoAuth") { await autopilot() } }
         #endif

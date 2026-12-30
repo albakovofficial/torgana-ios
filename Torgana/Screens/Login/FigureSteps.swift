@@ -28,11 +28,12 @@ enum FigureSteps {
     static func auth(register: Bool, post: Bool = false) -> FigureModel {
         let d = FigureDraft()
         d.post = post
-        #if DEBUG   // снимки CI: «/register#sheet-code» — шаг с кодом, «#sheet-desk» — ещё и чат с поддержкой, «#sheet-mail» — длинная почта
+        #if DEBUG   // снимки CI: «/register#sheet-code» — шаг с кодом, «#sheet-desk» — ещё и чат с поддержкой, «#sheet-mail» — длинная почта, «#sheet-pass» — пароль и согласие
         let shot = UserDefaults.standard.string(forKey: "sheet") ?? ""
-        if register, ["code", "desk", "mail"].contains(shot) {
+        if register, ["code", "desk", "mail", "pass"].contains(shot) {
             d.email = "anna.konstantinova.vladimirovna@mail.ru"; d.name = "Анна"; d.until = Date().addingTimeInterval(60)
-            return FigureModel(start: shot == "mail" ? "upMail" : "upCode") { auth($0, d) }
+            let m = FigureModel(start: ["mail": "upMail", "pass": "upPass"][shot] ?? "upCode") { auth($0, d) }
+            return m
         }
         #endif
         // Кнопка из письма-напоминания (/confirm?k=…): почта уже известна — сразу к коду, он в том же письме; код уже вводил — к имени.
@@ -125,11 +126,18 @@ enum FigureSteps {
                 pill: up ? "Пароль сохранён" : "Вход выполнен", safe: up ? "Аккаунт защищён паролем" : "Вход защищён", then: enter)
     }
 
+    /// Вошли: сессия — страницам сайта и в Связку ключей, профиль — родным экранам.
+    private static func signedIn() async {
+        Haptic.success()
+        SessionStore.shared.adopt()
+        await AppState.shared.refreshMe()
+    }
+
     /// Открыть приложение: сессия — страницам сайта, профиль — с сервера. Профиль не пришёл (сеть моргнула) — ещё три попытки.
     private static func enter() async -> String? {
         let app = AppState.shared
         await app.withVeil(atLeast: 0.9) {
-            await AuthButtons.signedIn()
+            await signedIn()
             var tries = 0
             while app.me == nil && tries < 3 {
                 tries += 1
@@ -184,7 +192,7 @@ enum FigureSteps {
                 user: d.email, note: .rules, cta: "Сохранить пароль", busy: "Сохраняем пароль…", dots: dots, shut: true, valid: FigRules.strong, submit: { pass in
             let _: JSONValue = try await API.shared.post("/api/auth/reset", ["token": d.token, "password": pass])
             return .done(FigDone(title: "Пароль изменён", sub: "На других устройствах войдите заново.", pill: "Новый пароль сохранён", safe: "Вы уже вошли в Торгану", then: {
-                await AppState.shared.withVeil(atLeast: 0.9) { await AuthButtons.signedIn() }
+                await AppState.shared.withVeil(atLeast: 0.9) { await signedIn() }
                 Nav.shared.open(path: "/profile")
                 return nil
             }))

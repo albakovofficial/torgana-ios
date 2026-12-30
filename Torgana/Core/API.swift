@@ -1,6 +1,6 @@
 import Foundation
 
-/// Версия приложения («2.4») — для сервера и проверки обновлений.
+/// Версия приложения («2.3») — для сервера и проверки обновлений.
 enum AppInfo {
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0" }
 }

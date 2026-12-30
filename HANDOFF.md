@@ -1,6 +1,6 @@
 # Торгана для iPhone — передача проекта
 
-Как всё устроено сейчас: версия **2.4** (сборка 220 — в TestFlight с 29 декабря), к сайту 1.152.0. История и решения владельца —
+Как всё устроено сейчас: версия **2.3** (сборка 221 — в TestFlight с 30 декабря; 210–220 шли с номером 2.4), к сайту 1.153.0. История и решения владельца —
 в [docs/HISTORY.md](docs/HISTORY.md), тексты для App Store — в [WHATS_NEW.md](WHATS_NEW.md). Сайт — репозиторий `albakovofficial/torgana`, там свой HANDOFF.
 
 ## Правила
@@ -22,7 +22,7 @@
 | `Torgana/Design/` | тема, шрифт, общие части экранов: кнопки `TButton`, переключатели `SoftToggle` / `SoftSwitch`, плитки `PairGrid`, статистика `StatsParts` |
 | `Torgana/Screens/` | экраны; `Admin/` — модерация, `Chat/`, `Editor/` — подача, `Listing/`, `Business/`, `Login/`, `MyListings/`, `Settings/`, `Help/` |
 | `Torgana/Style/` | достижения и коллекция: рамки, обложки, стикеры |
-| `Torgana/Native/` | push, «Войти с Apple», возраст, обновления, «Поделиться» |
+| `Torgana/Native/` | push, возраст, обновления, «Поделиться» |
 | `TorganaNotify/` | картинка в push |
 | `ci/` | демо-сервер для снимков (`demo-server.js`), знак и значки, номер сборки |
 
@@ -44,12 +44,12 @@ gh workflow run ios.yml --ref ветка -f shots=none -f auth=true -f audit=tru
 
 Снимки — в ветках `shots` и `shots-dark` (каждый запуск их переписывает). Надёжнее всего машины `macos-15-intel`; у `macos-15` и `macos-26` бывают долгие очереди.
 
-**TestFlight** — запуск с галочкой `testflight` (или тег `V2.4.0`), номер сборки растёт сам. В App Store — вручную в App Store Connect.
+**TestFlight** — запуск с галочкой `testflight` (или тег `V2.3.0`), номер сборки растёт сам. В App Store — вручную в App Store Connect.
 
 ## Что нужно от сервера
 
 Ключ Apple для push — «Модерация → Настройки → Приложение iPhone» (вводит владелец), с ним же работают ссылки torgana.ru → приложение.
-«Войти с Apple» — `/api/auth/apple/nonce` и `/api/auth/apple`. Устройство для push — `/api/push/apns`.
+Вход — только почтой и паролем; «Войти с Apple» убран 29 декабря (запрет входа через иностранные сервисы, ч. 10 ст. 8 149-ФЗ), на сервере — отключить после выхода 2.4 в App Store. Устройство для push — `/api/push/apns`.
 
 ## Что ждёт решения
 

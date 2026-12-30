@@ -25,7 +25,7 @@ struct LeaveSheet: View {
         _step = State(initialValue: first)
     }
 
-    /// Вход через Apple: пароля может не быть — подтверждает словом.
+    /// Раньше входил через Apple и пароль ещё не задал — подтверждает словом.
     private var word: Bool {
         #if DEBUG
         if UserDefaults.standard.string(forKey: "sheet") == "sure" { return false }   // снимок CI — шаг с паролем

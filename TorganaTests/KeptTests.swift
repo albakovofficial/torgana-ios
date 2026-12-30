@@ -1,7 +1,7 @@
 import XCTest
 @testable import Torgana
 
-// Быстрый вход (2.4): последние ответы сервера на диске — экран при запуске не ждёт сеть.
+// Быстрый вход (2.3): последние ответы сервера на диске — экран при запуске не ждёт сеть.
 final class KeptTests: XCTestCase {
     private let path = "/api/test-kept"
     private struct Box: Codable, Equatable { let n: Int }

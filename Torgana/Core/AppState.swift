@@ -36,6 +36,13 @@ final class AppState: ObservableObject {
     @Published var goneDay: GoneDay?
     /// Прежний пользователь ещё не принял новое согласие — окно ConsentSheet.
     @Published var consentAsk = false
+    /// Карты Apple: пока сервер не разрешил, их нет — ни карты в «Рядом», ни поиска улиц (запросы ушли бы в Apple).
+    var maps: Bool {
+        #if DEBUG   // снимки CI: «/new#street» — «Где товар?» без карты
+        if UserDefaults.standard.string(forKey: "sheet") == "street" { return false }
+        #endif
+        return config?.appleMaps == true
+    }
     @Published var ideaOpen = false   // «Что улучшить в Торгане?» (IdeaSheet)
     @Published var askLogout = false
     /// «Входим…» со знаком-монетой поверх размытого экрана (1.83, холст «Торгана — меню и код из письма», версия 3).

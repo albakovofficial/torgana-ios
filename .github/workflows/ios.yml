@@ -283,6 +283,7 @@ jobs:
                     curl -s -o /dev/null $base/api/config || { AUTH_FLOW=1 DEMO_PORT=8788 node ci/demo-server.js >> film.log 2>&1 & sleep 2; } ;;
                   "/?tab=near"*) route="/?tab=near"; extra="-city Казань"; [[ "$rr" != *"#map" ]] || extra="$extra -nearMap YES"; [[ "$rr" != *"#list" ]] || extra="$extra -nearList YES" ;;  # «Рядом»: круг, карта (#map) или объявления (#list)
                   "/new#place") route="/new"; extra="-step 3 -sheet place" ;;   # подача: «Где товар?» с картой
+                  "/new#street") route="/new"; extra="-step 3 -sheet street" ;;   # «Где товар?», когда карты Apple на паузе
                   "/new#where") route="/new"; extra="-step 3 -sheet where" ;;   # подача: выбранное место
                   *"#at-"*) route="${rr%%#at-*}"; extra="-styleAt ${rr##*#at-}" ;;   # коллекция: раздел или карточка награды
                   *"#party") route="${rr%#party}"; extra="-party stars" ;;   # поздравление с наградой

@@ -54,6 +54,8 @@ struct AppConfig: Codable {
     let companyCheck: Bool?
     /// 25.12: с включённым VPN приложение не открывается (Native/VpnCheck.swift); false — выключено с сервера.
     let vpnWall: Bool?
+    /// 1.156.0: карты Apple в приложении; false — на паузе вместе с уведомлениями («Модерация → Приложение iPhone»).
+    var appleMaps: Bool? = nil
     let operatorInfo: Operator?
     /// Письма включены на сервере — тогда в настройках есть переключатели «Почта».
     let mail: Bool?

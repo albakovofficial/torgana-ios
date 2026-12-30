@@ -38,16 +38,18 @@ struct NearView: View {
                     Text(summary).font(.on(13)).foregroundStyle(T.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Button { Haptic.select(); withAnimation(.smooth(duration: 0.25)) { map.toggle() } } label: {
-                    Image(systemName: "map").font(.system(size: 17, weight: .semibold)).foregroundStyle(map ? .white : T.accent)
-                        .frame(width: 42, height: 42).background(Circle().fill(map ? T.accentFill : T.accentSoft))
+                if app.maps {
+                    Button { Haptic.select(); withAnimation(.smooth(duration: 0.25)) { map.toggle() } } label: {
+                        Image(systemName: "map").font(.system(size: 17, weight: .semibold)).foregroundStyle(map ? .white : T.accent)
+                            .frame(width: 42, height: 42).background(Circle().fill(map ? T.accentFill : T.accentSoft))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(map ? "Показать круг" : "Показать на карте")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(map ? "Показать круг" : "Показать на карте")
             }
             .padding(.horizontal, 18)
             Group {
-                if map { NearMap(ask: m.ask(city: app.city), origin: m.here ?? m.data?.place.at, me: m.here != nil, km: m.km).padding(.top, 12).padding(.bottom, 4) }
+                if map && app.maps { NearMap(ask: m.ask(city: app.city), origin: m.here ?? m.data?.place.at, me: m.here != nil, km: m.km).padding(.top, 12).padding(.bottom, 4) }
                 else if let r = m.data?.radar { NearCircle(r: r) { town in openCity(town) } }
                 else { Color.clear.aspectRatio(350.0 / 244.0, contentMode: .fit) }
             }

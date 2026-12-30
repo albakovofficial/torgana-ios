@@ -10,6 +10,7 @@ const now = Date.now();
 const H = 3600e3;
 const config = JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8'));
 config.leaveReasons = ['Больше не продаю и не покупаю', 'Мало покупателей', 'Завожу другой аккаунт', 'Много уведомлений и писем', 'Беспокоюсь о своих данных', 'Другая причина'];
+config.appleMaps = true;
 config.ideaTopics = ['Поиск', 'Подача', 'Чат', 'Фото и видео', 'Скорость', 'Внешний вид'];
 
 const seller = { id: 2, name: 'Анна Смирнова', avatar: null, shop: false, rating: { avg: 4.8, n: 23 } };

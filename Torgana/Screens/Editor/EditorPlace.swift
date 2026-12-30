@@ -77,6 +77,7 @@ struct EditorPlaceSheet: View {
     let city: String
     @Binding var place: EditorPlace
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var app: AppState
     @StateObject private var hints = PlaceHints()
     @State private var text = ""
     @State private var spot: Spot?
@@ -109,15 +110,20 @@ struct EditorPlaceSheet: View {
                 .padding(.horizontal, 16).frame(height: 52)
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.sunken))
                 if focus && !hints.list.isEmpty { hintList }
+                if !app.maps {
+                    Label("Карта пока отключена: объявление встанет по метро или центру города", systemImage: "info.circle")
+                        .font(.on(13.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.top, 2)
+                }
             }
             .padding(.horizontal, 20).padding(.bottom, 14)
-            map
+            if app.maps { map } else { Spacer(minLength: 0) }
         }
         .background(T.bg.ignoresSafeArea())
         .presentationBackground(T.bg)
         .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled()   // карту двигают пальцем — шторка не должна закрываться от того же жеста
-        .onChange(of: text) { _, q in if focus { typed = !q.isEmpty; hints.ask(q, city: city, near: center) } }
+        .presentationDetents(app.maps ? [.large] : [.medium])
+        .interactiveDismissDisabled(app.maps)   // карту двигают пальцем — шторка не должна закрываться от того же жеста
+        .onChange(of: text) { _, q in if focus && app.maps { typed = !q.isEmpty; hints.ask(q, city: city, near: center) } }
         .task { await start() }
     }
 
@@ -161,6 +167,7 @@ struct EditorPlaceSheet: View {
     private func start() async {
         text = place.text
         spot = place.spot
+        guard app.maps else { focus = text.isEmpty; return }
         center = (try? await API.shared.get("/api/cities/center", query: ["city": city]) as Center)?.at
         if center == nil { center = await PlaceFinder.find(city, near: nil) }
         if let s = place.spot { aim(s, km: 1.2) } else if !text.isEmpty { await go(text) } else if let center { aim(center, km: 9) }
@@ -179,7 +186,7 @@ struct EditorPlaceSheet: View {
         focus = false
         typed = false
         hints.list = []
-        guard !q.isEmpty else { return }
+        guard !q.isEmpty, app.maps else { return }
         guard let s = await PlaceFinder.find("\(city), \(q)", near: center) else { lost = true; return }
         lost = false
         let r = Spot(lat: rounded(s.lat), lng: rounded(s.lng))
@@ -200,7 +207,9 @@ struct EditorPlaceSheet: View {
     }
 
     private func save() {
-        place = EditorPlace(text: String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80)), spot: spot)
+        let t = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+        // Без карты точку не найти: прежняя остаётся, только если улицу не меняли.
+        place = EditorPlace(text: t, spot: app.maps || t == place.text ? spot : nil)
         Haptic.success()
         dismiss()
     }

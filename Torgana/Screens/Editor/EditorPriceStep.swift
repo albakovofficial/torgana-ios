@@ -8,7 +8,7 @@ struct EditorPriceStep: View {
     @EnvironmentObject private var app: AppState
     @State private var hint: PriceHint?   // 1.108.0: шкала похожих под ценой
     @FocusState private var textFocus: Bool
-    @State private var placeOpen = UserDefaults.standard.string(forKey: "sheet") == "place"   // снимки CI: «/new#place»
+    @State private var placeOpen = ["place", "street"].contains(UserDefaults.standard.string(forKey: "sheet"))   // снимки CI: «/new#place», «/new#street» — без карты
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -105,10 +105,10 @@ struct EditorPriceStep: View {
     private var placeRow: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                EditorFieldHead(label: "Место на карте", required: false, done: !m.place.isEmpty)
+                EditorFieldHead(label: app.maps ? "Место на карте" : "Улица или район", required: false, done: !m.place.isEmpty)
                 if !m.place.isEmpty { Button("Убрать") { Haptic.select(); m.place = EditorPlace() }.font(.on(13, .bold)).foregroundStyle(T.accent).buttonStyle(QuietStyle()) }
             }
-            pickRow("map", m.place.isEmpty ? "" : m.place.title, "Улица или район") { placeOpen = true }
+            pickRow("map", m.place.isEmpty ? "" : m.place.title, app.maps ? "Улица или район" : "Например: Невский проспект") { placeOpen = true }
         }
     }
 

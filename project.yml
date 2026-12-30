@@ -28,7 +28,7 @@ targets:
     sources:
       - path: Torgana
     dependencies:
-      - target: TorganaNotify             # фото и аватар в уведомлениях (вариант Б, 16.12)
+      - target: TorganaNotify             # текст, фото и аватар в уведомлениях (вариант Б, 16.12)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ru.torgana.app

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Torgana
 
-// Награды и коллекция (2.4): каталог, рисунки и ответы сервера.
+// Награды и коллекция (2.3): каталог, рисунки и ответы сервера.
 final class StyleTests: XCTestCase {
     func testEveryItemHasArt() {
         for x in StyleItem.list(.frame) where !x.item.isEmpty { XCTAssertNotNil(FrameArt.named(x.item), x.item) }

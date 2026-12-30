@@ -35,7 +35,7 @@ struct SellerSheet: View {
 
     @ViewBuilder private func statusPage(_ s: SellerStatus) -> some View {
         head(s.seal, s.title, s.sub)
-        steps(s.steps, s.seal.dot)
+        CheckSteps(list: s.steps, dot: s.seal.dot)
         if let t = s.tip, !t.isEmpty {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: s.ok ? "receipt" : "checkmark.shield").font(.system(size: 17, weight: .semibold)).frame(width: 22)
@@ -62,7 +62,7 @@ struct SellerSheet: View {
 
     @ViewBuilder private func one(_ x: UserDocs.Item, _ d: UserDocs) -> some View {
         head(.doc, x.badge?.first ?? "Исполнитель проверен", x.badge?.last ?? (x.lic == false ? "Есть документ на эту услугу" : "Есть лицензия на эту услугу"))
-        steps([(x.doc, facts(x)), ("Документы сверил модератор", Fmt.day(x.at))], Seal.doc.dot)
+        CheckSteps(list: [(x.doc, facts(x)), ("Документы сверил модератор", Fmt.day(x.at))], dot: Seal.doc.dot)
         registry(x)
         if d.list.count > 1 { Button("Ещё \(d.count(d.list.count - 1))") { page = .all }.buttonStyle(TButton(kind: .soft)) }
         statusRow
@@ -107,27 +107,6 @@ struct SellerSheet: View {
         return (r.isEmpty ? "" : r.prefix(1).uppercased() + r.dropFirst() + "\n") + "№ \(d.number)\nНа кого: \(d.holder)"
     }
 
-    private func steps(_ list: [(String, String)], _ dot: Color) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(list.indices, id: \.self) { i in
-                HStack(alignment: .top, spacing: 13) {
-                    VStack(spacing: 0) {
-                        Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white).frame(width: 26, height: 26).background(Circle().fill(dot))
-                        if i < list.count - 1 { T.line.frame(width: 2).frame(maxHeight: .infinity) }
-                    }
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(list[i].0).font(.on(16, .semibold)).foregroundStyle(T.text)
-                        if !list[i].1.isEmpty { Text(list[i].1).font(.on(14)).foregroundStyle(T.muted) }
-                    }
-                    .fixedSize(horizontal: false, vertical: true).padding(.top, 2).padding(.bottom, i < list.count - 1 ? 16 : 0)
-                    Spacer(minLength: 0)
-                }
-            }
-        }
-        .padding(18)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
-    }
-
     private func lic(_ d: UserDocs.Item) -> some View {
         let on = picked == d.id
         return VStack(alignment: .leading, spacing: 0) {
@@ -160,5 +139,32 @@ struct SellerSheet: View {
     private func link(_ d: UserDocs.Item) -> URL? { d.url.flatMap { $0.isEmpty ? nil : URL(string: $0) } }
     @ViewBuilder private func registry(_ d: UserDocs.Item) -> some View {
         if let u = link(d) { Button { openURL(u) } label: { Label("Посмотреть в реестре", systemImage: "magnifyingglass") }.buttonStyle(TButton(kind: .tint)) }
+    }
+}
+
+/// Список с галочками: заголовок и пояснение (карточка продавца, окно «Мы обновили согласие»).
+struct CheckSteps: View {
+    let list: [(String, String)]
+    let dot: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(list.indices, id: \.self) { i in
+                HStack(alignment: .top, spacing: 13) {
+                    VStack(spacing: 0) {
+                        Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white).frame(width: 26, height: 26).background(Circle().fill(dot))
+                        if i < list.count - 1 { T.line.frame(width: 2).frame(maxHeight: .infinity) }
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(list[i].0).font(.on(16, .semibold)).foregroundStyle(T.text)
+                        if !list[i].1.isEmpty { Text(list[i].1).font(.on(14)).foregroundStyle(T.muted) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 2).padding(.bottom, i < list.count - 1 ? 16 : 0)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(18)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
     }
 }

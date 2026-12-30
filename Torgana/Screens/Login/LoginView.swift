@@ -119,7 +119,7 @@ struct FigureScroll<Below: View>: View {
 }
 
 /// Документ (правила, согласие) — родной экран в окне поверх входа.
-private struct DocLink: Identifiable {
+struct DocLink: Identifiable {
     let slug: String
     var id: String { slug }
 }

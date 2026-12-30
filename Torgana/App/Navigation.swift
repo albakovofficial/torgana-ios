@@ -165,6 +165,7 @@ struct MainView: View {
         .sheet(isPresented: $app.menuOpen) { SiteMenu().presentationDetents(SiteMenu.toEnd ? [.large] : [.medium, .large]).presentationDragIndicator(.visible) }
         .sheet(isPresented: $app.ideaOpen) { IdeaSheet() }
         .sheet(item: $app.goneDay) { GoneSheet(at: $0.at) }
+        .sheet(isPresented: $app.consentAsk, onDismiss: { ConsentAsk.later() }) { ConsentSheet() }
         .overlay { LogoutCard() }
         .overlay { AwardParty() }
         .overlay { VeilOverlay() }

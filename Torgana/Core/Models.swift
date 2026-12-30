@@ -154,8 +154,6 @@ struct Me: Codable, Hashable {
     var followers: Int? = nil
     var joinedAt: Double? = nil
     var style: PersonStyle? = nil
-    /// Согласие показывать имя и фото всем уже дано (сайт 1.153.0); nil — сервер о нём ещё не знает.
-    var publicOk: Bool? = nil
     // Уведомления (NOTIFY_FIELDS сайта): push — на iPhone и в браузере, notify — письмом.
     let pushMessages: Bool?
     let pushSearches: Bool?

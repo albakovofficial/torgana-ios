@@ -35,7 +35,6 @@ final class EditorModel: ObservableObject {
     @Published var done: Int?
     @Published private(set) var step = 0
     @Published var stepError: String?
-    @Published var agree = AgreePublic()
     /// После «Изменить» в превью — к какому полю прокрутить.
     @Published var jump: String?
     /// Категория выбрана, но список категорий снова открыт («Изменить»).
@@ -326,7 +325,6 @@ final class EditorModel: ObservableObject {
         if let e = titleProblem { stepError = e; step = 2; Haptic.error(); return }
         await loadDoc()
         if let e = doc.problem { stepError = e; jump = "doc"; withAnimation(.easeOut(duration: 0.2)) { step = 3 }; Haptic.error(); return }
-        if !agree.ok { agree.ask(); return }
         if !waitingNet { sentAt = Date().timeIntervalSince1970 * 1000 }
         var body: [String: JSONValue] = [
             // Своё название не шлём: сервер соберёт его из характеристик (непустое — признак старой версии приложения).
@@ -337,7 +335,6 @@ final class EditorModel: ObservableObject {
             "photos": .array(photos.compactMap { $0.file }.map { JSONValue.string($0) })
         ]
         body.merge(place.json) { $1 }
-        body.merge(agree.body) { $1 }
         // Варианты — только когда раздел их знает: настройки сервера могли устареть (приложение открыто давно),
         // и тогда пустые варианты стёрли бы настоящие. Без поля сервер оставляет варианты как были.
         if variantAxis != nil { body["variants"] = variantsJSON }
@@ -377,7 +374,6 @@ final class EditorModel: ObservableObject {
     private func finish(_ id: Int?) async {
         waitingNet = false
         if editId == nil { EditorDrafts.clear() }
-        if AgreePublic.needed { Task { await AppState.shared.refreshMe() } }   // согласие дано — больше не спрашиваем
         Haptic.success()
         sentOk = true
         try? await Task.sleep(for: .milliseconds(420))
@@ -410,7 +406,7 @@ final class EditorModel: ObservableObject {
         photos = []; category = ""; sub = ""; attrs = [:]; variants = VariantDraft(); text = ""; price = ""; priceUnit = ""; condition = ""; place = EditorPlace()
         videoTask?.cancel(); video = nil; videoTouched = false
         autoName = ""; autoCut = []; autoError = nil; autoRenew = false
-        delivery = false; bargain = true; exchange = false; done = nil; stepError = nil; agree = AgreePublic(); step = 0
+        delivery = false; bargain = true; exchange = false; done = nil; stepError = nil; step = 0
     }
 
     #if DEBUG

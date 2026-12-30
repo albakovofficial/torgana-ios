@@ -101,7 +101,7 @@ final class LinkTests: XCTestCase {
                       "/profile", "/profile/listings", "/profile/reviews", "/profile/following", "/profile/stats/1", "/profile/settings",
                       "/profile/settings#sp", "/profile/business", "/profile/business/shop", "/profile/business/stats", "/business",
                       "/page/help", "/page/search", "/page/sell", "/page/safety", "/page/deals", "/page/support", "/page/rules", "/page/terms",
-                      "/page/privacy", "/page/consent", "/page/public", "/page/contacts", "/login", "/register", "/forgot", "/reset?token=1", "/verify?token=1"]
+                      "/page/privacy", "/page/consent", "/page/contacts", "/login", "/register", "/forgot", "/reset?token=1", "/verify?token=1"]
         for p in native {
             if case .push(.unknown) = SiteLink.resolve(p) { XCTFail("\(p) не открывается в приложении") }
         }

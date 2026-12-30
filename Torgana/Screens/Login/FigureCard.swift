@@ -258,10 +258,21 @@ struct FigureCard: View {
         .padding(.horizontal, Self.pad)
     }
 
-    /// Согласие на обработку данных — галочкой, соглашение и правила — строкой под кнопкой (30.12, владелец: «Давай Б»), как на сайте.
+    /// Согласие на обработку данных — галочкой, соглашение и правила — строкой под кнопкой (30.12), как на сайте.
+    /// Квадратик — отдельная кнопка: нажатие по ссылке открывает документ, а не ставит галочку.
     private var consent: some View {
         HStack(spacing: 11) {
-            TickBox(on: card.agreed, label: "Согласие на обработку моих данных", id: "auth-consent") { card.agreed.toggle() }
+            Button { card.agreed.toggle(); Haptic.tap() } label: {
+                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(card.agreed ? AnyShapeStyle(T.accentFill) : AnyShapeStyle(FigFX.well))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(T.muted.opacity(card.agreed ? 0 : 0.85), lineWidth: 1.3))
+                    .overlay { Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy)).foregroundStyle(.white).scaleEffect(card.agreed ? 1 : 0.3).opacity(card.agreed ? 1 : 0) }
+                    .frame(width: 24, height: 24).frame(width: 44, height: 44).contentShape(Rectangle()).padding(-10)
+                    .animation(.spring(response: 0.35, dampingFraction: 0.6), value: card.agreed)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Согласие на обработку моих данных")
+            .accessibilityValue(card.agreed ? "отмечено" : "не отмечено")
+            .accessibilityIdentifier("auth-consent")
             Text("Согласие на [обработку моих данных](torgana-doc://consent)").lineLimit(1).minimumScaleFactor(0.8).modifier(docText)
             Spacer(minLength: 0)
         }

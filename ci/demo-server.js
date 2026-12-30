@@ -25,7 +25,6 @@ const reviewsList = [
 const reviewState = { can: true, until: now + 25 * 24 * H, words: ['', 'Плохо', 'Так себе', 'Нормально', 'Хорошо', 'Отлично'],
   tagsGood: ['Всё как на фото', 'Быстро отвечает', 'Честный торг', 'Пришёл вовремя', 'Хорошо упаковал', 'Вежливый'], tagsBad: ['Не как на фото', 'Долго отвечал', 'Опоздал или не пришёл', 'Грубил', 'Просил предоплату'], mine: null };
 const me = { id: 1, name: 'Иван Тестов', email: 'ivan@example.com', avatar: null, isAdmin: true, phone: '', emailVerified: true,
-  get publicOk() { return !fs.existsSync('/tmp/demo-agree'); }, // «#agree» — человек ещё не давал согласие показывать имя и фото всем
   pushMessages: true, pushSearches: true, pushPrices: false, pushHints: true, pushModeration: true, pushDeals: true, pushMoney: true, notifyMessages: true, notifyDigest: false, notifyModeration: true, createdAt: now - 20 * 24 * H,
   rep: { deals: 3, rating: { avg: 4.9, n: 8 } }, badges: { official: false, shop: false }, deactivatedAt: null, business: null, status: null,
   oauth: ['apple'], phoneVia: '', shop: { plan: 'pro', official: false, pins: [1], name: 'Иван Тестов' } };
@@ -277,7 +276,7 @@ http.createServer((req, res) => {
     sections: [{ sub: 'phones', name: 'Телефоны', n: 5 }, { category: 'electronics', name: 'Электроника', n: 3 }], pinned: [items[1], items[6]].map((x) => ({ ...x, seller: null })) });
   if (m) return json(res, { user: { ...listing(items[0]).seller, id: Number(m[1]), ...(m[1] === '2' ? { style: annaStyle, awards: { got: ['start', 'ribbon', 'mount', 'laurel', 'stars', 'leaves', 'hearts'], of: 12 } } : {}), ...(m[1] === '1' ? { name: me.name, badges: me.badges } : {}), emailVerified: true, block: m[1] === '5' ? 'me' : null }, sections: [], pinned: [] });
   m = /^\/api\/pages\/([a-z]+)$/.exec(p);
-  if (m) return json(res, { title: { rules: 'Правила площадки', terms: 'Пользовательское соглашение', privacy: 'Политика конфиденциальности', consent: 'Согласие на обработку данных', public: 'Согласие на распространение персональных данных', contacts: 'Реквизиты и контакты' }[m[1]] || 'Документ',
+  if (m) return json(res, { title: { rules: 'Правила площадки', terms: 'Пользовательское соглашение', privacy: 'Политика конфиденциальности', consent: 'Согласие на обработку данных', contacts: 'Реквизиты и контакты' }[m[1]] || 'Документ',
     lead: 'Продаём настоящие вещи, общаемся в чате Торганы, каждое объявление проверяет модератор.',
     brief: [['check', 'Одно объявление — одна вещь', 'Свои фото, честная цена в рублях и подходящая категория.'], ['ban', 'Без контактов в тексте', 'Телефоны и ссылки нельзя ни в тексте, ни на фото — для связи есть чат.'],
       ['shield', 'Проверка модератором', 'Обычно несколько часов. Если откажем — напишем почему.'], ['reply', 'Не согласны — апелляция', 'Её рассмотрит человек, а не автомат.']],

@@ -31,7 +31,6 @@ struct EditorReviewStep: View {
             }
             AutoSwitch(on: $m.autoRenew, title: "Публиковать снова автоматически", note: m.autoRenew ? "Через 30 дней выложим с новой датой" : "Через 30 дней уйдёт в Архив")
                 .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.raised))
-            AgreePublicRow(state: $m.agree, what: "объявления").id("agree")
             Text("так увидят покупатели").font(.on(13)).foregroundStyle(T.muted).padding(.top, 6)
             ListingView(id: m.editId ?? 0, draft: .init(data: m.draftData, images: m.photos.map(\.image), edit: { m.edit($0) }))
             Button { nav.push(.page("rules")) } label: {

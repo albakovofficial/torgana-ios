@@ -95,4 +95,41 @@ final class ModerationTests: XCTestCase {
         app.buttons["Готово"].tap()
         XCTAssertTrue(app.staticTexts["С продажей!"].waitForNonExistence(timeout: 20), "шторка закрылась")
     }
+
+    /// 1 января 2027: «Вход и безопасность» — завершить чужой сеанс, сменить почту двумя кодами; неверный код не пускает дальше.
+    @MainActor
+    func testSignInSecurity() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-base", "http://127.0.0.1:8787", "-route", "/profile/settings#sp"]
+        app.launch()
+        let pc = button(app, starts: "Chrome, Windows")
+        expect(pc, app, "сеансы загрузились")
+        pc.tap()
+        let end = app.buttons["Завершить сеанс"]
+        expect(end, app, "сведения о сеансе открылись")
+        end.tap()
+        XCTAssertTrue(button(app, starts: "Chrome, Windows").waitForNonExistence(timeout: 40), "завершённый сеанс ушёл из списка")
+
+        button(app, starts: "Электронная почта").tap()
+        expect(app.staticTexts["Подтвердите текущую почту"], app, "шаг 1 — текущая почта")
+        let code = app.textFields["mail-code"]
+        expect(code, app, "поле кода")
+        code.tap(); code.typeText("000000")
+        expect(app.staticTexts["Неверный код — проверьте цифры"], app, "неверный код — ошибка")
+        XCTAssertTrue(app.staticTexts["Подтвердите текущую почту"].exists, "с неверным кодом дальше не пройти")
+        code.typeText("482915")
+        expect(app.staticTexts["Укажите новую почту"], app, "шаг 2 — новый адрес")
+        let send = app.buttons["Получить код"]
+        XCTAssertFalse(send.isEnabled, "без адреса и пароля код не отправить")
+        let mail = app.textFields["mail-new"]; mail.tap(); mail.typeText("name@yandex.ru")
+        let pass = app.secureTextFields["mail-pass"]; pass.tap(); pass.typeText("Password1")
+        XCTAssertTrue(send.isEnabled)
+        send.tap()
+        expect(app.staticTexts["Подтвердите новую почту"], app, "шаг 3 — новая почта")
+        let code2 = app.textFields["mail-code"]; code2.tap(); code2.typeText("705193")
+        expect(app.staticTexts["Электронная почта изменена"], app, "почта изменена")
+        app.buttons["Готово"].tap()
+        expect(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "name@yandex.ru")).firstMatch, app, "в разделе — новый адрес")
+    }
 }

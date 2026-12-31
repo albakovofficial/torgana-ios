@@ -258,6 +258,7 @@ enum AdminLogText {
         "biz-rejected": "Отказал в подтверждении бизнеса", "support-reply": "Ответил в поддержке", "support-close": "Закрыл обращение", "support-reopen": "Снова открыл обращение", "support-msg-remove": "Удалил сообщение в поддержке", "support-msg-restore": "Вернул сообщение в поддержке", "billing-settings": "Изменил настройки оплаты",
         "billing-prices": "Изменил цены", "payment-refund": "Оформил возврат", "promo-erid": "Указал erid и запустил рекламу", "promo-stopped": "Отключил рекламу над поиском",
         "plan-stopped": "Отключил тариф", "boost-stopped": "Отключил продвижение", "user-deactivated": "Удалил аккаунт", "user-restored": "Восстановил аккаунт",
+        "user-email": "Запросил изменение почты", "user-email-cancel": "Отменил изменение почты", "user-email-done": "Почта изменена, новый адрес подтверждён",
         "user-erased": "Стёр аккаунт навсегда", "seo-settings": "Изменил настройки поиска и Метрики", "ads-settings": "Изменил настройки рекламы",
         "shop-cleared": "Очистил витрину магазина", "starter-settings": "Изменил бесплатный старт", "issue-confirmed": "Подтвердил жалобу по сделке",
         "issue-dismissed": "Закрыл жалобу по сделке", "deal-counted": "Засчитал подозрительную сделку", "deal-dropped": "Не засчитал подозрительную сделку",

@@ -79,7 +79,7 @@ struct RemoveSheet: View {
                 .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Soft.sand.fill))
         }
-        group {
+        SoftGroup {
             if item.variants {
                 row("Закончился один вариант", "Выберите его и нажмите «Нет в наличии»") { dismiss(); oneVariant() }
                 SoftDivider()
@@ -94,25 +94,25 @@ struct RemoveSheet: View {
     }
 
     @ViewBuilder private var other: some View {
-        heading("Что случилось?", "Видит только команда Торганы")
+        SheetTitle("Что случилось?", "Видит только команда Торганы")
         TextField("Например: сначала отремонтирую", text: $text, axis: .vertical)
             .lineLimit(3...6).focused($typing).modifier(InputBox(multiline: true))
             .onChange(of: text) { _, v in if v.count > 300 { text = String(v.prefix(300)) } }
         Button { Task { await leave(.other) } } label: { if busy { ProgressView().tint(.white) } else { Text("Снять объявление") } }
             .buttonStyle(TButton(kind: .accent, height: 54))
-        quiet("Назад") { typing = false; step = .why }
+        QuietButton("Назад") { typing = false; step = .why }
     }
 
     @ViewBuilder private var who: some View {
-        heading(item.deal ? "С кем договорились?" : "Кому продали?", item.deal ? "Человек подтвердит и сможет оставить отзыв" : "Подтвердит покупку и сможет оставить отзыв")
-        group {
+        SheetTitle(item.deal ? "С кем договорились?" : "Кому продали?", item.deal ? "Человек подтвердит и сможет оставить отзыв" : "Подтвердит покупку и сможет оставить отзыв")
+        SoftGroup {
             ForEach(buyers) { b in
                 if b.id != buyers.first?.id { SoftDivider() }
                 Button { Task { await sold(b) } } label: { person(b, sub: b.text.flatMap { $0.isEmpty ? nil : "«\($0)»" }, right: Fmt.day(b.at)) }.buttonStyle(.plain)
             }
         }
-        group { row("Его нет в списке", "Снимем без подтверждения") { Task { await sold(nil) } } }
-        quiet("Назад") { step = .why }
+        SoftGroup { row("Его нет в списке", "Снимем без подтверждения") { Task { await sold(nil) } } }
+        QuietButton("Назад") { step = .why }
     }
 
     @ViewBuilder private var finish: some View {
@@ -141,31 +141,17 @@ struct RemoveSheet: View {
                 .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Soft.mint.fill))
                 .accessibilityElement(children: .combine)
             } else {
-                group { person(nil, title: "Пока не в счёте", sub: r.why ?? "") }
+                SoftGroup { person(nil, title: "Пока не в счёте", sub: r.why ?? "") }
             }
-            if r.asked == true, let b = buyer { group { person(b, title: "Ждём ответа: \(b.name)", sub: "Подтвердит и сможет оставить отзыв") } }
+            if r.asked == true, let b = buyer { SoftGroup { person(b, title: "Ждём ответа: \(b.name)", sub: "Подтвердит и сможет оставить отзыв") } }
         }
         Button("Готово") { dismiss() }.buttonStyle(TButton(kind: .accent, height: 54)).padding(.top, 4)
-        quiet("Вернуть объявление") { Task { await putBack() } }
+        QuietButton("Вернуть объявление") { Task { await putBack() } }
     }
 
     // MARK: части
 
     private var chevron: some View { Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)) }
-
-    private func heading(_ title: String, _ sub: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.on(24, .heavy)).foregroundStyle(T.text)
-            Text(sub).font(.on(15)).foregroundStyle(T.muted)
-        }
-        .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4).padding(.bottom, 2)
-    }
-
-    private func group<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        VStack(spacing: 0) { content() }
-            .padding(.horizontal, 20).padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(T.raisedSm))
-    }
 
     private func row(_ title: String, _ sub: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -195,10 +181,6 @@ struct RemoveSheet: View {
             if let right { Text(right).font(.on(13.5)).foregroundStyle(T.muted) }
         }
         .padding(.vertical, 8).frame(minHeight: 66).contentShape(Rectangle())
-    }
-
-    private func quiet(_ title: String, _ action: @escaping () -> Void) -> some View {
-        Button(title, action: action).font(.on(15, .semibold)).foregroundStyle(T.muted).frame(maxWidth: .infinity, minHeight: 44).buttonStyle(.plain)
     }
 
     @ViewBuilder private func photo(_ size: CGFloat, _ radius: CGFloat) -> some View {

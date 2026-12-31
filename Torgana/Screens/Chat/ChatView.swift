@@ -188,7 +188,7 @@ struct ChatView: View {
             }
         }
         .onChange(of: text) { _, t in chat.pingTyping(t); chat.saveDraft(t) }
-        .onAppear { if text.isEmpty, let t = chat.takeDraft() { text = t } }
+        .onAppear { if text.isEmpty, let t = chat.takeDraft() { text = t }; if text.isEmpty, kind.desk, let t = ChatDrafts.opening { text = t; ChatDrafts.opening = nil; focused = true } }
         // Открыли переписку — её уведомления в Центре уведомлений прочитаны.
         .task { if case .conv(let id) = kind { await PushManager.clearDelivered(path: "/messages/\(id)") } }
         .sheet(isPresented: $offerSheet) {

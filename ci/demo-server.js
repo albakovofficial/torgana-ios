@@ -29,7 +29,7 @@ const reviewState = { can: true, until: now + 25 * 24 * H, words: ['', 'Плох
 const me = { id: 1, name: 'Иван Тестов', email: 'ivan@example.com', avatar: null, isAdmin: true, phone: '', emailVerified: true,
   pushMessages: true, pushSearches: true, pushPrices: false, pushHints: true, pushModeration: true, pushDeals: true, pushMoney: true, notifyMessages: true, notifyDigest: false, notifyModeration: true, createdAt: now - 20 * 24 * H,
   rep: { deals: 3, rating: { avg: 4.9, n: 8 } }, badges: { official: false, shop: false }, deactivatedAt: null, business: null, status: null,
-  oauth: ['apple'], phoneVia: '', shop: { plan: 'pro', official: false, pins: [1], name: 'Иван Тестов' } };
+  oauth: [], phoneVia: '', shop: { plan: 'pro', official: false, pins: [1], name: 'Иван Тестов' } };
 // Объявления — с объёмными фото примеров сайта (1.67.0, demo/photos в репозитории сайта): снимки годятся для App Store.
 // Названия — как их собирает сайт из характеристик (1.71.0).
 const items = [
@@ -495,6 +495,24 @@ http.createServer((req, res) => {
       reports: { against: [{ id: 5, reason: 'Подозрение на подделку', text: 'Бирка не та', at: now - 30 * H, resolvedAt: null, listing: { id: 31, title: 'Пальто шерстяное' }, from: who(5, 'Ирина') }], by: [] },
       support: { thread: 4, messages: 3, waiting: false }, services: { promos: [{ id: 1 }], boosts: [] },
       log: [{ id: 1, at: now - 3 * 24 * H, action: 'approved', data: {}, admin: who(1, 'Иван Тестов'), listing: { id: 31, title: 'Пальто шерстяное' }, user: null }] });
+  }
+  // «Вход и безопасность» (сайт 1.160.0): сеансы и смена почты двумя кодами; код 000000 — неверный.
+  if (p.startsWith('/api/me/s') || p.startsWith('/api/me/email') || /^\/api\/admin\/users\/\d+\/email$/.test(p)) {
+    const s = global.signIn || (global.signIn = { email: 'name@mail.ru', gone: [], next: '' });
+    let b = ''; req.on('data', (d) => { b += d; });
+    return req.on('end', () => {
+      const q = JSON.parse(b || '{}'); const bad = q.code === '000000';
+      if (p === '/api/me/security') return json(res, { email: s.email, emailVerified: true, emailFixed: false, mail: true, sessions: [
+        { id: 'a', device: 'iPhone 15 Pro', app: true, phone: true, createdAt: now - 40 * 24 * H, seenAt: Date.now(), current: true },
+        { id: 'b', device: 'Chrome, Windows', app: false, phone: false, createdAt: Date.now() - 9 * 60000, seenAt: Date.now() - 2 * 60000, current: false },
+        { id: 'c', device: 'iPhone 12', app: true, phone: true, createdAt: now - 30 * 24 * H, seenAt: now - 4 * 24 * H, current: false }].filter((x) => !s.gone.includes(x.id)) });
+      if (req.method === 'DELETE' && p.startsWith('/api/me/sessions/')) s.gone.push(p.split('/').pop());
+      if (p === '/api/me/sessions/end-others') { const n = 2 - s.gone.length; s.gone = ['b', 'c']; return json(res, { ok: true, ended: n }); }
+      if (bad) return json(res, { error: 'Неверный код — проверьте цифры' }, 400);
+      if (p === '/api/me/email/new') { if (q.password === 'wrong') return json(res, { error: 'Неверный пароль' }, 400); s.next = q.email || s.next; return json(res, { email: s.next, wait: 60 }); }
+      if (p === '/api/me/email/finish') { s.email = s.next; return json(res, { ok: true, email: s.next }); }
+      return json(res, { ok: true, email: s.email, wait: 60 });
+    });
   }
   if (p === '/api/blocks') return json(res, { items: [{ id: 9, name: 'Спам-аккаунт', avatar: null, at: now - 3 * 24 * H }] });
   if (p === '/api/notices') return json(res, { items: [{ id: 99, kind: 'news', title: 'С Новым годом!', body: 'Пусть в 2027-м найдётся всё, что вы ищете, а лишнее быстро обретёт нового хозяина. Спасибо, что вы с Торганой.', url: '/notices?news=18', icon: 'star', tone: 'ok', at: now - 5 * 60000, read: false, photo: '/demo/newyear-mini.webp' }, ...notices], unread: 3 });

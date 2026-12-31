@@ -13,6 +13,7 @@ struct AdminUserView: View {
     @State private var deleting = false
     @State private var chosen: AdminUserAction?   // что выбрали в окне «Удалить» — откроем, когда оно закроется
     @State private var confirm: AdminConfirm?
+    @State private var mailing = false
     @State private var pane = 0
 
     var body: some View {
@@ -35,9 +36,10 @@ struct AdminUserView: View {
         }
         #if DEBUG
         .task(id: d == nil) {   // снимок «/admin/u/…#bottom» — контакты, действия и вкладки
-            guard d != nil, UserDefaults.standard.bool(forKey: "bottom") else { return }
+            guard d != nil, UserDefaults.standard.bool(forKey: "bottom") || UserDefaults.standard.string(forKey: "sheet") == "mail" else { return }
             try? await Task.sleep(for: .seconds(1))
             proxy.scrollTo("adm-tabs", anchor: .bottom)
+            if UserDefaults.standard.string(forKey: "sheet") == "mail" { mailing = true }
         }
         #endif
         }
@@ -48,6 +50,7 @@ struct AdminUserView: View {
         .sheet(isPresented: $deleting, onDismiss: { if let a = chosen, let d { chosen = nil; act(a, d) } }) {
             if let u = d?.user { AdminDeleteSheet(name: u.name) { chosen = $0; deleting = false } }
         }
+        .sheet(isPresented: $mailing) { if let u = d?.user { AdminMailSheet(u: u) { await load() } } }
         .sheet(isPresented: $erase) {
             if let u = d?.user {
                 AdminEraseSheet(name: u.name) { word in
@@ -108,6 +111,7 @@ struct AdminUserView: View {
             if u.blocked == true {
                 confirm = .unblock(u.id) { await load() }
             } else { ask = AdminAsk.block(u.id) }
+        case .mail: mailing = true
         case .delete: deleting = true
         case .deactivate:
             ask = ReasonAsk(title: "Удалить аккаунт «\(u.name)»?",

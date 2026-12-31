@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Что делать с пользователем — родитель решает (окна и запросы живут в AdminUserView).
 enum AdminUserAction {
-    case write, profile, removePhoto, fraud, block, delete, deactivate, restore, erase
+    case write, profile, removePhoto, mail, fraud, block, delete, deactivate, restore, erase
 }
 
 struct AdminUserActions: View {
@@ -15,10 +15,18 @@ struct AdminUserActions: View {
     private var u: AdminUser { d.user }
 
     private struct Tile { let action: AdminUserAction; let icon: String; let tone: Tone; let title: String; var red = false }
+    /// Почту меняет только администратор — владелец площадки.
+    private var owner: Bool {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "sheet")?.hasPrefix("mail") == true { return true }   // снимок CI: в демо-профиле владельца нет
+        #endif
+        return AppState.shared.me?.isOwner == true
+    }
     private var tiles: [Tile] {
         var t: [Tile] = []
         if u.avatar != nil { t.append(Tile(action: .removePhoto, icon: "photo.fill", tone: .teal, title: "Убрать фото")) }
         guard u.isAdmin != true, u.deletedAt == nil else { return t }
+        if owner { t.append(Tile(action: .mail, icon: "envelope.fill", tone: .blue, title: u.emailPending == nil ? "Изменить почту" : "Почта: ждём")) }
         t.append(Tile(action: .fraud, icon: "exclamationmark.triangle.fill", tone: .yellow, title: u.fraud == nil ? "Накрутка" : "Вернуть оценку"))
         t.append(u.blocked == true ? Tile(action: .block, icon: "checkmark", tone: .green, title: "Разблокировать")
                  : Tile(action: .block, icon: "lock.fill", tone: .red, title: "Заблокировать", red: true))

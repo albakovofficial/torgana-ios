@@ -2,7 +2,7 @@ import SwiftUI
 
 // Настройки — родные экраны (запросы те же, что у страницы настроек сайта: PATCH /api/me, /api/blocks, /api/me/password…).
 // 27.11 (вариант A): всё о самом профиле — фото, имя, телефон, почта и удаление — один экран «Профиль» (ProfileEditForm);
-// «Пароль и вход» — PasswordSettings; «Для бизнеса» — Screens/Business.
+// «Вход и безопасность» — SignInSettings; «Для бизнеса» — Screens/Business.
 enum SettingsSection: String, Hashable {
     case profile, notify, password, look, blocks, docs, status
 
@@ -24,7 +24,7 @@ enum SettingsSection: String, Hashable {
         switch self {
         case .profile: return "Профиль"
         case .notify: return "Уведомления"
-        case .password: return "Пароль и вход"
+        case .password: return "Вход и безопасность"
         case .look: return "Оформление"
         case .blocks: return "Чёрный список"
         case .docs: return "Документы"
@@ -59,9 +59,9 @@ enum SettingsSection: String, Hashable {
 
     @MainActor var sub: String {
         switch self {
-        case .profile: return "Фото, имя, телефон, почта и вход"
+        case .profile: return "Фото, имя, телефон и вход"
         case .notify: return "Push на этом iPhone и письма"
-        case .password: return AppState.shared.me.map(PasswordSettings.summary) ?? ""
+        case .password: return "Данные для входа и активные сеансы"
         case .look: return LookSettings.title
         case .blocks: return "Кому нельзя вам писать"
         case .docs: return "Лицензии на услуги"
@@ -76,11 +76,11 @@ struct SettingsScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                PageCover(title: section.title, sub: section.sub, icon: section.icon, tone: section.tone).padding(.bottom, 18)
+                PageCover(title: section.title, sub: section.sub, icon: section == .password ? nil : section.icon, tone: section.tone).padding(.bottom, 18)
                 switch section {
                 case .profile: ProfileEditForm()
                 case .notify: NotifySettings()
-                case .password: PasswordSettings()
+                case .password: SignInSettings()
                 case .look: LookSettings()
                 case .blocks: BlocksSettings()
                 case .docs: DocsSettings()

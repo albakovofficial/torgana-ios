@@ -12,7 +12,6 @@ struct ProfileEditForm: View {
     @State private var uploading = false
     @State private var saving = false
     @State private var leaving = false
-    @State private var verify: VerifyTarget?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -59,26 +58,7 @@ struct ProfileEditForm: View {
             }
             group("Вход") {
                 SettingsGroup {
-                    // Почта — только показать (без стрелки: менять её негде, нажимать нечего).
-                    HStack(spacing: 12) {
-                        Image(systemName: "envelope.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                            .frame(width: 32, height: 32).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Tint.violet))
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(app.me?.email ?? "Почта не указана").font(.on(15.5, .medium)).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.8)
-                            Text(app.me?.emailVerified == true ? "Почта для входа · подтверждена" : "Почта для входа · не подтверждена").font(.on(12.5)).foregroundStyle(T.muted)
-                        }
-                        Spacer(minLength: 0)
-                        // Не подтверждена — письмо с кодом (как verifyModal сайта).
-                        if app.me?.emailVerified != true && app.config?.mail == true {
-                            Button("Подтвердить") { Task { await startVerify() } }
-                                .font(.on(14, .semibold)).foregroundStyle(T.accent)
-                                .padding(.horizontal, 12).frame(height: 34).background(Capsule().fill(T.accentSoft))
-                                .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 14).frame(minHeight: 60)
-                    .overlay(alignment: .bottom) { T.line.opacity(0.6).frame(height: 1).padding(.leading, 58) }
-                    SettingsRow(icon: SettingsSection.password.icon, color: SettingsSection.password.tone.color, title: "Пароль и вход", sub: app.me.map(PasswordSettings.summary) ?? "") { nav.push(.settings(.password)) }
+                    SettingsRow(icon: SettingsSection.password.icon, color: SettingsSection.password.tone.color, title: "Вход и безопасность", sub: app.me.map(SignInSettings.summary) ?? "") { nav.push(.settings(.password)) }
                     SettingsRow(icon: SettingsSection.status.icon, color: SettingsSection.status.tone.color, title: "Статус продавца", sub: statusSub) { nav.push(.settings(.status)) }
                     SettingsRow(icon: SettingsSection.docs.icon, color: SettingsSection.docs.tone.color, title: "Документы", sub: "Лицензии на услуги", last: true) { nav.push(.settings(.docs)) }
                 }
@@ -92,7 +72,6 @@ struct ProfileEditForm: View {
                 }
             }
         }
-        .figureSheet(item: $verify) { t, close in FigureSteps.verifyCard(email: t.email, close: close) }
         // Профиль может прийти с сервера позже, чем открылся экран, — заполнить поля, как только он есть.
         .onChange(of: app.me?.id, initial: true) { _, _ in
             guard let me = app.me, name.isEmpty else { return }
@@ -113,18 +92,8 @@ struct ProfileEditForm: View {
         guard let b = app.me?.business else { return "Самозанятый, ИП или компания" }
         return ["pending": "Заявка на проверке", "rejected": "Не подтверждён"][b.status] ?? b.title ?? ""
     }
-    private struct VerifyTarget: Identifiable { let email: String; var id: String { email } }
 
     /// Письмо с кодом на почту профиля и окно ввода кода.
-    private func startVerify() async {
-        do {
-            let r: JSONValue = try await API.shared.post("/api/me/verify")
-            if r["already"] != nil { await app.refreshMe(); app.show("Почта уже подтверждена"); return }
-            let to = r["email"]?.string ?? app.me?.email ?? ""
-            figureOpen { verify = VerifyTarget(email: to) }
-        } catch { app.fail(error) }
-    }
-
     private var changed: Bool { name != (app.me?.name ?? "") || phone != (app.me?.phone ?? "") }
 
     private func group<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {

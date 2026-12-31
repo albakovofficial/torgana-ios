@@ -111,6 +111,7 @@ struct AdminUser: Decodable {
     let avatar: String?
     var seen: AdminSeen? = nil
     let email: String?
+    var emailPending: MailPending? = nil   // 1.160.0: администратор меняет почту, ждём кнопки в письме
     let phone: String?
     let emailVerified: Bool?
     let blocked: Bool?
@@ -135,6 +136,7 @@ struct AdminUser: Decodable {
     let shopReview: ShopReview?
     let company: Company?
 
+    struct MailPending: Decodable { let email: String; let until: Double }
     struct ShopReview: Decodable {
         let status: String; let note: String?; let at: Double?; let diff: [Diff]
         struct Diff: Decodable { let key: String; let label: String; let was: String?; let now: String? }

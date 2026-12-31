@@ -21,6 +21,9 @@ enum ChatDrafts {
         }
     }
 
+    /// Начало нового вопроса в поддержку: ставит экран, откуда пришли («Нет доступа к этой почте»), чат забирает один раз.
+    static var opening: String?
+
     static func load(_ kind: ChatView.Kind) -> ChatDraft {
         guard let key = key(kind), let data = UserDefaults.standard.data(forKey: key),
               let d = try? JSONDecoder().decode(ChatDraft.self, from: data) else { return ChatDraft() }

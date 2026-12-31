@@ -44,7 +44,7 @@ final class API: Sendable {
         // за VPN и замораживают связь (27.12). Картинки — своим соединением (ImageCache), чтобы не задерживать данные.
         cfg.httpMaximumConnectionsPerHost = 2
         cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
-        cfg.httpAdditionalHeaders = ["User-Agent": "TorganaApp/\(AppInfo.version) (iOS; native; popup)"]   // popup — эта версия показывает новость окном (GreetView)
+        cfg.httpAdditionalHeaders = ["User-Agent": "TorganaApp/\(AppInfo.version) (iOS; native; popup)", "X-Torgana-Device": DeviceModel.id]   // popup — эта версия показывает новость окном (GreetView)
         session = URLSession(configuration: cfg)
     }
 

@@ -325,7 +325,7 @@ struct ChatView: View {
                 }
             }
             if let l = chat.data?.listing { listingCard(l) }
-            if let a = chat.question?.about { SupportAboutCard(about: a) { if let u = a.url, !u.isEmpty { nav.open(path: u) } } }
+            if let a = chat.question?.about { SupportAboutCard(about: a, action: { if let u = a.url, !u.isEmpty { nav.open(path: u) } }) }
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.cover))

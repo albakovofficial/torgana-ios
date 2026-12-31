@@ -14,27 +14,29 @@ enum Greet {
     private static let key = "greet.seen"
     static func isNew(_ id: Int, seen: Int) -> Bool { id > seen }
 
-    /// Пришёл ответ /api/me. Открываем, когда человек ничем не занят; занят — попробуем со следующим ответом (раз в 30 секунд).
+    /// Одно ожидание за раз: ответы /api/me приходят чаще, чем человек освобождается.
+    @MainActor private static var waiting = false
+
+    /// Пришёл ответ /api/me. Ждём, пока уйдёт заставка и человек ничем не занят; не дождались — попробуем со следующим ответом (раз в 30 секунд).
     @MainActor static func offer(_ p: NewsPopup?) async {
         let app = AppState.shared
-        guard let p, app.greet == nil else { return }
+        guard let p, app.greet == nil, !waiting else { return }
         #if DEBUG   // снимки CI — без окон поверх, кроме «/#sheet-greet»
-        if UserDefaults.standard.string(forKey: "sheet") == "greet" {
-            if !shot { shot = true; try? await Task.sleep(for: .seconds(3)); app.greet = p }
-            return
-        }
-        if UserDefaults.standard.string(forKey: "route") != nil { return }
+        let shot = UserDefaults.standard.string(forKey: "sheet") == "greet"
+        if !shot && UserDefaults.standard.string(forKey: "route") != nil { return }
+        #else
+        let shot = false
         #endif
-        guard isNew(p.id, seen: UserDefaults.standard.integer(forKey: key)) else { return await tell(p.id) }   // видел гостем, потом вошёл
-        try? await Task.sleep(for: .seconds(1.5))   // заставка — сначала
-        guard app.greet == nil, isNew(p.id, seen: UserDefaults.standard.integer(forKey: key)), !busy else { return }
+        guard shot || isNew(p.id, seen: UserDefaults.standard.integer(forKey: key)) else { return await tell(p.id) }   // видел гостем, потом вошёл
+        waiting = true
+        defer { waiting = false }
+        try? await Task.sleep(for: .seconds(1.5))
+        for _ in 0..<30 where busy { try? await Task.sleep(for: .seconds(0.5)) }
+        guard !busy else { return }
         app.greet = p
         UserDefaults.standard.set(p.id, forKey: key)
         await tell(p.id)
     }
-    #if DEBUG
-    @MainActor private static var shot = false
-    #endif
 
     @MainActor private static var busy: Bool {
         let app = AppState.shared, nav = Nav.shared

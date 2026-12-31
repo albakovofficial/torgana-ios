@@ -144,18 +144,29 @@ struct XLPhotos<Main: View>: View {
     }
 }
 
-/// Метка на фото карточки: «Хорошая цена», «Есть гарантия».
+/// Метка на фото карточки: «Хорошая цена», «Есть гарантия». Длинная («Возможна рассрочка») не обрезается:
+/// сначала чуть мельче, потом — в две строки.
 struct CardTag: View {
     let text: String
     let fill: Color
     var icon: String? = nil
     var ink: Color = .white
+
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            label(12, lines: 1)
+            label(11, lines: 1)
+            label(12, lines: 2)
+        }
+    }
+
+    private func label(_ size: CGFloat, lines: Int) -> some View {
         HStack(spacing: 3) {
             if let icon { Image(systemName: icon).font(.system(size: 10.5, weight: .heavy)) }
-            Text(text).font(.on(12, .bold)).lineLimit(1).minimumScaleFactor(0.8)
+            Text(text).font(.on(size, .bold)).lineLimit(lines).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(ink).padding(.horizontal, 9).frame(height: 24).background(Capsule().fill(fill))
+        .foregroundStyle(ink).padding(.horizontal, 9).padding(.vertical, 3).frame(minHeight: 24)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(fill))
     }
 }
 

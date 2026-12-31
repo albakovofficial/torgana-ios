@@ -28,6 +28,7 @@ struct AdminHub: View {
             TabBarSpace()
         }
         .scrollDismissesKeyboard(.interactively)
+        .shotBottom()
         .sitePage()
         .refreshable { await load() }
         .task { await load() }

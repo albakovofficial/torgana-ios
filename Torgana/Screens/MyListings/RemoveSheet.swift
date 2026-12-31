@@ -47,7 +47,11 @@ struct RemoveSheet: View {
             photo(58, 17)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Почему снимаете?").font(.on(22, .heavy)).foregroundStyle(T.text).minimumScaleFactor(0.8)
-                Text([item.title, item.price].compactMap { $0 }.joined(separator: ", ")).font(.on(14)).foregroundStyle(T.muted).lineLimit(1)
+                HStack(spacing: 0) {   // длинное название обрезается, цена видна всегда
+                    Text(item.title).lineLimit(1)
+                    if let p = item.price { Text(", \(p)").lineLimit(1).layoutPriority(1) }
+                }
+                .font(.on(14)).foregroundStyle(T.muted)
             }
             Spacer(minLength: 0)
         }
@@ -181,7 +185,7 @@ struct RemoveSheet: View {
 
     private func person(_ b: RemoveBuyer?, title: String? = nil, sub: String?, right: String? = nil) -> some View {
         HStack(spacing: 13) {
-            if let b { Avatar(name: b.name, url: b.avatar, size: 44) } else { SoftIcon(icon: "info", tone: .sand, size: 44) }
+            if let b { Avatar(name: b.name, url: b.avatar, size: 44).accessibilityHidden(true) } else { SoftIcon(icon: "info", tone: .sand, size: 44) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title ?? b?.name ?? "").font(.on(16.5, .bold)).foregroundStyle(T.text)
                 if let sub { Text(sub).font(.on(14)).foregroundStyle(T.muted).lineLimit(right == nil ? 3 : 1) }

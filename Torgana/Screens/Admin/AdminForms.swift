@@ -59,6 +59,7 @@ struct AdminPage<Content: View>: View {
             .padding(.horizontal, 20)
             TabBarSpace()
         }
+        .shotBottom()
         .sitePage()
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await reload() }

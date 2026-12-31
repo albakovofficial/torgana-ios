@@ -172,7 +172,7 @@ struct AdminSearch: View {
         VStack(spacing: 8) {
             HStack(spacing: 11) {
                 Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(T.muted)
-                TextField("Номер, имя, телефон, объявление", text: $q).font(.on(16)).focused($focused).submitLabel(.search).autocorrectionDisabled().textInputAutocapitalization(.never)
+                TextField("Поиск по Торгане", text: $q, prompt: Text("Номер, имя, телефон, объявление").foregroundStyle(T.muted)).font(.on(16)).focused($focused).submitLabel(.search).autocorrectionDisabled().textInputAutocapitalization(.never)
                 if !q.isEmpty { Button { q = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 17)).foregroundStyle(T.faint).frame(width: 32, height: 44) }.buttonStyle(.plain).accessibilityLabel("Очистить") }
             }
             .padding(.leading, 18).padding(.trailing, q.isEmpty ? 18 : 10).frame(height: 52)
@@ -205,7 +205,7 @@ struct AdminSearch: View {
             }
             ForEach(users.indices, id: \.self) { i in
                 let x = users[i], n = x["active"].n
-                row(x["name"].s, "№ \(x["id"].n), \(x["blocked"].b ? "заблокирован" : "\(n) \(Fmt.plural(n, "объявление", "объявления", "объявлений"))")", go: .admin(.user(x["id"].n))) { Avatar(name: x["name"].s, url: x["avatar"]?.string, size: 44) }
+                row(x["name"].s, "№ \(x["id"].n), \(x["blocked"].b ? "заблокирован" : "\(n) \(Fmt.plural(n, "объявление", "объявления", "объявлений"))")", go: .admin(.user(x["id"].n))) { Avatar(name: x["name"].s, url: x["avatar"]?.string, size: 44).accessibilityHidden(true) }
             }
             ForEach(listings.indices, id: \.self) { i in
                 let x = listings[i]

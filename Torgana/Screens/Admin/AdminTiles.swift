@@ -21,6 +21,17 @@ struct AdminHead: View {
     }
 }
 
+extension View {
+    /// Снимок CI «…#bottom» — раздел сразу прокручен вниз.
+    @ViewBuilder func shotBottom() -> some View {
+        #if DEBUG
+        defaultScrollAnchor(UserDefaults.standard.bool(forKey: "bottom") ? .bottom : nil)
+        #else
+        self
+        #endif
+    }
+}
+
 enum AdminHello {
     static func text(hour h: Int = Calendar.current.component(.hour, from: Date())) -> String {
         h < 5 ? "Доброй ночи" : h < 12 ? "Доброе утро" : h < 18 ? "Добрый день" : "Добрый вечер"
@@ -303,7 +314,7 @@ struct AdminSettingsTiles: View {
                 Text("iPhone").font(.on(14.5, .semibold)).foregroundStyle(T.text).accessibilityHidden(true)
                 Spacer(minLength: 0)
                 if state == "none" { TileNote(text: "нет ключа", kind: .bad) }
-                else { SoftSwitch(title: "Push на iPhone", isOn: Binding(get: { state == "on" }, set: { askPush = $0 })) }
+                else { SoftSwitch(title: "Push на iPhone", isOn: Binding(get: { state == "on" }, set: { askPush = $0 }), solid: true) }
             }
             HStack {
                 Text("Мне").font(.on(14.5, .semibold)).foregroundStyle(T.text)

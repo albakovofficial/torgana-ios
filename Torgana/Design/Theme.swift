@@ -211,7 +211,9 @@ struct SoftToggle: ToggleStyle {
 struct SoftSwitch: View {
     let title: String
     @Binding var isOn: Bool
-    var body: some View { Toggle(title, isOn: $isOn).toggleStyle(SoftToggle(bare: true)).fixedSize() }
+    /// На белой плитке в тёмной теме вдавленная дорожка теряется — выключенный серый.
+    var solid = false
+    var body: some View { Toggle(title, isOn: $isOn).toggleStyle(SoftToggle(solid: solid, bare: true)).fixedSize() }
 }
 
 enum Fmt {

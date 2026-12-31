@@ -50,7 +50,13 @@ struct AdminStackView: View {
                 let kept = old.compactMap { live[$0.key] }
                 done += old.count - kept.count
                 left = kept
-            } else { left = fresh; total = fresh.count }
+            } else {
+                left = fresh; total = fresh.count
+                #if DEBUG
+                let shot = UserDefaults.standard.string(forKey: "sheet") ?? ""   // снимки CI: «-sheet pending», «-sheet report», «-sheet sales»
+                if let i = fresh.firstIndex(where: { "\($0.kind)" == shot }) { left = Array(fresh[i...] + fresh[..<i]) }
+                #endif
+            }
             error = nil
         } catch { if !error.isCancellation && left == nil { self.error = error.userMessage("Не получилось загрузить задачи") } }
     }
@@ -106,15 +112,15 @@ struct AdminStackView: View {
             .id(x.key)
             .transition(.asymmetric(insertion: .scale(scale: 0.96).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
             .background(alignment: .bottom) {
-                if n > 2 { edge(T.surface2).padding(.horizontal, 30).offset(y: 18) }
+                if n > 1 { edge(Color.dyn(0xFFFFFF, 0x24262B)).padding(.horizontal, 15).offset(y: 10) }
             }
             .background(alignment: .bottom) {
-                if n > 1 { edge(T.card).padding(.horizontal, 15).offset(y: 9) }
+                if n > 2 { edge(Color.dyn(0xE9ECF1, 0x202226)).padding(.horizontal, 30).offset(y: 20) }
             }
-            .padding(.bottom, n > 2 ? 18 : n > 1 ? 9 : 0)
+            .padding(.bottom, n > 2 ? 20 : n > 1 ? 10 : 0)
     }
     private func edge(_ c: Color) -> some View {
-        UnevenRoundedRectangle(bottomLeadingRadius: 27, bottomTrailingRadius: 27, style: .continuous).fill(c).shadow(color: T.shDark.opacity(0.6), radius: 6, y: 4).frame(height: 60)
+        UnevenRoundedRectangle(bottomLeadingRadius: 27, bottomTrailingRadius: 27, style: .continuous).fill(c).shadow(color: T.shDark.opacity(0.5), radius: 5, y: 3).frame(height: 60)
     }
 
     private func card(_ x: InboxTask) -> some View {

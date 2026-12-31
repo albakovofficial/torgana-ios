@@ -18,6 +18,7 @@ struct AdminSettingsHub: View {
             .padding(.horizontal, 20)
             TabBarSpace()
         }
+        .shotBottom()
         .sitePage()
         .refreshable { await load() }
         .task { await load() }

@@ -56,6 +56,8 @@ struct AppConfig: Codable {
     let vpnWall: Bool?
     /// 1.156.0: карты Apple в приложении; false — на паузе вместе с уведомлениями («Модерация → Приложение iPhone»).
     var appleMaps: Bool? = nil
+    /// 1.157.0: слова окна «Мы обновили согласие» — с сервера, чтобы менять их без новой сборки.
+    var consentAsk: ConsentWords? = nil
     let operatorInfo: Operator?
     /// Письма включены на сервере — тогда в настройках есть переключатели «Почта».
     let mail: Bool?
@@ -69,6 +71,7 @@ struct AppConfig: Codable {
     let listingRules: ListingRules?
 
     struct Operator: Codable { let name: String?; let inn: String?; let ogrnip: String? }
+    struct ConsentWords: Codable { let title: String; let text: String; let note: String }
     struct ListingRules: Codable {
         let on: Bool; let loose: [String]; let minDesc: Int; let minPhotos: Int
         /// 1.108.0: категории, где состояние «новое / б/у» обязательно.
@@ -229,13 +232,20 @@ struct Boost: Codable, Hashable {
     let xl: Bool?
     let frame: Bool?
     let tags: [String]?
+    /// Только у XL: ещё два фото, сколько фото осталось и начало описания.
+    let photos: [String]?
+    let more: Int?
+    let desc: String?
     init(from decoder: Decoder) throws {
         let c = try? decoder.container(keyedBy: K.self)
         xl = try? c?.decode(Bool.self, forKey: .xl)
         frame = try? c?.decode(Bool.self, forKey: .frame)
         tags = try? c?.decode([String].self, forKey: .tags)
+        photos = try? c?.decode([String].self, forKey: .photos)
+        more = try? c?.decode(Int.self, forKey: .more)
+        desc = try? c?.decode(String.self, forKey: .desc)
     }
-    private enum K: String, CodingKey { case xl, frame, tags }
+    private enum K: String, CodingKey { case xl, frame, tags, photos, more, desc }
 }
 
 /// Объявление в ленте и поиске.
@@ -270,6 +280,9 @@ struct ListingCard: Codable, Identifiable, Hashable {
     let variants: CardVariants?
     /// Только в «Рядом»: километров до метро или центра города продавца.
     var km: Double? = nil
+
+    /// XL-карточка (платное продвижение): в ленте — во всю ширину.
+    var isXL: Bool { boost?.xl == true && status != "sold" }
 
     /// «рядом», «≈ 900 м», «≈ 7,4 км»: точка объявления — не точный адрес, поэтому «≈».
     var kmText: String? {

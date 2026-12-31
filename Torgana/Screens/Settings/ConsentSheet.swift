@@ -7,17 +7,18 @@ struct ConsentSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var busy = false
     @State private var doc: String?
+    private var words: AppConfig.ConsentWords? { app.config?.consentAsk }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Мы обновили согласие").font(.on(24, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
-            Text("Дописали про это приложение: уведомления и карта в нём работают через компанию Apple (США).")
-                .font(.on(15.5)).foregroundStyle(T.text2).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
-            CheckSteps(list: [("Что получает Apple", "Адрес устройства, номер чата или объявления, участок карты и запрос адреса"),
-                              ("Чего не получает", "Имени, фото и текста сообщений")], dot: Seal.doc.dot)
-            Text("Полный текст: [согласие на обработку данных](torgana-doc://consent) и [политика](torgana-doc://privacy). Можно отложить: всё будет работать как раньше, только уведомления не придут.")
-                .font(.on(14)).foregroundStyle(T.muted).tint(T.accent).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
-                .environment(\.openURL, OpenURLAction { url in doc = url.host; return .handled })
+            Text(words?.title ?? "Мы обновили согласие").font(.on(24, .heavy)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(words?.text ?? "Уведомления и карта в приложении для iPhone работают через Apple (США). Имя, фото и сообщения туда не передаются.")
+                    .font(.on(16)).foregroundStyle(T.text2).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                Button("Подробнее") { doc = "consent" }.font(.on(16, .semibold)).foregroundStyle(T.accent).buttonStyle(.plain)
+            }
+            Text(words?.note ?? "Без согласия всё работает как раньше, только уведомления на iPhone не придут.")
+                .font(.on(14)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 8) {
                 Button { Task { await accept() } } label: { if busy { ProgressView().tint(.white) } else { Text("Принимаю") } }
                     .buttonStyle(TButton(kind: .dark)).disabled(busy).accessibilityIdentifier("consent-accept")

@@ -89,4 +89,29 @@ final class ListingDecodeTests: XCTestCase {
         XCTAssertEqual(ListingPlayer.nearest(CGSize(width: 1532, height: 964), in: list), 964)
         XCTAssertNil(ListingPlayer.nearest(.zero, in: list), "размер кадра ещё неизвестен")
     }
+
+    // 31.12: платные метки приходят в boost.tags; у своих объявлений сервер шлёт в boost список покупок — карточка не ломается.
+    func testBoostTags() throws {
+        func card(_ boost: String) throws -> ListingCard {
+            try JSONDecoder().decode(ListingCard.self, from: Data(#"{"id":1,"title":"Телефон","boost":\#(boost)}"#.utf8))
+        }
+        XCTAssertEqual(try card(#"{"xl":false,"frame":false,"tags":["Есть гарантия","С чеком"]}"#).boost?.tags, ["Есть гарантия", "С чеком"])
+        XCTAssertNil(try card(#"[{"id":3,"kinds":["tags"],"tags":["С чеком"]}]"#).boost?.tags)
+        XCTAssertNil(try card("null").boost)
+    }
+
+    // XL — отдельным рядом во всю ширину; без дыры перед ней и без потерянных карточек; у проданной — обычная карточка.
+    func testRowsWithXL() throws {
+        func card(_ id: Int, _ xl: Bool, status: String = "active") throws -> ListingCard {
+            try JSONDecoder().decode(ListingCard.self, from: Data(#"{"id":\#(id),"title":"Т","status":"\#(status)","boost":{"xl":\#(xl),"frame":false,"tags":[],"photos":["/a.jpg"],"more":2,"desc":"О"}}"#.utf8))
+        }
+        let ids = { (c: [ListingCard], n: Int) in ListingGrid.rows(c, cols: n).map { $0.map(\.id) } }
+        let xl3 = try [card(1, false), card(2, false), card(3, true), card(4, false)]
+        XCTAssertEqual(ids(xl3, 2), [[1, 2], [3], [4]])
+        XCTAssertEqual(ids(try [card(1, false), card(2, true), card(3, false), card(4, false)], 2), [[1, 3], [2], [4]], "пара — раньше XL")
+        XCTAssertEqual(ids(try [card(1, false), card(2, true)], 2), [[1], [2]], "последняя страница — ничего не потеряли")
+        XCTAssertEqual(ids(xl3, 1), [[1], [2], [3], [4]])
+        XCTAssertFalse(try card(5, true, status: "sold").isXL)
+        XCTAssertEqual(try card(6, true).boost?.more, 2)
+    }
 }

@@ -10,6 +10,10 @@ final class GreetTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(MeResponse.self, from: Data(#"{"user":null,"unread":0}"#.utf8)).popup, "сайт до 1.158.0")
     }
 
+    func testNoticeLink() {
+        XCTAssertEqual(Greet.newsId("/notices?news=18"), 18); XCTAssertNil(Greet.newsId("/notices")); XCTAssertNil(Greet.newsId("/l/18?news=1"))
+    }
+
     func testOnce() {
         XCTAssertTrue(Greet.isNew(21, seen: 0)); XCTAssertFalse(Greet.isNew(21, seen: 21)); XCTAssertTrue(Greet.isNew(22, seen: 21))
     }

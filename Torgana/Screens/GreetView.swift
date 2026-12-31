@@ -12,6 +12,11 @@ struct NewsPopup: Codable, Identifiable, Hashable {
 
 enum Greet {
     private static let key = "greet.seen"
+    /// «/notices?news=18» — номер новости.
+    static func newsId(_ path: String) -> Int? {
+        guard let c = URLComponents(string: path), c.path == "/notices" else { return nil }
+        return c.queryItems?.first { $0.name == "news" }?.value.flatMap { Int($0) }
+    }
     static func isNew(_ id: Int, seen: Int) -> Bool { id > seen }
 
     /// Одно ожидание за раз: ответы /api/me приходят чаще, чем человек освобождается.

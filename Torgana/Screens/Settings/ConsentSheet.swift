@@ -67,6 +67,7 @@ enum ConsentAsk {
         #endif
         guard let me = AppState.shared.me, me.off == nil, due(ask: me.askConsent, later: UserDefaults.standard.object(forKey: key(me.id)) as? Date) else { return }
         try? await Task.sleep(for: .seconds(2.5))   // заставка и окно входа — сначала
+        while AppState.shared.greet != nil { try? await Task.sleep(for: .seconds(0.6)) }   // сначала дочитает новость
         guard AppState.shared.me?.id == me.id, AppState.shared.me?.askConsent == true, AppState.shared.loginFull == nil else { return }
         AppState.shared.consentAsk = true
     }

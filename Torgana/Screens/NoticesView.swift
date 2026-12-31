@@ -53,7 +53,9 @@ struct NoticesView: View {
         .task {
             await load()
             unreadAtOpen = fresh.count
+            let waits = app.notices > 0
             await loadNews()
+            if waits && unreadAtOpen == 0 && freshNews { showNews = true }   // цифру на колокольчике дала новость — сразу её и открываем
             // Открыли список — всё прочитано (на экране новые остаются обведёнными до следующего открытия).
             _ = try? await API.shared.post("/api/notices/read", [String: Int](), as: JSONValue.self)
             await app.refreshMe()
@@ -64,7 +66,15 @@ struct NoticesView: View {
         NoticeCard(n: n, open: { open(n) }, write: listingId(n).map { id in { Task { await app.openChat(listingId: id) } } })
     }
 
-    private func open(_ n: Notice) { if let u = n.url, !u.isEmpty { nav.open(path: u) } }
+    private func open(_ n: Notice) {
+        guard let u = n.url, !u.isEmpty else { return }
+        // Новость Торганы среди своих уведомлений (/notices?news=18) — тем же окном, что при входе.
+        if let id = Greet.newsId(u) {
+            if let x = news.first(where: { $0.id == id }) { app.greet = NewsPopup(id: x.id, title: x.title, body: x.body, image: x.image, button: nil) } else { showNews = true }
+            return
+        }
+        nav.open(path: u)
+    }
 
     /// «Подешевело в избранном» ведёт на объявление (/l/123-…) — тогда в карточке есть «Написать продавцу».
     private func listingId(_ n: Notice) -> Int? {
@@ -114,7 +124,7 @@ private struct NoticeCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(!hasLink)
+            .allowsHitTesting(hasLink)   // не disabled: он рисовал карточку без ссылки бледной
             if let write {
                 HStack(spacing: 8) {
                     Button("Написать продавцу", action: write).buttonStyle(TButton(kind: .accent, height: 44))

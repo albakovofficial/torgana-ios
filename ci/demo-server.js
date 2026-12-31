@@ -219,7 +219,8 @@ http.createServer((req, res) => {
     daily: Array.from({ length: n }, (_, i) => ({ day: new Date(now - (n - 1 - i) * 24 * H).toISOString().slice(0, 10), impressions: 500, views: 20 + Math.round(30 * Math.abs(Math.sin(i / 3))), favs: i % 4 ? 0 : 1 })), active: 6, favNow: 87,
     sources: { search: 520, home: 310, category: 190, ad: 60, external: 110, other: 50 },
     listings: items.slice(0, 5).map((x, i) => ({ id: x.id, title: x.title, photo: x.photo, views: 412 - i * 60, favs: 31 - i * 4, impressions: 4000 })) }); }
-  if (p === '/api/me') return json(res, { user: me, unread: 2, notices: 2, fresh: { price: 1, follow: 0 } });
+  if (p === '/api/me') return json(res, { user: me, unread: 2, notices: 2, fresh: { price: 1, follow: 0 }, popup: { id: 5, title: 'С Новым годом!', image: '/demo/newyear.webp', button: 'Спасибо!',
+    body: 'Пусть в 2027-м найдётся всё, что вы ищете, а лишнее быстро обретёт нового хозяина.\n\nСпасибо, что вы с Торганой.' } });
   // «Рядом» (сайт 1.128.0, lib/near.js): Казань и соседние города
   if (p === '/api/cities') return json(res, { cities: [...config.cities, 'Иннополис', 'Зеленодольск', 'Назрань', 'Магас'] });
   if (p === '/api/cities/center') return json(res, { at: { lat: 55.756, lng: 37.617 } });
@@ -361,7 +362,7 @@ http.createServer((req, res) => {
   if (p === '/api/auth/reset') return json(res, { valid: true });
   const news = [{ id: 2, title: 'Разделы с объёмными картинками', body: 'Выбирать раздел стало проще: у каждого своя картинка.', image: '/uploads/cover-wide.jpg', at: now - 3 * 24 * H },
     { id: 1, title: 'Отзывы о продавцах', body: 'После сделки покупатель может оценить продавца и написать, что понравилось.', image: '', at: now - 9 * 24 * H }];
-  if (p === '/api/news') return json(res, { items: news, fresh: 0 });
+  if (p === '/api/news') return json(res, { items: [{ id: 18, title: 'С Новым годом!', body: 'Пусть в 2027-м найдётся всё, что вы ищете, а лишнее быстро обретёт нового хозяина. Спасибо, что вы с Торганой.', image: '/demo/newyear.webp', at: now - 5 * 60000 }, ...news], fresh: 0 });
   if (p === '/api/admin/news') return json(res, { items: news });
   if (p === '/api/admin/stats') return json(res, { pending: 4, reports: 2, support: 1, appeals: 0, biz: 0, rep: 0, chats: 0, inbox: 7, nodocs: 0, declined: 2 });
   // Модерация в приложении (1.5): пульт «Ждут решения», «Люди», карточка пользователя — для снимков.
@@ -480,7 +481,7 @@ http.createServer((req, res) => {
       log: [{ id: 1, at: now - 3 * 24 * H, action: 'approved', data: {}, admin: who(1, 'Иван Тестов'), listing: { id: 31, title: 'Пальто шерстяное' }, user: null }] });
   }
   if (p === '/api/blocks') return json(res, { items: [{ id: 9, name: 'Спам-аккаунт', avatar: null, at: now - 3 * 24 * H }] });
-  if (p === '/api/notices') return json(res, { items: notices, unread: 2 });
+  if (p === '/api/notices') return json(res, { items: [{ id: 99, kind: 'news', title: 'С Новым годом!', body: 'Пусть в 2027-м найдётся всё, что вы ищете, а лишнее быстро обретёт нового хозяина. Спасибо, что вы с Торганой.', url: '/notices?news=18', icon: 'star', tone: 'ok', at: now - 5 * 60000, read: false, photo: '/demo/newyear-mini.webp' }, ...notices], unread: 3 });
   if (p.startsWith('/api/')) return json(res, { ok: true });
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end('<!doctype html><meta name="viewport" content="width=device-width"><body style="font:16px -apple-system;padding:40px;color:#545A70">Страница сайта (на демо-сервере её нет)</body>');

@@ -43,10 +43,10 @@ struct AdminTradesView: View {
     @EnvironmentObject private var nav: Nav
 
     var body: some View {
-        AdminPage(title: "Сделки и отзывы", icon: "person.2.fill", load: { try await API.shared.get("/api/admin/trades") }) { d, ctx in
+        AdminPage(title: "Сделки и отзывы", load: { try await API.shared.get("/api/admin/trades") }) { d, ctx in
             AdminPeopleTabs(current: "rep")
             // Как на сайте: сначала то, что ждёт решения; пустые списки — одной строкой.
-            let issues = d["issues"].arr, reviews = d["reviews"].arr, deals = d["deals"].arr
+            let issues = d["issues"].arr, reviews = d["reviews"].arr, deals = d["deals"].arr, sales = d["sales"].arr
             if !issues.isEmpty {
                 AdminPanel(title: "Жалобы по сделкам · \(issues.count)") { ForEach(issues.indices, id: \.self) { i in issue(issues[i], ctx) } }
             }
@@ -60,8 +60,13 @@ struct AdminTradesView: View {
                     ForEach(deals.indices, id: \.self) { i in deal(deals[i], ctx) }
                 }
             }
-            let none = [issues.isEmpty ? "жалобы по сделкам" : nil, reviews.isEmpty ? "отзывы и ответы" : nil, deals.isEmpty ? "подозрительные сделки" : nil].compactMap { $0 }
-            if none.count == 3 {
+            if !sales.isEmpty {
+                AdminPanel(title: "Подозрительные продажи · \(sales.count)", sub: "Счётчик «Продано на Торгане» растёт, а покупатели не подтверждают.") {
+                    ForEach(sales.indices, id: \.self) { i in salesCheck(sales[i], ctx) }
+                }
+            }
+            let none = [issues.isEmpty ? "жалобы по сделкам" : nil, reviews.isEmpty ? "отзывы и ответы" : nil, deals.isEmpty ? "подозрительные сделки" : nil, sales.isEmpty ? "подозрительные продажи" : nil].compactMap { $0 }
+            if none.count == 4 {
                 EmptyState(icon: "checkmark.circle", title: "Всё разобрано", text: "Жалобы по сделкам, отзывы и подозрительные сделки появятся здесь.")
             } else if !none.isEmpty {
                 Label("Разобрано: \(none.joined(separator: ", "))", systemImage: "checkmark").labelStyle(TightLabel()).font(.on(14)).foregroundStyle(T.muted)
@@ -97,6 +102,19 @@ struct AdminTradesView: View {
                     .buttonStyle(TButton(kind: .soft, height: 40))
             }
             if let c = x["conversationId"]?.int { Button("Открыть чат") { nav.push(.admin(.chat(c))) }.font(.on(14, .bold)).foregroundStyle(T.accent).buttonStyle(QuietStyle()) }
+        }
+        .padding(.top, 6)
+    }
+
+    private func salesCheck(_ x: JSONValue, _ ctx: AdminPageCtx) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(x["whyText"].s).font(.on(15.5, .bold)).foregroundStyle(T.text)
+            HStack(spacing: 4) { Text("Продавец:").font(.on(13.5)).foregroundStyle(T.muted); who(x["seller"]) }
+            Text("В счёте \(x["total"].n), подтверждено \(x["confirmed"].n) · \(Fmt.dayTime(x["at"].double))").font(.on(13)).foregroundStyle(T.muted)
+            HStack(spacing: 8) {
+                Button("Всё в порядке") { Task { await ctx.act("/api/admin/sales/\(x["id"].n)", ["decision": .string("ok")], ok: "Продажи остаются") } }.buttonStyle(TButton(kind: .accent, height: 40))
+                Button("Не засчитывать") { Task { await ctx.act("/api/admin/sales/\(x["id"].n)", ["decision": .string("drop")], ok: "Остались только подтверждённые") } }.buttonStyle(TButton(kind: .danger, height: 40))
+            }
         }
         .padding(.top, 6)
     }
@@ -171,7 +189,7 @@ struct AdminKindTag: View {
 struct AdminChatsView: View {
     @EnvironmentObject private var nav: Nav
     var body: some View {
-        AdminPage(title: "Чаты", icon: "person.2.fill", poll: 15, load: { try await API.shared.get("/api/admin/chats") }) { d, _ in
+        AdminPage(title: "Чаты", poll: 15, load: { try await API.shared.get("/api/admin/chats") }) { d, _ in
             AdminPeopleTabs(current: "chats")
             // По одной строке на переписку — самое срочное дело.
             let convs = d["cases"].arr.reduce(into: [JSONValue]()) { out, c in if !out.contains(where: { $0["conversationId"].n == c["conversationId"].n }) { out.append(c) } }

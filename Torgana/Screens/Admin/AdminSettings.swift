@@ -1,61 +1,38 @@
 import SwiftUI
 
-// Модерация → «Настройки» (renderSettingsHub сайта) и короткие разделы: версия сайта, примеры объявлений,
+// Модерация → «Настройки» (плитки — AdminTiles.swift) и короткие разделы: версия сайта, примеры объявлений,
 // приложение iPhone (ключ Apple для push), поиск и статистика (Вебмастер, Метрика, карты).
 
 struct AdminSettingsHub: View {
-    @EnvironmentObject private var nav: Nav
-    @EnvironmentObject private var app: AppState
-
-    private var items: [(Route, String, String, String)] {
-        let mail = app.config?.mail == true
-        return [(.admin(.money("payments")), "creditcard.fill", "Деньги", "Платежи, реклама, настройки оплаты"),
-                (.admin(.log), "list.bullet", "Журнал действий", "Кто и что сделал в модерации"),
-                (.admin(.notify), "bell.fill", "Уведомления", "Push модератору, тексты, пробные"),
-                (.admin(.mail), "envelope.fill", "Почта", mail ? "Отправка писем, коды, очередь" : "Не подключена — письма не уходят"),
-                (.admin(.apns), "iphone", "Приложение iPhone", "Push через Apple, ссылки в приложение"),
-                (.admin(.seo), "magnifyingglass", "Поиск и статистика", "Вебмастер, Метрика, карта сайта"),
-                (.admin(.backup), "lock.shield.fill", "Копии и безопасность", "Резервные копии базы, защита входа"),
-                (.admin(.demo), "photo.fill", "Примеры объявлений", "Добавить или удалить 50 примеров"),
-                (.admin(.news), "sparkles", "Новости Торганы", "Что люди видят в колокольчике"),
-                (.admin(.site), "arrow.clockwise", "Версия сайта", "Обновления и откат")]
-    }
+    @State private var tiles: JSONValue?
+    @State private var error: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                PageCover(title: "Настройки", icon: "gearshape.fill", tone: .gray)
-                SettingsGroup {
-                    ForEach(items.indices, id: \.self) { i in
-                        if i > 0 { Divider().overlay(T.line).padding(.leading, 66) }
-                        let it = items[i]
-                        Button { nav.push(it.0) } label: {
-                            HStack(spacing: 12) {
-                                ToneTile(icon: it.1, tone: .gray, size: 40)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(it.2).font(.on(15.5, .bold)).foregroundStyle(T.text)
-                                    Text(it.3).font(.on(13)).foregroundStyle(it.2 == "Почта" && app.config?.mail != true ? T.danger : T.muted).lineLimit(2)
-                                }
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.faint)
-                            }
-                            .padding(.horizontal, 14).padding(.vertical, 12).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+                AdminHead(title: "Настройки", sub: tiles.map(AdminHello.health))
+                if let tiles { AdminSettingsTiles(d: tiles) { await load() } }
+                else if let error { LoadFailed(error: error) { await load() } }
+                else { SkeletonRows(count: 5, image: 44) }
             }
             .padding(.horizontal, 20)
             TabBarSpace()
         }
         .sitePage()
+        .refreshable { await load() }
+        .task { await load() }
+    }
+
+    private func load() async {
+        do { tiles = try await API.shared.get("/api/admin/tiles"); error = nil }
+        catch { if !error.isCancellation && tiles == nil { self.error = error.userMessage("Не получилось загрузить настройки") } }
     }
 }
 
 /// Версия сайта: что работает и как прошло последнее автообновление из ветки release.
 struct AdminSiteView: View {
     var body: some View {
-        AdminPage(title: "Версия сайта", icon: "arrow.clockwise", tone: .gray, load: { try await API.shared.get("/api/admin/update") }) { d, _ in
+        AdminPage(title: "Версия сайта", load: { try await API.shared.get("/api/admin/update") }) { d, _ in
             let u = d["update"]
             AdminPanel {
                 if u?["enabled"].b == true {
@@ -91,7 +68,7 @@ enum AdminISO {
 /// Примеры объявлений: добавить или удалить разом.
 struct AdminDemoView: View {
     var body: some View {
-        AdminPage(title: "Примеры объявлений", icon: "photo.fill", tone: .gray, load: { try await API.shared.get("/api/admin/demo") }) { d, ctx in
+        AdminPage(title: "Примеры объявлений", load: { try await API.shared.get("/api/admin/demo") }) { d, ctx in
             let on = d["listings"].n > 0
             AdminPanel(badge: (on ? "на сайте" : "не добавлены", on)) {
                 Text(AdminText.md(on ? "Сейчас на сайте **\(Fmt.number(d["listings"].n)) \(Fmt.plural(d["listings"].n, "пример", "примера", "примеров"))** от \(Fmt.number(d["sellers"].n)) \(Fmt.plural(d["sellers"].n, "продавца", "продавцов", "продавцов"))."
@@ -116,7 +93,7 @@ struct AdminDemoView: View {
 /// Приложение iPhone: ключ Apple Push (APNs) — он же даёт Team ID для ссылок torgana.ru → приложение.
 struct AdminApnsView: View {
     var body: some View {
-        AdminPage(title: "Приложение iPhone", icon: "iphone", tone: .gray, load: { try await API.shared.get("/api/admin/apns") }) { d, ctx in
+        AdminPage(title: "Приложение iPhone", load: { try await API.shared.get("/api/admin/apns") }) { d, ctx in
             Text(AdminText.md("Push в приложение Торгана приходят через Apple. Нужен ключ APNs из Apple Developer — один на все приложения команды. С ним же ссылки torgana.ru открываются сразу в приложении. Устройств с приложением: **\(Fmt.number(d["devices"].n))**."))
                 .font(.on(14)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
             ApnsForm(d: d, ctx: ctx)
@@ -169,7 +146,7 @@ private struct ApnsForm: View {
 /// Поиск и статистика: Вебмастер, Search Console, Метрика, ключ Яндекс Карт; как подключить; IndexNow.
 struct AdminSeoView: View {
     var body: some View {
-        AdminPage(title: "Поиск и статистика", icon: "magnifyingglass", tone: .gray, load: { try await API.shared.get("/api/admin/seo") }) { d, ctx in
+        AdminPage(title: "Поиск и статистика", load: { try await API.shared.get("/api/admin/seo") }) { d, ctx in
             SeoForm(s: d["seo"] ?? .null, ctx: ctx)
             AdminPanel(title: "Как подключить") {
                 AdminSteps(steps: [

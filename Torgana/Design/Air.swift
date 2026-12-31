@@ -3,7 +3,7 @@ import SwiftUI
 // Дизайн «Воздух» (утверждён владельцем на холсте 16.12; сайт 1.100.0 — air.js, .air-* в app.css): общие части
 // своего профиля и страницы продавца. Шапка с обложкой (у магазина — своя картинка, иначе мягкий градиент), фото и имя,
 // под именем — плашка тарифа (только владельцу) или коралловая «+ Подписаться» (покупателю). Карточка «О магазине»
-// с тремя числами и уровнем, плитки разделов профиля, инструменты тарифа (свёрнуты в строку со стрелкой).
+// с продажами, числами и оценкой, плитки разделов профиля, инструменты тарифа (свёрнуты в строку со стрелкой).
 // В приложении ничего не продаём (правило App Store 3.1.1): ни «Продлить», ни «Подключить», ни «Продвинуть».
 
 extension T {
@@ -170,12 +170,18 @@ struct AirFollow: View {
 struct AirInfoCard<Tail: View>: View {
     var shop: PublicShop? = nil
     let nums: [(Int, String)]
+    /// Продано на Торгане — первой строкой карточки (сайт 1.159.0); нажали на свою — раздел «Проданные».
+    var sales: Sales? = nil
+    var onSales: (() -> Void)? = nil
     var rep: SellerFacts? = nil
     var onReviews: (() -> Void)? = nil
     @ViewBuilder let tail: () -> Tail
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if let sales, sales.total > 0 {
+                if let onSales { Button(action: onSales) { SalesPlate(sales: sales) }.buttonStyle(PressStyle()) } else { SalesPlate(sales: sales) }
+            }
             if let shop, hasAbout(shop) { about(shop) }
             HStack(spacing: 0) {
                 ForEach(Array(nums.enumerated()), id: \.offset) { _, n in

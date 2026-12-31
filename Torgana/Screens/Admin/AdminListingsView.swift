@@ -17,7 +17,7 @@ struct AdminListingsView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
-                PageCover(title: "Объявления", icon: "tag.fill", tone: .blue)
+                AdminHead(title: "Объявления")
                 tabs
                 search
                 if let items {

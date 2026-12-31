@@ -167,7 +167,7 @@ final class MyListingsStore: ObservableObject {
     /// Отклонённые — баннер «Нужно исправить» над списком.
     var toFix: [MyListing] { items.filter { $0.myStatus == .rejected } }
 
-    /// Опубликовать снова, «Продано», снять, опубликовать сейчас или отменить публикацию — PATCH со статусом.
+    /// Опубликовать снова, «Вернуть», опубликовать сейчас или отменить публикацию — PATCH со статусом.
     /// Общее для «Моих объявлений» и страницы своего объявления. true — получилось (сообщение уже показано).
     /// auto — автопубликация из окна «Опубликовать снова»; keep — «Вернуть» сразу после снятия: прежние дата и срок.
     @discardableResult
@@ -195,14 +195,6 @@ final class MyListingsStore: ObservableObject {
 
     func setStatus(_ l: MyListing, _ status: MyStatus, _ done: String) async {
         if await Self.setStatus(l.id, status, done) { await load() }
-    }
-
-    /// «Продано» и «В архив»: в плашке — «Вернуть», всё останется как было.
-    func toArchive(_ l: MyListing, sold: Bool) async {
-        let back: @MainActor () async -> Void = { [weak self] in
-            if await Self.setStatus(l.id, .active, "Вернули в «Объявления»", keep: true) { await self?.load() }
-        }
-        if await Self.setStatus(l.id, sold ? .sold : .archived, sold ? "Продано. Теперь в Архиве" : "Снято. Теперь в Архиве", undo: back) { await load() }
     }
 
     /// Автопубликация одного объявления: переключатель отвечает сразу, не вышло — вернётся.

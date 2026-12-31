@@ -7,7 +7,9 @@ struct InboxData: Decodable {
     struct Who: Decodable { let name: String?; var id: Int? = nil }
     struct Chats: Decodable { let cases: [Case] }
     struct Case: Decodable { let id: Int; let kind: String?; let status: String?; let at: Double?; let listing: String?; let author: Who?; let target: Who?; let conversationId: Int?; let reason: String? }
-    struct Trades: Decodable { let issues: [Issue]; let deals: [Deal]; let reviews: [Review]? }
+    struct Trades: Decodable { let issues: [Issue]; let deals: [Deal]; let reviews: [Review]?; var sales: [SalesCheck]? = nil }
+    /// 31.12 (сайт 1.159.0): счётчик «Продано на Торгане» растёт подозрительно.
+    struct SalesCheck: Decodable { let id: Int; let at: Double?; let whyText: String?; let seller: Who?; let total: Int; let confirmed: Int; let month: Int? }
     /// 21.12: отзыв о продавце или ответ продавца на проверке.
     struct Review: Decodable { let id: Int; let part: String; let stars: Int; let tags: [String]; let text: String; let reply: String; let at: Double?; let author: Who?; let seller: Who?; let conversationId: Int? }
     struct Issue: Decodable { let id: Int; let at: Double?; let reason: String?; let author: Who?; let target: Who?; let targetRole: String?; let title: String?; let text: String?; let reply: String?; let conversationId: Int? }
@@ -23,29 +25,31 @@ struct InboxData: Decodable {
     }
 }
 
-/// Вид задачи: подпись, тон плашки и значка, группа фильтра.
+/// Вид задачи: подпись, значок и его мягкий цвет, группа отбора.
 enum InboxKind: Int, CaseIterable {
-    case help, issue, support, spam, report, deal, review, pending, appeal, biz
+    case help, issue, support, spam, report, deal, sales, review, pending, appeal, biz
 
     var title: String {
-        ["Позвали поддержку", "Спор по сделке", "Вопрос в поддержку", "Рассылка", "Жалоба", "Проверить сделку", "Отзыв", "Проверка", "Апелляция", "Бизнес"][rawValue]
+        ["Позвали поддержку", "Спор по сделке", "Вопрос в поддержку", "Рассылка", "Жалоба", "Проверить сделку", "Подозрительные продажи", "Отзыв", "Проверка", "Апелляция", "Бизнес"][rawValue]
     }
     var icon: String {
-        ["headphones", "person.2.fill", "bubble.left.fill", "megaphone.fill", "flag.fill", "person.2.fill", "star.fill", "tray.full.fill", "arrowshape.turn.up.left.fill", "building.2.fill"][rawValue]
+        ["headphones", "person.2.fill", "bubble.left.fill", "megaphone.fill", "flag.fill", "person.2.fill", "bag.fill", "star.fill", "tray.full.fill", "arrowshape.turn.up.left.fill", "building.2.fill"][rawValue]
     }
-    var tone: Tone {
+    var soft: Soft {
         switch self {
-        case .help, .issue: .red
-        case .support, .biz: .purple
+        case .help, .issue: .rose
+        case .support, .biz: .lav
         case .pending: .blue
-        default: .yellow
+        default: .sand
         }
     }
+    /// Отбор ленты (InboxFilter).
     var group: String {
         switch self {
         case .report, .pending, .appeal: "listings"
+        case .help, .support, .spam: "support"
+        case .issue, .deal, .sales, .review: "deals"
         case .biz: "biz"
-        default: "people"
         }
     }
 }
@@ -79,6 +83,21 @@ struct InboxTask: Identifiable {
     var pending: PendingInfo? = nil
 
     struct PendingInfo { let id: Int; let photo: String?; let price: String; let meta: String; let flags: String?; let checks: [String]; var edited: String? = nil; var uid = 0; var author = "" }
+}
+
+extension InboxTask {
+    /// Одна и та же задача после перезагрузки: вид и адрес её решения.
+    var key: String { "\(kind.rawValue)|\(pending.map { "l\($0.id)" } ?? actions.first.map { $0.post ?? $0.ask?.url ?? $0.path ?? "" } ?? title)" }
+    /// Объявление, о котором задача: в стопке показываем его фото и описание.
+    var listing: Int? { pending?.id ?? actions.compactMap { $0.path }.first { $0.hasPrefix("/admin/l/") }.flatMap { Int($0.dropFirst("/admin/l/".count)) } }
+    /// Решения для стопки «Разобрать»: у «на проверке» — те же три, что в строке очереди; спокойное — первым.
+    var decisions: [InboxAction] {
+        if let p = pending { return AdminDecision.actions(id: p.id, status: "pending", rejectFinal: nil, appealAt: nil, reports: 0) }
+        let list = actions.filter { $0.kind != .link }
+        guard list.count > 2 else { return list }
+        let rank: [InboxAction.Kind: Int] = [.accent: 0, .soft: 1, .warn: 2, .dangerLine: 3, .danger: 3]
+        return list.sorted { (rank[$0.kind] ?? 9) < (rank[$1.kind] ?? 9) }
+    }
 }
 
 enum InboxBuilder {
@@ -129,6 +148,13 @@ enum InboxBuilder {
                                  actions: [InboxAction(title: "Засчитать", kind: .accent, post: "/api/admin/deals/\(x.id)", body: ["decision": .string("count")], ok: "Засчитана"),
                                            InboxAction(title: "Не засчитывать", post: "/api/admin/deals/\(x.id)", body: ["decision": .string("drop")], ok: "Не засчитана"),
                                            InboxAction(title: "Чат", kind: .link, path: chat(x.conversationId))], flag: x.flagText, warn: true))
+        }
+        for x in trades.sales ?? [] {
+            out.append(InboxTask(kind: .sales, at: x.at ?? 0, title: x.seller?.name ?? "Продавец",
+                                 meta: "\(x.total) \(Sales.noun(x.total, deals: false)) в счёте, подтверждено \(x.confirmed). За 30 дней отметок «Продано»: \(x.month ?? 0)",
+                                 actions: [InboxAction(title: "Всё в порядке", kind: .accent, post: "/api/admin/sales/\(x.id)", body: ["decision": .string("ok")], ok: "Продажи остаются"),
+                                           InboxAction(title: "Не засчитывать", kind: .dangerLine, post: "/api/admin/sales/\(x.id)", body: ["decision": .string("drop")], ok: "Остались только подтверждённые"),
+                                           InboxAction(title: "Открыть", kind: .link, path: "/admin/u/\(x.seller?.id ?? 0)")], flag: x.whyText, warn: true))
         }
         for x in trades.reviews ?? [] {
             let reply = x.part == "reply"

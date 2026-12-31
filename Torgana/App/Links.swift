@@ -42,6 +42,8 @@ enum Route: Hashable {
 /// Экраны модерации в приложении.
 enum AdminRoute: Hashable {
     case hub
+    /// «Ждут решения» списком (отбор: listings, support, deals, biz) и «Разобрать» — стопкой по одной.
+    case tasks(String), stack
     case users(AdminUserFilter)
     case user(Int)
     /// «Объявления»: вкладка раздела (на проверке, жалобы, апелляции, все статусы).
@@ -50,7 +52,7 @@ enum AdminRoute: Hashable {
     case listing(Int)
     /// «Люди»: сделки (жалобы и подозрительные), чаты с поддержкой, обращения в поддержку.
     case trades, chats, chat(Int), support, supportThread(Int)
-    /// «Статистика»: сводка (dash) или «Откуда приходят» (sources).
+    /// «Статистика»: сводка (dash), «Продажи» (sales), «Посещаемость» (audience), «Откуда приходят» (sources).
     case stats(String)
     /// «Настройки» и их разделы; money — платежи (payments), реклама (ads, «ads:7» — с выбранным пользователем), оплата (billing).
     case settings, money(String), log, notify, mail, apns, seo, backup, demo, news, site
@@ -134,14 +136,16 @@ enum SiteLink: Equatable {
             if parts.count > 2, parts[1] == "l", let lid = Int(parts[2]) { return .push(.admin(.listing(lid))) }
             if parts.count == 2, parts[1] == "device" { return .push(.admin(.device)) }
             guard parts.count == 1 else { break }
-            switch q["status"] ?? "home" {
+            switch q["status"] ?? (q["f"] == nil ? "home" : "tasks") {
             case "home": return .push(.admin(.hub))
+            case "tasks": return .push(.admin(.tasks(InboxFilter.key(q["f"]))))   // и «/admin?f=people» из push об отзыве
+            case "do": return .push(.admin(.stack))
             case "users": return .push(.admin(.users(AdminUserFilter(rawValue: q["f"] ?? "") ?? .all)))
             case "biz": return .push(.admin(.users(.biz)))
             case "rep": return .push(.admin(.trades))   // «Сделки и отзывы»: адрес /admin?status=rep — как на сайте
             case "chats": return .push(.admin(Int(q["c"] ?? "").map { .chat($0) } ?? .chats))
             case "support": return .push(.admin(Int(q["t"] ?? "").map { .supportThread($0) } ?? .support))
-            case "dash", "audience", "sources": return .push(.admin(.stats(q["status"] ?? "dash")))
+            case "dash", "sales", "audience", "sources": return .push(.admin(.stats(q["status"] ?? "dash")))
             case "payments", "billing": return .push(.admin(.money(q["status"] ?? "payments")))
             case "ads": return .push(.admin(.money(q["u"].map { "ads:\($0)" } ?? "ads")))
             case "settings": return .push(.admin(.settings))

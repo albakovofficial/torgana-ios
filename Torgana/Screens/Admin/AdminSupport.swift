@@ -46,7 +46,7 @@ struct AdminSupportView: View {
     @State private var key = 0
 
     var body: some View {
-        AdminPage(title: "Поддержка", icon: "person.2.fill", poll: 30, load: {
+        AdminPage(title: "Поддержка", poll: 30, load: {
             try await API.shared.get("/api/admin/support", query: ["f": filter, "q": query.trimmingCharacters(in: .whitespaces)])
         }) { d, _ in
             AdminPeopleTabs(current: "support")

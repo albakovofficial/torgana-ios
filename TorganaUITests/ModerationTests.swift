@@ -66,4 +66,33 @@ final class ModerationTests: XCTestCase {
         XCTAssertTrue(app.buttons["Восстановить"].waitForNonExistence(timeout: 60), "аккаунт восстановлен")
         print("MOD: аккаунт восстановлен — да")
     }
+
+    /// 31.12: «Разобрать» — задачи по одной; «Потом» убирает в конец, решение открывает следующую.
+    @MainActor
+    func testStackAndRemoval() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-base", "http://127.0.0.1:8787", "-route", "/admin"]
+        app.launch()
+        tap(app.buttons["Разобрать"], app, "Разобрать")
+        expect(app.staticTexts["Позвали поддержку"], app, "первой — самая срочная задача")
+        tap(app.buttons["Потом"], app, "Потом")
+        expect(app.staticTexts["Спор по сделке"], app, "после «Потом» — следующая")
+        XCTAssertTrue(app.staticTexts["Позвали поддержку"].waitForNonExistence(timeout: 20), "отложенная ушла из карточки")
+
+        // Своё объявление: одна кнопка вместо «Продано» и «Снять», причина, покупатель, итог.
+        app.terminate()
+        app.launchArguments = ["-base", "http://127.0.0.1:8787", "-route", "/l/43"]
+        app.launch()
+        tap(app.buttons["Продано или снять"], app, "Продано или снять")
+        let here = button(app, starts: "Продано на Торгане")
+        expect(here, app, "шторка «Почему снимаете?» открылась")
+        here.tap()
+        let oleg = button(app, starts: "Олег")
+        expect(oleg, app, "спросили, кому продали")
+        oleg.tap()
+        expect(app.staticTexts["С продажей!"], app, "итог показан")
+        app.buttons["Готово"].tap()
+        XCTAssertTrue(app.staticTexts["С продажей!"].waitForNonExistence(timeout: 20), "шторка закрылась")
+    }
 }

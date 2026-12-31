@@ -5,7 +5,7 @@ import SwiftUI
 struct AdminBackupView: View {
     @State private var poll: Double?
     var body: some View {
-        AdminPage(title: "Копии и безопасность", icon: "lock.shield.fill", tone: .gray, poll: poll, load: {
+        AdminPage(title: "Копии и безопасность", poll: poll, load: {
             async let b: JSONValue = API.shared.get("/api/admin/backup")
             async let dev: JSONValue = API.shared.get("/api/admin/devices")
             let (x, y) = try await (b, dev)
@@ -168,7 +168,7 @@ struct AdminDeviceView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                PageCover(title: st?["armed"].b == false ? "Защита модерации" : "Вход в модерацию", icon: "lock.shield.fill", tone: .blue)
+                AdminHead(title: st?["armed"].b == false ? "Защита модерации" : "Вход в модерацию")
                 if let st {
                     let email = st["email"].s.isEmpty ? "вашу почту" : st["email"].s
                     Text(st["armed"].b ? "Это устройство мы видим впервые. Чтобы модерацию не открыл никто, кроме вас, — даже зная пароль, — пришлём код на \(email). Устройство запомним на 30 дней."

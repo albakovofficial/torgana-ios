@@ -5,14 +5,14 @@ import SwiftUI
 struct AdminStatsView: View {
     var tab = "dash"
     @EnvironmentObject private var nav: Nav
-    static let tabs = [("dash", "Сводка", 0), ("audience", "Посещаемость", 0), ("sources", "Откуда приходят", 0)]
+    static let tabs = [("dash", "Сводка", 0), ("sales", "Продажи", 0), ("audience", "Посещаемость", 0), ("sources", "Откуда приходят", 0)]
 
     var body: some View {
-        if tab == "sources" { AdminSourcesView() } else if tab == "audience" { AdminAudienceView() } else { dash }
+        if tab == "sources" { AdminSourcesView() } else if tab == "sales" { AdminSalesView() } else if tab == "audience" { AdminAudienceView() } else { dash }
     }
 
     private var dash: some View {
-        AdminPage(title: "Статистика", icon: "chart.bar.fill", load: { try await API.shared.get("/api/admin/dashboard") }) { d, _ in
+        AdminPage(title: "Статистика", load: { try await API.shared.get("/api/admin/dashboard") }) { d, _ in
             AdminTabRows(items: Self.tabs, current: "dash") { k in nav.replaceTop(.admin(.stats(k))) }
             Text(Self.today).font(.on(14)).foregroundStyle(T.muted)
             let speed = d["speed"], tot = d["totals"], today = d["today"]
@@ -171,7 +171,7 @@ struct AdminAudienceView: View {
     private static let weekdays = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"]
 
     var body: some View {
-        AdminPage(title: "Статистика", icon: "chart.bar.fill", load: { try await API.shared.get("/api/admin/audience", query: ["days": days]) }) { d, _ in
+        AdminPage(title: "Статистика", load: { try await API.shared.get("/api/admin/audience", query: ["days": days]) }) { d, _ in
             AdminTabRows(items: AdminStatsView.tabs, current: "audience") { k in nav.replaceTop(.admin(.stats(k))) }
             AdminChips(items: [("7", "7 дней"), ("30", "30 дней"), ("90", "90 дней")], value: $days) { key += 1 }
             let s = d["summary"]
@@ -318,7 +318,7 @@ struct AdminSourcesView: View {
                                 "google": "Google", "dzen": "Дзен", "ok": "Одноклассники", "avito": "Авито", "direct": "Прямые заходы", "unknown": "До начала учёта"]
 
     var body: some View {
-        AdminPage(title: "Статистика", icon: "chart.bar.fill", load: { try await API.shared.get("/api/admin/sources", query: ["days": days]) }) { d, _ in
+        AdminPage(title: "Статистика", load: { try await API.shared.get("/api/admin/sources", query: ["days": days]) }) { d, _ in
             AdminTabRows(items: AdminStatsView.tabs, current: "sources") { k in nav.replaceTop(.admin(.stats(k))) }
             AdminChips(items: [("7", "7 дней"), ("30", "30 дней"), ("90", "90 дней"), ("365", "Год")], value: $days) { key += 1 }
             let t = d["total"]

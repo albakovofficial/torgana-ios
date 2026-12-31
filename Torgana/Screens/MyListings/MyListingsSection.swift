@@ -229,12 +229,11 @@ struct MyCard: View {
         .font(.on(13)).foregroundStyle(T.muted).labelStyle(TightLabel())
     }
 
-    // Опубликовано — «Продано» и «В архив» («Изменить» — в «⋯»); остальное — «Изменить» или «Исправить».
+    // Опубликовано — «Продано или снять» (шторка с причинами, RemoveSheet; «Изменить» — в «⋯»); остальное — «Изменить» или «Исправить».
     @ViewBuilder private var buttons: some View {
         HStack(spacing: 8) {
             if live {
-                bigButton("Продано", "checkmark", T.good, T.goodSoft) { Task { await store.toArchive(l, sold: true) } }
-                bigButton("В архив", "archivebox", T.text, T.surface) { Task { await store.toArchive(l, sold: false) } }
+                bigButton("Продано или снять", "checkmark", T.good, T.goodSoft) { ask.remove = true }
             } else if !l.final {
                 let fix = l.myStatus == .rejected
                 bigButton(fix ? "Исправить" : "Изменить", "pencil", fix ? T.accent : T.text, fix ? T.accentSoft : T.surface) { nav.push(.edit(l.id)) }

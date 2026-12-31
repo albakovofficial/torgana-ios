@@ -4,7 +4,7 @@ import SwiftUI
 // последние письма.
 struct AdminMailView: View {
     var body: some View {
-        AdminPage(title: "Почта", icon: "envelope.fill", tone: .gray, load: { try await API.shared.get("/api/admin/mail") }) { d, ctx in
+        AdminPage(title: "Почта", load: { try await API.shared.get("/api/admin/mail") }) { d, ctx in
             let c = d["config"] ?? .null, st = d["stats"] ?? .null
             AdminTiles(items: [(c["ready"].b ? "Подключена" : "Нет", c["ready"].b ? "письма уходят с \(c["from"].s)" : "письма не отправляются"),
                                (Fmt.number(st["sent"].n), "отправлено за 30 дней"), (Fmt.number(st["pending"].n), "в очереди"), (Fmt.number(st["failed"].n), "не доставлено")])

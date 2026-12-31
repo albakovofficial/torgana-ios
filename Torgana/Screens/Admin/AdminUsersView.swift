@@ -19,7 +19,7 @@ struct AdminUsersView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
-                PageCover(title: filter == .biz ? "Проверка бизнеса" : "Люди", icon: "person.2.fill", tone: .blue)
+                AdminHead(title: filter == .biz ? "Проверка бизнеса" : "Люди")
                 tabs
                 if filter != .biz, let page { tiles(page) }
                 search

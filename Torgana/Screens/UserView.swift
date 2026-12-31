@@ -58,9 +58,9 @@ struct UserView: View {
                         }
                         if u.block == "me" { blocked(u).padding(.top, 12) }
                         if u.status != nil || u.docs != nil { SellerPlates(status: u.status, docs: u.docs).padding(.top, 16) }
-                        let sold = u.soldCount ?? 0, fans = u.followers ?? 0
-                        AirInfoCard(shop: u.shop, nums: [(u.activeCount ?? 0, "в продаже"), (sold, "продано"), (fans, Fmt.plural(fans, "подписчик", "подписчика", "подписчиков"))],
-                                    rep: u.shop?.official == true ? nil : u.rep, onReviews: { tab = "reviews" }) {
+                        let active = u.activeCount ?? 0, fans = u.followers ?? 0
+                        AirInfoCard(shop: u.shop, nums: [(active, u.sales?.deals == true ? Fmt.plural(active, "объявление", "объявления", "объявлений") : "в продаже"), (fans, Fmt.plural(fans, "подписчик", "подписчика", "подписчиков"))],
+                                    sales: u.sales, rep: u.shop?.official == true ? nil : u.rep, onReviews: { tab = "reviews" }) {
                             if let since = AirFmt.since(u.joinedAt) { Text(since).font(.on(12.5)).foregroundStyle(T.muted).frame(maxWidth: .infinity) }
                         }
                         .padding(.top, 16)

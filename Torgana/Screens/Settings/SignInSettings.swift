@@ -75,9 +75,10 @@ struct SignInSettings: View {
     // MARK: строки
 
     private func part<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
+        let rows = content()
+        return VStack(alignment: .leading, spacing: 9) {
             Text(title).font(.on(15, .bold)).foregroundStyle(T.text2).padding(.horizontal, 4).accessibilityAddTraits(.isHeader)
-            SoftGroup(content: content)
+            SoftGroup { rows }
         }
     }
 
@@ -109,7 +110,7 @@ struct SignInSettings: View {
     }
 
     @ViewBuilder private func sessionRow(_ s: SignInSession) -> some View {
-        let body = HStack(spacing: 13) {
+        let line = HStack(spacing: 13) {
             Image(systemName: s.phone ? "iphone" : "desktopcomputer").font(.system(size: 18, weight: .medium))
                 .foregroundStyle(s.current ? Soft.mint.ink : T.text2).frame(width: 42, height: 42)
                 .background(Circle().fill(s.current ? Soft.mint.fill : T.surface)).accessibilityHidden(true)
@@ -121,7 +122,7 @@ struct SignInSettings: View {
             } else { chevron }
         }
         .padding(.vertical, 8).frame(minHeight: 66).contentShape(Rectangle())
-        if s.current { body.accessibilityElement(children: .combine) } else { Button { session = s } label: { body }.buttonStyle(.plain) }
+        if s.current { line.accessibilityElement(children: .combine) } else { Button { session = s } label: { line }.buttonStyle(.plain) }
     }
 
     // MARK: запросы

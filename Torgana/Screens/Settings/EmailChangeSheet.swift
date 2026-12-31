@@ -82,7 +82,7 @@ struct EmailChangeSheet: View {
         .onChange(of: password) { _, _ in error = nil }
         problem
         Button { Task { await sendNew() } } label: { caption("Получить код") }
-            .buttonStyle(TButton(kind: .accent, height: 54)).disabled(!canSend || busy).padding(.top, 4)
+            .buttonStyle(TButton(kind: .accent, height: 54)).disabled(!canSend || busy).opacity(canSend ? 1 : 0.45).padding(.top, 4)
         QuietButton("Отмена") { dismiss() }
     }
 
@@ -145,7 +145,7 @@ struct EmailChangeSheet: View {
             .onAppear { typing = true }
         problem
         Button { Task { await send(check) } } label: { caption(title) }
-            .buttonStyle(TButton(kind: .accent, height: 54)).disabled(code.count < 6 || busy).padding(.top, 4)
+            .buttonStyle(TButton(kind: .accent, height: 54)).disabled(code.count < 6 || busy).opacity(code.count < 6 && !busy ? 0.45 : 1).padding(.top, 4)
     }
 
     private func resend(_ ask: @escaping @MainActor () async throws -> JSONValue) -> some View {

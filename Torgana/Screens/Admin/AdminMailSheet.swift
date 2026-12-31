@@ -27,7 +27,7 @@ struct AdminMailSheet: View {
                 Text("На новый адрес придёт письмо с кнопкой подтверждения, на прежний — предупреждение.").font(.on(13.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
                 if let error { Text(error).font(.on(14.5, .semibold)).foregroundStyle(T.danger).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) }
                 Button { Task { await run("POST", ["email": email.trimmingCharacters(in: .whitespaces)], "Письмо отправлено") } } label: { if busy { ProgressView().tint(.white) } else { Text("Отправить письмо") } }
-                    .buttonStyle(TButton(kind: .accent, height: 54)).disabled(!email.contains("@") || busy)
+                    .buttonStyle(TButton(kind: .accent, height: 54)).disabled(!email.contains("@") || busy).opacity(email.contains("@") ? 1 : 0.45)
             }
             QuietButton(u.emailPending == nil ? "Отмена" : "Закрыть") { dismiss() }
         }

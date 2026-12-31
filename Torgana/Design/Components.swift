@@ -119,22 +119,33 @@ struct ListingGrid: View {
     var body: some View {
         // Самый крупный шрифт — одна карточка в ряд: в две колонки цена и название не помещались бы.
         let cols = typeSize.isAccessibilitySize ? 1 : 2
+        let rows = Self.rows(items, cols: cols)
         LazyVStack(spacing: 26) {
-            ForEach(Array(stride(from: 0, to: items.count, by: cols)), id: \.self) { i in
+            ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
                 HStack(alignment: .top, spacing: 12) {
-                    cell(items[i])
-                    if cols == 2 {
-                        if i + 1 < items.count { cell(items[i + 1]) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
-                    }
+                    ForEach(row) { cell($0, wide: row.count == 1 && $0.isXL) }
+                    if cols == 2 && row.count == 1 && !row[0].isXL { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .onAppear { if i + cols >= items.count { onAppearLast?() } }
+                .onAppear { if i == rows.count - 1 { onAppearLast?() } }
             }
         }
     }
 
-    private func cell(_ item: ListingCard) -> some View {
-        NavigationLink(value: Route.listing(item.id)) { ListingCardView(item: item, seller: seller) }
+    /// Ряды ленты: по две карточки, XL — отдельным рядом. Перед ней нет пары — сначала встаёт следующая обычная, чтобы не было дыры.
+    nonisolated static func rows(_ items: [ListingCard], cols: Int) -> [[ListingCard]] {
+        var rows: [[ListingCard]] = [], pair: [ListingCard] = [], wide: [ListingCard] = []
+        for x in items {
+            if x.isXL { wide.append(x) } else { pair.append(x) }
+            if pair.count == cols { rows.append(pair); pair = [] }
+            if pair.isEmpty { rows += wide.map { [$0] }; wide = [] }
+        }
+        if !pair.isEmpty { rows.append(pair) }
+        return rows + wide.map { [$0] }
+    }
+
+    private func cell(_ item: ListingCard, wide: Bool) -> some View {
+        NavigationLink(value: Route.listing(item.id)) { ListingCardView(item: item, seller: seller, wide: wide) }
             .buttonStyle(CardPress())
             .frame(maxWidth: .infinity)
     }

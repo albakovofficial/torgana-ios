@@ -232,13 +232,20 @@ struct Boost: Codable, Hashable {
     let xl: Bool?
     let frame: Bool?
     let tags: [String]?
+    /// Только у XL: ещё два фото, сколько фото осталось и начало описания.
+    let photos: [String]?
+    let more: Int?
+    let desc: String?
     init(from decoder: Decoder) throws {
         let c = try? decoder.container(keyedBy: K.self)
         xl = try? c?.decode(Bool.self, forKey: .xl)
         frame = try? c?.decode(Bool.self, forKey: .frame)
         tags = try? c?.decode([String].self, forKey: .tags)
+        photos = try? c?.decode([String].self, forKey: .photos)
+        more = try? c?.decode(Int.self, forKey: .more)
+        desc = try? c?.decode(String.self, forKey: .desc)
     }
-    private enum K: String, CodingKey { case xl, frame, tags }
+    private enum K: String, CodingKey { case xl, frame, tags, photos, more, desc }
 }
 
 /// Объявление в ленте и поиске.
@@ -273,6 +280,9 @@ struct ListingCard: Codable, Identifiable, Hashable {
     let variants: CardVariants?
     /// Только в «Рядом»: километров до метро или центра города продавца.
     var km: Double? = nil
+
+    /// XL-карточка (платное продвижение): в ленте — во всю ширину.
+    var isXL: Bool { boost?.xl == true && status != "sold" }
 
     /// «рядом», «≈ 900 м», «≈ 7,4 км»: точка объявления — не точный адрес, поэтому «≈».
     var kmText: String? {

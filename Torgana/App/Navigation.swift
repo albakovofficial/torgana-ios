@@ -248,6 +248,8 @@ struct RouteView: View {
         case .admin(let r):
             switch r {
             case .hub: AdminHub()
+            case .tasks(let f): AdminTasksView(filter: f)
+            case .stack: AdminStackView()
             case .users(let f): AdminUsersView(initial: f)
             case .user(let id): AdminUserView(id: id)
             case .listings(let t): AdminListingsView(initial: t)

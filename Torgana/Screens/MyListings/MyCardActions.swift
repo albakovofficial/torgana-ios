@@ -4,7 +4,7 @@ import SwiftUI
 // меню «⋯» и окна, которые из него открываются.
 
 /// Какое окно открыто.
-struct MyAsk { var delete = false, appeal = false, sale = false, repost = false }
+struct MyAsk { var delete = false, appeal = false, sale = false, repost = false, remove = false }
 
 /// Меню «⋯» — как actionSheet сайта, в том же порядке.
 struct MyActions: View {
@@ -25,8 +25,7 @@ struct MyActions: View {
             Button { ask.sale = true } label: { Label(l.sale.map { "Скидка −\($0.pct)%" } ?? "Поставить скидку", systemImage: "percent") }
         }
         if s == .active {
-            Button { Task { await store.toArchive(l, sold: true) } } label: { Label("Отметить «Продано»", systemImage: "checkmark.circle") }
-            Button { Task { await store.toArchive(l, sold: false) } } label: { Label("Снять с публикации", systemImage: "archivebox") }
+            Button { ask.remove = true } label: { Label("Продано или снять", systemImage: "checkmark.circle") }
         }
         if s == .sold || s == .archived {
             Button { ask.repost = true } label: { Label("Опубликовать снова", systemImage: "arrow.clockwise") }
@@ -57,6 +56,7 @@ struct MyAskSheets: ViewModifier {
     let l: MyListing
     @ObservedObject var store: MyListingsStore
     @Binding var ask: MyAsk
+    @EnvironmentObject private var nav: Nav
 
     func body(content: Content) -> some View {
         content
@@ -70,6 +70,7 @@ struct MyAskSheets: ViewModifier {
                 TextAskSheet(title: "Апелляция", text: "Объясните, почему решение модерации стоит пересмотреть. Апелляцию рассмотрит человек.",
                              placeholder: "Например: на фото именно этот товар, вот ещё детали…", min: 10) { try await store.appeal(l, $0) }
             }
+            .sheet(isPresented: $ask.remove) { RemoveSheet(item: l.removal, oneVariant: { nav.push(.listing(l.id)) }) { await store.load() } }
             .sheet(isPresented: $ask.repost) { RepostSheet(item: l.repost) { await store.load() } }
     }
 }

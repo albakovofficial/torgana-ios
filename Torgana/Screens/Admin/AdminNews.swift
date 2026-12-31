@@ -6,7 +6,7 @@ import SwiftUI
 
 struct AdminNewsView: View {
     var body: some View {
-        AdminPage(title: "Новости Торганы", icon: "sparkles", tone: .gray, load: { try await API.shared.get("/api/admin/news") }) { d, ctx in
+        AdminPage(title: "Новости Торганы", load: { try await API.shared.get("/api/admin/news") }) { d, ctx in
             AdminNewsBody(items: d["items"].arr, ctx: ctx)
         }
     }

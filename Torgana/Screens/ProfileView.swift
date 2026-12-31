@@ -42,7 +42,7 @@ struct ProfileView: View {
                         .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < 140 } action: { scrolled = $0 }
                         VStack(alignment: .leading, spacing: 16) {
                             if pub == nil && store.items.isEmpty && store.loading { SkeletonProfile() }
-                            AirInfoCard(shop: shop, nums: numbers(me), rep: shop?.official == true ? nil : (pub?.rep ?? me.rep), onReviews: { nav.profileTab = "reviews" }) {
+                            AirInfoCard(shop: shop, nums: numbers(me), sales: pub?.sales, onSales: { nav.profileTab = "ads"; if let p = MyPlace(key: "sold") { nav.my = p } }, rep: shop?.official == true ? nil : (pub?.rep ?? me.rep), onReviews: { nav.profileTab = "reviews" }) {
                                 if let plan = me.plan, let until = plan.until {
                                     Text("Тариф «\(plan.name ?? "Магазин")» \(plan.trial == true ? "бесплатно " : "")до \(Fmt.day(until))")
                                         .font(.on(12.5)).foregroundStyle(T.muted).frame(maxWidth: .infinity)
@@ -100,8 +100,8 @@ struct ProfileView: View {
     }
 
     private func numbers(_ me: Me) -> [(Int, String)] {
-        let a = store.count(MyStatus.active), s = store.count(MyStatus.sold), f = pub?.followers ?? me.followers ?? 0
-        return [(a, Fmt.plural(a, "активное", "активных", "активных")), (s, "продано"), (f, Fmt.plural(f, "подписчик", "подписчика", "подписчиков"))]
+        let a = store.count(MyStatus.active), f = pub?.followers ?? me.followers ?? 0
+        return [(a, Fmt.plural(a, "активное", "активных", "активных")), (f, Fmt.plural(f, "подписчик", "подписчика", "подписчиков"))]
     }
 
     /// Открыли профиль из push или по ссылке — сразу на нужной вкладке. Вкладка хранится в Nav: после загрузки профиля

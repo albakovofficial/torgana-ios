@@ -20,7 +20,7 @@ struct AdminListingView: View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                PageCover(title: "Проверка объявления", icon: "tray.full.fill", tone: .blue)
+                AdminHead(title: "Проверка объявления")
                 if let d {
                     content(d)
                 } else if let error {

@@ -13,6 +13,7 @@ config.leaveReasons = ['Больше не продаю и не покупаю', 
 config.appleMaps = true;
 config.ideaTopics = ['Поиск', 'Подача', 'Чат', 'Фото и видео', 'Скорость', 'Внешний вид'];
 
+const salesDemo = { total: 52, confirmed: 37, reasons: { here: 52, elsewhere: 18, keep: 9, pause: 6, other: 3 } };
 const seller = { id: 2, name: 'Анна Смирнова', avatar: null, shop: false, rating: { avg: 4.8, n: 23 } };
 // 21.12: отзывы о продавце вместо уровней — оценка, частые метки, отзывы (/api/users/2/reviews), форма в чате.
 const annaRep = { deals: 34, total: 36, complaints: 0, regulars: 4, reply: { time: 'hour' }, rating: { avg: 4.8, n: 23 },
@@ -57,7 +58,7 @@ const listing = (c) => ({
     condition: 'used', bargain: true, exchange: c.id === 5, views: 128, favCount: 9, updatedAt: c.createdAt, photos: c.photos || [c.photo],
     isOwner: false, specs: SPECS[c.id] || [{ label: 'Состояние', value: 'Б/у, отличное' }],
     rejectReason: '' },
-  seller: { id: 2, name: 'Анна Смирнова', avatar: null, activeCount: 6, rep: annaRep, style: annaStyle,
+  seller: { id: 2, name: 'Анна Смирнова', avatar: null, activeCount: 6, sales: { total: 36, confirmed: 34 }, rep: annaRep, style: annaStyle,
     badges: { official: false, shop: false }, followers: 12, following: false },
   similar: items.filter((x) => x.id !== c.id).slice(0, 4)
 });
@@ -84,7 +85,7 @@ function svcDemo(p, u, req, res, json) {
   if (m) { const c = svc[Number(m[1]) - 41]; const l = listing(c); return json(res, { ...l, listing: { ...l.listing, description: c.docOk ? 'Делаю лечебный массаж спины и шеи. Опыт 10 лет, принимаю в своём кабинете у метро.' : 'Поддерживающая и генеральная уборка.', specs: [], doc: c.docOk ? { kind: 'med', warning: 'Имеются противопоказания. Необходима консультация специалиста.', entry: { text: 'Запись в реестре № 78-0001, Соколова Марина Андреевна', url: 'https://example.ru' } } : null }, seller: marina, similar: [] }) || true; }
   if (p === '/api/me/service-docs') return json(res, { rules: Object.values(DOC), docs: [fullNeed('verified').doc, { ...fullNeed('pending').doc, kind: 'edu', number: 'Л035-00000-00/00000000' }] }) || true;
   if (p === '/api/me/service-docs/check') { let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => { const t = JSON.parse(b || '{}').description || ''; json(res, { need: /лечебн/i.test(t) ? fullNeed('') : /экскурс/i.test(t) ? { ...fullNeed(''), rule: DOC.guide, words: ['экскурсии'] } : /мусор/i.test(t) ? { ...fullNeed(''), rule: DOC.waste, words: ['вывоз мусора'], soft: true } : null }); }); return true; }
-  if (p === '/api/users/16') return json(res, { user: { ...marina, id: 16, name: 'Андрей Волков', docs: null, badges: {}, status: STAT.priv, followers: 8, soldCount: 6, joinedAt: now - 200 * 24 * H, emailVerified: true, block: null, shop: null, demo: false }, sections: [], pinned: [] }) || true;
+  if (p === '/api/users/16') return json(res, { user: { ...marina, id: 16, name: 'Андрей Волков', docs: null, badges: {}, status: STAT.priv, followers: 8, soldCount: 6, sales: { total: 18, confirmed: 18, word: 'deal' }, joinedAt: now - 200 * 24 * H, emailVerified: true, block: null, shop: null, demo: false }, sections: [], pinned: [] }) || true;
   if (p === '/api/admin/reason-texts') return json(res, { fix: [['Документы и фото', 'Здравствуйте! Это поддержка Торганы.\n\nЧтобы объявление вышло в поиск, просим сделать две вещи.\n\n1. Нужен документ на услугу. Укажите его номер и на кого он выдан: мы сверим их с открытым реестром. Паспорт присылать не нужно.\n\n2. Нужны качественные фото. Сделайте свои снимки при хорошем свете: чёткие, без чужих логотипов, телефонов и QR-кодов.'], ['Документы на услугу', 'Нужен документ на услугу.'], ['Качественные фото', 'Нужны качественные фото.']].map(([label, text]) => ({ label, text })), docs: Object.values(DOC).map((d) => ({ id: d.id, title: d.title, doc: d.doc, text: `Нужен документ: ${d.doc}` })) }) || true;
   return false;
 }
@@ -233,6 +234,12 @@ http.createServer((req, res) => {
     return json(res, { total: list.length, subs: ((config.subcategories || {})[c] || []).map((s) => ({ id: s.id, n: list.filter((x) => x.subcategory === s.id).length })) }); }
   let m = /^\/api\/listings\/(\d+)$/.exec(p);
   if (m && (m[1] === '9' || m[1] === '10')) return json(res, coatListing(m[1] === '10'));
+  // Своё объявление с идущим продвижением и шторка «Почему снимаете?» (сайт 1.159.0): /l/43, /l/10 — с размерами.
+  if (m && m[1] === '43') { const l = listing({ ...items[0], id: 43 }); return json(res, { listing: { ...l.listing, isOwner: true }, seller: { ...l.seller, id: 1 }, similar: [], promo: null, boost: [{ status: 'active', endsAt: now + 12 * 24 * H }] }); }
+  m = /^\/api\/listings\/(\d+)\/(buyers|remove)$/.exec(p);
+  if (m) return json(res, m[2] === 'buyers' ? { items: [{ conversationId: 1, id: 8, name: 'Олег', avatar: null, text: 'Отлично, буду через час', at: now - 2 * H, ready: true },
+    { conversationId: 2, id: 9, name: 'Мария', avatar: null, text: 'Подскажите, ещё продаётся?', at: now - 26 * H, ready: false }, { conversationId: 3, id: 10, name: 'Тимур Ахметов', avatar: null, text: 'Торг возможен?', at: now - 50 * H, ready: false }] }
+    : { ok: true, status: 'sold', sales: { total: 13, confirmed: 9 }, counted: m[1] !== '10', why: 'По объявлению никто не переписывался с вами в чате', asked: true });
   m = /^\/api\/listings\/(\d+)\/stock$/.exec(p);
   if (m && req.method === 'POST') {
     let b = ''; req.on('data', (d) => { b += d; });
@@ -267,11 +274,11 @@ http.createServer((req, res) => {
     items: reviewsList.slice(1, 3).map((x, i) => ({ ...x, reply: i === 0 ? x.reply : null, myReply: null, canReply: i !== 0 })) });
   if (p === '/api/my/review-ask') return json(res, { ask: { conversationId: 1, title: items[1].title, seller: { id: 2, name: 'Анна Смирнова', avatar: null } } });
   m = /^\/api\/users\/(\d+)$/.exec(p);
-  if (m && m[1] === '3') return json(res, { user: { id: 3, name: 'Торгана', avatar: null, activeCount: 0, emailVerified: true, rep: { deals: 0, tags: [], rating: { avg: null, n: 0 } }, badges: { official: true }, followers: 0, following: false, block: null,
+  if (m && m[1] === '3') return json(res, { user: { id: 3, name: 'Торгана', avatar: null, sales: { total: 148, confirmed: 97 }, activeCount: 0, emailVerified: true, rep: { deals: 0, tags: [], rating: { avg: null, n: 0 } }, badges: { official: true }, followers: 0, following: false, block: null,
     shop: { official: true, name: 'Торгана', cover: '/demo/cover-wide.jpg', about: 'Официальный аккаунт Торганы — площадки объявлений по всей России. Найдётся всё — и все.\n\nРазмещать объявления — бесплатно и без лимитов, для частных лиц и для компаний. Каждое объявление проверяет модератор, а после сделки покупатель оставляет отзыв о продавце.\n\nЕсть вопрос или что-то пошло не так — напишите в «Поддержку Торганы» в «Сообщениях»: отвечают люди, а не бот.' } }, sections: [], pinned: [] });
   // свой профиль (/u/1) — с именем демо-пользователя, остальные — продавец Анна
   // /u/4 — магазин с витриной: закреплённые, разделы, «О магазине»
-  if (m && m[1] === '4') return json(res, { user: { id: 4, name: 'Электроника у метро', avatar: null, activeCount: 8, emailVerified: true,
+  if (m && m[1] === '4') return json(res, { user: { id: 4, name: 'Электроника у метро', avatar: null, sales: { total: 148, confirmed: 97 }, activeCount: 8, emailVerified: true,
     rep: { deals: 41, complaints: 0, regulars: 12, reply: { time: 'hour' }, rating: { avg: 4.9, n: 37 }, tags: [{ tag: 'Всё как на фото', n: 18 }, { tag: 'Хорошо упаковал', n: 11 }] },
     badges: { shop: true }, followers: 120, following: true, block: null, demo: false,
     shop: { name: 'Электроника у метро', cover: '/demo/x-shop.jpg', about: 'Смартфоны, ноутбуки и аксессуары с гарантией 90 дней. Проверяем каждое устройство перед продажей.', hours: '10:00–21:00 без выходных', address: 'Москва, Тверская, 12', delivery: 'По Москве — в день заказа', site: 'https://example.com', official: false, plan: 'pro', pins: [2, 7] } },
@@ -371,7 +378,16 @@ http.createServer((req, res) => {
     const ali = (id, title, extra = {}) => ({ id, title, price: 12000 + id * 1500, priceUnit: null, city: 'Москва', category: 'electronics', status: 'pending', photo: `/demo/x${(id % 6) + 1}-1.jpg`,
       user: { id: 2, name: 'Мария К.', email: 'maria@example.com', blocked: false }, updatedAt: now - id * H, checks: [], ...extra });
     if (p === '/api/admin/chats') return json(res, { cases: [{ id: 1, kind: 'help', status: 'open', at: now - 2 * H, listing: 'Диван угловой, раскладной', author: who(3, 'Анна'), target: who(4, 'Олег'), conversationId: 12 }] });
-    if (p === '/api/admin/trades') return json(res, { issues: [{ id: 2, at: now - 5 * H, reason: 'Не пришёл на встречу', author: who(5, 'Ирина'), target: who(6, 'Денис'), targetRole: 'seller', title: 'Велосипед горный', text: 'Договорились на 18:00, продавец не пришёл', reply: null, conversationId: 14 }],
+    if (p === '/api/admin/tiles') return json(res, { listings: { active: 1284, today: 46, week: [31, 38, 29, 44, 35, 52, 46] }, users: { total: 5210, today: 21 },
+      mail: { on: true, week: [38, 44, 31, 52, 40, 57, 63], month: 1386, queued: 0, failed: 0 }, backup: { at: new Date(new Date().setHours(4, 0, 0, 0)).getTime(), fresh: true }, site: { version: '1.159.0', trouble: '' },
+      news: { next: { title: 'С Новым годом!', at: new Date(new Date().setHours(24, 0, 0, 0)).getTime() }, last: null }, log: { today: 17, who: [] }, push: { iphone: 'paused', mine: 'hourly' }, money: { on: true, month: 18 },
+      sales: salesDemo, seo: { yandex: true, metrika: true }, demo: 50, checks: [['mail', true], ['backup', true], ['apns', false, 'push на паузе'], ['payments', true], ['seo', true], ['site', true]].map(([key, ok, text]) => ({ key, ok, text: text || '' })) });
+    if (p === '/api/admin/sales') return json(res, { ...salesDemo, weeks: [28, 21, 14, 7].map((d, i) => ({ n: [9, 14, 11, 18][i], from: now - d * 24 * H })), median: 6, off: { nobody: 7, young: 4, denied: 2 }, suspects: [],
+      texts: [{ text: 'Сначала отремонтирую', title: 'Зеркало настенное', at: now - 20 * H }, { text: 'Уезжаю в отпуск', title: 'Велосипед городской', at: now - 3 * 24 * H }] });
+    if (p === '/api/admin/search') return json(res, { threads: [], users: [{ id: 2, name: 'Велосипеды Казань', avatar: null, email: 'velo@example.com', blocked: false, active: 14 }],
+      listings: [items[0], { ...items[0], id: 88, title: 'Велосипед детский', price: 7500 }].map((x) => ({ id: x.id, title: x.title, price: x.price, priceUnit: '', status: 'active', rejectFinal: false, seller: 'Анна', photo: x.photo })) });
+    if (/^\/api\/admin\/sales\/\d+$/.test(p)) { global.salesDone = true; return json(res, { ok: true }); }
+    if (p === '/api/admin/trades') return json(res, { sales: global.salesDone ? [] : [{ id: 1, at: now - 40 * 60000, why: 'denied', whyText: 'Покупатели отвечают, что сделки не было', seller: who(12, 'Виктор'), total: 11, confirmed: 1, month: 9 }], issues: [{ id: 2, at: now - 5 * H, reason: 'Не пришёл на встречу', author: who(5, 'Ирина'), target: who(6, 'Денис'), targetRole: 'seller', title: 'Велосипед горный', text: 'Договорились на 18:00, продавец не пришёл', reply: null, conversationId: 14 }],
       deals: [{ id: 3, at: now - 20 * H, title: 'Худи оверсайз', seller: who(7, 'Ольга'), buyer: who(8, 'Пётр'), conversationId: 15, flagText: 'Покупатель и продавец из одной сети' }],
       reviews: [{ id: 5, part: 'review', stars: 2, tags: ['Опоздал или не пришёл'], text: 'Опоздала на час и не предупредила. Позвоните 8 900 000-00-00 — расскажу подробнее.', reply: '', at: now - 3 * H, author: who(11, 'Марина'), seller: who(7, 'Ольга'), conversationId: 16 }] });
     const seenNow = { at: now, online: true, app: true };

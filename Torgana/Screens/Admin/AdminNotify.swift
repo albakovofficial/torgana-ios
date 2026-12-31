@@ -7,7 +7,7 @@ struct AdminNotifyView: View {
     @State private var aud = "user"
 
     var body: some View {
-        AdminPage(title: "Уведомления", icon: "bell.fill", tone: .gray, load: {
+        AdminPage(title: "Уведомления", load: {
             async let cur: JSONValue = API.shared.get("/api/admin/me/notify")
             async let texts: JSONValue = API.shared.get("/api/admin/push/texts")
             let (a, b) = try await (cur, texts)

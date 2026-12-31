@@ -21,6 +21,7 @@ struct ListingView: View {
     @State private var data: ListingResponse?
     @State private var error: String?
     @State private var page = 0
+    @State private var toVariants = 0   // «Закончился один вариант» в шторке снятия — прокрутить к выбору размера
     @State private var gallery = false
     /// Фото на весь экран: номер среди фото (видео в галерее — страница 0, если оно есть).
     @State private var photoPage = 0
@@ -95,6 +96,9 @@ struct ListingView: View {
             .background(ListingBackdrop())   // светло-серый фон, чтобы белые карточки читались
             .overlay(alignment: .bottom) {   // 1.110.0 (вариант B): цена · своя цена · «Написать» — над нижним меню
                 if buyer(d.listing) { ListingDock(price: d.listing.price == nil && d.listing.variants == nil ? "Цена договорная" : priceText(d.listing, unit: false), unit: d.listing.price == nil && d.listing.variants == nil ? nil : d.listing.priceUnit, note: dockNote(d.listing), offer: offerable(d.listing), writing: writing, onOffer: askOffer, onWrite: { write(d.listing) }).padding(.horizontal, 12).padding(.bottom, 84) }
+            }
+            .onChange(of: toVariants) { _, _ in
+                Task { try? await Task.sleep(for: .milliseconds(350)); withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("variants", anchor: .center) } }   // после закрытия шторки
             }
             #if DEBUG
             .task {   // снимок «/l/5#bottom» — блок продавца, «/l/9#variants» — выбор цвета и размера
@@ -286,7 +290,7 @@ struct ListingView: View {
     // Кнопки: автору — свои; примеру — подсказка. Покупателю — плавающая капсула над нижним меню (ListingDock).
     @ViewBuilder private func actions(_ l: Listing) -> some View {
         if l.isOwner == true {
-            OwnerActions(l: l) { await load() }
+            OwnerActions(l: l, removal: data?.removal ?? ListingResponse(listing: l, seller: nil, similar: nil).removal, showVariants: { toVariants += 1 }) { await load() }
         } else if l.demo == true {
             demoNote
         }

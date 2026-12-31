@@ -64,3 +64,44 @@ final class MyListingsTests: XCTestCase {
         XCTAssertNil(VariantDraft(json: .null))
     }
 }
+
+/// «Продано на Торгане» (сайт 1.159.0): слова счётчика, шторка снятия, продвижение.
+final class SalesTests: XCTestCase {
+    func testPlateWords() {
+        XCTAssertEqual(Sales(total: 13, confirmed: 9).title, "13 продаж на Торгане")
+        XCTAssertEqual(Sales(total: 13, confirmed: 9).note, "9 подтвердили покупатели")
+        XCTAssertEqual(Sales(total: 1, confirmed: 1).note, "подтвердил покупатель")
+        XCTAssertEqual(Sales(total: 3, confirmed: 3).note, "все подтвердили покупатели")
+        XCTAssertEqual(Sales(total: 2, confirmed: 0).note, "по словам продавца")
+        XCTAssertEqual(Sales(total: 21, confirmed: 18, word: "deal").title, "21 сделка на Торгане")
+        XCTAssertEqual(Sales(total: 21, confirmed: 18, word: "deal").note, "18 подтвердили клиенты")
+    }
+
+    func testRemovalKnowsServicesVariantsAndPromotion() throws {
+        let far = Date().timeIntervalSince1970 * 1000 + 9e8
+        let l = try JSONDecoder().decode([MyListing].self, from: Data("""
+        [{"id":1,"title":"Стрижка","category":"services","price":900},
+         {"id":2,"title":"Куртка","category":"personal","subcategory":"women","price":6900,"variants":{"sizes":"S–L"},"boost":[{"status":"active","endsAt":\(far)},{"status":"ended","endsAt":\(far + 5e8)}]},
+         {"id":3,"title":"Старый ответ","boost":{"xl":true},"promo":{"status":"active","endsAt":5}}]
+        """.utf8)).map(\.removal)
+        XCTAssertTrue(l[0].deal); XCTAssertNil(l[0].paidUntil)
+        XCTAssertFalse(l[1].deal); XCTAssertTrue(l[1].variants); XCTAssertEqual(l[1].paidUntil, far)
+        XCTAssertNil(l[2].paidUntil, "непонятное продвижение и прошедшая реклама — без предупреждения"); XCTAssertNil(l[2].price)
+        XCTAssertEqual(RemoveReason.here.title(deal: true), "Договорились на Торгане")
+    }
+
+    @MainActor
+    func testModerationTasks() throws {
+        XCTAssertEqual(InboxFilter.key("people"), "deals"); XCTAssertEqual(InboxFilter.key("что-то"), "")
+        XCTAssertEqual(SiteLink.resolve("/admin?f=people"), .push(.admin(.tasks("deals"))))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=tasks&f=listings"), .push(.admin(.tasks("listings"))))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=do"), .push(.admin(.stack)))
+        XCTAssertEqual(SiteLink.resolve("/admin?status=sales"), .push(.admin(.stats("sales"))))
+        let t = InboxTask(kind: .report, at: 1, title: "iPhone", meta: "", actions: [InboxAction(title: "На исправление", kind: .warn, ask: AdminAsk.fix(21)), InboxAction(title: "Отклонить", kind: .dangerLine, ask: AdminAsk.decline(21)),
+                                                                                    InboxAction(title: "Нарушений нет", ask: AdminAsk.dismissReports(21)), InboxAction(title: "Открыть", kind: .link, path: "/admin/l/21")])
+        XCTAssertEqual(t.listing, 21)
+        XCTAssertEqual(t.decisions.map(\.title), ["Нарушений нет", "На исправление", "Отклонить"])
+        XCTAssertEqual(InboxKind.allCases.map(\.title).count, Set(InboxKind.allCases.map(\.title)).count)
+        XCTAssertEqual(InboxKind.sales.title, "Подозрительные продажи"); XCTAssertEqual(InboxKind.biz.title, "Бизнес"); XCTAssertEqual(InboxKind.biz.icon, "building.2.fill")
+    }
+}

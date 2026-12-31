@@ -35,8 +35,6 @@ extension Optional where Wrapped == JSONValue {
 /// Экран раздела: обложка, загрузка ответа, ошибка с повтором, «потянуть — обновить», окно с причиной и подтверждение.
 struct AdminPage<Content: View>: View {
     let title: String
-    var icon = "shield.fill"
-    var tone: Tone = .blue
     var poll: Double? = nil
     let load: () async throws -> JSONValue
     @ViewBuilder let content: (JSONValue, AdminPageCtx) -> Content
@@ -49,7 +47,7 @@ struct AdminPage<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                PageCover(title: title, icon: icon, tone: tone)
+                AdminHead(title: title)
                 if let data {
                     content(data, AdminPageCtx(ask: $ask, confirm: $confirm, reload: { await reload() }))
                 } else if let error {
@@ -61,6 +59,7 @@ struct AdminPage<Content: View>: View {
             .padding(.horizontal, 20)
             TabBarSpace()
         }
+        .shotBottom()
         .sitePage()
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await reload() }

@@ -41,7 +41,7 @@ struct AdminPaymentsView: View {
     @State private var refund: JSONValue?
 
     var body: some View {
-        AdminPage(title: "Деньги", icon: "creditcard.fill", tone: .gray, load: {
+        AdminPage(title: "Деньги", load: {
             try await API.shared.get("/api/admin/payments", query: filter.isEmpty ? [:] : ["f": filter])
         }) { d, ctx in
             AdminMoneyTabs(current: "payments")
@@ -163,7 +163,7 @@ struct AdminRefundSheet: View {
 /// Настройки оплаты: ЮKassa (shopId, ключ, уведомления, чеки).
 struct AdminBillingView: View {
     var body: some View {
-        AdminPage(title: "Деньги", icon: "creditcard.fill", tone: .gray, load: { try await API.shared.get("/api/admin/billing") }) { d, ctx in
+        AdminPage(title: "Деньги", load: { try await API.shared.get("/api/admin/billing") }) { d, ctx in
             AdminMoneyTabs(current: "billing")
             BillingForm(d: d, ctx: ctx)
         }

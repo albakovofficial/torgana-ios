@@ -26,6 +26,10 @@ struct MyListing: Codable, Identifiable, Hashable {
     let flags: String?
     let review: ReviewEta?
     let promo: MyPromo?
+    /// Для шторки «Почему снимаете?» (сайт 1.159.0): услуги не «продаются», продвижение снятием не останавливается.
+    var category: String? = nil
+    var subcategory: String? = nil
+    var boost: BoostRuns? = nil
     /// Цвета и размеры (сайт 1.70.0): «от …», если в наличии разные цены.
     let variants: CardVariants?
     /// Скидка магазина (сайт 1.95.0); ставит и снимает автор с тарифом.
@@ -75,8 +79,8 @@ struct PublicUser: Codable, Hashable {
     let name: String
     let avatar: String?
     let activeCount: Int?
-    /// 1.100.0 «Воздух»: «продано» в карточке продавца и «На Торгане с …».
-    var soldCount: Int? = nil
+    /// Сайт 1.159.0: «Продано на Торгане» — плашкой; joinedAt — «На Торгане с …».
+    var sales: Sales? = nil
     var joinedAt: Double? = nil
     let rep: SellerFacts?
     let badges: Badges?

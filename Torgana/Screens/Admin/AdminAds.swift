@@ -13,7 +13,7 @@ struct AdminAdsView: View {
     private static let svcHint = "Причину увидит продавец. Деньги не возвращаются автоматически — возврат оформляется в «Платежах»."
 
     var body: some View {
-        AdminPage(title: "Деньги", icon: "creditcard.fill", tone: .gray, load: {
+        AdminPage(title: "Деньги", load: {
             async let ads: JSONValue = API.shared.get("/api/admin/ads")
             async let bill: JSONValue = API.shared.get("/api/admin/billing")
             async let cfg: JSONValue = API.shared.get("/api/config")

@@ -435,6 +435,9 @@ struct ListingResponse: Codable {
     var listing: Listing
     var seller: Seller?
     let similar: [ListingCard]?
+    /// Только автору: идущая реклама и продвижение — для шторки «Почему снимаете?».
+    var promo: MyPromo? = nil
+    var boost: BoostRuns? = nil
 }
 
 struct FavResult: Codable { let fav: Bool; let favCount: Int? }

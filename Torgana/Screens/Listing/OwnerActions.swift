@@ -2,15 +2,19 @@ import SwiftUI
 
 // Своё объявление (карточка автора сайта, listing.js 1.22): главное действие крупно — «Опубликовать снова» или
 // «Опубликовать сейчас», «Редактировать» («Исправить» у отклонённого); остальное плитками (.own-acts) —
-// «Статистика», «Продано», «Снять», «Не публиковать»; «Удалить объявление» — тихой ссылкой внизу.
+// «Статистика», «Продано или снять» (RemoveSheet), «Не публиковать»; «Удалить объявление» — тихой ссылкой внизу.
 struct OwnerActions: View {
     let l: Listing
+    let removal: RemoveItem
+    /// Прокрутить страницу к выбору цвета и размера.
+    let showVariants: () -> Void
     let changed: () async -> Void
     @EnvironmentObject private var nav: Nav
     @Environment(\.dismiss) private var dismiss
     @State private var busy = false
     @State private var askDelete = false
     @State private var repost = false
+    @State private var remove = false
 
     private struct Tile: Identifiable { let id: String; let icon: String; let title: String; let run: () -> Void }
 
@@ -19,8 +23,7 @@ struct OwnerActions: View {
         var t: [Tile] = []
         if [.active, .sold, .archived].contains(s) { t.append(Tile(id: "stats", icon: "chart.bar", title: "Статистика") { nav.push(.listingStats(l.id)) }) }
         if s == .active {
-            t.append(Tile(id: "sold", icon: "checkmark.circle", title: "Продано") { set(.sold, "Отмечено как проданное") })
-            t.append(Tile(id: "off", icon: "archivebox", title: "Снять") { set(.archived, "Снято. Теперь в Архиве") })
+            t.append(Tile(id: "remove", icon: "checkmark.circle", title: "Продано или снять") { remove = true })
         }
         if s == .scheduled { t.append(Tile(id: "cancel", icon: "pause.circle", title: "Не публиковать") { set(.archived, "Публикация отменена") }) }
         if s == .sold || (s == .archived && !l.expired) {
@@ -64,6 +67,13 @@ struct OwnerActions: View {
                 .buttonStyle(.plain).padding(.top, 4)
         }
         .disabled(busy)
+        .sheet(isPresented: $remove) { RemoveSheet(item: removal, oneVariant: showVariants, done: changed) }
+        #if DEBUG
+        .task {   // снимки CI: «/l/…#sheet-sold», «…#sheet-sold-who», «…#sheet-sold-done»
+            guard UserDefaults.standard.string(forKey: "sheet")?.hasPrefix("sold") == true, l.status == "active" else { return }
+            try? await Task.sleep(for: .seconds(1)); remove = true
+        }
+        #endif
         .sheet(isPresented: $repost) {
             RepostSheet(item: .init(id: l.id, title: l.title, price: Fmt.price(l.price, unit: l.priceUnit), status: MyStatus(rawValue: l.status ?? "") ?? .archived, expired: l.expired,
                                     createdAt: l.createdAt, expiresAt: l.expiresAt, renewAt: l.renewAt, autoRenew: l.autoRenew == true), done: changed)

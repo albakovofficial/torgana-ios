@@ -19,7 +19,7 @@ struct AdminLogView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
-                PageCover(title: "Журнал действий", icon: "list.bullet", tone: .gray)
+                AdminHead(title: "Журнал действий")
                 AdminPick(label: "Модератор", options: admins, value: Binding(get: { admin }, set: { admin = $0; Task { await load(reset: true) } }))
                 AdminChips(items: [("", "Все"), ("listings", "Объявления"), ("users", "Пользователи"), ("support", "Поддержка")], value: $type) { Task { await load(reset: true) } }
                 if loaded {

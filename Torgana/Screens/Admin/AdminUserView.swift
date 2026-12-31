@@ -19,7 +19,7 @@ struct AdminUserView: View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                PageCover(title: "Пользователь", icon: "person.2.fill", tone: .blue)
+                AdminHead(title: "Пользователь")
                 if let d {
                     card(d)
                     tabs(d).id("adm-tabs")

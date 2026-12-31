@@ -87,9 +87,19 @@ struct InboxTask: Identifiable {
 
 extension InboxTask {
     /// Одна и та же задача после перезагрузки: вид и адрес её решения.
-    var key: String { "\(kind.rawValue)|\(pending.map { "l\($0.id)" } ?? actions.first.map { $0.post ?? $0.ask?.url ?? $0.path ?? "" } ?? title)" }
+    var key: String {
+        if let p = pending { return "\(kind.rawValue)|l\(p.id)" }
+        guard let a = actions.first else { return "\(kind.rawValue)|\(title)" }
+        let to: String = a.post ?? a.ask?.url ?? a.path ?? title
+        return "\(kind.rawValue)|\(to)"
+    }
     /// Объявление, о котором задача: в стопке показываем его фото и описание.
-    var listing: Int? { pending?.id ?? actions.compactMap { $0.path }.first { $0.hasPrefix("/admin/l/") }.flatMap { Int($0.dropFirst("/admin/l/".count)) } }
+    var listing: Int? {
+        if let p = pending { return p.id }
+        let page = "/admin/l/"
+        guard let path = actions.compactMap(\.path).first(where: { $0.hasPrefix(page) }) else { return nil }
+        return Int(path.dropFirst(page.count))
+    }
     /// Решения для стопки «Разобрать»: у «на проверке» — те же три, что в строке очереди; спокойное — первым.
     var decisions: [InboxAction] {
         if let p = pending { return AdminDecision.actions(id: p.id, status: "pending", rejectFinal: nil, appealAt: nil, reports: 0) }

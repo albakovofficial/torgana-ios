@@ -46,7 +46,7 @@ struct AdminSalesTile: View {
                 else {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(Fmt.number(n)).font(.on(38, .heavy)).foregroundStyle(T.text)
-                        Text("на Торгане" + (sure > 0 ? ", \(Fmt.number(sure)) \(Fmt.plural(sure, "подтвердил покупатель", "подтвердили покупатели", "подтвердили покупатели"))" : ""))
+                        Text(note(sure))
                             .font(.on(13.5)).foregroundStyle(T.muted).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     }
                     if !parts.isEmpty {
@@ -62,6 +62,12 @@ struct AdminSalesTile: View {
             .padding(16).frame(maxWidth: .infinity, alignment: .leading).tileBack()
         }
         .buttonStyle(PressStyle())
+    }
+
+    private func note(_ sure: Int) -> String {
+        if sure == 0 { return "на Торгане" }
+        let who = Fmt.plural(sure, "подтвердил покупатель", "подтвердили покупатели", "подтвердили покупатели")
+        return "на Торгане, \(Fmt.number(sure)) \(who)"
     }
 }
 

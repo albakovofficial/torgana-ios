@@ -56,6 +56,8 @@ struct AppConfig: Codable {
     let vpnWall: Bool?
     /// 1.156.0: карты Apple в приложении; false — на паузе вместе с уведомлениями («Модерация → Приложение iPhone»).
     var appleMaps: Bool? = nil
+    /// 1.157.0: слова окна «Мы обновили согласие» — с сервера, чтобы менять их без новой сборки.
+    var consentAsk: ConsentWords? = nil
     let operatorInfo: Operator?
     /// Письма включены на сервере — тогда в настройках есть переключатели «Почта».
     let mail: Bool?
@@ -69,6 +71,7 @@ struct AppConfig: Codable {
     let listingRules: ListingRules?
 
     struct Operator: Codable { let name: String?; let inn: String?; let ogrnip: String? }
+    struct ConsentWords: Codable { let title: String; let text: String; let note: String }
     struct ListingRules: Codable {
         let on: Bool; let loose: [String]; let minDesc: Int; let minPhotos: Int
         /// 1.108.0: категории, где состояние «новое / б/у» обязательно.

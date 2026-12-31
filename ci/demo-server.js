@@ -219,7 +219,8 @@ http.createServer((req, res) => {
     daily: Array.from({ length: n }, (_, i) => ({ day: new Date(now - (n - 1 - i) * 24 * H).toISOString().slice(0, 10), impressions: 500, views: 20 + Math.round(30 * Math.abs(Math.sin(i / 3))), favs: i % 4 ? 0 : 1 })), active: 6, favNow: 87,
     sources: { search: 520, home: 310, category: 190, ad: 60, external: 110, other: 50 },
     listings: items.slice(0, 5).map((x, i) => ({ id: x.id, title: x.title, photo: x.photo, views: 412 - i * 60, favs: 31 - i * 4, impressions: 4000 })) }); }
-  if (p === '/api/me') return json(res, { user: me, unread: 2, notices: 2, fresh: { price: 1, follow: 0 } });
+  if (p === '/api/me') return json(res, { user: me, unread: 2, notices: 2, fresh: { price: 1, follow: 0 }, popup: { id: 5, title: 'С Новым годом!', image: '/demo/newyear.webp', button: 'Спасибо!',
+    body: 'Пусть в 2027-м найдётся всё, что вы ищете, а лишнее быстро обретёт нового хозяина.\n\nСпасибо, что вы с Торганой.' } });
   // «Рядом» (сайт 1.128.0, lib/near.js): Казань и соседние города
   if (p === '/api/cities') return json(res, { cities: [...config.cities, 'Иннополис', 'Зеленодольск', 'Назрань', 'Магас'] });
   if (p === '/api/cities/center') return json(res, { at: { lat: 55.756, lng: 37.617 } });

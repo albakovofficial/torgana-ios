@@ -53,7 +53,9 @@ struct NoticesView: View {
         .task {
             await load()
             unreadAtOpen = fresh.count
+            let waits = app.notices > 0
             await loadNews()
+            if waits && unreadAtOpen == 0 && freshNews { showNews = true }   // цифру на колокольчике дала новость — сразу её и открываем
             // Открыли список — всё прочитано (на экране новые остаются обведёнными до следующего открытия).
             _ = try? await API.shared.post("/api/notices/read", [String: Int](), as: JSONValue.self)
             await app.refreshMe()

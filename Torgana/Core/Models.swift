@@ -216,6 +216,8 @@ struct MeResponse: Codable {
     /// Новое, что ещё не смотрели: объявления продавцов из подписок, снижение цен в избранном.
     let fresh: Fresh?
     struct Fresh: Codable { let follow: Int?; let price: Int? }
+    /// Новость окном при входе, если человек её ещё не видел (сайт 1.158.0).
+    var popup: NewsPopup? = nil
 }
 
 struct CardSeller: Codable, Hashable {

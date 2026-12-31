@@ -2,7 +2,7 @@ import PhotosUI
 import SwiftUI
 
 // Модерация → Настройки → «Новости Торганы» (сайт: admin-news.js): написать, изменить, удалить новость. Люди видят её
-// в колокольчике на капсуле «Торгана». Картинка — по желанию, на всю ширину. Без push и без числа на значке.
+// в колокольчике на капсуле «Торгана». Картинка — по желанию, на всю ширину. Без push. Можно и окном при входе (GreetView.swift).
 
 struct AdminNewsView: View {
     var body: some View {
@@ -21,6 +21,9 @@ private struct AdminNewsBody: View {
     @State private var image = ""          // файл из /api/uploads или картинка самого сайта
     @State private var photo: PhotosPickerItem?
     @State private var uploading = false
+    @State private var popup = "0"         // окно при входе: сколько дней; keep — срок уже идёт, не меняем
+    @State private var button = ""
+    @State private var until: Double?       // до какого времени идёт окно у новости, которую меняем
 
     var body: some View {
         AdminPanel(title: edit == nil ? "Новая новость" : "Изменить новость") {
@@ -29,6 +32,8 @@ private struct AdminNewsBody: View {
             if let url = API.shared.media(image.isEmpty || image.contains("/") ? image : "/uploads/\(image)") {
                 NewsPicture(url: url).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
+            AdminPick(label: "Окно при входе", options: (until.map { [("keep", "Как сейчас — до \(Fmt.day($0 - 1))")] } ?? []) + [("0", "Не показывать"), ("1", "1 день"), ("3", "3 дня"), ("7", "Неделя"), ("14", "2 недели")], value: $popup)
+            if popup != "0" && popup != "keep" { AdminField(label: "Кнопка в окне", text: $button, placeholder: "Понятно") }
             HStack(spacing: 8) {
                 let label = (busy: uploading, text: image.isEmpty ? "Картинка" : "Другая картинка")   // подпись PhotosPicker собирается вне главного потока
                 PhotosPicker(selection: $photo, matching: .images) {
@@ -39,7 +44,7 @@ private struct AdminNewsBody: View {
             }
             AdminSave(title: edit == nil ? "Опубликовать" : "Сохранить", kind: .accent) { await save() }
             if edit != nil { Button("Отмена") { reset() }.buttonStyle(TButton(kind: .line, height: 44)) }
-            Text("Картинка — по желанию: без неё новость покажется красивым текстом. Лучше широкая, примерно 9 : 5.")
+            Text("Картинка — по желанию: без неё новость покажется красивым текстом. Лучше широкая, примерно 9 : 5. Окно открывается каждому один раз — на сайте и в приложении; в старых версиях приложения новость ждёт в колокольчике.")
                 .font(.on(12.5)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
         }
         .onChange(of: photo) { _, p in if let p { Task { await upload(p) } } }
@@ -50,7 +55,8 @@ private struct AdminNewsBody: View {
         VStack(alignment: .leading, spacing: 0) {
             if let url = API.shared.media(n["image"].s) { NewsPicture(url: url) }
             VStack(alignment: .leading, spacing: 6) {
-                Text(Fmt.day(n["at"].double ?? 0)).font(.on(12.5, .semibold)).foregroundStyle(T.muted)
+                Text(Fmt.day(n["at"].double ?? 0) + (n["shown"].n > 0 ? " · увидели \(n["shown"].n)" : "")).font(.on(12.5, .semibold)).foregroundStyle(T.muted)
+                if let u = live(n) { Text("Окно до \(Fmt.day(u - 1))").font(.on(12.5, .bold)).foregroundStyle(T.accent) }
                 Text(n["title"].s).font(.on(17, .bold)).foregroundStyle(T.text).fixedSize(horizontal: false, vertical: true)
                 if !n["body"].s.isEmpty { Text(n["body"].s).font(.on(14)).foregroundStyle(T.text2).fixedSize(horizontal: false, vertical: true) }
                 HStack(spacing: 8) {
@@ -71,13 +77,17 @@ private struct AdminNewsBody: View {
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
+    /// Окно ещё показывается — до какого времени.
+    private func live(_ n: JSONValue) -> Double? { n["popupUntil"].double.flatMap { $0 > Date().timeIntervalSince1970 * 1000 ? $0 : nil } }
+
     private func start(_ n: JSONValue) {
         let img = n["image"].s
+        until = live(n); popup = until == nil ? "0" : "keep"; button = n["button"].s
         edit = n["id"].n; title = n["title"].s; text = n["body"].s
         image = img.hasPrefix("/uploads/") ? String(img.dropFirst("/uploads/".count)) : img
     }
 
-    private func reset() { edit = nil; title = ""; text = ""; image = "" }
+    private func reset() { edit = nil; title = ""; text = ""; image = ""; popup = "0"; button = ""; until = nil }
 
     private func upload(_ item: PhotosPickerItem) async {
         uploading = true
@@ -89,7 +99,8 @@ private struct AdminNewsBody: View {
     }
 
     private func save() async {
-        let body: [String: JSONValue] = ["title": .string(title), "body": .string(text), "image": .string(image)]
+        var body: [String: JSONValue] = ["title": .string(title), "body": .string(text), "image": .string(image)]
+        if let days = Int(popup) { body["popupDays"] = .number(Double(days)); body["button"] = .string(button) }
         do {
             let _: JSONValue = try await API.shared.send(edit == nil ? "POST" : "PUT", edit.map { "/api/admin/news/\($0)" } ?? "/api/admin/news", body: body)
             Haptic.success()

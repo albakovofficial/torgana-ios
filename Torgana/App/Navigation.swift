@@ -168,6 +168,7 @@ struct MainView: View {
         .sheet(isPresented: $app.consentAsk, onDismiss: { ConsentAsk.later() }) { ConsentSheet() }
         .overlay { LogoutCard() }
         .overlay { AwardParty() }
+        .overlay { GreetCard() }
         .overlay { VeilOverlay() }
         .fullScreenCover(item: Binding(get: { app.loginFull.map(LoginFull.init) }, set: { app.loginFull = $0?.mode }),
                          onDismiss: { app.loginClosed() }) { f in NavigationStack { LoginView(start: f.mode) } }

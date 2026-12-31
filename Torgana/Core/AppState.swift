@@ -36,6 +36,8 @@ final class AppState: ObservableObject {
     @Published var goneDay: GoneDay?
     /// Прежний пользователь ещё не принял новое согласие — окно ConsentSheet.
     @Published var consentAsk = false
+    /// Новость окном при входе (GreetCard).
+    @Published var greet: NewsPopup?
     /// Карты Apple: пока сервер не разрешил, их нет — ни карты в «Рядом», ни поиска улиц (запросы ушли бы в Apple).
     var maps: Bool {
         #if DEBUG   // снимки CI: «/new#street» — «Где товар?» без карты
@@ -205,6 +207,7 @@ final class AppState: ObservableObject {
         if unread != r.unread ?? 0 { unread = r.unread ?? 0 }
         if notices != r.notices ?? 0 { notices = r.notices ?? 0 }
         if freshFollow != r.fresh?.follow ?? 0 { freshFollow = r.fresh?.follow ?? 0 }
+        if r.popup != nil { Task { await Greet.offer(r.popup) } }
         Badge.set(r.badge ?? unread + notices)   // то же число, что приходит с push, иначе приложение стирало бы его
         if let lost { await Accounts.shared.lost(lost) }   // есть другие сохранённые аккаунты — сразу в следующий
     }

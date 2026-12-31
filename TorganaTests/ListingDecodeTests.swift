@@ -89,4 +89,14 @@ final class ListingDecodeTests: XCTestCase {
         XCTAssertEqual(ListingPlayer.nearest(CGSize(width: 1532, height: 964), in: list), 964)
         XCTAssertNil(ListingPlayer.nearest(.zero, in: list), "размер кадра ещё неизвестен")
     }
+
+    // 31.12: платные метки приходят в boost.tags; у своих объявлений сервер шлёт в boost список покупок — карточка не ломается.
+    func testBoostTags() throws {
+        func card(_ boost: String) throws -> ListingCard {
+            try JSONDecoder().decode(ListingCard.self, from: Data(#"{"id":1,"title":"Телефон","boost":\#(boost)}"#.utf8))
+        }
+        XCTAssertEqual(try card(#"{"xl":false,"frame":false,"tags":["Есть гарантия","С чеком"]}"#).boost?.tags, ["Есть гарантия", "С чеком"])
+        XCTAssertNil(try card(#"[{"id":3,"kinds":["tags"],"tags":["С чеком"]}]"#).boost?.tags)
+        XCTAssertNil(try card("null").boost)
+    }
 }

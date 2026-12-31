@@ -39,7 +39,7 @@ const items = [
 ].map(([title, price, city, category, subcategory], i) => ({
   id: i + 1, title, price, priceUnit: '', priceWas: i === 1 ? 95000 : null, city, metro: i === 1 ? 'Тверская' : '', category, subcategory,
   summary: '', photo: `/demo/x${i + 1}-1.jpg`, photos: [1, 2, 3].map((n) => `/demo/x${i + 1}-${n}.jpg`), createdAt: now - i * 5 * H, isFav: i === 1 || i === 4, goodPrice: i === 4, delivery: i % 2 === 0, hasVideo: i === 4,
-  status: 'active', boost: i === 1 ? { xl: false, frame: true, tags: [] } : null, seller
+  status: 'active', boost: { 0: { xl: false, frame: false, tags: ['Есть гарантия', 'С чеком'] }, 1: { xl: false, frame: true, tags: [] }, 3: { xl: false, frame: true, tags: ['Возможна рассрочка', 'Доставка сегодня'] } }[i] || null, seller
 }));
 const nearCards = items.map((x, i) => ({ ...x, ...[{ city: 'Казань', metro: 'Площадь Тукая', km: 0.9 }, { city: 'Казань', metro: 'Кремлёвская', km: 1.4 }, { city: 'Казань', metro: 'Горки', km: 5.1 }, { city: 'Казань', metro: '', km: null },
   { city: 'Иннополис', metro: '', km: 23.3 }, { city: 'Зеленодольск', metro: '', km: 38.7 }, { city: 'Зеленодольск', metro: '', km: 38.7 }, { city: 'Высокая Гора', metro: '', km: 18.2 }][i % 8] }));

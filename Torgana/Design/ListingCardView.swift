@@ -11,6 +11,7 @@ struct ListingCardView: View {
 
     var body: some View {
         let sale = item.status == "sold" ? nil : item.sale
+        let tags = item.status == "sold" ? [] : item.boost?.tags ?? []
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topTrailing) {
                 Color.clear
@@ -30,9 +31,13 @@ struct ListingCardView: View {
                             if item.demo == true { DemoBadge() }
                             if let s = sale { SaleBadge(pct: s.pct) }
                             else if let d = item.drop, d > 0 { CardTag(text: "−\(Fmt.price(d))", fill: T.good, icon: "arrow.down") }   // 1.108.0
-                            else if item.goodPrice == true { CardTag(text: "Хорошая цена", fill: T.good) }
+                            else if tags.isEmpty && item.goodPrice == true { CardTag(text: "Хорошая цена", fill: T.good) }
+                            // 31.12: метки на фото из «Продвижения» («Есть гарантия», «С чеком»), как на сайте: первая тёмная, вторая светлая.
+                            ForEach(Array(tags.enumerated()), id: \.offset) { i, t in
+                                CardTag(text: t, fill: i == 0 ? T.ink : T.card, ink: i == 0 ? T.onInk : T.text)
+                            }
                         }
-                        .padding(8)
+                        .padding(8).padding(.trailing, 36)   // справа — сердечко
                     }
                     .overlay(alignment: .bottomLeading) { pricePill(sale).padding(8) }
                     .overlay(alignment: .bottomTrailing) {
@@ -93,17 +98,18 @@ struct ListingCardView: View {
     }
 }
 
-/// Метка на фото карточки (например, «Хорошая цена»).
+/// Метка на фото карточки: «Хорошая цена», «Есть гарантия».
 struct CardTag: View {
     let text: String
     let fill: Color
     var icon: String? = nil
+    var ink: Color = .white
     var body: some View {
         HStack(spacing: 3) {
             if let icon { Image(systemName: icon).font(.system(size: 10.5, weight: .heavy)) }
-            Text(text).font(.on(12, .bold))
+            Text(text).font(.on(12, .bold)).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .foregroundStyle(.white).padding(.horizontal, 9).frame(height: 24).background(Capsule().fill(fill))
+        .foregroundStyle(ink).padding(.horizontal, 9).frame(height: 24).background(Capsule().fill(fill))
     }
 }
 

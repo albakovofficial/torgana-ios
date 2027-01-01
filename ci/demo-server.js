@@ -210,6 +210,7 @@ http.createServer((req, res) => {
     pinned: [], promotions: [{ id: 1, listingId: 2, title: 'iPhone 15 Pro · 256 ГБ', status: 'active', endsAt: now + 6 * 24 * H, shows: 3120, clicks: 94, note: '' }],
     payments: [{ id: '2c0f6a3e-000f-5000-9000-1b6d2f3a4c5e', title: 'Продвижение объявления на 7 дн. на Торгане', amount: 199, status: 'succeeded', method: 'Банковская карта', refunded: 0, createdAt: now - 24 * H },
       { id: '2c0f5b1d-000f-5000-8000-19e7c4a2b310', title: 'Тариф «Магазин» на Торгане, 1 мес. (30 дней)', amount: 490, status: 'succeeded', method: 'СБП', refunded: 0, createdAt: now - 13 * 24 * H }] });
+  if (p === '/api/me/company') return json(res, { company: { step: 'domain', email: 'info@romashka.ru', emailOk: true, domain: 'romashka.ru', whois: { org: '', match: false }, record: 'torgana-verify=8f31c0a2' } });
   if (p === '/api/me/trademark') return json(res, { trademark: null, code: 'TG-4F2A9C', letter: 'Подтверждаю, что аккаунт ivan@example.com на сайте torgana.ru принадлежит ______ …\nКод заявки: TG-4F2A9C', docs: [], kinds: { cert: 'Свидетельство или выписка из реестра', letter: 'Письмо-подтверждение с кодом', power: 'Доверенность' } });
   if (p === '/api/my/staff') return json(res, { max: 3, items: [{ id: 1, status: 'active', lastAt: now - 0.1 * H, user: { id: 7, name: 'Анна Кравец', email: 'anna.kravets@mail.ru', avatar: null } }, { id: 2, status: 'invited', lastAt: null, user: { id: 8, name: 'Игорь Лебедев', email: 'igor.lebedev@yandex.ru', avatar: null } }] });
   if (p === '/api/my/autoreply') return json(res, { on: true, text: 'Здравствуйте! Мы ответим утром, с 9:00. Пока можно посмотреть все товары на витрине.', hours: [[540, 1200], [540, 1200], [540, 1200], [540, 1200], [540, 1200], [600, 1080], null], tz: 'Europe/Moscow',
@@ -333,6 +334,13 @@ http.createServer((req, res) => {
     { ...items[7], status: 'archived', views: 57, favCount: 2, createdAt: now - 32 * 24 * H, renewAt: now - 25 * 24 * H, expiresAt: now - 2 * 24 * H, updatedAt: now - 2 * 24 * H }
   ] });
   // 2.3: «Черновики» — заполнен почти, наполовину и только раздел.
+  // Содержимое черновика: 1 — пальто с цветами и размерами (шаг 3), 2 — телефон (шаг 4)
+  if (p === '/api/my/draft' && req.method === 'GET') return json(res, { draft: u.searchParams.get('id') === '1' ? {
+    category: 'personal', subcategory: 'women', attrs: { what: 'Пальто из шерсти', brand: 'Другой', season: 'Демисезон' }, price: '12900', condition: 'new', city: 'Москва', step: 2, description: 'Новая коллекция. Шерсть 70%, подкладка — вискоза. Отправим в день заказа.',
+    photos: [0, 1, 2, 3].map((i) => ({ file: `v${i}.jpg`, url: `/demo/v${i}.jpg` })),
+    variants: { items: [{ color: 'Чёрный', photos: ['v0.jpg', 'v1.jpg'], sizes: [{ v: 'S', qty: 3 }, { v: 'M', out: true }, { v: 'L', price: 13900 }] }, { color: 'Бежевый', photos: ['v2.jpg'], sizes: [{ v: 'M' }] }] } } : {
+    category: 'electronics', subcategory: 'phones', attrs: { brand: 'Apple', model: 'iPhone 15 Pro', memory: '256 ГБ' }, price: '89990', condition: 'used', city: 'Москва', bargain: true, step: 3, photos: [1, 2, 3].map((i) => ({ file: `x3-${i}.jpg`, url: `/demo/x3-${i}.jpg` })),
+    description: 'Телефон в идеальном состоянии, носил в чехле и со стеклом с первого дня. Аккумулятор 98%. Полный комплект: коробка, кабель, чек.' } });
   if (p === '/api/my/drafts') return json(res, { items: [
     { id: 1, title: 'Диван Икеа Экторп, трёхместный', section: 'Мебель и интерьер', photo: '/demo/x3-1.jpg', price: null, priceUnit: '', negotiable: false, step: 3, filled: 3, steps: 5, left: ['цена и описание'], updatedAt: now - H, expiresAt: now + 30 * 24 * H - H },
     { id: 2, title: 'Смартфон Apple iPhone 15 Pro', section: 'Телефоны', photo: '/demo/x1-1.jpg', price: 89990, priceUnit: '', negotiable: false, step: 4, filled: 4, steps: 5, left: [], updatedAt: now - 26 * H, expiresAt: now + 29 * 24 * H },
@@ -442,6 +450,7 @@ http.createServer((req, res) => {
     if (p === '/api/admin/starter') return json(res, { on: true, used: 37, limit: 100, days: 30 });
     if (p === '/api/admin/billing') { const pr = { shop: { 1: 990, 3: 2690, 12: 8900 }, pro: { 1: 2490, 3: 6790, 12: 22900 }, boost: { xl: 199, frame: 149, tags: 99, all: 349 }, promo: { 3: 290, 7: 590, 30: 1990 }, proDiscount: 20, proBudget: 500, autoDiscount: 10 };
       return json(res, { prices: pr, defaults: pr, config: { shopId: '', mode: 'test' }, opts: {} }); }
+    if (p === '/api/admin/android-push') return json(res, { devices: 12, mine: 1, rustore: { ready: true, paused: false, projectId: 'demo-project', hasToken: true }, google: { ready: false, paused: true, projectId: '', hasKey: false }, prints: [], lastError: null });
     if (p === '/api/admin/me/notify') return json(res, { mode: 'hourly', kinds: ['pending', 'support'], push: ['pending', 'reports', 'support'] });
     if (p === '/api/admin/push/texts') {
       const it = (key, name, admin, group, title, body, vars = []) => ({ key, name, admin, group, title: '', body: '', defTitle: title, defBody: body, vars, sample: { title: title.replace('{title}', 'Пальто шерстяное'), body: body.replace('{title}', 'Пальто шерстяное') } });

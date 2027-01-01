@@ -34,7 +34,7 @@ struct AdminSupportThread: View {
         VStack(spacing: 0) {
             if let user {
                 head(user)
-                if let a = about { SupportAboutCard(about: a) { nav.open(path: thread?["about"]?["adminUrl"]?.string ?? "/admin") }.padding(.horizontal, 12).padding(.bottom, 6) }
+                if let a = about { SupportAboutCard(about: a, action: { nav.open(path: thread?["about"]?["adminUrl"]?.string ?? "/admin") }).padding(.horizontal, 12).padding(.bottom, 6) }
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(spacing: 8) {   // не Lazy: высоты фото и файлов нужны сразу, иначе чат не докручивается до конца

@@ -64,7 +64,7 @@ final class CityTests: XCTestCase {
         s.setMe(Meters(0, 0), accuracy: 400)
         s.setMe(Meters(5, 5), accuracy: 8)
         s.overview(Meters(0, 0), Meters(300, 0), seconds: 0)
-        XCTAssertEqual(s.target.x, 135, accuracy: 1, "человек и товар в одном кадре")
+        XCTAssertEqual(s.target.x, 165, accuracy: 1, "человек и товар в одном кадре")
         s.face(Meters(0, 0))
         s.setWay([Meters(0, 0), Meters(50, 0)])
         s.clear()

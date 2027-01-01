@@ -78,6 +78,7 @@ private struct CityBoard: View {
             Spacer()
             Picker("Чья карта", selection: $maker) { ForEach(CityMaker.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                 .pickerStyle(.segmented).frame(width: 168)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.card))   // на светлых улицах подписи должны читаться
             Spacer()
             if m.phase != .ready { Color.clear.frame(width: 44, height: 44) } else {
                 Button { Haptic.tap(); if m.me == nil { locate() } else { m.home() } } label: {

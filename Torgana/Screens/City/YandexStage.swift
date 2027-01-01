@@ -49,12 +49,36 @@ final class YandexStage: NSObject, CityStage {
         guard let map else { return }
         view?.mapWindow?.addSizeChangedListener(with: self)
         map.isNightModeEnabled = true
+        if !map.setMapStyle(withStyle: Self.graphite) { assertionFailure("стиль карты не принят") }
         map.poiLimit = 0   // чужие кафе и магазины не спорят с нашими товарами
         map.isTiltGesturesEnabled = false
         map.addInputListener(with: self)
         map.addCameraListener(with: self)
         map.mapObjects.addTapListener(with: self)
     }
+
+    /// Ночная карта Яндекса синяя и пёстрая — красим в графит нашего «Города» и убираем мелочи: разметку, светофоры, шлагбаумы, остановки, заборы.
+    private static let graphite: String = {
+        let rule = { (any: [String], elements: String?, stylers: [String: Any], types: String?) -> [String: Any] in
+            var r: [String: Any] = ["tags": ["any": any], "stylers": stylers]
+            if let elements { r["elements"] = elements }
+            if let types { r["types"] = types }
+            return r
+        }
+        let paint = { (any: [String], color: String) in rule(any, "geometry", ["color": color], nil) }
+        let off: [String: Any] = ["visibility": "off"]
+        let rules: [[String: Any]] = [
+            paint(["landscape"], "#24262C"), paint(["vegetation", "park", "national_park", "cemetery"], "#13251B"), paint(["water"], "#142836"),
+            paint(["road"], "#15161A"), rule(["road"], "geometry.outline", ["color": "#2E3038"], nil), paint(["path"], "#2B2D34"),
+            paint(["building"], "#3B3C46"), rule(["building"], "geometry.outline", ["color": "#565866"], nil), paint(["transit"], "#33353D"),
+            rule(["road", "admin", "water", "landscape"], "label.text.fill", ["color": "#B9BBC4"], nil),
+            rule(["road", "admin", "water", "landscape"], "label.text.outline", ["color": "#15161A"], nil),
+            rule(["address"], "label.text.fill", ["color": "#7E818C"], nil),
+            rule(["road_marking", "crosswalk", "traffic_light", "transit_stop", "transit_schema", "fence", "entrance", "poi"], nil, off, nil),
+            rule(["road"], "label.icon", off, "point"),
+        ]
+        return (try? JSONSerialization.data(withJSONObject: rules)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
+    }()
 
     /// Карта работает, только пока экран открыт.
     func run(_ on: Bool) {

@@ -14,6 +14,7 @@ final class CityScene: CityStage {
     private var meRing: SCNNode?
     private var wayNode: SCNNode?
     private(set) var things: [CityThing] = []
+    private let words = CityWords()
     private var blocks: [CityCell: (node: SCNNode, block: CityBlock)] = [:]
 
     private(set) var target = Meters(0, 0)
@@ -64,13 +65,21 @@ final class CityScene: CityStage {
         sky.light?.type = .ambient
         sky.light?.color = UIColor(hex: 0xC9CFE6)
         sky.light?.intensity = 340
+        // Тёплый отсвет с другой стороны: крыши и стены не сливаются в один серый цвет.
+        let warm = SCNNode()
+        warm.light = SCNLight()
+        warm.light?.type = .directional
+        warm.light?.color = UIColor(hex: 0xFFC58A)
+        warm.light?.intensity = 150
+        warm.simdPosition = SIMD3(-700, 420, 300)
+        warm.look(at: SCNVector3(0, 0, 0))
         let ground = SCNNode(geometry: SCNPlane(width: 9000, height: 9000))
         ground.geometry?.materials = [CityInk.ground]
         ground.eulerAngles.x = -.pi / 2
         ground.castsShadow = false
         follow.addChildNode(lamp)
         follow.addChildNode(ground)
-        for n in [rig, land, me, sky, follow] { scene.rootNode.addChildNode(n) }
+        for n in [rig, land, words.node, me, sky, warm, follow] { scene.rootNode.addChildNode(n) }
         me.isHidden = true
         aim(target, distance, seconds: 0)
     }
@@ -94,6 +103,7 @@ final class CityScene: CityStage {
         for t in things { t.labels(labelSize) }
         meLabel?.simdScale = SIMD3(repeating: labelSize * 0.9)
         SCNTransaction.commit()
+        words.look(from: p, distance: distance, yaw: yaw)
         onMove(p)
     }
 
@@ -152,6 +162,8 @@ final class CityScene: CityStage {
         for k in [\CityBlock.houses, \.roads, \.parks, \.trees, \.water] { light[keyPath: k] = CityMesh() }   // точки уже у видеочипа — второй раз не храним
         blocks[b.cell] = (n, light)
         land.addChildNode(n)
+        words.add(b)
+        words.look(from: target, distance: distance, yaw: yaw)
         if animated {   // дома вырастают из земли
             n.simdScale.y = 0.02
             SCNTransaction.begin()
@@ -165,12 +177,13 @@ final class CityScene: CityStage {
     /// Дальние квадраты убираем: в памяти держим только то, что может попасть в кадр.
     func keep(_ cells: Set<CityCell>) {
         guard blocks.count > 12 else { return }
-        for (c, b) in blocks where !cells.contains(c) { b.node.removeFromParentNode(); blocks[c] = nil }
+        for (c, b) in blocks where !cells.contains(c) { b.node.removeFromParentNode(); blocks[c] = nil; words.remove(c) }
     }
 
     /// Начать заново в другом месте.
     func clear() {
         blocks.values.forEach { $0.node.removeFromParentNode() }
+        blocks.keys.forEach(words.remove)
         blocks = [:]
         place([])
     }
@@ -184,7 +197,11 @@ final class CityScene: CityStage {
     func place(_ list: [CityPlace]) {
         things.forEach { $0.node.removeFromParentNode() }
         things = list.map(CityThing.init)
-        for t in things { t.labels(labelSize); scene.rootNode.addChildNode(t.node) }
+        for (n, t) in things.enumerated() {
+            t.bring(near: n < 5)   // список приходит от ближних к дальним
+            t.labels(labelSize)
+            scene.rootNode.addChildNode(t.node)
+        }
     }
 
     func select(_ item: CityItem?) {

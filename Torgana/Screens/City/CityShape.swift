@@ -19,24 +19,61 @@ struct CityMesh: Sendable {
         idx.append(contentsOf: tri.map { at + $0 })
     }
 
-    /// Дом: стены и крыша. На стенах uv = (метры вдоль стены и «номер» дома, метры вниз от крыши): по ним шейдер рисует окна.
-    mutating func house(_ h: CityHouse, height: Float) {
+    /// Дом: стены и крыша (форму крыши рисует roof). На стенах uv = (метры вдоль стены и «номер» дома, метры вниз от крыши): по ним шейдер рисует окна.
+    mutating func house(_ h: CityHouse, height top: Float) {
+        let height = top - h.cap, base = min(h.base, height)
         for (n, raw) in ([h.area.outer] + h.area.holes).enumerated() {
             // Внешний контур — в одну сторону, дворы — в другую: стены всегда смотрят наружу.
             let ring = (CityShape.area(raw) > 0) == (n == 0) ? raw : raw.reversed()
-            var along = Float(h.seed * 1000)
+            var along = Float((h.gold ? h.seed + 100 : h.seed) * 1000)   // от 100 — золотые стены без окон
             for i in ring.indices {
                 let a = ring[i], b = ring[(i + 1) % ring.count], d = b - a, len = (d.x * d.x + d.y * d.y).squareRoot()
                 guard len > 0.05 else { continue }
                 let out = SIMD3(d.y / len, 0, -d.x / len), at = UInt32(pos.count)
-                pos += [SIMD3(a.x, 0, a.y), SIMD3(b.x, 0, b.y), SIMD3(b.x, height, b.y), SIMD3(a.x, height, a.y)]
+                pos += [SIMD3(a.x, base, a.y), SIMD3(b.x, base, b.y), SIMD3(b.x, height, b.y), SIMD3(a.x, height, a.y)]
                 nor += [out, out, out, out]
-                uv += [SIMD2(along, height), SIMD2(along + len, height), SIMD2(along + len, 0), SIMD2(along, 0)]
+                uv += [SIMD2(along, height - base), SIMD2(along + len, height - base), SIMD2(along + len, 0), SIMD2(along, 0)]
                 idx += [at, at + 2, at + 1, at, at + 3, at + 2]
                 along += len + 7
             }
         }
-        flat(h.area, y: height)
+        roof(h, from: height, to: top)
+    }
+
+    /// Крыша; uv.x — «номер» дома (оттенок), uv.y: −1 обычная, −2 золотая.
+    private mutating func roof(_ h: CityHouse, from y: Float, to top: Float) {
+        let tone = SIMD2(Float(h.seed), h.gold ? Float(-2) : -1), ring = CityShape.area(h.area.outer) > 0 ? h.area.outer : h.area.outer.reversed(), c = h.center
+        // Гранями: у каждой своя нормаль, поэтому форма читается даже на маленьком куполе.
+        func face(_ p: [SIMD3<Float>]) {
+            let a = p[1] - p[0], b = p[2] - p[0]
+            var n = SIMD3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+            let l = (n * n).sum().squareRoot()
+            guard l > 0.001 else { return }
+            n /= n.y < 0 ? -l : l
+            let at = UInt32(pos.count), up = (a.z * b.x - a.x * b.z) > 0
+            pos += p; nor += p.map { _ in n }; uv += p.map { _ in tone }
+            for k in 1..<UInt32(p.count - 1) { idx += up ? [at, at + k, at + k + 1] : [at, at + k + 1, at + k] }
+        }
+        let lift = { (p: Meters, k: Float, y: Float) in SIMD3(c.x + (p.x - c.x) * k, y, c.y + (p.y - c.y) * k) }
+        let profile: [(Float, Float)]
+        switch h.roof {
+        case .flat: flat(h.area, y: top, uv: tone); return
+        case .point: profile = [(1, 0), (0, 1)]
+        case .dome: profile = [(1, 0), (0.92, 0.38), (0.71, 0.71), (0.38, 0.92), (0, 1)]
+        case .onion: profile = [(0.8, 0), (1.08, 0.16), (1.05, 0.32), (0.66, 0.54), (0.2, 0.74), (0, 1)]
+        case .ridge(let hip):
+            let side = CityShape.length(ring[1] - ring[0]) >= CityShape.length(ring[2] - ring[1]) ? ring : Array(ring[1...]) + [ring[0]]
+            let a = (side[3] + side[0]) / 2, b = (side[1] + side[2]) / 2, in_ = hip ? min(0.45, CityShape.length(side[3] - side[0]) / 2 / max(0.1, CityShape.length(b - a))) : 0
+            let low = side.map { SIMD3($0.x, y, $0.y) }, p = a + (b - a) * in_, q = b + (a - b) * in_, r1 = SIMD3(p.x, top, p.y), r2 = SIMD3(q.x, top, q.y)
+            face([low[0], low[1], r2, r1]); face([low[2], low[3], r1, r2]); face([low[1], low[2], r2]); face([low[3], low[0], r1])
+            return
+        }
+        for (a, b) in zip(profile, profile.dropFirst()) {
+            for i in ring.indices {
+                let p = ring[i], q = ring[(i + 1) % ring.count], y0 = y + (top - y) * a.1, y1 = y + (top - y) * b.1
+                face(b.0 == 0 ? [lift(p, a.0, y0), lift(q, a.0, y0), lift(p, 0, y1)] : [lift(p, a.0, y0), lift(q, a.0, y0), lift(q, b.0, y1), lift(p, b.0, y1)])
+            }
+        }
     }
 
     /// Полоса вдоль линии (улица, путь) со скруглением на поворотах; uv = (метры пути, −1…1 поперёк).
@@ -81,6 +118,18 @@ enum CityShape {
         return s / 2
     }
 
+    /// Точки вдоль линии через равный шаг (ряд деревьев).
+    static func beads(_ line: [Meters], step: Float) -> [Meters] {
+        var out: [Meters] = [], rest: Float = 0
+        for (a, b) in zip(line, line.dropFirst()) {
+            let l = length(b - a)
+            var at = rest
+            while at < l { out.append(a + (b - a) * (at / l)); at += step }
+            rest = at - l
+        }
+        return out
+    }
+
     static func contains(_ r: [Meters], _ p: Meters) -> Bool {
         var inside = false
         var j = r.count - 1
@@ -89,6 +138,14 @@ enum CityShape {
             j = i
         }
         return inside
+    }
+
+    /// Место для номера: середина дома, а у дома буквой «Г» или с двором — точка, которая точно лежит на крыше.
+    static func inside(_ r: [Meters], _ c: Meters) -> Meters {
+        if contains(r, c) { return c }
+        let side = r.indices.max { length(r[$0] - r[($0 + 1) % r.count]) < length(r[$1] - r[($1 + 1) % r.count]) } ?? 0
+        let a = r[side], b = r[(side + 1) % r.count], n = unit(Meters(-(b - a).y, (b - a).x)), mid = (a + b) / 2
+        return contains(r, mid + n * 6) ? mid + n * 6 : mid - n * 6
     }
 
     /// Чистый контур: без повтора первой точки, без совпавших и лежащих на прямой. Меньше трёх точек — не фигура.

@@ -10,7 +10,7 @@ enum CityInk {
     static let ground = lambert(UIColor(hex: 0x24262C))
     static let road = lambert(UIColor(hex: 0x15161A))
     static let park = lambert(UIColor(hex: 0x13251B))
-    static let tree = lambert(UIColor(hex: 0x1F5A35))
+    static let tree = lambert(UIColor(hex: 0x1B4D2F))
     static let water = lambert(UIColor(hex: 0x142836))
 
     /// Дома: крыша светлее стен, низ стен темнее, по стенам — редкие тёплые полоски окон (без картинок, расчётом).
@@ -23,25 +23,34 @@ enum CityInk {
         float2 t = _surface.diffuseTexcoord;
         float y = (scn_frame.inverseViewTransform * float4(_surface.position, 1.0)).y;
         if (t.y < -0.5) {
-            _surface.diffuse.rgb = float3(0.050, 0.052, 0.066);
+            // У каждого дома свой оттенок крыши; купола из золота.
+            _surface.diffuse.rgb = t.y < -1.5 ? float3(0.46, 0.30, 0.085) : float3(0.050, 0.052, 0.066) * (0.78 + 0.5 * cityHash(float2(round(t.x), 3.0)));
+            if (t.y < -1.5) { _surface.emission.rgb = float3(0.07, 0.042, 0.01); }
         } else {
             float home = floor(t.x / 1000.0);
             float u = t.x - home * 1000.0;
+            float evening = \(evening());
+            float gold = step(99.5, home);
             float3 wall = float3(0.046, 0.047, 0.056) * mix(0.4, 1.0, smoothstep(0.0, 22.0, y));
-            _surface.diffuse.rgb = mix(wall, float3(0.10, 0.104, 0.125), 1.0 - smoothstep(0.5, 0.9, t.y));
+            _surface.diffuse.rgb = mix(mix(wall, float3(0.10, 0.104, 0.125), 1.0 - smoothstep(0.5, 0.9, t.y)), float3(0.46, 0.30, 0.085), gold);
             float floorNo = floor(t.y / 3.3);
             float v = fract(t.y / 3.3);
             float aa = max(fwidth(t.y / 3.3), 0.0001);
             float wide = mix(4.5, 13.0, cityHash(float2(floorNo, home)));
             float cell = floor(u / wide);
             float slit = smoothstep(0.42 - aa, 0.42 + aa, v) * (1.0 - smoothstep(0.56 - aa, 0.56 + aa, v)) * clamp(0.28 / aa, 0.0, 1.0);
-            float lit = step(0.45, cityHash(float2(floor(u / 38.0), home))) * step(0.5, cityHash(float2(cell + home, floorNo)))
+            float lit = (1.0 - gold) * step(0.5 - evening * 0.3, cityHash(float2(floor(u / 38.0), home))) * step(0.55 - evening * 0.2, cityHash(float2(cell + home, floorNo)))
                 * step(0.7, fract(u / wide) * wide) * step(4.0, y) * step(1.5, t.y);
             _surface.emission.rgb = float3(0.34, 0.20, 0.075) * slit * lit * (0.45 + 0.55 * cityHash(float2(floorNo, cell)));
         }
         """]
         return m
     }()
+
+    /// Вечером окон горит больше, ночью и утром — меньше.
+    static func evening(hour: Int = Calendar.current.component(.hour, from: .now)) -> Float {
+        switch hour { case 17...22: 1.0; case 23, 0, 7, 8, 16: 0.5; case 1...6: 0.1; default: 0.25 }
+    }
 
     static let thing: SCNMaterial = {
         let m = lambert(lime)

@@ -17,12 +17,15 @@ final class CityThing {
     private var count: SCNNode?
     private var shown: Int?
     private var modelTop: Float = 30
+    private let ring = CityInk.circle(CityInk.lime, radius: CityPlace.radius)
+    /// Цена над моделью — у ближайших к человеку: остальные места тихие, чтобы не пестрило.
+    private var near = false
 
     init(_ place: CityPlace) {
         self.place = place
         let at = place.at, items = place.items
         node.simdPosition = SIMD3(at.x, 1.6, at.y)
-        node.addChildNode(CityInk.circle(CityInk.lime, radius: CityPlace.radius))
+        node.addChildNode(ring)
         if let (g, h) = CityModels.geometry(items[0].card.subcategory ?? "all") {
             model.geometry = g
             model.simdScale = SIMD3(repeating: Self.size)
@@ -52,17 +55,27 @@ final class CityThing {
         card.constraints = [turn]
         card.isHidden = true
         node.addChildNode(card)
-        if items.count > 1 {
-            let n = CityInk.label(String(items.count), fill: CityInk.lime, ink: CityInk.onLime)
-            n.simdPosition.y = modelTop + 4
-            node.addChildNode(n)
-            count = n
-        }
+        tag()
     }
+
+    /// Плашка над моделью: цена, число объявлений или и то и другое.
+    private func tag() {
+        count?.removeFromParentNode()
+        count = nil
+        let many = items.count > 1 ? "\(items.count) \(Fmt.plural(items.count, "объявление", "объявления", "объявлений"))" : items[0].price
+        guard near || items.count > 1 else { return }
+        let n = CityInk.label(near ? many : String(items.count), fill: UIColor(hex: 0x17181C, alpha: 0.94), ink: .white)
+        n.simdPosition.y = modelTop + 5
+        n.isHidden = shown != nil
+        node.addChildNode(n)
+        count = n
+    }
+
+    func bring(near on: Bool) { if on != near { near = on; tag() } }
 
     /// Плашки держат размер на экране: чем дальше камера, тем они крупнее в городе.
     func labels(_ k: Float) {
-        count?.simdScale = SIMD3(repeating: k)
+        count?.simdScale = SIMD3(repeating: k * 0.84)
         plate?.simdScale = SIMD3(repeating: k)
     }
 
@@ -73,6 +86,8 @@ final class CityThing {
         plate?.removeFromParentNode()
         plate = nil
         count?.isHidden = item != nil
+        ring.removeAllActions()
+        ring.opacity = 1
         guard let item else {
             card.runAction(.sequence([.scale(to: 0.01, duration: 0.18), .hide()]))
             model.isHidden = false
@@ -88,6 +103,10 @@ final class CityThing {
             up.timingMode = .easeOut
             card.runAction(.sequence([.wait(duration: 0.16), up]))
         }
+        // Круг выбранного товара мягко дышит.
+        let slow = SCNAction.fadeOpacity(to: 0.55, duration: 1.3), back = SCNAction.fadeOpacity(to: 1, duration: 1.3)
+        slow.timingMode = .easeInEaseOut; back.timingMode = .easeInEaseOut
+        ring.runAction(.repeatForever(.sequence([slow, back])))
         let p = CityInk.label(item.price, fill: CityInk.lime, ink: CityInk.onLime)
         p.simdScale = SIMD3(repeating: k)
         tilt.addChildNode(p)

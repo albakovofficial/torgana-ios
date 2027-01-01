@@ -50,9 +50,12 @@ struct CityCell: Hashable, Sendable {
     var query: String {
         let f = { (v: Double) in String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), v) }
         let b = "(\(f(south)),\(f(west)),\(f(south + Self.dLat)),\(f(west + Self.dLng)))"
-        let what = ["way[\"building\"]", "relation[\"building\"]", "way[\"highway\"]", "way[\"leisure\"=\"park\"]", "relation[\"leisure\"=\"park\"]",
-                    "way[\"landuse\"=\"forest\"]", "way[\"natural\"=\"wood\"]", "way[\"natural\"=\"water\"]", "relation[\"natural\"=\"water\"]"]
-        return "[out:json][timeout:25];(" + what.map { $0 + b + ";" }.joined() + ");out tags geom;"
+        let ways = ["way[\"building\"]", "way[\"building:part\"]", "way[\"highway\"]", "way[\"leisure\"=\"park\"]", "way[\"landuse\"=\"forest\"]", "way[\"natural\"=\"wood\"]",
+                    "way[\"natural\"=\"water\"]", "way[\"natural\"=\"tree_row\"]", "node[\"natural\"=\"tree\"]", "node[\"station\"=\"subway\"]"]
+        // Дома с дворами, реки и большие парки записаны из кусков; куски сервер отдаёт только при полном ответе (без слова tags).
+        let whole = ["relation[\"building\"]", "relation[\"leisure\"=\"park\"]", "relation[\"natural\"=\"water\"]"]
+        let all = { (w: [String]) in "(" + w.map { $0 + b + ";" }.joined() + ");" }
+        return "[out:json][timeout:25];" + all(ways) + "out tags geom;" + all(whole) + "out geom;"
     }
 }
 
@@ -62,10 +65,20 @@ struct CityArea: Sendable {
     var holes: [[Meters]] = []
 }
 
+/// Крыша: плоская, шатёр, купол, луковица или скатная (конёк вдоль дома).
+enum CityRoof: Sendable { case flat, point, dome, onion, ridge(hip: Bool) }
+
 struct CityHouse: Sendable {
     let area: CityArea
-    let height: Float
+    var height: Float
     let seed: Int
+    /// Часть большого здания может начинаться не с земли: башня стоит на крыше, арка висит над проездом.
+    var base: Float = 0
+    var roof = CityRoof.flat
+    /// Сколько метров сверху занимает крыша.
+    var cap: Float = 0
+    var gold = false
+    var number: String?
     var center: Meters { area.outer.reduce(Meters(0, 0), +) / Float(max(1, area.outer.count)) }
 }
 
@@ -74,6 +87,7 @@ struct CityStreet: Sendable {
     /// Ширина на рисунке; 0 — дорожка: не рисуем, но идти по ней можно.
     let width: Float
     let walk: Bool
+    var name: String?
 }
 
 /// Всё, что есть в квадрате, — уже в метрах.
@@ -82,6 +96,15 @@ struct CityPlan: Sendable {
     var streets: [CityStreet] = []
     var parks: [CityArea] = []
     var water: [CityArea] = []
+    var trees: [Meters] = []
+    var stations: [CitySpot] = []
+}
+
+/// Подпись в точке: станция метро, номер дома.
+struct CitySpot: Sendable, Equatable {
+    let text: String
+    let at: Meters
+    var height: Float = 0
 }
 
 // MARK: - Разбор ответа карты
@@ -89,7 +112,7 @@ struct CityPlan: Sendable {
 private struct OSMAnswer: Decodable {
     struct Point: Decodable { let lat: Double, lon: Double }
     struct Member: Decodable { let type: String; let role: String?; let geometry: [Point?]? }
-    struct Element: Decodable { let type: String; let id: Int; let tags: [String: String]?; let geometry: [Point?]?; let members: [Member]? }
+    struct Element: Decodable { let type: String; let id: Int; let lat: Double?, lon: Double?; let tags: [String: String]?; let geometry: [Point?]?; let members: [Member]? }
     let elements: [Element]
     /// Сервер не успел: ответ придёт с пояснением вместо данных.
     let remark: String?
@@ -102,25 +125,84 @@ extension CityPlan {
         let a = try JSONDecoder().decode(OSMAnswer.self, from: json)
         if a.elements.isEmpty, a.remark != nil { throw Failure.unfinished }
         let box = cell.rect(grid)
+        let mine = { (c: Meters) in c.x >= box.min.x && c.x < box.max.x && c.y >= box.min.y && c.y < box.max.y }
+        var parts: [CityHouse] = []
         for e in a.elements {
             guard let tags = e.tags else { continue }
+            if e.type == "node" {
+                guard let la = e.lat, let lo = e.lon else { continue }
+                let p = grid.meters(la, lo)
+                if tags["natural"] == "tree" { if mine(p) { trees.append(p) } } else if let n = tags["name"], mine(p) { stations.append(CitySpot(text: n, at: p)) }
+                continue
+            }
+            if tags["natural"] == "tree_row" {
+                if let line = Self.points(e.geometry, grid) { trees += CityShape.beads(line, step: 9).filter(mine) }
+                continue
+            }
             if let kind = tags["highway"] {
                 guard let line = Self.points(e.geometry, grid), line.count > 1, let s = Self.street(kind, tags) else { continue }
-                streets.append(CityStreet(line: line, width: s.width, walk: s.walk))
+                streets.append(CityStreet(line: line, width: s.width, walk: s.walk, name: tags["name"]))
                 continue
             }
             for area in Self.areas(e, grid) {
-                if let b = tags["building"] {
-                    let house = CityHouse(area: area, height: Self.height(b, tags), seed: abs(e.id % 61))
-                    // Дом на границе рисует один квадрат — тот, где его середина.
-                    let c = house.center
-                    if c.x >= box.min.x, c.x < box.max.x, c.y >= box.min.y, c.y < box.max.y { houses.append(house) }
+                if let b = tags["building"] ?? tags["building:part"] {
+                    let house = Self.house(area, b, tags, seed: abs(e.id % 61))
+                    // Дом на границе рисует один квадрат — тот, где его середина. Части берём все: они нужны своему дому.
+                    if tags["building"] == nil { if b != "no" { parts.append(house) } } else if mine(house.center) { houses.append(house) }
                 } else if let cut = CityShape.clip(area, box.min, box.max) {
                     if tags["natural"] == "water" { water.append(cut) } else { parks.append(cut) }
                 }
             }
         }
+        assemble(parts)
     }
+
+    /// Дом, у которого описаны части, складываем из них; если частей мало — оставляем и сам дом, но не выше нижней из них.
+    private mutating func assemble(_ parts: [CityHouse]) {
+        guard !parts.isEmpty else { return }
+        let spots = parts.map { ($0, $0.center, abs(CityShape.area($0.area.outer))) }
+        var out: [CityHouse] = []
+        for var h in houses {
+            let lo = h.area.outer.reduce(h.area.outer[0]) { pointwiseMin($0, $1) }, hi = h.area.outer.reduce(h.area.outer[0]) { pointwiseMax($0, $1) }
+            let own = spots.filter { $0.1.x >= lo.x && $0.1.x <= hi.x && $0.1.y >= lo.y && $0.1.y <= hi.y && CityShape.contains(h.area.outer, $0.1) }
+            guard !own.isEmpty else { out.append(h); continue }
+            let size = abs(CityShape.area(h.area.outer)), ground = own.filter { $0.0.base < 3 }.reduce(Float(0)) { $0 + $1.2 }
+            if ground < size * 0.6 {
+                h.height = min(h.height, max(6, own.map(\.0.height).min() ?? h.height))
+                h.roof = .flat; h.cap = 0
+                out.append(h)
+            } else if let big = own.indices.max(by: { own[$0].2 < own[$1].2 }) {
+                out += own.indices.map { var p = own[$0].0; if $0 == big { p.number = h.number }; return p }
+                continue
+            }
+            out += own.map(\.0)
+        }
+        houses = out
+    }
+
+    private static func house(_ area: CityArea, _ kind: String, _ tags: [String: String], seed: Int) -> CityHouse {
+        var h = CityHouse(area: area, height: height(kind, tags), seed: seed)
+        h.number = tags["addr:housenumber"]
+        h.base = min(h.height - 0.5, number(tags["min_height"]) ?? number(tags["building:min_level"]).map { $0 * 3.2 } ?? 0)
+        let c = h.center, r = area.outer.map { CityShape.length($0 - c) }.reduce(0, +) / Float(area.outer.count)
+        let round = area.holes.isEmpty && abs(CityShape.area(area.outer)) > 1.2 * r * r
+        let own = number(tags["roof:height"])
+        switch tags["roof:shape"] {
+        case "pyramidal", "cone", "spire", "tented", "conical": if round { h.roof = .point; h.cap = own ?? r * 1.1 }
+        case "dome", "round": if round, area.outer.count > 6 { h.roof = .dome; h.cap = own ?? r }
+        case "onion": if round { h.roof = .onion; h.cap = own ?? r * 2.2 }
+        case "gabled", "hipped", "half-hipped", "gambrel", "mansard": if area.outer.count == 4, area.holes.isEmpty { h.roof = .ridge(hip: tags["roof:shape"] != "gabled"); h.cap = own ?? min(4, r * 0.45) }
+        default: break
+        }
+        h.cap = min(h.cap, max(0, h.height - h.base - 0.5))
+        let paint = (tags["roof:colour"] ?? tags["building:colour"] ?? "").lowercased() + (tags["roof:material"] ?? "")
+        h.gold = Self.golden(paint) && abs(CityShape.area(area.outer)) < 400   // купола часто записаны стопкой дисков, поэтому золото — по краске, а не по форме
+        return h
+    }
+
+    private static func golden(_ s: String) -> Bool { ["gold", "ffd7", "yellow", "ffcc", "daa5", "d4af", "ffd1", "ffdf", "e6c"].contains { s.contains($0) } }
+
+    private static func number(_ s: String?) -> Float? { s.flatMap { Float($0.replacingOccurrences(of: ",", with: ".").prefix { $0.isNumber || $0 == "." }) } }
 
     private static func points(_ g: [OSMAnswer.Point?]?, _ grid: CityGrid) -> [Meters]? {
         g?.compactMap { p in p.map { grid.meters($0.lat, $0.lon) } }
@@ -158,9 +240,8 @@ extension CityPlan {
 
     /// Высота: как записана; нет — по этажам; нет и их — обычная для такого дома.
     private static func height(_ kind: String, _ tags: [String: String]) -> Float {
-        let num = { (s: String?) -> Float? in s.flatMap { Float($0.replacingOccurrences(of: ",", with: ".").prefix { $0.isNumber || $0 == "." }) } }
-        if let h = num(tags["height"]), h > 1 { return min(h, 420) }
-        if let n = num(tags["building:levels"]), n > 0 { return min(n * 3.2 + 1.2, 420) }
+        if let h = number(tags["height"]), h > 1 { return min(h, 420) }
+        if let n = number(tags["building:levels"]), n > 0 { return min(n * 3.2 + 1.2, 420) }
         switch kind {
         case "garage", "garages", "shed", "kiosk", "roof", "hut", "service": return 3.2
         case "house", "detached", "bungalow", "cabin", "semidetached_house", "terrace": return 6.5

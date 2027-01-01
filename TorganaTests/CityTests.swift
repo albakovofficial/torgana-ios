@@ -40,7 +40,29 @@ final class CityTests: XCTestCase {
         XCTAssertEqual(p.houses[0].height, 17.2, accuracy: 0.01)
         XCTAssertEqual(p.streets.count, 1, "улица, которой ещё нет, не рисуется")
         XCTAssertThrowsError(try CityPlan(json: Data(#"{"elements":[],"remark":"runtime error"}"#.utf8), cell: c, grid: grid))
-        XCTAssertFalse(CityBlock(cell: c, plan: p, clear: [], radius: 40).houses.isEmpty)
+        XCTAssertFalse(CityBlock(cell: c, grid: grid, plan: p, clear: [], radius: 40).houses.isEmpty)
+    }
+
+    /// Башня из частей: части заменяют дом, купол сужается кверху, дворы у больших домов просим целиком.
+    func testPartsRoofsAndSigns() throws {
+        let c = CityCell(lat: 55.7565, lng: 37.613)
+        let ring = { (r: Double) in (0...8).map { k in "{\"lat\":\(55.7565 + r * sin(Double(k % 8) * .pi / 4)),\"lon\":\(37.613 + r * 1.77 * cos(Double(k % 8) * .pi / 4))}" }.joined(separator: ",") }
+        let way = { (id: Int, tags: String, r: Double) in "{\"type\":\"way\",\"id\":\(id),\"tags\":{\(tags)},\"geometry\":[\(ring(r))]}" }
+        let json = "{\"elements\":[" + [way(1, "\"building\":\"yes\",\"height\":\"40\",\"addr:housenumber\":\"7к2\"", 0.0002), way(2, "\"building:part\":\"yes\",\"height\":\"20\"", 0.00019),
+                                     way(3, "\"building:part\":\"yes\",\"height\":\"40\",\"min_height\":\"20\",\"roof:shape\":\"dome\",\"roof:colour\":\"gold\"", 0.00008),
+                                     "{\"type\":\"node\",\"id\":4,\"lat\":55.7566,\"lon\":37.6131,\"tags\":{\"station\":\"subway\",\"name\":\"Тверская\"}}"].joined(separator: ",") + "]}"
+        let p = try CityPlan(json: Data(json.utf8), cell: c, grid: grid)
+        XCTAssertEqual(p.houses.map(\.height).sorted(), [20, 40], "сам дом не рисуется поверх своих частей")
+        XCTAssertEqual(p.houses.compactMap(\.number), ["7к2"], "номер достаётся самой большой части")
+        XCTAssertEqual(p.houses.first { $0.height == 40 }?.gold, true)
+        XCTAssertEqual(p.stations.map(\.text), ["Тверская"])
+        let b = CityBlock(cell: c, grid: grid, plan: p, clear: [], radius: 40)
+        XCTAssertEqual(b.houses.pos.map(\.y).max() ?? 0, 40, accuracy: 0.01)
+        XCTAssertTrue(c.query.contains("relation[\"building\"]") && c.query.hasSuffix("out geom;"), "без полного ответа пропадают дома с дворами")
+        XCTAssertEqual(CitySign.short("улица Пушкина"), "ул. Пушкина")
+        let lo = Meters(-500, -500), hi = Meters(500, 500), street = { (x: Float) in CityStreet(line: [Meters(x, -200), Meters(x, 0), Meters(x, 200)], width: 12, walk: true, name: "улица Пушкина") }
+        let signs = CitySign.along([street(0), street(20)], in: lo, hi)
+        XCTAssertEqual(CitySign.visible(signs).filter { $0 }.count, 1, "две стороны одной улицы — одно название")
     }
 
     func testOnlySquareLeavesPhone() {

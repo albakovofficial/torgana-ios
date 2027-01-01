@@ -13,13 +13,13 @@ actor CityMap {
         c.httpAdditionalHeaders = ["User-Agent": "Torgana iOS (torgana.ru)"]
         return URLSession(configuration: c)
     }()
-    private var folder: URL { URL.cachesDirectory.appending(path: "city", directoryHint: .isDirectory) }
+    private var folder: URL { URL.cachesDirectory.appending(path: "city2", directoryHint: .isDirectory) }
 
     /// Квадрат, готовый к рисованию.
     nonisolated func block(_ cell: CityCell, grid: CityGrid, clear: [Meters], radius: Float) async throws -> CityBlock {
         let json = try await data(cell)
         return try await Task.detached(priority: .userInitiated) {
-            CityBlock(cell: cell, plan: try CityPlan(json: json, cell: cell, grid: grid), clear: clear, radius: radius)
+            CityBlock(cell: cell, grid: grid, plan: try CityPlan(json: json, cell: cell, grid: grid), clear: clear, radius: radius)
         }.value
     }
 
@@ -28,8 +28,9 @@ actor CityMap {
         if let at = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
            -at.timeIntervalSinceNow < Self.keepDays * 86_400, let d = try? Data(contentsOf: file) { return d }
         var last: Error = URLError(.badServerResponse)
-        for n in 0..<2 {
-            if n > 0 { try await Task.sleep(for: .seconds(2)) }
+        // Общий сервер в часы пик отвечает «занято» сразу — спрашиваем ещё, но не чаще раза в пару секунд.
+        for n in 0..<5 {
+            if n > 0 { try await Task.sleep(for: .seconds(Double(n) * 1.5)) }
             do {
                 let d = try await load(cell)
                 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

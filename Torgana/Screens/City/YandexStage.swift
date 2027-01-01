@@ -23,7 +23,7 @@ final class YandexStage: NSObject, CityStage {
     private var map: YMKMap? { view?.mapWindow?.map }
     private var grid = CityGrid(lat: 55.7558, lng: 37.6173)
     private var azimuth: Float = 0
-    private var size = CGSize.zero
+    private var tall: CGFloat = 800
     private var running = false
     private var places: [Spot] = []
     private var me: (dot: YMKPlacemarkMapObject, ring: YMKCircleMapObject)?
@@ -47,6 +47,7 @@ final class YandexStage: NSObject, CityStage {
         } else { view = nil }
         super.init()
         guard let map else { return }
+        view?.mapWindow?.addSizeChangedListener(with: self)
         map.isNightModeEnabled = true
         map.poiLimit = 0   // чужие кафе и магазины не спорят с нашими товарами
         map.isTiltGesturesEnabled = false
@@ -62,21 +63,26 @@ final class YandexStage: NSObject, CityStage {
         if on { Self.kit.onStart() } else { Self.kit.onStop() }
     }
 
-    /// Размер окна: товар должен стоять в свободной части — между кнопками сверху и карточкой снизу.
-    func fit(_ s: CGSize, scale: CGFloat) {
-        guard s != size, s.width > 10, let window = view?.mapWindow, let map else { return }
-        size = s
-        let px = { (x: CGFloat, y: CGFloat) in YMKScreenPoint(x: Float(x * scale), y: Float(y * scale)) }
-        window.focusRect = YMKScreenRect(topLeft: px(0, 110), bottomRight: px(s.width, max(200, s.height - 290)))
+    /// Товар должен стоять в свободной части — между кнопками сверху и карточкой снизу. Размер берём у самой карты:
+    /// она узнаёт его позже экрана, а область за её краем считает ошибкой и закрывает приложение.
+    func fit() {
+        guard let view, let window = view.mapWindow, let map, view.bounds.width > 10 else { return }
+        let w = Float(window.width()), h = Float(window.height()), k = w / Float(view.bounds.width)
+        let low = h - 290 * k, high = 110 * k
+        guard w > 10, low > high + 100 else { return }
+        window.focusRect = YMKScreenRect(topLeft: YMKScreenPoint(x: 0, y: high), bottomRight: YMKScreenPoint(x: w - 1, y: low))
         map.logo.setAlignmentWith(YMKLogoAlignment(horizontalAlignment: .center, verticalAlignment: .top))
-        map.logo.setPaddingWith(YMKLogoPadding(horizontalPadding: 0, verticalPadding: UInt(116 * scale)))
+        map.logo.setPaddingWith(YMKLogoPadding(horizontalPadding: 0, verticalPadding: UInt(116 * k)))
+        guard tall != view.bounds.height else { return }
+        tall = view.bounds.height
+        aim(target, seconds: 0)   // масштаб зависит от высоты экрана
     }
 
     // MARK: Камера
 
     private func point(_ m: Meters) -> YMKPoint { let d = grid.degrees(m); return YMKPoint(latitude: d.lat, longitude: d.lng) }
     /// Наше расстояние до камеры ↔ масштаб Яндекса: сколько метров помещается в экран по высоте.
-    private var zoomBase: Double { log2(156_543.03 * cos(grid.lat * .pi / 180) * max(600, size.height) / 0.536) }
+    private var zoomBase: Double { log2(156_543.03 * cos(grid.lat * .pi / 180) * max(600, tall) / 0.536) }
 
     func open(_ g: CityGrid) { grid = g }
 
@@ -216,7 +222,9 @@ private final class ModelFile: NSObject, YRTDataProviderWithId {
 }
 
 // Карта зовёт эти методы на главном потоке (правило MapKit).
-extension YandexStage: @preconcurrency YMKMapInputListener, @preconcurrency YMKMapObjectTapListener, @preconcurrency YMKMapCameraListener {
+extension YandexStage: @preconcurrency YMKMapInputListener, @preconcurrency YMKMapObjectTapListener, @preconcurrency YMKMapCameraListener, @preconcurrency YMKMapSizeChangedListener {
+    func onMapWindowSizeChanged(with mapWindow: YMKMapWindow, newWidth: Int, newHeight: Int) { fit() }
+
     func onMapTap(with map: YMKMap, point: YMKPoint) { onPick(nil) }
     func onMapLongTap(with map: YMKMap, point: YMKPoint) {}
 
@@ -267,7 +275,7 @@ struct YandexCanvas: UIViewRepresentable {
         override func layoutSubviews() {
             super.layoutSubviews()
             city?.view?.layoutIfNeeded()
-            city?.fit(bounds.size, scale: traitCollection.displayScale)
+            city?.fit()
         }
     }
 }

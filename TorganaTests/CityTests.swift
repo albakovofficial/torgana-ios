@@ -1,0 +1,69 @@
+import XCTest
+@testable import Torgana
+
+/// «Город»: карта разбирается, крыши закрывают дом целиком, путь идёт по улицам, наружу уходит квадрат, а не место.
+final class CityTests: XCTestCase {
+    private let grid = CityGrid(lat: 55.7565, lng: 37.613)
+
+    private func roof(_ a: CityArea) -> Float {
+        let (p, t) = CityShape.triangles(a)
+        return stride(from: 0, to: t.count, by: 3).reduce(Float(0)) { s, i in
+            let x = p[Int(t[i])], y = p[Int(t[i + 1])], z = p[Int(t[i + 2])]
+            return s + abs((y.x - x.x) * (z.y - x.y) - (y.y - x.y) * (z.x - x.x)) / 2
+        }
+    }
+
+    func testRoofs() {
+        let box: [Meters] = [Meters(0, 0), Meters(20, 0), Meters(20, 10), Meters(0, 10)]
+        XCTAssertEqual(roof(CityArea(outer: box)), 200, accuracy: 0.1)
+        XCTAssertEqual(roof(CityArea(outer: box.reversed())), 200, accuracy: 0.1, "обход в другую сторону")
+        let corner: [Meters] = [Meters(0, 0), Meters(20, 0), Meters(20, 10), Meters(8, 10), Meters(8, 30), Meters(0, 30)]
+        XCTAssertEqual(roof(CityArea(outer: corner)), 360, accuracy: 0.1)
+        let yard = CityArea(outer: [Meters(0, 0), Meters(40, 0), Meters(40, 40), Meters(0, 40)], holes: [[Meters(10, 10), Meters(30, 10), Meters(30, 30), Meters(10, 30)]])
+        XCTAssertEqual(roof(yard), 1200, accuracy: 0.1, "двор внутри дома остаётся пустым")
+    }
+
+    func testRingsAreStitchedAndCut() throws {
+        let rings = CityShape.stitch([[Meters(0, 0), Meters(10, 0)], [Meters(0, 10), Meters(0, 0)], [Meters(10, 0), Meters(10, 10), Meters(0, 10)]])
+        XCTAssertEqual(rings.count, 1)
+        XCTAssertEqual(abs(CityShape.area(rings[0])), 100, accuracy: 0.1)
+        let river = CityArea(outer: [Meters(-500, 10), Meters(500, 10), Meters(500, 30), Meters(-500, 30)])
+        XCTAssertEqual(abs(CityShape.area(try XCTUnwrap(CityShape.clip(river, Meters(0, 0), Meters(100, 100))).outer)), 2000, accuracy: 1)
+        XCTAssertNil(CityShape.clip(river, Meters(0, 50), Meters(100, 100)))
+    }
+
+    func testAnswer() throws {
+        let c = CityCell(lat: 55.7565, lng: 37.613)
+        let json = #"{"elements":[{"type":"way","id":7,"tags":{"building":"yes","building:levels":"5"},"geometry":[{"lat":55.7565,"lon":37.613},{"lat":55.7565,"lon":37.6135},{"lat":55.7568,"lon":37.6135},{"lat":55.7568,"lon":37.613},{"lat":55.7565,"lon":37.613}]},{"type":"way","id":8,"tags":{"highway":"residential"},"geometry":[{"lat":55.7565,"lon":37.613},{"lat":55.757,"lon":37.614}]},{"type":"way","id":9,"tags":{"highway":"proposed"},"geometry":[{"lat":55.7565,"lon":37.613},{"lat":55.757,"lon":37.614}]}]}"#
+        let p = try CityPlan(json: Data(json.utf8), cell: c, grid: grid)
+        XCTAssertEqual(p.houses.count, 1)
+        XCTAssertEqual(p.houses[0].height, 17.2, accuracy: 0.01)
+        XCTAssertEqual(p.streets.count, 1, "улица, которой ещё нет, не рисуется")
+        XCTAssertThrowsError(try CityPlan(json: Data(#"{"elements":[],"remark":"runtime error"}"#.utf8), cell: c, grid: grid))
+        XCTAssertFalse(CityBlock(cell: c, plan: p, clear: [], radius: 40).houses.isEmpty)
+    }
+
+    func testOnlySquareLeavesPhone() {
+        let c = CityCell(lat: 55.75654321, lng: 37.61312345)
+        XCTAssertTrue(c.query.contains("(55.7500,37.6050,55.7600,37.6200)"), c.query)
+        XCTAssertFalse(c.query.contains("7565") || c.query.contains("6131"))
+    }
+
+    func testWayGoesByStreets() throws {
+        var w = CityWay()
+        w.add([CityStreet(line: [Meters(0, 0), Meters(300, 0), Meters(300, 300)], width: 9, walk: true), CityStreet(line: [Meters(0, 0), Meters(300, 300)], width: 22, walk: false)])
+        let line = try XCTUnwrap(w.path(from: Meters(0, 5), to: Meters(300, 290), stop: 46))
+        let length = zip(line, line.dropFirst()).reduce(Float(0)) { $0 + CityShape.length($1.1 - $1.0) }
+        XCTAssertEqual(length, 300 + 290 - 46 + 5, accuracy: 3, "по улице, не напрямик по шоссе, и не дальше круга товара")
+        XCTAssertNil(w.path(from: Meters(0, 0), to: Meters(5000, 5000), stop: 46))
+    }
+
+    @MainActor func testModelsForEverySection() throws {
+        for id in ["dogs", "furniture", "jewelry", "gadgets", "phones", "cars", "coins", "vacancies"] {
+            let m = try XCTUnwrap(CityModels.geometry(id), id)
+            XCTAssertGreaterThan(m.0.elements[0].primitiveCount, 50, id)
+            XCTAssertGreaterThan(m.height, 0.2, id)
+        }
+        XCTAssertNotNil(CityModels.geometry("такого раздела нет"), "незнакомый раздел — общая модель")
+    }
+}

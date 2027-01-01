@@ -1,0 +1,153 @@
+import SceneKit
+import SwiftUI
+
+/// Краски «Города»: тёмный графит, тёплые окна и один яркий цвет для товаров. Город всегда тёмный — в обеих темах.
+@MainActor
+enum CityInk {
+    static let sky = UIColor(hex: 0x0F1013)
+    static let lime = UIColor(hex: 0xB5EC3E)
+    static let onLime = UIColor(hex: 0x14160D)
+    static let ground = lambert(UIColor(hex: 0x24262C))
+    static let road = lambert(UIColor(hex: 0x15161A))
+    static let park = lambert(UIColor(hex: 0x13251B))
+    static let tree = lambert(UIColor(hex: 0x1F5A35))
+    static let water = lambert(UIColor(hex: 0x142836))
+
+    /// Дома: крыша светлее стен, низ стен темнее, по стенам — редкие тёплые полоски окон (без картинок, расчётом).
+    static let house: SCNMaterial = {
+        let m = lambert(UIColor(hex: 0x3A3B42))
+        m.diffuse.contents = dot(UIColor(hex: 0x3A3B42))   // картинка в одну точку: без неё шейдер не получает координаты стен
+        m.shaderModifiers = [.surface: """
+        float cityHash(float2 p) { return fract(sin(dot(p, float2(41.3, 289.1))) * 43758.5453); }
+        #pragma body
+        float2 t = _surface.diffuseTexcoord;
+        float y = (scn_frame.inverseViewTransform * float4(_surface.position, 1.0)).y;
+        if (t.y < -0.5) {
+            _surface.diffuse.rgb = float3(0.050, 0.052, 0.066);
+        } else {
+            float home = floor(t.x / 1000.0);
+            float u = t.x - home * 1000.0;
+            float3 wall = float3(0.046, 0.047, 0.056) * mix(0.4, 1.0, smoothstep(0.0, 22.0, y));
+            _surface.diffuse.rgb = mix(wall, float3(0.10, 0.104, 0.125), 1.0 - smoothstep(0.5, 0.9, t.y));
+            float floorNo = floor(t.y / 3.3);
+            float v = fract(t.y / 3.3);
+            float aa = max(fwidth(t.y / 3.3), 0.0001);
+            float wide = mix(4.5, 13.0, cityHash(float2(floorNo, home)));
+            float cell = floor(u / wide);
+            float slit = smoothstep(0.42 - aa, 0.42 + aa, v) * (1.0 - smoothstep(0.56 - aa, 0.56 + aa, v)) * clamp(0.28 / aa, 0.0, 1.0);
+            float lit = step(0.45, cityHash(float2(floor(u / 38.0), home))) * step(0.5, cityHash(float2(cell + home, floorNo)))
+                * step(0.7, fract(u / wide) * wide) * step(4.0, y) * step(1.5, t.y);
+            _surface.emission.rgb = float3(0.34, 0.20, 0.075) * slit * lit * (0.45 + 0.55 * cityHash(float2(floorNo, cell)));
+        }
+        """]
+        return m
+    }()
+
+    static let thing: SCNMaterial = {
+        let m = lambert(lime)
+        m.emission.contents = lime.withAlphaComponent(1)
+        m.emission.intensity = 0.1
+        return m
+    }()
+
+    /// Линия пути: по ней бежит светлый отблеск.
+    static let way: SCNMaterial = {
+        let m = plain(dot(lime))
+        m.shaderModifiers = [.surface: """
+        #pragma body
+        float run = fract(_surface.diffuseTexcoord.x / 190.0 - scn_frame.time * 0.3);
+        _surface.diffuse.rgb = mix(_surface.diffuse.rgb, float3(0.93, 1.0, 0.8), smoothstep(0.7, 1.0, run) * 0.8);
+        """]
+        return m
+    }()
+    /// То же сквозь дома — еле видно, чтобы путь не обрывался за стеной.
+    static let wayBehind: SCNMaterial = { let m = plain(lime.withAlphaComponent(0.2)); m.readsFromDepthBuffer = false; return m }()
+
+    static func lambert(_ c: UIColor) -> SCNMaterial {
+        let m = SCNMaterial()
+        m.lightingModel = .lambert
+        m.diffuse.contents = c
+        return m
+    }
+
+    /// Ровный цвет или картинка без света; поверх домов — depth: false.
+    static func plain(_ c: Any, depth: Bool = true) -> SCNMaterial {
+        let m = SCNMaterial()
+        m.lightingModel = .constant
+        m.diffuse.contents = c
+        m.writesToDepthBuffer = depth
+        m.readsFromDepthBuffer = depth
+        return m
+    }
+
+    static func source<V>(_ a: [V], _ s: SCNGeometrySource.Semantic, _ n: Int) -> SCNGeometrySource {
+        SCNGeometrySource(data: a.withUnsafeBytes { Data($0) }, semantic: s, vectorCount: a.count, usesFloatComponents: true,
+                          componentsPerVector: n, bytesPerComponent: 4, dataOffset: 0, dataStride: MemoryLayout<V>.stride)
+    }
+
+    static func node(_ m: CityMesh, _ ink: SCNMaterial, shadow: Bool = false) -> SCNNode? {
+        guard !m.isEmpty else { return nil }
+        let g = SCNGeometry(sources: [source(m.pos, .vertex, 3), source(m.nor, .normal, 3), source(m.uv, .texcoord, 2)],
+                            elements: [SCNGeometryElement(data: m.idx.withUnsafeBytes { Data($0) }, primitiveType: .triangles, primitiveCount: m.idx.count / 3, bytesPerIndex: 4)])
+        g.materials = [ink]
+        let n = SCNNode(geometry: g)
+        n.castsShadow = shadow
+        return n
+    }
+
+    // MARK: Надписи и круги — картинками
+
+    private static func dot(_ c: UIColor) -> UIImage { draw(CGSize(width: 4, height: 4)) { r, _ in c.setFill(); UIRectFill(r) } }
+
+    static func draw(_ size: CGSize, _ body: (CGRect, CGContext) -> Void) -> UIImage {
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 3
+        f.opaque = false
+        return UIGraphicsImageRenderer(size: size, format: f).image { body(CGRect(origin: .zero, size: size), $0.cgContext) }
+    }
+
+    /// Плашка с ценой, числом или «Вы здесь»: высота плашки — 1, ширина — по тексту. Всегда лицом к экрану и поверх домов.
+    static func label(_ text: String, fill: UIColor, ink: UIColor) -> SCNNode {
+        let font = UIFont(name: "Onest-Bold", size: 17) ?? .boldSystemFont(ofSize: 17)
+        let s = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: ink])
+        let w = ceil(s.size().width) + 24, h: CGFloat = 34
+        let img = draw(CGSize(width: w, height: h)) { r, _ in
+            fill.setFill()
+            UIBezierPath(roundedRect: r, cornerRadius: 11).fill()
+            s.draw(at: CGPoint(x: 12, y: (h - s.size().height) / 2))
+        }
+        let p = SCNPlane(width: w / h, height: 1)
+        p.materials = [plain(img, depth: false)]
+        let n = SCNNode(geometry: p)
+        n.pivot = SCNMatrix4MakeTranslation(0, -0.5, 0)
+        n.constraints = [SCNBillboardConstraint()]
+        n.renderingOrder = 30
+        n.castsShadow = false
+        return n
+    }
+
+    /// Круг на земле: мягкая заливка и тонкая кромка.
+    static func circle(_ c: UIColor, radius: Float, edge: CGFloat = 0.9, fill: CGFloat = 0.3, depth: Bool = true) -> SCNNode {
+        let side: CGFloat = 320
+        let img = draw(CGSize(width: side, height: side)) { r, ctx in
+            let mid = CGPoint(x: side / 2, y: side / 2), space = CGColorSpaceCreateDeviceRGB()
+            if let g = CGGradient(colorsSpace: space, colors: [c.withAlphaComponent(fill).cgColor, c.withAlphaComponent(fill * 0.3).cgColor, c.withAlphaComponent(fill * 0.12).cgColor] as CFArray, locations: [0, 0.6, 1]) {
+                ctx.addEllipse(in: r.insetBy(dx: 3, dy: 3)); ctx.clip()
+                ctx.drawRadialGradient(g, startCenter: mid, startRadius: 0, endCenter: mid, endRadius: side / 2, options: [])
+                ctx.resetClip()
+            }
+            c.withAlphaComponent(edge).setStroke()
+            let p = UIBezierPath(ovalIn: r.insetBy(dx: 4, dy: 4))
+            p.lineWidth = 4
+            p.stroke()
+        }
+        let p = SCNPlane(width: CGFloat(radius) * 2, height: CGFloat(radius) * 2), m = plain(img, depth: false)
+        m.readsFromDepthBuffer = depth
+        p.materials = [m]
+        let n = SCNNode(geometry: p)
+        n.eulerAngles.x = -.pi / 2
+        n.renderingOrder = 10
+        n.castsShadow = false
+        return n
+    }
+}

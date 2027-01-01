@@ -14,8 +14,12 @@ struct NearView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if app.city.isEmpty && m.here == nil { askPanel } else {
+            if app.city.isEmpty && m.here == nil {
+                askPanel
+                CityEntry().padding(.top, 12)
+            } else {
                 panel
+                CityEntry().padding(.top, 12)
                 chips.padding(.top, 14)
                 content.id("near-list")
             }
@@ -218,6 +222,27 @@ struct NearView: View {
         .padding(.vertical, 26).padding(.horizontal, 20)
         .frame(maxWidth: .infinity)
         .panel(padding: 0)
+    }
+}
+
+/// Вход в «Город» — объёмную карту.
+private struct CityEntry: View {
+    var body: some View {
+        NavigationLink(value: Route.city) {
+            HStack(spacing: 14) {
+                Image(systemName: "building.2.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color(uiColor: CityInk.lime))
+                    .frame(width: 46, height: 46).background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color(uiColor: CityInk.sky)))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Город в 3D").font(.on(16.5, .bold)).foregroundStyle(T.text)
+                    Text("Настоящие дома, вы и товары вокруг").font(.on(13)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(T.faint)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .panel(padding: 12)
     }
 }
 

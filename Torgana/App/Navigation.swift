@@ -241,6 +241,7 @@ struct RouteView: View {
         case .style(let t): StyleScreen(tab: t)
         case .tryOn(let k, let id): TryOnScreen(kind: k, id: id)
         case .season: SeasonScreen()
+        case .city: CityView()
         case .page(let slug): PageView(slug: slug)
         case .forgot: ForgotView()
         case .reset(let token): ResetView(token: token)

@@ -26,6 +26,8 @@ enum Route: Hashable {
     case style(StyleTab)
     case tryOn(StyleKind, String)
     case season
+    /// «Город» — объёмная карта с домами, точкой человека и товарами (1.01.2027, пробная сборка).
+    case city
     /// Помощь, её темы и документы (/page/help, /page/safety, /page/rules…).
     case page(String)
     case forgot
@@ -97,6 +99,7 @@ enum SiteLink: Equatable {
 
         switch parts.first ?? "" {
         case "": return .tab(.home, [], list: q["tab"])
+        case "city": return .push(.city)   // адрес приложения: на сайте «Города» нет
         case "favorites": return .tab(.favorites, [])
         case "notices": return .tab(.profile, [.notices])  // уведомления: адрес приложения (у сайта своей страницы нет)
         case "style": return style(Array(parts.dropFirst()))

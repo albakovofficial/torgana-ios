@@ -143,7 +143,7 @@ final class CityScene: CityStage {
         guard let t = thing, CityShape.length(t - me) < 1100, CityShape.length(t - me) > 30 else { aim(me, 900, seconds: seconds); return }
         let d = t - me
         yaw = atan2(-d.x, -d.y)
-        aim(me + d * 0.55, CityShape.length(d) * 1.8 + 460, seconds: seconds)
+        aim(me + d * 0.55, CityShape.length(d) * 2 + 480, seconds: seconds)
     }
 
     func turn(_ a: CGFloat) { yaw += Float(a); aim(target, seconds: 0) }

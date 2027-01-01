@@ -8,7 +8,7 @@ struct CitySign: Sendable, Equatable {
     let street: Float
 
     /// Высота букв на земле при обычном отдалении, метры.
-    static let size: Float = 11
+    static let size: Float = 9.5
     var length: Float { Float(text.count) * Self.size * 0.56 }
 
     /// По квадрату: куски одной улицы соединяем, на ровных местах ставим название, не чаще раза в 320 метров.

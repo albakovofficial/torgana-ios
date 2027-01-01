@@ -112,7 +112,8 @@ private struct CityBoard: View {
             Spacer()
             // Условие открытой карты: указать, чьи данные. У Яндекса на карте свой логотип.
             if maker == .ours { Button("© OpenStreetMap") { if let u = URL(string: "https://www.openstreetmap.org/copyright") { openURL(u) } }
-                .font(.on(11)).foregroundStyle(T.muted).buttonStyle(.plain) }
+                .font(.on(11)).foregroundStyle(T.muted).buttonStyle(.plain)
+                .padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(T.bg.opacity(0.75))) }
         }
         .padding(.horizontal, 6)
     }

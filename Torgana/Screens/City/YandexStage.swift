@@ -127,7 +127,7 @@ final class YandexStage: NSObject, CityStage {
         guard let t = thing, (30..<1100).contains(CityShape.length(t - me)) else { aim(me, 900, seconds: seconds); return }
         let d = t - me
         azimuth = (atan2(d.x, -d.y) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
-        aim(me + d * 0.55, CityShape.length(d) * 1.8 + 460, seconds: seconds)
+        aim(me + d * 0.55, CityShape.length(d) * 2 + 480, seconds: seconds)
     }
 
     func face(_ p: Meters) {}   // высоты домов Яндекса нам неизвестны — сторону оставляем прежней

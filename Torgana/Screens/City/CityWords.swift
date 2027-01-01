@@ -82,7 +82,7 @@ final class CityWords {
 
     private func picture(_ text: String) -> UIImage {
         if let i = pictures[text] { return i }
-        let i = Self.draw(text, size: 20, ink: UIColor(hex: 0xA6A9B4))
+        let i = Self.draw(text, size: 20, ink: UIColor(hex: 0x9EA1AD))
         pictures[text] = i
         return i
     }
@@ -90,7 +90,7 @@ final class CityWords {
     /// Буквы с тёмной обводкой: читаются и на дороге, и поверх крыши.
     private static func draw(_ text: String, size: CGFloat, ink: UIColor) -> UIImage {
         let font = UIFont(name: "Onest-SemiBold", size: size) ?? .systemFont(ofSize: size, weight: .semibold)
-        let back = NSAttributedString(string: text, attributes: [.font: font, .strokeColor: UIColor(hex: 0x0F1013), .strokeWidth: 22, .foregroundColor: UIColor(hex: 0x0F1013)])
+        let back = NSAttributedString(string: text, attributes: [.font: font, .strokeColor: UIColor(hex: 0x0F1013), .strokeWidth: 13, .foregroundColor: UIColor(hex: 0x0F1013)])
         let front = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: ink])
         let s = front.size()
         return CityInk.draw(CGSize(width: ceil(s.width) + 8, height: size * 1.5)) { r, _ in

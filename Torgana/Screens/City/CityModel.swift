@@ -281,7 +281,7 @@ final class CityModel: ObservableObject {
         houses?.setWay(nil)
         city.select(i)
         withAnimation(.smooth(duration: 0.3)) { picked = i }
-        await go(i.at) { c, s in c.face(i.at); c.aim(i.at, 520, seconds: s) }
+        await go(i.at) { c, s in c.face(i.at); c.aim(i.at, 620, seconds: s) }
         if picked == i { lead(to: i) }
     }
 

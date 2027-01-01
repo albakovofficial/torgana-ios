@@ -196,11 +196,13 @@ extension CityPlan {
         }
         h.cap = min(h.cap, max(0, h.height - h.base - 0.5))
         let paint = (tags["roof:colour"] ?? tags["building:colour"] ?? "").lowercased() + (tags["roof:material"] ?? "")
-        h.gold = Self.golden(paint) && abs(CityShape.area(area.outer)) < 400   // купола часто записаны стопкой дисков, поэтому золото — по краске, а не по форме
+        // Купола часто записаны стопкой дисков, поэтому золото — по краске и месту наверху, а не по форме. Жёлтый дом золотым не делаем.
+        let raised = switch h.roof { case .dome, .onion: true; default: h.base > 5 }
+        h.gold = raised && Self.golden(paint) && abs(CityShape.area(area.outer)) < 400
         return h
     }
 
-    private static func golden(_ s: String) -> Bool { ["gold", "ffd7", "yellow", "ffcc", "daa5", "d4af", "ffd1", "ffdf", "e6c"].contains { s.contains($0) } }
+    private static func golden(_ s: String) -> Bool { ["gold", "ffd7", "ffcc", "daa5", "d4af", "ffd1", "ffdf", "e6c"].contains { s.contains($0) } }
 
     private static func number(_ s: String?) -> Float? { s.flatMap { Float($0.replacingOccurrences(of: ",", with: ".").prefix { $0.isNumber || $0 == "." }) } }
 

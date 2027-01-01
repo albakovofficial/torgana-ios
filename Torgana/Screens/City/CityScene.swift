@@ -2,7 +2,7 @@ import SceneKit
 
 /// Сцена «Города»: дома, свет, камера и то, что на ней стоит. Что показывать, решает CityModel.
 @MainActor
-final class CityScene {
+final class CityScene: CityStage {
     let scene = SCNScene()
     let camera = SCNNode()
     private let rig = SCNNode()      // куда смотрим
@@ -78,7 +78,7 @@ final class CityScene {
     // MARK: Камера
 
     /// Посмотреть на точку. Она чуть выше середины экрана: внизу лежит карточка.
-    func aim(_ p: Meters, _ d: Float? = nil, seconds: Double) {
+    func aim(_ p: Meters, _ d: Float?, seconds: Double) {
         target = p
         distance = min(Self.far, max(Self.near, d ?? distance))
         let back = distance * 0.1
@@ -179,10 +179,12 @@ final class CityScene {
 
     // MARK: Товары, человек и путь
 
-    func place(_ list: [CityThing]) {
+    func open(_ grid: CityGrid) {}   // наши дома уже приходят в метрах
+
+    func place(_ list: [CityPlace]) {
         things.forEach { $0.node.removeFromParentNode() }
-        things = list
-        for t in list { t.labels(labelSize); scene.rootNode.addChildNode(t.node) }
+        things = list.map(CityThing.init)
+        for t in things { t.labels(labelSize); scene.rootNode.addChildNode(t.node) }
     }
 
     func select(_ item: CityItem?) {

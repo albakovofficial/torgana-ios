@@ -4,12 +4,11 @@ import SceneKit
 /// Несколько объявлений в одном месте — одна модель и число.
 @MainActor
 final class CityThing {
-    /// Круг — это и точность места: точный адрес продавца не показываем.
-    nonisolated static let radius: Float = 46
     private static let size: Float = 42
     let node = SCNNode()
-    let at: Meters
-    let items: [CityItem]
+    let place: CityPlace
+    var at: Meters { place.at }
+    var items: [CityItem] { place.items }
     private let model = SCNNode()
     private let card = SCNNode()
     private let tilt = SCNNode()
@@ -19,11 +18,11 @@ final class CityThing {
     private var shown: Int?
     private var modelTop: Float = 30
 
-    init(at: Meters, items: [CityItem]) {
-        self.at = at
-        self.items = items
+    init(_ place: CityPlace) {
+        self.place = place
+        let at = place.at, items = place.items
         node.simdPosition = SIMD3(at.x, 1.6, at.y)
-        node.addChildNode(CityInk.circle(CityInk.lime, radius: Self.radius))
+        node.addChildNode(CityInk.circle(CityInk.lime, radius: CityPlace.radius))
         if let (g, h) = CityModels.geometry(items[0].card.subcategory ?? "all") {
             model.geometry = g
             model.simdScale = SIMD3(repeating: Self.size)

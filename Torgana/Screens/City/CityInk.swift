@@ -111,15 +111,8 @@ enum CityInk {
 
     /// Плашка с ценой, числом или «Вы здесь»: высота плашки — 1, ширина — по тексту. Всегда лицом к экрану и поверх домов.
     static func label(_ text: String, fill: UIColor, ink: UIColor) -> SCNNode {
-        let font = UIFont(name: "Onest-Bold", size: 17) ?? .boldSystemFont(ofSize: 17)
-        let s = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: ink])
-        let w = ceil(s.size().width) + 24, h: CGFloat = 34
-        let img = draw(CGSize(width: w, height: h)) { r, _ in
-            fill.setFill()
-            UIBezierPath(roundedRect: r, cornerRadius: 11).fill()
-            s.draw(at: CGPoint(x: 12, y: (h - s.size().height) / 2))
-        }
-        let p = SCNPlane(width: w / h, height: 1)
+        let img = plate(text, fill: fill, ink: ink)
+        let p = SCNPlane(width: img.size.width / img.size.height, height: 1)
         p.materials = [plain(img, depth: false)]
         let n = SCNNode(geometry: p)
         n.pivot = SCNMatrix4MakeTranslation(0, -0.5, 0)
@@ -127,6 +120,17 @@ enum CityInk {
         n.renderingOrder = 30
         n.castsShadow = false
         return n
+    }
+
+    static func plate(_ text: String, fill: UIColor, ink: UIColor) -> UIImage {
+        let font = UIFont(name: "Onest-Bold", size: 17) ?? .boldSystemFont(ofSize: 17)
+        let s = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: ink])
+        let w = ceil(s.size().width) + 24, h: CGFloat = 34
+        return draw(CGSize(width: w, height: h)) { r, _ in
+            fill.setFill()
+            UIBezierPath(roundedRect: r, cornerRadius: 11).fill()
+            s.draw(at: CGPoint(x: 12, y: (h - s.size().height) / 2))
+        }
     }
 
     /// Круг на земле: мягкая заливка и тонкая кромка.

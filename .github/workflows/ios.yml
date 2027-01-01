@@ -44,6 +44,9 @@ on:
         options: [macos-15-intel, macos-15, macos-26]
         default: macos-15-intel
 
+env:
+  YANDEX_MAPKIT_KEY: ${{ secrets.YANDEX_MAPKIT_KEY }}   # карта Яндекса в пробном «Городе»; ключ вводит владелец
+
 concurrency:
   group: ios-${{ github.ref }}-${{ inputs.runner }}
   cancel-in-progress: true
@@ -285,6 +288,7 @@ jobs:
                   # «Город»: человек в центре Казани (#me), место примерное (#rough), выбран N-й товар (#pickN), Москва (#msk), без геопозиции — просто /city
                   "/city"*) route="/city"; extra="-city Казань"
                     case "$rr" in *"#me"*|*"#pick"*) extra="$extra -cityAt 55.7895,49.1185" ;; *"#rough"*) extra="$extra -cityAt 55.7895,49.1185 -cityRough YES" ;; *"#msk"*) extra="$extra -cityAt 55.7565,37.6130" ;; esac
+                    [[ "$rr" != *"#ya"* ]] || extra="$extra -cityYandex YES"   # карта Яндекса: «/city#me#ya», «/city#ya#pick1»
                     [[ "$rr" != *"#pick"* ]] || extra="$extra -cityPick ${rr##*#pick}" ;;
                   "/new#place") route="/new"; extra="-step 3 -sheet place" ;;   # подача: «Где товар?» с картой
                   "/new#street") route="/new"; extra="-step 3 -sheet street" ;;   # «Где товар?», когда карты Apple на паузе

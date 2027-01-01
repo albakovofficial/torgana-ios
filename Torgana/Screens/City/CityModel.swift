@@ -20,7 +20,9 @@ final class CityModel: ObservableObject {
     @Published private(set) var veil = true
     @Published private(set) var hasWay = false
 
-    let city = CityScene()
+    let city: any CityStage
+    /// Наша карта: дома и улицы строим сами. У Яндекса они свои — строить нечего.
+    private var houses: CityScene? { city as? CityScene }
     private var grid: CityGrid?
     private var spot: CLLocation?
     private var listener: Task<Void, Never>?
@@ -29,7 +31,8 @@ final class CityModel: ObservableObject {
     private var wayFrom: Meters?
     private var wayTask: Task<Void, Never>?
 
-    init() {
+    init(_ stage: any CityStage) {
+        city = stage
         city.onMove = { [weak self] p in self?.moved(p) }
     }
 
@@ -55,6 +58,7 @@ final class CityModel: ObservableObject {
             }
             let g = CityGrid(lat: at.lat, lng: at.lng)
             grid = g
+            city.open(g)
             items = points.compactMap { p in cards[p.id].map { CityItem(card: $0, place: p.place, at: g.meters(p.lat, p.lng)) } }
                 .sorted { CityShape.length($0.at) < CityShape.length($1.at) }
             city.place(Self.group(items))
@@ -92,12 +96,12 @@ final class CityModel: ObservableObject {
     }
 
     /// Объявления ближе полусотни метров друг к другу (одно метро, один дом) — одно место.
-    private static func group(_ items: [CityItem]) -> [CityThing] {
+    private static func group(_ items: [CityItem]) -> [CityPlace] {
         var spots: [(Meters, [CityItem])] = []
         for i in items {
-            if let k = spots.firstIndex(where: { CityShape.length($0.0 - i.at) < CityThing.radius * 2 }) { spots[k].1.append(i) } else { spots.append((i.at, [i])) }
+            if let k = spots.firstIndex(where: { CityShape.length($0.0 - i.at) < CityPlace.radius * 2 }) { spots[k].1.append(i) } else { spots.append((i.at, [i])) }
         }
-        return spots.map { CityThing(at: $0.0, items: $0.1) }
+        return spots.map { CityPlace(at: $0.0, items: $0.1) }
     }
 
     // MARK: Где человек
@@ -176,7 +180,7 @@ final class CityModel: ObservableObject {
     }
 
     private func need(_ p: Meters) {
-        guard let g = grid, phase == .ready else { return }
+        guard let g = grid, phase == .ready, let city = houses else { return }
         lastNeed = p
         let cells = CityCell.around(p, r: city.distance * 0.85, grid: g)
         city.keep(Set(cells))
@@ -185,14 +189,14 @@ final class CityModel: ObservableObject {
 
     @discardableResult
     private func build(_ c: CityCell, _ g: CityGrid) -> Task<Void, Never>? {
-        if city.has(c) { return nil }
+        guard let city = houses, !city.has(c) else { return nil }
         if let t = loads[c] { return t }
         let clear = items.map(\.at)
         let t = Task { [weak self] in
             do {
-                let b = try await CityMap.shared.block(c, grid: g, clear: clear, radius: CityThing.radius * 0.8)
+                let b = try await CityMap.shared.block(c, grid: g, clear: clear, radius: CityPlace.radius * 0.8)
                 guard let self, self.grid == g else { return }
-                self.city.add(b, animated: !self.veil)
+                city.add(b, animated: !self.veil)
             } catch {
                 if !error.isCancellation, let self, self.grid == g { self.broken = true }
             }
@@ -225,7 +229,7 @@ final class CityModel: ObservableObject {
         lastNeed = nil
         following = true
         hasWay = false
-        city.setWay(nil)
+        houses?.setWay(nil)
         city.clear()
     }
 
@@ -255,7 +259,7 @@ final class CityModel: ObservableObject {
         guard picked != nil else { return }
         wayTask?.cancel()
         hasWay = false
-        city.setWay(nil)
+        houses?.setWay(nil)
         city.select(nil)
         withAnimation(.smooth(duration: 0.3)) { picked = nil }
         city.aim(city.target, max(city.distance, 760), seconds: 0.7)
@@ -274,7 +278,7 @@ final class CityModel: ObservableObject {
         wayTask?.cancel()
         hasWay = false
         wayFrom = nil
-        city.setWay(nil)
+        houses?.setWay(nil)
         city.select(i)
         withAnimation(.smooth(duration: 0.3)) { picked = i }
         await go(i.at) { c, s in c.face(i.at); c.aim(i.at, 520, seconds: s) }
@@ -282,7 +286,7 @@ final class CityModel: ObservableObject {
     }
 
     /// Рядом — плавно подлетаем, далеко — гасим и открываем уже на месте.
-    private func go(_ p: Meters, look: (CityScene, Double) -> Void) async {
+    private func go(_ p: Meters, look: (any CityStage, Double) -> Void) async {
         if CityShape.length(p - city.target) < 1600 { look(city, 1.0); return }
         withAnimation(.easeIn(duration: 0.22)) { veil = true }
         try? await Task.sleep(for: .milliseconds(240))
@@ -294,9 +298,10 @@ final class CityModel: ObservableObject {
 
     /// Путь по улицам — если до товара можно дойти (до двух километров) и точка человека точная.
     private func lead(to i: CityItem) {
-        guard let p = me, !rough, let g = grid else { return }
+        // На карте Яндекса линии пути нет: вести по маршруту на их бесплатной карте нельзя.
+        guard let p = me, !rough, let g = grid, let city = houses else { return }
         let m = CityShape.length(p - i.at)
-        guard m < 2000, m > CityThing.radius else { return }
+        guard m < 2000, m > CityPlace.radius else { return }
         wayFrom = p
         wayTask?.cancel()
         wayTask = Task { [weak self] in
@@ -304,14 +309,14 @@ final class CityModel: ObservableObject {
             var cells = Set<CityCell>()
             for k in stride(from: Float(0), through: 1, by: 0.25) { cells.formUnion(CityCell.around(p + (i.at - p) * k, r: 150, grid: g)) }
             for t in cells.compactMap({ self.build($0, g) }) { await t.value }
-            let streets = self.city.streets
+            let streets = city.streets
             let line = await Task.detached { () -> [Meters]? in
                 var w = CityWay()
                 w.add(streets)
-                return w.path(from: p, to: i.at, stop: CityThing.radius)
+                return w.path(from: p, to: i.at, stop: CityPlace.radius)
             }.value
             guard !Task.isCancelled, self.picked == i else { return }
-            self.city.setWay(line)
+            city.setWay(line)
             self.hasWay = line != nil
         }
     }

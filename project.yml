@@ -7,6 +7,11 @@ options:
     iOS: "17.0"
   developmentLanguage: ru
   createIntermediateGroups: true
+packages:
+  # Проба «Города» на карте Яндекса (1.01.2027): официальный пакет, бесплатная версия (lite). Не одобрят — убрать вместе с YandexStage.
+  YandexMaps:
+    url: https://github.com/yandex/mapkit-ios-lite
+    exactVersion: 4.47.0
 settings:
   base:
     SWIFT_VERSION: "6.0"                 # строгая проверка потоков (complete) — ошибки, а не предупреждения
@@ -28,6 +33,8 @@ targets:
     sources:
       - path: Torgana
     dependencies:
+      - package: YandexMaps
+        product: YandexMapsMobileLite
       - target: TorganaNotify             # текст, фото и аватар в уведомлениях (вариант Б, 16.12)
     settings:
       base:
@@ -40,6 +47,8 @@ targets:
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconCobalt AppIconNight AppIconGold AppIconSunset AppIconWinter
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO
+        OTHER_LDFLAGS: "$(inherited) -ObjC"   # библиотека Яндекса собрана из категорий Objective-C
+        YANDEX_MAPKIT_KEY: ${YANDEX_MAPKIT_KEY}   # секрет репозитория; нет его — экран скажет, что карта не подключена
   # Расширение уведомлений: скачивает фото объявления и аватар собеседника для push (сервер ставит mutable-content).
   TorganaNotify:
     type: app-extension

@@ -2,19 +2,50 @@ import SwiftUI
 
 /// «Город» — объёмная карта: настоящие дома, вы и товары вокруг. Открывается из «Рядом». Всегда тёмный.
 struct CityView: View {
-    @StateObject private var m = CityModel()
+    /// Проба: сравнить нашу карту и Яндекс на одном и том же месте.
+    @State private var maker: CityMaker = {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "cityYandex") { return .yandex }   // снимки CI
+        #endif
+        return .ours
+    }()
+
+    var body: some View {
+        CityBoard(maker: $maker).id(maker)
+            .environment(\.colorScheme, .dark)
+            .statusBarHidden()
+            .toolbar(.hidden, for: .navigationBar)
+            .hidesTabBar()
+    }
+}
+
+private struct CityBoard: View {
+    @Binding var maker: CityMaker
+    @StateObject private var m: CityModel
     @State private var playing = true
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @Environment(\.openURL) private var openURL
 
+    init(maker: Binding<CityMaker>) {
+        _maker = maker
+        let chosen = maker.wrappedValue
+        _m = StateObject(wrappedValue: CityModel(chosen.stage))
+    }
+
+    /// Карта Яндекса без ключа не открывается.
+    private var locked: Bool { maker == .yandex && !YandexStage.ready }
+
     var body: some View {
         ZStack {
             Color(uiColor: CityInk.sky).ignoresSafeArea()
-            CityCanvas(city: m.city, playing: playing, lively: m.hasWay, onTouch: { m.touched() }, onPick: pick)
-                .ignoresSafeArea()
-                .opacity(m.veil ? 0 : 1)
-            if m.veil && m.phase != .ask && !failed { ProgressView().tint(.white).controlSize(.large) }
+            Group {
+                if let c = m.city as? CityScene { CityCanvas(city: c, playing: playing, lively: m.hasWay, onTouch: { m.touched() }, onPick: pick) }
+                if let y = m.city as? YandexStage { YandexCanvas(city: y, playing: playing, onTouch: { m.touched() }, onPick: pick) }
+            }
+            .ignoresSafeArea()
+            .opacity(m.veil ? 0 : 1)
+            if m.veil && m.phase != .ask && !failed && !locked { ProgressView().tint(.white).controlSize(.large) }
             VStack(spacing: 10) {
                 top
                 Spacer(minLength: 0)
@@ -23,18 +54,14 @@ struct CityView: View {
             }
             .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 6)
         }
-        .environment(\.colorScheme, .dark)
-        .statusBarHidden()
-        .toolbar(.hidden, for: .navigationBar)
-        .hidesTabBar()
-        .task { await m.start(city: app.city) }
+        .task { if !locked { await m.start(city: app.city) } }
         .onAppear { playing = true; m.listen() }
         .onDisappear { playing = false; m.stop() }
     }
 
     private var failed: Bool { if case .failed = m.phase { true } else { false } }
 
-    private func pick(_ t: CityThing?) {
+    private func pick(_ t: CityPlace?) {
         guard m.phase == .ready else { return }
         Haptic.select()
         guard let t else { Task { await m.close() }; return }
@@ -49,7 +76,10 @@ struct CityView: View {
         HStack {
             BackButton()
             Spacer()
-            if m.phase == .ready {
+            Picker("Чья карта", selection: $maker) { ForEach(CityMaker.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                .pickerStyle(.segmented).frame(width: 168)
+            Spacer()
+            if m.phase != .ready { Color.clear.frame(width: 44, height: 44) } else {
                 Button { Haptic.tap(); if m.me == nil { locate() } else { m.home() } } label: {
                     Image(systemName: m.me == nil ? "location" : "location.fill").font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(m.following && m.me != nil ? Color(uiColor: CityInk.lime) : T.text)
@@ -73,9 +103,9 @@ struct CityView: View {
                 Text("Строим дома…").font(.on(13)).foregroundStyle(T.muted)
             }
             Spacer()
-            // Условие открытой карты: указать, чьи данные.
-            Button("© OpenStreetMap") { if let u = URL(string: "https://www.openstreetmap.org/copyright") { openURL(u) } }
-                .font(.on(11)).foregroundStyle(T.muted).buttonStyle(.plain)
+            // Условие открытой карты: указать, чьи данные. У Яндекса на карте свой логотип.
+            if maker == .ours { Button("© OpenStreetMap") { if let u = URL(string: "https://www.openstreetmap.org/copyright") { openURL(u) } }
+                .font(.on(11)).foregroundStyle(T.muted).buttonStyle(.plain) }
         }
         .padding(.horizontal, 6)
     }
@@ -83,6 +113,10 @@ struct CityView: View {
     // MARK: Низ
 
     @ViewBuilder private var bottom: some View {
+        if locked { sheet("Карта Яндекса ещё не подключена", "Ключ Яндекса добавляется при сборке приложения.") { EmptyView() } } else { open }
+    }
+
+    @ViewBuilder private var open: some View {
         switch m.phase {
         case .loading: EmptyView()
         case .ask:

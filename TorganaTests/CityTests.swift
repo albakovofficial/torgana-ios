@@ -78,4 +78,16 @@ final class CityTests: XCTestCase {
         }
         XCTAssertNotNil(CityModels.geometry("такого раздела нет"), "незнакомый раздел — общая модель")
     }
+
+    /// Файл модели для карты Яндекса: заголовок, длина и части сходятся.
+    @MainActor func testModelFileForYandex() throws {
+        let d = try XCTUnwrap(CityModels.glb("dogs", size: 42))
+        let word = { (at: Int) in Int(d.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: at, as: UInt32.self) }) }
+        XCTAssertEqual(word(0), 0x4654_6C67)
+        XCTAssertEqual(word(8), d.count)
+        let head = word(12)
+        XCTAssertEqual(20 + head + 8 + word(20 + head), d.count)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: d[20..<(20 + head)]) as? [String: Any])
+        XCTAssertEqual((json["accessors"] as? [Any])?.count, 4)
+    }
 }

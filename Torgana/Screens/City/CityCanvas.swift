@@ -8,7 +8,7 @@ struct CityCanvas: UIViewRepresentable {
     /// Бежит отблеск по пути — рисуем непрерывно; иначе кадр рисуется, только когда что-то меняется.
     let lively: Bool
     let onTouch: () -> Void
-    let onPick: (CityThing?) -> Void
+    let onPick: (CityPlace?) -> Void
 
     func makeCoordinator() -> Hands { Hands(self) }
 
@@ -78,7 +78,7 @@ struct CityCanvas: UIViewRepresentable {
                 let d = hypot(CGFloat(q.x) - p.x, CGFloat(q.y) - p.y)
                 return d < 54 ? (t, d) : nil
             }
-            parent.onPick(hits.min { $0.1 < $1.1 }?.0)
+            parent.onPick(hits.min { $0.1 < $1.1 }?.0.place)
         }
     }
 }

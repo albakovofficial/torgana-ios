@@ -36,8 +36,7 @@ final class YandexStage: NSObject, CityStage {
         let ring: YMKCircleMapObject, model: YMKPlacemarkMapObject, top: YMKPlacemarkMapObject
     }
 
-    /// Одна карта на всё время работы приложения: создавать и разбирать её при каждом переключении дорого, и видеочип не успевает закончить кадр.
-    private static var window: YMKMapView?
+    /// У каждого экрана карта своя: общая доставалась не тому экрану, когда навигация собирает его дважды.
     private static func make() -> YMKMapView? {
         #if targetEnvironment(simulator) && arch(arm64)
         YMKMapView(frame: .zero, vulkanPreferred: true, transparencySupport: false)   // на таком симуляторе другой графики нет
@@ -49,12 +48,9 @@ final class YandexStage: NSObject, CityStage {
     override init() {
         if Self.ready {
             _ = Self.kit
-            let v = Self.window ?? Self.make()
-            Self.window = v
-            view = v
+            view = Self.make()
         } else { view = nil }
         super.init()
-        map?.mapObjects.clear()
         guard let map else { return }
         view?.mapWindow?.addSizeChangedListener(with: self)
         map.isNightModeEnabled = true

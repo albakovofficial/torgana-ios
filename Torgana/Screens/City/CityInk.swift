@@ -16,7 +16,8 @@ enum CityInk {
 
     /// Главная дорога с разметкой: сплошная посередине, пунктир между полосами. Издалека линии тают, а не рябят.
     static let main: SCNMaterial = {
-        let m = lambert(dot(UIColor(hex: 0x4A4D58)))
+        let m = lambert(UIColor(hex: 0x4A4D58))
+        m.diffuse.contents = dot(UIColor(hex: 0x4A4D58))   // как у домов: картинка в точку даёт шейдеру координаты
         m.shaderModifiers = [.surface: """
         #pragma body
         float2 t = _surface.diffuseTexcoord;
@@ -34,7 +35,7 @@ enum CityInk {
     }()
 
     /// Дороги издалека: толщину на экране держит шейдер — не тоньше волоска и не шире настоящей.
-    static let far: [SCNMaterial] = [(0x74777F, 11.0, 1.5), (0x666974, 8.0, 1.25), (0x50535D, 7.0, 0.85), (0x41444C, 5.0, 0.6)].map { hex, real, thin in
+    static let far: [SCNMaterial] = ([(0x74777F, 11.0, 1.5), (0x666974, 8.0, 1.25), (0x50535D, 7.0, 0.85), (0x41444C, 5.0, 0.6)] as [(UInt32, Double, Double)]).map { hex, real, thin in
         let m = plain(UIColor(hex: hex))
         m.isDoubleSided = true
         m.shaderModifiers = [.geometry: """

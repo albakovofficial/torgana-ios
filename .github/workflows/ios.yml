@@ -330,6 +330,7 @@ jobs:
                   sleep 6
                 done
                 echo "пустой экран: $mode $r (попытка $try)"
+                sample "$(pgrep -x Torgana | head -1)" 1 -mayDie 2>/dev/null | sed -n '/Call graph/,/Total number/p' | cut -c1-190 | head -70 || true   # чем занято приложение
               done
             done
           done

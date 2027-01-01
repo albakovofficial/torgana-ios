@@ -14,7 +14,7 @@ final class CityScene {
     private var meRing: SCNNode?
     private var wayNode: SCNNode?
     private(set) var things: [CityThing] = []
-    private var blocks: [CityCell: (node: SCNNode, streets: [CityStreet])] = [:]
+    private var blocks: [CityCell: (node: SCNNode, block: CityBlock)] = [:]
 
     private(set) var target = Meters(0, 0)
     private(set) var distance: Float = 900
@@ -77,11 +77,11 @@ final class CityScene {
 
     // MARK: Камера
 
-    /// Посмотреть на точку; lift — сдвинуть её выше середины экрана (внизу лежит карточка).
-    func aim(_ p: Meters, _ d: Float? = nil, seconds: Double, lift: Bool = false) {
+    /// Посмотреть на точку. Она чуть выше середины экрана: внизу лежит карточка.
+    func aim(_ p: Meters, _ d: Float? = nil, seconds: Double) {
         target = p
         distance = min(Self.far, max(Self.near, d ?? distance))
-        let back = lift ? distance * 0.11 : 0
+        let back = distance * 0.1
         SCNTransaction.begin()
         SCNTransaction.animationDuration = seconds
         SCNTransaction.animationTimingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.15, 1)
@@ -106,6 +106,36 @@ final class CityScene {
         aim(target + Meters(x * cos(yaw) + y * sin(yaw), -x * sin(yaw) + y * cos(yaw)), seconds: seconds)
     }
 
+    /// Повернуться так, чтобы дома не закрывали товар: из сторон с лучшим обзором — ближайшая к нынешней.
+    func face(_ p: Meters) {
+        let near = blocks.values.flatMap(\.block.bulks).filter { CityShape.length(Meters($0.x, $0.y) - p) < 260 }
+        var best = (yaw, Float.infinity)
+        for k in 0..<16 {
+            let a = yaw + Float(k) * .pi / 8, d = Meters(sin(a), cos(a))
+            var cost = min(Float(k), Float(16 - k)) * 0.6
+            for b in near {
+                let v = Meters(b.x, b.y) - p, along = v.x * d.x + v.y * d.y
+                guard along > 0 else { continue }
+                // Луч от середины фото к камере поднимается на tan(наклона) с каждым метром.
+                let side = max(0, abs(v.x * d.y - v.y * d.x) - b.z - 14), hides = b.w - (4 + max(0, along - b.z) * tan(Self.pitch))
+                if side == 0, hides > 0 { cost += 2 + hides * 0.25 }
+            }
+            if cost < best.1 { best = (a, cost) }
+        }
+        yaw = (best.0 + .pi).truncatingRemainder(dividingBy: 2 * .pi) - .pi
+        // Поворот — короткой дорогой.
+        let now = rig.eulerAngles.y
+        yaw += ((now - yaw) / (2 * .pi)).rounded() * 2 * .pi
+    }
+
+    /// Человек и ближайший товар в одном кадре: товар — впереди.
+    func overview(_ me: Meters, _ thing: Meters?, seconds: Double) {
+        guard let t = thing, CityShape.length(t - me) < 1100, CityShape.length(t - me) > 30 else { aim(me, 900, seconds: seconds); return }
+        let d = t - me
+        yaw = atan2(-d.x, -d.y)
+        aim(me + d * 0.45, CityShape.length(d) * 1.7 + 420, seconds: seconds)
+    }
+
     func turn(_ a: CGFloat) { yaw += Float(a); aim(target, seconds: 0) }
     func zoom(_ k: CGFloat) { aim(target, distance / Float(max(0.1, k)), seconds: 0) }
 
@@ -118,7 +148,9 @@ final class CityScene {
         for child in [CityInk.node(b.houses, CityInk.house, shadow: true), CityInk.node(b.roads, CityInk.road), CityInk.node(b.parks, CityInk.park),
                       CityInk.node(b.trees, CityInk.tree, shadow: true), CityInk.node(b.water, CityInk.water)] { if let child { n.addChildNode(child) } }
         blocks[b.cell]?.node.removeFromParentNode()
-        blocks[b.cell] = (n, b.streets)
+        var light = b
+        for k in [\CityBlock.houses, \.roads, \.parks, \.trees, \.water] { light[keyPath: k] = CityMesh() }   // точки уже у видеочипа — второй раз не храним
+        blocks[b.cell] = (n, light)
         land.addChildNode(n)
         if animated {   // дома вырастают из земли
             n.simdScale.y = 0.02
@@ -143,7 +175,7 @@ final class CityScene {
         place([])
     }
 
-    var streets: [CityStreet] { blocks.values.flatMap(\.streets) }
+    var streets: [CityStreet] { blocks.values.flatMap(\.block.streets) }
 
     // MARK: Товары, человек и путь
 

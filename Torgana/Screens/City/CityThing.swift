@@ -6,7 +6,7 @@ import SceneKit
 final class CityThing {
     /// Круг — это и точность места: точный адрес продавца не показываем.
     nonisolated static let radius: Float = 46
-    private static let size: Float = 34
+    private static let size: Float = 42
     let node = SCNNode()
     let at: Meters
     let items: [CityItem]
@@ -31,6 +31,15 @@ final class CityThing {
             modelTop = h * Self.size
         }
         node.addChildNode(model)
+        // Сквозь дома модель видна слабым силуэтом — товар не теряется за высоким домом.
+        if let g = model.geometry?.copy() as? SCNGeometry {
+            g.materials = [CityInk.ghost]
+            let n = SCNNode(geometry: g)
+            n.castsShadow = false
+            n.renderingOrder = 5      // после домов, но до самой модели: где её видно, она ляжет поверх
+            model.renderingOrder = 6
+            model.addChildNode(n)
+        }
         card.addChildNode(tilt)
         tilt.addChildNode(photo)
         tilt.eulerAngles.x = -0.62   // смотрим сверху — фото чуть запрокинуто к зрителю, иначе выглядит сплющенным
@@ -71,7 +80,7 @@ final class CityThing {
             card.removeAllActions()
             card.isHidden = false
             card.simdScale = SIMD3(repeating: 0.01)
-            let up = SCNAction.scale(to: 1, duration: 0.32)
+            let up = SCNAction.scale(to: 1.25, duration: 0.32)
             up.timingMode = .easeOut
             card.runAction(.sequence([.wait(duration: 0.16), up]))
         }

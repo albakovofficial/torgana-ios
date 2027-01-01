@@ -5,6 +5,8 @@ struct CityBlock: Sendable {
     let cell: CityCell
     var houses = CityMesh(), roads = CityMesh(), parks = CityMesh(), trees = CityMesh(), water = CityMesh()
     var streets: [CityStreet] = []
+    /// Середина, половина ширины и высота домов: по ним выбираем, с какой стороны смотреть на товар.
+    var bulks: [SIMD4<Float>] = []
 
     /// clear — места товаров: дома в этом круге делаем низкими площадками, чтобы товар был виден и не стоял «в чужой квартире».
     init(cell: CityCell, plan: CityPlan, clear: [Meters], radius: Float) {
@@ -14,6 +16,10 @@ struct CityBlock: Sendable {
             let c = h.center
             let open = clear.contains { s in CityShape.length(s - c) < radius || CityShape.contains(h.area.outer, s) || h.area.outer.contains { CityShape.length($0 - s) < radius * 0.6 } }
             houses.house(h, height: open ? 1.2 : max(2.5, h.height))
+            if !open, h.height > 9 {
+                let r = h.area.outer.reduce(Float(0)) { max($0, CityShape.length($1 - c)) }
+                bulks.append(SIMD4(c.x, c.y, r * 0.75, h.height))
+            }
         }
         for s in plan.streets where s.width > 0 { roads.ribbon(s.line, width: s.width, y: 0.5) }
         var seed = UInt32(truncatingIfNeeded: cell.i &* 7919 &+ cell.j &* 104_729) | 1

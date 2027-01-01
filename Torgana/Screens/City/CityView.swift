@@ -101,16 +101,14 @@ struct CityView: View {
         let n = m.items.count
         let title = n == 0 ? "Рядом пока ничего нет" : "\(Fmt.number(n)) \(Fmt.plural(n, "объявление", "объявления", "объявлений"))"
         return sheet(title, note) {
-            if let i = m.items.first { Button("Показать ближайшее") { Haptic.select(); Task { await m.select(nearest ?? i) } }.buttonStyle(CityButton()) }
+            if let i = m.nearest { Button("Показать ближайшее") { Haptic.select(); Task { await m.select(i) } }.buttonStyle(CityButton()) }
             if m.me == nil { Button("Показать, где я", action: locate).buttonStyle(TButton(kind: .soft)) }
         }
     }
 
-    private var nearest: CityItem? { m.items.min { (m.km($0) ?? .infinity) < (m.km($1) ?? .infinity) } }
-
     private var note: String? {
         if m.rough { return "Место определено примерно. Точнее — «Настройки» iPhone → «Торгана» → «Геопозиция» → «Точная геопозиция»." }
-        return nearest.flatMap { m.far($0) }.map { "Ближайшее: \($0)" }
+        return m.nearest.flatMap { m.far($0) }.map { "Ближайшее: \($0)" }
     }
 
     private func sheet(_ title: String, _ text: String?, @ViewBuilder buttons: () -> some View) -> some View {
@@ -150,7 +148,7 @@ struct CityView: View {
 
     /// «≈ 900 м · м. Горки»: место — то же примерное, что в объявлении.
     private func under(_ i: CityItem) -> String {
-        ([i.card.demo == true ? "Пример" : nil, m.far(i), i.place.isEmpty ? nil : i.place] as [String?]).compactMap { $0 }.joined(separator: ", ")
+        ([i.card.demo == true ? "Пример" : nil, m.far(i), i.place.isEmpty ? nil : i.place] as [String?]).compactMap { $0 }.joined(separator: " · ")
     }
 
     private func arrow(_ icon: String, _ name: String, _ go: @escaping () -> Void) -> some View {

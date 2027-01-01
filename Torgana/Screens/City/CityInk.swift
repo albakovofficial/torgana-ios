@@ -46,9 +46,12 @@ enum CityInk {
     static let thing: SCNMaterial = {
         let m = lambert(lime)
         m.emission.contents = lime.withAlphaComponent(1)
-        m.emission.intensity = 0.1
+        m.emission.intensity = 0.28
         return m
     }()
+
+    /// Силуэт модели за домом.
+    static let ghost = plain(lime.withAlphaComponent(0.3), depth: false)
 
     /// Линия пути: по ней бежит светлый отблеск.
     static let way: SCNMaterial = {
@@ -127,7 +130,7 @@ enum CityInk {
     }
 
     /// Круг на земле: мягкая заливка и тонкая кромка.
-    static func circle(_ c: UIColor, radius: Float, edge: CGFloat = 0.9, fill: CGFloat = 0.3, depth: Bool = true) -> SCNNode {
+    static func circle(_ c: UIColor, radius: Float, edge: CGFloat = 0.9, fill: CGFloat = 0.2, depth: Bool = true) -> SCNNode {
         let side: CGFloat = 320
         let img = draw(CGSize(width: side, height: side)) { r, ctx in
             let mid = CGPoint(x: side / 2, y: side / 2), space = CGColorSpaceCreateDeviceRGB()

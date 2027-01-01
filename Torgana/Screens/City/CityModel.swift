@@ -60,7 +60,7 @@ final class CityModel: ObservableObject {
             city.place(Self.group(items))
             showMe()
             phase = .ready
-            city.aim(Meters(0, 0), 900, seconds: 0)
+            city.overview(me ?? Meters(0, 0), nearest?.at, seconds: 0)
             await wait(for: Meters(0, 0), seconds: 8)
             withAnimation(.easeOut(duration: 0.5)) { veil = false }
             #if DEBUG
@@ -160,10 +160,11 @@ final class CityModel: ObservableObject {
     private func showMe() {
         guard let g = grid, let l = spot else { return }
         let p = g.meters(l.coordinate.latitude, l.coordinate.longitude)
+        let step = me.map { p - $0 }
         me = p
         rough = l.horizontalAccuracy > 80
         city.setMe(p, accuracy: Float(l.horizontalAccuracy))
-        if following, picked == nil, !veil { city.aim(p, seconds: 0.9) }
+        if following, picked == nil, !veil, let step { city.aim(city.target + step, seconds: 0.9) }   // человек идёт — город едет с ним
         if let i = picked, wayFrom.map({ CityShape.length($0 - p) > 12 }) ?? true { lead(to: i) }
     }
 
@@ -245,7 +246,8 @@ final class CityModel: ObservableObject {
         Task {
             await close()
             following = true
-            await go(me ?? Meters(0, 0), 900)
+            let p = me ?? Meters(0, 0)
+            await go(p) { $0.overview(p, self.nearest?.at, seconds: $1) }
         }
     }
 
@@ -258,6 +260,9 @@ final class CityModel: ObservableObject {
         withAnimation(.smooth(duration: 0.3)) { picked = nil }
         city.aim(city.target, max(city.distance, 760), seconds: 0.7)
     }
+
+    /// Ближайшее к человеку, а без геопозиции — к центру.
+    var nearest: CityItem? { items.min { (km($0) ?? .infinity) < (km($1) ?? .infinity) } }
 
     func step(_ d: Int) {
         guard let p = picked, let i = items.firstIndex(of: p) else { return }
@@ -272,17 +277,18 @@ final class CityModel: ObservableObject {
         city.setWay(nil)
         city.select(i)
         withAnimation(.smooth(duration: 0.3)) { picked = i }
-        await go(i.at, 520, lift: true)
+        await go(i.at) { c, s in c.face(i.at); c.aim(i.at, 520, seconds: s) }
         if picked == i { lead(to: i) }
     }
 
     /// Рядом — плавно подлетаем, далеко — гасим и открываем уже на месте.
-    private func go(_ p: Meters, _ d: Float, lift: Bool = false) async {
-        if CityShape.length(p - city.target) < 1600 { city.aim(p, d, seconds: 1.0, lift: lift); return }
+    private func go(_ p: Meters, look: (CityScene, Double) -> Void) async {
+        if CityShape.length(p - city.target) < 1600 { look(city, 1.0); return }
         withAnimation(.easeIn(duration: 0.22)) { veil = true }
         try? await Task.sleep(for: .milliseconds(240))
-        city.aim(p, d, seconds: 0, lift: lift)
+        look(city, 0)
         await wait(for: p, seconds: 6)
+        look(city, 0)   // дома появились — теперь видно, с какой стороны смотреть
         withAnimation(.easeOut(duration: 0.45)) { veil = false }
     }
 

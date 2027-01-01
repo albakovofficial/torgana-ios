@@ -58,6 +58,18 @@ final class CityTests: XCTestCase {
         XCTAssertNil(w.path(from: Meters(0, 0), to: Meters(5000, 5000), stop: 46))
     }
 
+    /// Место известно примерно — широкий круг; с хорошим обзором — товар не за домом.
+    @MainActor func testSceneHoldsPersonAndFacesThing() {
+        let s = CityScene()
+        s.setMe(Meters(0, 0), accuracy: 400)
+        s.setMe(Meters(5, 5), accuracy: 8)
+        s.overview(Meters(0, 0), Meters(300, 0), seconds: 0)
+        XCTAssertEqual(s.target.x, 135, accuracy: 1, "человек и товар в одном кадре")
+        s.face(Meters(0, 0))
+        s.setWay([Meters(0, 0), Meters(50, 0)])
+        s.clear()
+    }
+
     @MainActor func testModelsForEverySection() throws {
         for id in ["dogs", "furniture", "jewelry", "gadgets", "phones", "cars", "coins", "vacancies"] {
             let m = try XCTUnwrap(CityModels.geometry(id), id)

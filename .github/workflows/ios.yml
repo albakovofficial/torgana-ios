@@ -289,6 +289,7 @@ jobs:
                   "/city"*) route="/city"; extra="-city Казань"
                     case "$rr" in *"#me"*|*"#pick"*) extra="$extra -cityAt 55.7895,49.1185" ;; *"#rough"*) extra="$extra -cityAt 55.7895,49.1185 -cityRough YES" ;; *"#msk"*) extra="$extra -cityAt 55.7565,37.6130" ;; esac
                     [[ "$rr" != *"#ya"* ]] || extra="$extra -cityYandex YES"   # карта Яндекса: «/city#me#ya», «/city#ya#pick1»
+                    [[ "$rr" != *"#flip"* ]] || extra="$extra -cityFlip YES"   # переключать карты туда и обратно
                     [[ "$rr" != *"#pick"* ]] || extra="$extra -cityPick ${rr##*#pick}" ;;
                   "/new#place") route="/new"; extra="-step 3 -sheet place" ;;   # подача: «Где товар?» с картой
                   "/new#street") route="/new"; extra="-step 3 -sheet street" ;;   # «Где товар?», когда карты Apple на паузе

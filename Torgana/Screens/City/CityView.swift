@@ -16,6 +16,12 @@ struct CityView: View {
             .statusBarHidden()
             .toolbar(.hidden, for: .navigationBar)
             .hidesTabBar()
+            #if DEBUG
+            .task {   // проверка CI: «-cityFlip YES» — карты переключаются туда и обратно, как это делает человек
+                guard UserDefaults.standard.bool(forKey: "cityFlip") else { return }
+                for _ in 0..<4 { try? await Task.sleep(for: .seconds(4)); maker = maker == .ours ? .yandex : .ours }
+            }
+            #endif
     }
 }
 

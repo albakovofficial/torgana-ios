@@ -109,7 +109,7 @@ final class CityTests: XCTestCase {
     func testCityFromAbove() throws {
         for (name, la, lo) in [("Москва", 55.7565, 37.613), ("Казань", 55.7895, 49.1185), ("Сочи", 43.585, 39.723)] {
             let f = try XCTUnwrap(CityPack.far(CityCell(lat: la, lng: lo), grid: CityGrid(lat: la, lng: lo)), name)
-            XCTAssertTrue(f.roads.prefix(3).allSatisfy { !$0.isEmpty } && !f.water.isEmpty && !f.areas.isEmpty, name)
+            XCTAssertTrue(f.roads[1...3].allSatisfy { !$0.isEmpty } && !f.water.isEmpty && !f.areas.isEmpty, name)
         }
         XCTAssertNil(CityPack.far(CityCell(lat: 60, lng: 90), grid: grid))
         let place = { (x: Float) in CityPlace(at: Meters(x, 0), items: []) }

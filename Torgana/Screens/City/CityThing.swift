@@ -30,7 +30,12 @@ final class CityThing {
             model.eulerAngles.y = -0.35
             modelTop = h * Self.size
         }
-        node.addChildNode(model)
+        // Модель всегда стоит к зрителю вполоборота: ребром велосипед или картину не узнать.
+        let stand = SCNNode(), face = SCNBillboardConstraint()
+        face.freeAxes = .Y
+        stand.constraints = [face]
+        stand.addChildNode(model)
+        node.addChildNode(stand)
         // Сквозь дома модель видна слабым силуэтом — товар не теряется за высоким домом.
         if let g = model.geometry?.copy() as? SCNGeometry {
             g.materials = [CityInk.ghost]
@@ -111,7 +116,11 @@ final class CityThing {
         leg.simdPosition.y = 3.5
         a.simdPosition = SIMD3(0, Float(h / 2) + 7, 0)
         b.simdPosition = SIMD3(0, Float(h / 2) + 7, 0.4)
-        for n in [leg, a, b] { n.castsShadow = false; photo.addChildNode(n) }
+        for (k, n) in [leg, a, b].enumerated() {
+            n.castsShadow = false
+            n.renderingOrder = 14 + k   // после пути: линия не просвечивает через фото
+            photo.addChildNode(n)
+        }
     }
 
     private static func crop(_ img: UIImage, _ ratio: CGFloat) -> UIImage {

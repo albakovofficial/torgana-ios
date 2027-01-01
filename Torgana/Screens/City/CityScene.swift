@@ -212,7 +212,7 @@ final class CityScene {
         }
         if (meRing?.name).flatMap(Float.init).map({ abs($0 - r) > $0 * 0.2 }) ?? true {
             meRing?.removeFromParentNode()
-            let n = CityInk.circle(.white, radius: r, edge: rough ? 0.5 : 0.75, fill: rough ? 0.12 : 0.1, depth: false)
+            let n = CityInk.circle(.white, radius: r, edge: rough ? 0.45 : 0.75, fill: rough ? 0.035 : 0.1, depth: false)
             n.name = String(r)
             n.renderingOrder = 20
             n.simdPosition.y = 1

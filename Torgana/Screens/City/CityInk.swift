@@ -141,7 +141,7 @@ enum CityInk {
             }
             c.withAlphaComponent(edge).setStroke()
             let p = UIBezierPath(ovalIn: r.insetBy(dx: 4, dy: 4))
-            p.lineWidth = 4
+            p.lineWidth = max(1, 4 * min(1, 46 / CGFloat(radius)))   // широкий круг — с такой же тонкой кромкой
             p.stroke()
         }
         let p = SCNPlane(width: CGFloat(radius) * 2, height: CGFloat(radius) * 2), m = plain(img, depth: false)

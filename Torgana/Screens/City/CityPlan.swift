@@ -107,8 +107,19 @@ struct CitySpot: Sendable, Equatable {
     var height: Float = 0
 }
 
-// MARK: - Разбор ответа карты
+// MARK: - Разбор карты
 
+/// Один предмет открытой карты — откуда бы он ни пришёл: из файла города в приложении или с сервера.
+struct CityPiece: Sendable {
+    enum Kind: UInt8, Sendable { case point, way, whole }
+    let id: Int
+    let kind: Kind
+    let tags: [String: String]
+    /// Линии предмета; у дома с двором или реки их несколько, inner — дыра.
+    let lines: [(points: [Meters], inner: Bool)]
+}
+
+/// Ответ сервера карты.
 private struct OSMAnswer: Decodable {
     struct Point: Decodable { let lat: Double, lon: Double }
     struct Member: Decodable { let type: String; let role: String?; let geometry: [Point?]? }
@@ -124,27 +135,41 @@ extension CityPlan {
     init(json: Data, cell: CityCell, grid: CityGrid) throws {
         let a = try JSONDecoder().decode(OSMAnswer.self, from: json)
         if a.elements.isEmpty, a.remark != nil { throw Failure.unfinished }
+        let line = { (g: [OSMAnswer.Point?]?) in (g ?? []).compactMap { p in p.map { grid.meters($0.lat, $0.lon) } } }
+        self.init(a.elements.compactMap { e in
+            guard let tags = e.tags else { return nil }
+            switch e.type {
+            case "node": return e.lat.flatMap { la in e.lon.map { CityPiece(id: e.id, kind: .point, tags: tags, lines: [([grid.meters(la, $0)], false)]) } }
+            case "way": return CityPiece(id: e.id, kind: .way, tags: tags, lines: [(line(e.geometry), false)])
+            default:
+                let m = (e.members ?? []).filter { $0.type == "way" && ["outer", "inner", ""].contains($0.role ?? "") }
+                return CityPiece(id: e.id, kind: .whole, tags: tags, lines: m.map { (line($0.geometry), $0.role == "inner") })
+            }
+        }, cell: cell, grid: grid)
+    }
+
+    init(_ pieces: [CityPiece], cell: CityCell, grid: CityGrid) {
         let box = cell.rect(grid)
         let mine = { (c: Meters) in c.x >= box.min.x && c.x < box.max.x && c.y >= box.min.y && c.y < box.max.y }
         var parts: [CityHouse] = []
-        for e in a.elements {
-            guard let tags = e.tags else { continue }
-            if e.type == "node" {
-                guard let la = e.lat, let lo = e.lon else { continue }
-                let p = grid.meters(la, lo)
+        for e in pieces {
+            guard let first = e.lines.first?.points, !first.isEmpty else { continue }
+            let tags = e.tags
+            if e.kind == .point {
+                let p = first[0]
                 if tags["natural"] == "tree" { if mine(p) { trees.append(p) } } else if let n = tags["name"], mine(p) { stations.append(CitySpot(text: n, at: p)) }
                 continue
             }
             if tags["natural"] == "tree_row" {
-                if let line = Self.points(e.geometry, grid) { trees += CityShape.beads(line, step: 9).filter(mine) }
+                trees += CityShape.beads(first, step: 9).filter(mine)
                 continue
             }
             if let kind = tags["highway"] {
-                guard let line = Self.points(e.geometry, grid), line.count > 1, let s = Self.street(kind, tags) else { continue }
-                streets.append(CityStreet(line: line, width: s.width, walk: s.walk, name: tags["name"]))
+                guard first.count > 1, let s = Self.street(kind, tags) else { continue }
+                streets.append(CityStreet(line: first, width: s.width, walk: s.walk, name: tags["name"]))
                 continue
             }
-            for area in Self.areas(e, grid) {
+            for area in Self.areas(e) {
                 if let b = tags["building"] ?? tags["building:part"] {
                     let house = Self.house(area, b, tags, seed: abs(e.id % 61))
                     // Дом на границе рисует один квадрат — тот, где его середина. Части берём все: они нужны своему дому.
@@ -206,20 +231,10 @@ extension CityPlan {
 
     private static func number(_ s: String?) -> Float? { s.flatMap { Float($0.replacingOccurrences(of: ",", with: ".").prefix { $0.isNumber || $0 == "." }) } }
 
-    private static func points(_ g: [OSMAnswer.Point?]?, _ grid: CityGrid) -> [Meters]? {
-        g?.compactMap { p in p.map { grid.meters($0.lat, $0.lon) } }
-    }
-
-    private static func areas(_ e: OSMAnswer.Element, _ grid: CityGrid) -> [CityArea] {
-        if e.type == "way" {
-            guard let p = points(e.geometry, grid), let ring = CityShape.ring(p) else { return [] }
-            return [CityArea(outer: ring)]
-        }
-        let parts = { (role: String) in
-            CityShape.stitch((e.members ?? []).filter { $0.type == "way" && ($0.role ?? "") == role }.compactMap { points($0.geometry, grid) })
-        }
-        var out = parts("outer").map { CityArea(outer: $0) }
-        for hole in parts("inner") {
+    private static func areas(_ e: CityPiece) -> [CityArea] {
+        if e.kind == .way { return CityShape.ring(e.lines[0].points).map { [CityArea(outer: $0)] } ?? [] }
+        var out = CityShape.stitch(e.lines.filter { !$0.inner }.map(\.points)).map { CityArea(outer: $0) }
+        for hole in CityShape.stitch(e.lines.filter(\.inner).map(\.points)) {
             if let i = out.firstIndex(where: { CityShape.contains($0.outer, hole[0]) }) { out[i].holes.append(hole) }
         }
         return out

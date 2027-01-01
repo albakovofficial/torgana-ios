@@ -16,6 +16,13 @@ runs:
         XC=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)
         sudo xcode-select -s "$XC/Contents/Developer"
         xcodebuild -version
+    # Карты городов лежат в отдельной ветке city-data, чтобы десятки мегабайт не копились в истории кода. Делает их ci/city-pack/all.sh.
+    - name: Карты городов
+      shell: bash
+      run: |
+        for i in 1 2 3; do rm -rf city-data; git clone -q --depth 1 -b city-data "https://github.com/${GITHUB_REPOSITORY}" city-data && break; sleep $((i * 10)); done
+        mkdir -p Torgana/Resources/Cities && mv city-data/*.citypack Torgana/Resources/Cities/ && rm -rf city-data
+        du -sh Torgana/Resources/Cities; ls Torgana/Resources/Cities | wc -l
     - name: XcodeGen из кеша
       uses: actions/cache@v4
       with:

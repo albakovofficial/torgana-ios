@@ -1,6 +1,7 @@
 import Foundation
 
-/// Квадраты настоящей карты: с диска или из сети. Источник — сервер OpenStreetMap у VK Карт: он в России, открыт для любых
+/// Квадраты настоящей карты: из файла города в самом приложении (сразу, без сети), а где файла нет — с диска или с сервера.
+/// Источник — сервер OpenStreetMap у VK Карт: он в России, открыт для любых
 /// приложений. Отправляем ему только границы квадрата (около километра), не место человека.
 actor CityMap {
     static let shared = CityMap()
@@ -17,6 +18,10 @@ actor CityMap {
 
     /// Квадрат, готовый к рисованию.
     nonisolated func block(_ cell: CityCell, grid: CityGrid, clear: [Meters], radius: Float) async throws -> CityBlock {
+        let own = await Task.detached(priority: .userInitiated) { () -> CityBlock? in
+            CityPack.pieces(cell, grid: grid).map { CityBlock(cell: cell, grid: grid, plan: CityPlan($0, cell: cell, grid: grid), clear: clear, radius: radius) }
+        }.value
+        if let own { return own }
         let json = try await data(cell)
         return try await Task.detached(priority: .userInitiated) {
             CityBlock(cell: cell, grid: grid, plan: try CityPlan(json: json, cell: cell, grid: grid), clear: clear, radius: radius)

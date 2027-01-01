@@ -65,6 +65,19 @@ final class CityTests: XCTestCase {
         XCTAssertEqual(CitySign.visible(signs).filter { $0 }.count, 1, "две стороны одной улицы — одно название")
     }
 
+    /// Города в приложении: центр каждого открывается без сети; за городом файла нет — спросим сервер.
+    func testCitiesInsideApp() throws {
+        for (name, la, lo, least) in [("Москва", 55.7565, 37.613, 200), ("Петербург", 59.935, 30.325, 200), ("Казань", 55.7895, 49.1185, 100), ("Уфа", 54.735, 55.958, 50), ("Грозный", 43.318, 45.694, 50)] {
+            let c = CityCell(lat: la, lng: lo), g = CityGrid(lat: la, lng: lo), t = Date.now
+            let p = CityPlan(try XCTUnwrap(CityPack.pieces(c, grid: g), name), cell: c, grid: g)
+            XCTAssertGreaterThan(p.houses.count, least, name)
+            XCTAssertFalse(p.streets.isEmpty, name)
+            XCTAssertLessThan(-t.timeIntervalSinceNow, 3, name)
+        }
+        XCTAssertNil(CityPack.pieces(CityCell(lat: 60, lng: 90), grid: grid))
+        XCTAssertNil(CityPack.read(Data([9, 0, 0, 0, 1]), CityCell(lat: 55, lng: 37), grid), "битый файл — не падаем")
+    }
+
     func testOnlySquareLeavesPhone() {
         let c = CityCell(lat: 55.75654321, lng: 37.61312345)
         XCTAssertTrue(c.query.contains("(55.7500,37.6050,55.7600,37.6200)"), c.query)

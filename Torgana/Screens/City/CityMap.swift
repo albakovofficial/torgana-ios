@@ -14,7 +14,7 @@ actor CityMap {
         c.httpAdditionalHeaders = ["User-Agent": "Torgana iOS (torgana.ru)"]
         return URLSession(configuration: c)
     }()
-    private var folder: URL { URL.cachesDirectory.appending(path: "city2", directoryHint: .isDirectory) }
+    private var folder: URL { URL.cachesDirectory.appending(path: "city3", directoryHint: .isDirectory) }
 
     /// Квадрат, готовый к рисованию.
     nonisolated func block(_ cell: CityCell, grid: CityGrid, clear: [Meters], radius: Float) async throws -> CityBlock {

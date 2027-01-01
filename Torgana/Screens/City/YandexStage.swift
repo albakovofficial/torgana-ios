@@ -117,7 +117,7 @@ final class YandexStage: NSObject, CityStage {
 
     func aim(_ p: Meters, _ d: Float?, seconds: Double) {
         target = p
-        distance = min(CityScene.far, max(CityScene.near, d ?? distance))
+        distance = min(6000, max(CityLook.near, d ?? distance))
         let to = YMKCameraPosition(target: point(p), zoom: Float(zoomBase - log2(Double(distance))), azimuth: azimuth, tilt: 52)
         if seconds > 0 { map?.move(with: to, animation: YMKAnimation(type: .smooth, duration: Float(seconds))) } else { map?.move(with: to) }
         onMove(p)
@@ -268,7 +268,7 @@ extension YandexStage: @preconcurrency YMKMapInputListener, @preconcurrency YMKM
         onTouch()
         target = grid.meters(c.target.latitude, c.target.longitude)
         azimuth = c.azimuth
-        distance = min(CityScene.far, max(CityScene.near, Float(pow(2, zoomBase - Double(c.zoom)))))
+        distance = min(6000, max(CityLook.near, Float(pow(2, zoomBase - Double(c.zoom)))))
     }
 }
 

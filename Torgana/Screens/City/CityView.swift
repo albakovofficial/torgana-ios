@@ -55,6 +55,8 @@ private struct CityBoard: View {
             VStack(spacing: 10) {
                 top
                 Spacer(minLength: 0)
+                if m.phase == .ready && !m.veil { HStack { Spacer(); scale } }
+                Spacer(minLength: 0)
                 credit
                 bottom
             }
@@ -96,6 +98,22 @@ private struct CityBoard: View {
                 .accessibilityLabel(m.me == nil ? "Показать, где я" : "Вернуться ко мне")
             }
         }
+    }
+
+    /// Ближе и дальше — для одной руки.
+    private var scale: some View {
+        VStack(spacing: 0) {
+            sizer("plus", "Приблизить", 1.9)
+            Rectangle().fill(T.line).frame(width: 24, height: 1)
+            sizer("minus", "Отдалить", 1 / 1.9)
+        }
+        .background(Capsule().fill(T.card))
+    }
+
+    private func sizer(_ icon: String, _ name: String, _ k: Float) -> some View {
+        Button { Haptic.tap(); m.zoom(k) } label: { Image(systemName: icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(T.text).frame(width: 44, height: 48).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(name)
     }
 
     private var credit: some View {

@@ -12,6 +12,8 @@ final class CityThing {
     private let model = SCNNode()
     private let card = SCNNode()
     private let tilt = SCNNode()
+    private let stand = SCNNode()
+    private var scale: Float = 1
     private let photo = SCNNode()
     private var plate: SCNNode?
     private var count: SCNNode?
@@ -33,7 +35,7 @@ final class CityThing {
             modelTop = h * Self.size
         }
         // Модель всегда стоит к зрителю вполоборота: ребром велосипед или картину не узнать.
-        let stand = SCNNode(), face = SCNBillboardConstraint()
+        let face = SCNBillboardConstraint()
         face.freeAxes = .Y
         stand.constraints = [face]
         stand.addChildNode(model)
@@ -65,7 +67,7 @@ final class CityThing {
         let many = items.count > 1 ? "\(items.count) \(Fmt.plural(items.count, "объявление", "объявления", "объявлений"))" : items[0].price
         guard near || items.count > 1 else { return }
         let n = CityInk.label(near ? many : String(items.count), fill: UIColor(hex: 0x17181C, alpha: 0.94), ink: .white)
-        n.simdPosition.y = modelTop + 5
+        n.simdPosition.y = modelTop * scale + 5
         n.isHidden = shown != nil
         node.addChildNode(n)
         count = n
@@ -74,9 +76,15 @@ final class CityThing {
     func bring(near on: Bool) { if on != near { near = on; tag() } }
 
     /// Плашки держат размер на экране: чем дальше камера, тем они крупнее в городе.
-    func labels(_ k: Float) {
+    func labels(_ k: Float, scale s: Float) {
+        if s != scale {   // совсем близко модель и фото меньше: иначе закроют весь двор
+            scale = s
+            stand.simdScale = SIMD3(repeating: s)
+            tilt.simdScale = SIMD3(repeating: s)
+            count?.simdPosition.y = modelTop * s + 5
+        }
         count?.simdScale = SIMD3(repeating: k * 0.84)
-        plate?.simdScale = SIMD3(repeating: k)
+        plate?.simdScale = SIMD3(repeating: k / s)
     }
 
     func show(_ item: CityItem?, k: Float) {
@@ -108,7 +116,7 @@ final class CityThing {
         slow.timingMode = .easeInEaseOut; back.timingMode = .easeInEaseOut
         ring.runAction(.repeatForever(.sequence([slow, back])))
         let p = CityInk.label(item.price, fill: CityInk.lime, ink: CityInk.onLime)
-        p.simdScale = SIMD3(repeating: k)
+        p.simdScale = SIMD3(repeating: k / scale)
         tilt.addChildNode(p)
         plate = p
         frame(nil)

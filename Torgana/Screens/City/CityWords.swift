@@ -9,6 +9,8 @@ final class CityWords {
     private var shown: [Street] = []
     private var numbers: [CityCell: SCNNode] = [:]
     private var stations: [CityCell: [CitySpot]] = [:]
+    /// Все станции города сразу — если он лежит в приложении: видны и там, где дома ещё не построены.
+    var whole: [CitySpot] = [] { didSet { if whole != oldValue { arrange() } } }
     private var metro: [SCNNode] = []
     private var pictures: [String: UIImage] = [:]
 
@@ -44,7 +46,7 @@ final class CityWords {
         old.forEach { $0.node.removeFromParentNode() }
         metro.forEach { $0.removeFromParentNode() }
         var done: [CitySpot] = []
-        metro = stations.values.flatMap { $0 }.sorted { ($0.text, $0.at.x) < ($1.text, $1.at.x) }.compactMap { s in
+        metro = (whole.isEmpty ? stations.values.flatMap { $0 } : whole).sorted { ($0.text, $0.at.x) < ($1.text, $1.at.x) }.compactMap { s in
             // Пересадочный узел записан точкой на каждой линии — значок один.
             guard !done.contains(where: { CityShape.length($0.at - s.at) < ($0.text == s.text ? 400 : 60) }) else { return nil }
             done.append(s)
@@ -56,16 +58,16 @@ final class CityWords {
     }
 
     /// Камера сдвинулась: держим размер букв, переворачиваем названия, чтобы их не читать вверх ногами, номера показываем вблизи.
-    func look(from p: Meters, distance d: Float, yaw: Float) {
-        let right = Meters(cos(yaw), -sin(yaw)), k = min(1.5, max(0.5, d / 900))
+    func look(_ l: CityLook) {
+        let p = l.target, d = l.distance, yaw = l.yaw, right = Meters(cos(yaw), -sin(yaw)), k = min(1.5, max(0.3, d / 900))
         for s in shown {
             let along = s.sign.dir.x * right.x + s.sign.dir.y * right.y, v = along < 0 ? -s.sign.dir : s.sign.dir
             s.node.eulerAngles.y = atan2(-v.y, v.x)
             s.node.simdScale = SIMD3(repeating: k * CitySign.size)
-            s.node.isHidden = CityShape.length(s.sign.at - p) > d * 0.95 || (s.sign.street < 12 && d > 1150)
+            s.node.isHidden = CityShape.length(s.sign.at - p) > d * 0.95 || (s.sign.street < 12 && d > 1150) || d > 2000
         }
         for n in numbers.values { n.isHidden = d > 720 }
-        for n in metro { n.simdScale = SIMD3(repeating: d * 0.0175) }
+        for n in metro { n.simdScale = SIMD3(repeating: d * 0.0175); n.isHidden = d > CityOver.metro }
     }
 
     /// Надпись высотой 1, лежащая на земле.
@@ -88,7 +90,7 @@ final class CityWords {
     }
 
     /// Буквы с тёмной обводкой: читаются и на дороге, и поверх крыши.
-    private static func draw(_ text: String, size: CGFloat, ink: UIColor) -> UIImage {
+    static func draw(_ text: String, size: CGFloat, ink: UIColor) -> UIImage {
         let font = UIFont(name: "Onest-SemiBold", size: size) ?? .systemFont(ofSize: size, weight: .semibold)
         let back = NSAttributedString(string: text, attributes: [.font: font, .strokeColor: UIColor(hex: 0x0F1013), .strokeWidth: 13, .foregroundColor: UIColor(hex: 0x0F1013)])
         let front = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: ink])

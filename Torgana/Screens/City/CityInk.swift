@@ -8,7 +8,42 @@ enum CityInk {
     static let lime = UIColor(hex: 0xB5EC3E)
     static let onLime = UIColor(hex: 0x14160D)
     static let ground = lambert(UIColor(hex: 0x24262C))
-    static let road = lambert(UIColor(hex: 0x15161A))
+    /// Дороги светлее земли: полотно, тёмная кромка, дворовые проезды и «зебра».
+    static let road = lambert(UIColor(hex: 0x3A3D46))
+    static let roadEdge = lambert(UIColor(hex: 0x15161A))
+    static let yard = lambert(UIColor(hex: 0x2F3239))
+    static let zebra = lambert(UIColor(hex: 0x8E919C))
+
+    /// Главная дорога с разметкой: сплошная посередине, пунктир между полосами. Издалека линии тают, а не рябят.
+    static let main: SCNMaterial = {
+        let m = lambert(dot(UIColor(hex: 0x4A4D58)))
+        m.shaderModifiers = [.surface: """
+        #pragma body
+        float2 t = _surface.diffuseTexcoord;
+        float code = floor((t.y + 5.0) / 10.0);
+        float one = step(19.5, code), lanes = code - one * 20.0;
+        float q = (t.y - code * 10.0) * (lanes * 3.3 + 1.0) / 6.6 + lanes * 0.5;
+        float n = round(q), px = max(fwidth(q) * 3.3, 0.001);
+        float line = (1.0 - smoothstep(0.1, 0.1 + px, abs(q - n) * 3.3)) * clamp(0.22 / px, 0.0, 1.0) * step(0.5, n) * step(n, lanes - 0.5);
+        float middle = (1.0 - one) * step(abs(n - floor(lanes * 0.5 + 0.1)), 0.1);
+        float r = abs(fract(t.x / 9.0) - 0.5) * 9.0, soft = max(fwidth(t.x), 0.05);
+        float dash = mix(1.0 - smoothstep(1.7, 1.7 + soft, r), 0.4, clamp(soft / 4.0 - 0.3, 0.0, 1.0));
+        _surface.diffuse.rgb = mix(_surface.diffuse.rgb, float3(0.36, 0.37, 0.41), line * mix(dash, 1.0, middle));
+        """]
+        return m
+    }()
+
+    /// Дороги издалека: толщину на экране держит шейдер — не тоньше волоска и не шире настоящей.
+    static let far: [SCNMaterial] = [(0x74777F, 11.0, 1.5), (0x666974, 8.0, 1.25), (0x50535D, 7.0, 0.85), (0x41444C, 5.0, 0.6)].map { hex, real, thin in
+        let m = plain(UIColor(hex: hex))
+        m.isDoubleSided = true
+        m.shaderModifiers = [.geometry: """
+        #pragma body
+        float away = length(scn_frame.inverseViewTransform[3].xyz - _geometry.position.xyz);
+        _geometry.position.xyz += _geometry.normal.xyz * max(\(real), away * \(thin) * 0.00063);
+        """]
+        return m
+    }
     static let park = lambert(UIColor(hex: 0x13251B))
     static let tree = lambert(UIColor(hex: 0x1B4D2F))
     static let water = lambert(UIColor(hex: 0x142836))
@@ -109,7 +144,7 @@ enum CityInk {
 
     // MARK: Надписи и круги — картинками
 
-    private static func dot(_ c: UIColor) -> UIImage { draw(CGSize(width: 4, height: 4)) { r, _ in c.setFill(); UIRectFill(r) } }
+    static func dot(_ c: UIColor) -> UIImage { draw(CGSize(width: 4, height: 4)) { r, _ in c.setFill(); UIRectFill(r) } }
 
     static func draw(_ size: CGSize, _ body: (CGRect, CGContext) -> Void) -> UIImage {
         let f = UIGraphicsImageRendererFormat()
@@ -140,6 +175,24 @@ enum CityInk {
             UIBezierPath(roundedRect: r, cornerRadius: 11).fill()
             s.draw(at: CGPoint(x: 12, y: (h - s.size().height) / 2))
         }
+    }
+
+    /// Кружок «здесь столько-то объявлений»; одно — просто точка. Размер — в точках экрана.
+    static func bunch(_ n: Int) -> SCNNode {
+        let side: CGFloat = n == 1 ? 18 : n < 10 ? 34 : n < 100 ? 40 : 48
+        let img = draw(CGSize(width: side, height: side)) { r, _ in
+            sky.setFill(); UIBezierPath(ovalIn: r).fill()
+            lime.setFill(); UIBezierPath(ovalIn: r.insetBy(dx: 2, dy: 2)).fill()
+            guard n > 1 else { return }
+            let s = NSAttributedString(string: String(n), attributes: [.font: UIFont(name: "Onest-Bold", size: 15) ?? .boldSystemFont(ofSize: 15), .foregroundColor: onLime]), z = s.size()
+            s.draw(at: CGPoint(x: (side - z.width) / 2, y: (side - z.height) / 2))
+        }
+        let p = SCNPlane(width: side, height: side), node = SCNNode(geometry: p)
+        p.materials = [plain(img, depth: false)]
+        node.constraints = [SCNBillboardConstraint()]
+        node.renderingOrder = 32
+        node.castsShadow = false
+        return node
     }
 
     /// Круг на земле: мягкая заливка и тонкая кромка.

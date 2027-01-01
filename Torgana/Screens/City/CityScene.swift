@@ -12,16 +12,23 @@ final class CityScene: CityStage {
     private let me = SCNNode()
     private var meLabel: SCNNode?
     private var meRing: SCNNode?
+    private var meRough = false
     private var wayNode: SCNNode?
     private(set) var things: [CityThing] = []
     private let words = CityWords()
-    private var blocks: [CityCell: (node: SCNNode, block: CityBlock)] = [:]
+    private let over = CityOver()
+    private struct Built { let flat: SCNNode, tall: SCNNode, fine: SCNNode, block: CityBlock }
+    private var blocks: [CityCell: Built] = [:]
+    private let sun = SCNLight()
+    private let ground = SCNNode(geometry: SCNPlane(width: 9000, height: 9000))
 
-    private(set) var target = Meters(0, 0)
-    private(set) var distance: Float = 900
-    private var yaw: Float = 0.42
-    static let near: Float = 300, far: Float = 1500
-    private static let pitch: Float = 0.9
+    /// look — что на экране сейчас, goal — куда камера летит.
+    private(set) var look = CityLook()
+    private var goal = CityLook()
+    private let flight = CityFlight()
+    private var top: Float = 2000
+    var target: Meters { goal.target }
+    var distance: Float { goal.distance }
 
     /// Камера остановилась на новом месте — пора проверить, все ли дома вокруг построены.
     var onMove: (Meters) -> Void = { _ in }
@@ -33,14 +40,10 @@ final class CityScene: CityStage {
         let cam = SCNCamera()
         cam.fieldOfView = 30
         cam.projectionDirection = .vertical
-        cam.zNear = 20
-        cam.zFar = 5000
         camera.camera = cam
-        arm.eulerAngles.x = -Self.pitch
         arm.addChildNode(camera)
         rig.addChildNode(arm)
 
-        let sun = SCNLight()
         sun.type = .directional
         sun.color = UIColor(hex: 0xECEFFC)
         sun.intensity = 760
@@ -73,52 +76,98 @@ final class CityScene: CityStage {
         warm.light?.intensity = 150
         warm.simdPosition = SIMD3(-700, 420, 300)
         warm.look(at: SCNVector3(0, 0, 0))
-        let ground = SCNNode(geometry: SCNPlane(width: 9000, height: 9000))
         ground.geometry?.materials = [CityInk.ground]
         ground.eulerAngles.x = -.pi / 2
         ground.castsShadow = false
         follow.addChildNode(lamp)
         follow.addChildNode(ground)
-        for n in [rig, land, words.node, me, sky, warm, follow] { scene.rootNode.addChildNode(n) }
+        for n in [rig, over.node, land, words.node, me, sky, warm, follow] { scene.rootNode.addChildNode(n) }
         me.isHidden = true
-        aim(target, distance, seconds: 0)
+        draw(look)
     }
 
     // MARK: Камера
 
-    /// Посмотреть на точку. Она чуть выше середины экрана: внизу лежит карточка.
     func aim(_ p: Meters, _ d: Float?, seconds: Double) {
-        target = p
-        distance = min(Self.far, max(Self.near, d ?? distance))
-        let back = distance * 0.1
-        SCNTransaction.begin()
-        SCNTransaction.animationDuration = seconds
-        SCNTransaction.animationTimingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.15, 1)
-        rig.simdPosition = SIMD3(p.x + sin(yaw) * back, 0, p.y + cos(yaw) * back)
-        rig.eulerAngles.y = yaw
-        follow.simdPosition = SIMD3(p.x, 0, p.y)
-        camera.simdPosition.z = distance
-        scene.fogStartDistance = CGFloat(distance * 1.1 + 180)
-        scene.fogEndDistance = CGFloat(distance * 1.9 + 560)
-        for t in things { t.labels(labelSize) }
-        meLabel?.simdScale = SIMD3(repeating: labelSize * 0.9)
-        SCNTransaction.commit()
-        words.look(from: p, distance: distance, yaw: yaw)
+        goal.target = p
+        goal.distance = min(top, max(CityLook.near, d ?? goal.distance))
+        if seconds > 0 { flight.go(from: look, to: goal, seconds: seconds) { [weak self] in self?.draw($0) } } else { flight.stop(); draw(goal) }
         onMove(p)
     }
 
-    private var labelSize: Float { distance * 0.0235 }
+    /// Поставить камеру и всё, что зависит от высоты.
+    private func draw(_ l: CityLook) {
+        let d = l.distance
+        look = l
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
+        SCNTransaction.animationDuration = 0
+        rig.simdPosition = SIMD3(l.rig.x, 0, l.rig.y)
+        rig.eulerAngles.y = l.yaw
+        arm.eulerAngles.x = -l.pitch
+        follow.simdPosition = SIMD3(l.target.x, 0, l.target.y)
+        camera.simdPosition.z = d
+        do {
+            camera.camera?.zNear = Double(d < 2600 ? max(12, d * 0.1) : d * 0.5)
+            camera.camera?.zFar = Double(d * 2.6 + 1200)
+            scene.fogStartDistance = CGFloat(d * 1.1 + 180)
+            scene.fogEndDistance = CGFloat(d * 1.9 + 560)
+            ground.simdScale = SIMD3(repeating: max(1, d / 1500))
+            // Тень считаем на том куске, что виден: вблизи она резче.
+            sun.orthographicScale = Double(min(1100, max(240, d * 0.68)))
+            sun.castsShadow = d < CityLook.fade.upperBound
+            for b in blocks.values { level(b) }
+            let size = labelSize, small = min(1, max(0.3, d / 520))
+            for t in things { t.labels(size, scale: small); t.node.isHidden = d > CityOver.bunch }
+            meLabel?.simdScale = SIMD3(repeating: size * 0.9)
+            for n in me.childNodes where n !== meLabel && !(meRough && n === meRing) { n.simdScale = SIMD3(repeating: max(min(1, d / 420), d / 1100)) }
+        }
+        words.look(l)
+        over.look(l)
+        SCNTransaction.commit()
+    }
 
-    /// Палец: сдвиг в точках экрана высотой height.
-    func drag(_ dx: CGFloat, _ dy: CGFloat, height: CGFloat, seconds: Double = 0) {
-        let k = 2 * distance * tan(.pi / 12) / Float(max(1, height))
-        let x = -Float(dx) * k, y = -Float(dy) * k / sin(Self.pitch)
-        aim(target + Meters(x * cos(yaw) + y * sin(yaw), -x * sin(yaw) + y * cos(yaw)), seconds: seconds)
+    /// Чем выше камера, тем ниже дома; мелкие дорожки и «зебры» видны только вблизи.
+    private func level(_ b: Built) {
+        let d = look.distance, flat = look.flat
+        for n in [b.flat, b.tall] { n.opacity = CGFloat(1 - flat); n.isHidden = flat == 1 }
+        let low = 1 - 0.96 * CityLook.step(d, CityLook.sink)
+        if low < 1 || b.tall.name == "low" { b.tall.simdScale.y = low; b.tall.name = low < 1 ? "low" : nil }
+        b.fine.isHidden = d > 1000
+    }
+
+    private var labelSize: Float { look.distance * 0.0235 }
+
+    // MARK: Пальцы
+
+    /// Палец ведёт место, за которое взялся.
+    func drag(from a: CGPoint, to b: CGPoint, _ size: CGSize, seconds: Double = 0) {
+        hold()
+        let g = { (p: CGPoint) in self.look.ground(Float(p.x), Float(p.y), Float(size.width), Float(size.height)) }
+        aim(look.target + g(a) - g(b), seconds: seconds)
+    }
+
+    /// Приблизить или отдалить к месту под пальцами; turn — заодно повернуть.
+    func zoom(_ k: CGFloat, turn: CGFloat = 0, at p: CGPoint, _ size: CGSize, seconds: Double = 0) {
+        hold()
+        goal = look.zoomed(Float(k), turn: Float(turn), at: Float(p.x), Float(p.y), Float(size.width), Float(size.height), far: top)
+        aim(goal.target, seconds: seconds)
+    }
+
+    /// Палец остановил полёт: продолжаем с того, что на экране.
+    private func hold() { flight.stop(); goal = look }
+
+    /// Нажали на кружок — подлетаем к его товарам.
+    func bunch(at p: CGPoint, _ size: CGSize) -> Bool {
+        guard let at = over.bunch(near: look.ground(Float(p.x), Float(p.y), Float(size.width), Float(size.height)), look.distance) else { return false }
+        aim(at, look.distance > 5200 ? look.distance / 2.8 : 1300, seconds: 0.8)
+        return true
     }
 
     /// Повернуться так, чтобы дома не закрывали товар: из сторон с лучшим обзором — ближайшая к нынешней.
     func face(_ p: Meters) {
         let near = blocks.values.flatMap(\.block.bulks).filter { CityShape.length(Meters($0.x, $0.y) - p) < 260 }
+        let yaw = goal.yaw, rise = tan(CityLook(distance: 620).pitch)
         var best = (yaw, Float.infinity)
         for k in 0..<16 {
             let a = yaw + Float(k) * .pi / 8, d = Meters(sin(a), cos(a))
@@ -127,49 +176,53 @@ final class CityScene: CityStage {
                 let v = Meters(b.x, b.y) - p, along = v.x * d.x + v.y * d.y
                 guard along > 0 else { continue }
                 // Луч от середины фото к камере поднимается на tan(наклона) с каждым метром.
-                let side = max(0, abs(v.x * d.y - v.y * d.x) - b.z - 14), hides = b.w - (4 + max(0, along - b.z) * tan(Self.pitch))
+                let side = max(0, abs(v.x * d.y - v.y * d.x) - b.z - 14), hides = b.w - (4 + max(0, along - b.z) * rise)
                 if side == 0, hides > 0 { cost += 2 + hides * 0.25 }
             }
             if cost < best.1 { best = (a, cost) }
         }
-        yaw = (best.0 + .pi).truncatingRemainder(dividingBy: 2 * .pi) - .pi
-        // Поворот — короткой дорогой.
-        let now = rig.eulerAngles.y
-        yaw += ((now - yaw) / (2 * .pi)).rounded() * 2 * .pi
+        turn(to: best.0)
     }
+
+    /// Поворот — короткой дорогой.
+    private func turn(to a: Float) { goal.yaw = a + ((look.yaw - a) / (2 * .pi)).rounded() * 2 * .pi }
 
     /// Человек и ближайший товар в одном кадре: товар — впереди.
     func overview(_ me: Meters, _ thing: Meters?, seconds: Double) {
         guard let t = thing, CityShape.length(t - me) < 1100, CityShape.length(t - me) > 30 else { aim(me, 900, seconds: seconds); return }
         let d = t - me
-        yaw = atan2(-d.x, -d.y)
-        aim(me + d * 0.55, CityShape.length(d) * 2 + 480, seconds: seconds)
+        turn(to: atan2(-d.x, -d.y))
+        aim(me + d * 0.55, min(1500, CityShape.length(d) * 2 + 480), seconds: seconds)
     }
-
-    func turn(_ a: CGFloat) { yaw += Float(a); aim(target, seconds: 0) }
-    func zoom(_ k: CGFloat) { aim(target, distance / Float(max(0.1, k)), seconds: 0) }
 
     // MARK: Дома
 
     func has(_ c: CityCell) -> Bool { blocks[c] != nil }
 
     func add(_ b: CityBlock, animated: Bool) {
-        let n = SCNNode()
-        for child in [CityInk.node(b.houses, CityInk.house, shadow: true), CityInk.node(b.roads, CityInk.road), CityInk.node(b.parks, CityInk.park),
-                      CityInk.node(b.trees, CityInk.tree, shadow: true), CityInk.node(b.water, CityInk.water)] { if let child { n.addChildNode(child) } }
-        blocks[b.cell]?.node.removeFromParentNode()
+        let flat = SCNNode(), tall = SCNNode(), fine = SCNNode(), r = b.roads
+        let fill = { (n: SCNNode, list: [SCNNode?]) in for c in list { if let c { n.addChildNode(c) } } }
+        fill(tall, [CityInk.node(b.houses, CityInk.house, shadow: true), CityInk.node(b.trees, CityInk.tree, shadow: true)])
+        fill(fine, [CityInk.node(r.yard, CityInk.yard), CityInk.node(r.zebra, CityInk.zebra)])
+        fill(flat, [CityInk.node(b.parks, CityInk.park), CityInk.node(b.water, CityInk.water), CityInk.node(r.edge, CityInk.roadEdge), CityInk.node(r.small, CityInk.road),
+                    CityInk.node(r.main, CityInk.main), fine])
+        drop(b.cell)
         var light = b
-        for k in [\CityBlock.houses, \.roads, \.parks, \.trees, \.water] { light[keyPath: k] = CityMesh() }   // точки уже у видеочипа — второй раз не храним
-        blocks[b.cell] = (n, light)
-        land.addChildNode(n)
+        for k in [\CityBlock.houses, \.parks, \.trees, \.water] { light[keyPath: k] = CityMesh() }   // точки уже у видеочипа — второй раз не храним
+        light.roads = CityRoads()
+        let built = Built(flat: flat, tall: tall, fine: fine, block: light)
+        blocks[b.cell] = built
+        land.addChildNode(flat)
+        land.addChildNode(tall)
+        level(built)
         words.add(b)
-        words.look(from: target, distance: distance, yaw: yaw)
-        if animated {   // дома вырастают из земли
-            n.simdScale.y = 0.02
+        words.look(look)
+        if animated, tall.name == nil {   // дома вырастают из земли
+            tall.simdScale.y = 0.02
             SCNTransaction.begin()
             SCNTransaction.animationDuration = 0.9
             SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeOut)
-            n.simdScale.y = 1
+            tall.simdScale.y = 1
             SCNTransaction.commit()
         }
     }
@@ -177,15 +230,28 @@ final class CityScene: CityStage {
     /// Дальние квадраты убираем: в памяти держим только то, что может попасть в кадр.
     func keep(_ cells: Set<CityCell>) {
         guard blocks.count > 12 else { return }
-        for (c, b) in blocks where !cells.contains(c) { b.node.removeFromParentNode(); blocks[c] = nil; words.remove(c) }
+        for c in Array(blocks.keys) where !cells.contains(c) { drop(c); words.remove(c) }
+    }
+
+    private func drop(_ c: CityCell) {
+        guard let b = blocks.removeValue(forKey: c) else { return }
+        b.flat.removeFromParentNode()
+        b.tall.removeFromParentNode()
+    }
+
+    /// Вид издалека: пока его нет, выше домов не поднимаемся — там было бы пусто.
+    func set(far f: CityFar?) {
+        over.set(f)
+        words.whole = f?.stations ?? []
+        top = f == nil ? 2000 : CityLook.far
+        draw(look)
     }
 
     /// Начать заново в другом месте.
     func clear() {
-        blocks.values.forEach { $0.node.removeFromParentNode() }
-        blocks.keys.forEach(words.remove)
-        blocks = [:]
+        for c in Array(blocks.keys) { drop(c); words.remove(c) }
         place([])
+        set(far: nil)
     }
 
     var streets: [CityStreet] { blocks.values.flatMap(\.block.streets) }
@@ -199,9 +265,10 @@ final class CityScene: CityStage {
         things = list.map(CityThing.init)
         for (n, t) in things.enumerated() {
             t.bring(near: n < 5)   // список приходит от ближних к дальним
-            t.labels(labelSize)
             scene.rootNode.addChildNode(t.node)
         }
+        over.set(list)
+        draw(look)
     }
 
     func select(_ item: CityItem?) {
@@ -211,7 +278,8 @@ final class CityScene: CityStage {
     /// Точка человека. Точность хуже 80 метров — круг такого размера и «Вы примерно здесь».
     func setMe(_ p: Meters?, accuracy: Float) {
         guard let p else { me.isHidden = true; return }
-        let rough = accuracy > 80, r = rough ? min(accuracy, 3000) : 15
+        meRough = accuracy > 80
+        let rough = meRough, r = rough ? min(accuracy, 3000) : 15
         if me.childNodes.isEmpty {
             let dot = CityInk.circle(.white, radius: 7, edge: 1, fill: 1, depth: false)
             (dot.geometry as? SCNPlane)?.firstMaterial?.diffuse.contents = CityInk.draw(CGSize(width: 64, height: 64)) { q, _ in UIColor.white.setFill(); UIBezierPath(ovalIn: q).fill() }
@@ -243,6 +311,7 @@ final class CityScene: CityStage {
         me.simdPosition = SIMD3(p.x, 1, p.y)
         SCNTransaction.commit()
         me.isHidden = false
+        draw(look)
     }
 
     func setWay(_ line: [Meters]?) {

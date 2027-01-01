@@ -24,8 +24,12 @@ struct CityCanvas: UIViewRepresentable {
         h.view = v
         let pan = UIPanGestureRecognizer(target: h, action: #selector(Hands.pan)), pinch = UIPinchGestureRecognizer(target: h, action: #selector(Hands.pinch))
         let turn = UIRotationGestureRecognizer(target: h, action: #selector(Hands.turn)), tap = UITapGestureRecognizer(target: h, action: #selector(Hands.tap))
-        pan.maximumNumberOfTouches = 2
-        for g in [pan, pinch, turn, tap] as [UIGestureRecognizer] { g.delegate = h; v.addGestureRecognizer(g) }
+        let closer = UITapGestureRecognizer(target: h, action: #selector(Hands.closer)), wider = UITapGestureRecognizer(target: h, action: #selector(Hands.wider))
+        pan.maximumNumberOfTouches = 1
+        closer.numberOfTapsRequired = 2
+        wider.numberOfTouchesRequired = 2
+        tap.require(toFail: closer)
+        for g in [pan, pinch, turn, tap, closer, wider] as [UIGestureRecognizer] { g.delegate = h; v.addGestureRecognizer(g) }
         v.isAccessibilityElement = true
         v.accessibilityLabel = "Объёмная карта города"
         return v
@@ -48,30 +52,57 @@ struct CityCanvas: UIViewRepresentable {
         @objc func pan(_ g: UIPanGestureRecognizer) {
             guard let v = view else { return }
             if g.state == .began { parent.onTouch() }
-            let d = g.translation(in: v)
+            let p = g.location(in: v), d = g.translation(in: v)
             g.setTranslation(.zero, in: v)
-            parent.city.drag(d.x, d.y, height: v.bounds.height)
+            if g.state != .ended { parent.city.drag(from: CGPoint(x: p.x - d.x, y: p.y - d.y), to: p, v.bounds.size) }
             if g.state == .ended {   // доезжает по инерции
                 let s = g.velocity(in: v)
-                if hypot(s.x, s.y) > 120 { parent.city.drag(s.x * 0.16, s.y * 0.16, height: v.bounds.height, seconds: 0.55) }
+                if hypot(s.x, s.y) > 120 { parent.city.drag(from: p, to: CGPoint(x: p.x + s.x * 0.2, y: p.y + s.y * 0.2), v.bounds.size, seconds: 0.8) }
             }
         }
 
+        private var fingers = CGPoint.zero
+
+        /// Два пальца: место между ними остаётся между ними — и при приближении, и при сдвиге.
         @objc func pinch(_ g: UIPinchGestureRecognizer) {
-            if g.state == .began { parent.onTouch() }
-            parent.city.zoom(g.scale)
+            guard let v = view else { return }
+            let p = g.location(in: v)
+            switch g.state {
+            case .began: parent.onTouch(); fingers = p
+            case .changed:
+                guard g.numberOfTouches > 1 else { return }
+                parent.city.drag(from: fingers, to: p, v.bounds.size)
+                parent.city.zoom(g.scale, at: p, v.bounds.size)
+                fingers = p
+            case .ended:   // быстрый щипок доезжает сам
+                let s = min(4, max(-4, g.velocity))
+                if abs(s) > 0.7 { parent.city.zoom(exp(s * 0.16), at: fingers, v.bounds.size, seconds: 0.6) }
+            default: break
+            }
             g.scale = 1
         }
 
         @objc func turn(_ g: UIRotationGestureRecognizer) {
-            parent.city.turn(g.rotation)
+            guard let v = view else { return }
+            if g.state == .changed { parent.city.zoom(1, turn: g.rotation, at: g.location(in: v), v.bounds.size) }
             g.rotation = 0
+        }
+
+        /// Двойное нажатие приближает к этому месту, нажатие двумя пальцами — отдаляет.
+        @objc func closer(_ g: UITapGestureRecognizer) { jump(2.2, g) }
+        @objc func wider(_ g: UITapGestureRecognizer) { jump(1 / 2.2, g) }
+
+        private func jump(_ k: CGFloat, _ g: UITapGestureRecognizer) {
+            guard let v = view else { return }
+            parent.onTouch()
+            parent.city.zoom(k, at: g.location(in: v), v.bounds.size, seconds: 0.45)
         }
 
         /// Ближайший товар под пальцем: попадать точно в модель не нужно.
         @objc func tap(_ g: UITapGestureRecognizer) {
             guard let v = view else { return }
             let p = g.location(in: v)
+            if parent.city.bunch(at: p, v.bounds.size) { parent.onTouch(); return }
             let hits = parent.city.things.compactMap { t -> (CityThing, CGFloat)? in
                 let q = v.projectPoint(SCNVector3(t.at.x, 20, t.at.y))
                 guard q.z > 0, q.z < 1 else { return nil }

@@ -28,6 +28,7 @@ final class CityModel: ObservableObject {
     private var listener: Task<Void, Never>?
     private var loads: [CityCell: Task<Void, Never>] = [:]
     private var lastNeed: Meters?
+    private var lastHigh: Float = 0
     private var wayFrom: Meters?
     private var wayTask: Task<Void, Never>?
 
@@ -59,6 +60,7 @@ final class CityModel: ObservableObject {
             let g = CityGrid(lat: at.lat, lng: at.lng)
             grid = g
             city.open(g)
+            survey(g)
             items = points.compactMap { p in cards[p.id].map { CityItem(card: $0, place: p.place, at: g.meters(p.lat, p.lng)) } }
                 .sorted { CityShape.length($0.at) < CityShape.length($1.at) }
             city.place(Self.group(items))
@@ -175,16 +177,41 @@ final class CityModel: ObservableObject {
     // MARK: Дома
 
     private func moved(_ p: Meters) {
-        if let l = lastNeed, CityShape.length(l - p) < 90 { return }
+        if let l = lastNeed, CityShape.length(l - p) < 90, abs(city.distance - lastHigh) < lastHigh * 0.15 { return }
         need(p)
     }
 
     private func need(_ p: Meters) {
         guard let g = grid, phase == .ready, let city = houses else { return }
         lastNeed = p
-        let cells = CityCell.around(p, r: city.distance * 0.85, grid: g)
+        lastHigh = city.distance
+        guard city.distance < CityLook.fade.upperBound else { return }   // отсюда домов не видно — строить нечего
+        let cells = CityCell.around(p, r: min(1750, city.distance * 0.85), grid: g)
         city.keep(Set(cells))
         for c in cells { build(c, g) }
+    }
+
+    /// Город издалека — из файла в приложении. Где файла нет, выше домов не поднимаемся.
+    private func survey(_ g: CityGrid) {
+        guard let city = houses else { return }
+        let c = CityCell(lat: g.lat, lng: g.lng)
+        Task { [weak self] in
+            let far = await Task.detached(priority: .userInitiated) { CityPack.far(c, grid: g) }.value
+            guard let self, self.grid == g else { return }
+            city.set(far: far)
+            #if DEBUG
+            if let d = Float(UserDefaults.standard.string(forKey: "cityHigh") ?? "") {   // снимки CI с заданной высоты
+                try? await Task.sleep(for: .seconds(6))
+                city.aim(city.target, d, seconds: 1)
+            }
+            #endif
+        }
+    }
+
+    /// Кнопки «+» и «−».
+    func zoom(_ k: Float) {
+        touched()
+        city.aim(city.target, city.distance / k, seconds: 0.35)
     }
 
     @discardableResult

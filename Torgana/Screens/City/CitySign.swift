@@ -14,10 +14,10 @@ struct CitySign: Sendable, Equatable {
     /// По квадрату: куски одной улицы соединяем, на ровных местах ставим название, не чаще раза в 320 метров.
     static func along(_ streets: [CityStreet], in lo: Meters, _ hi: Meters) -> [CitySign] {
         var byName: [String: [CityStreet]] = [:]
-        for s in streets where s.width > 0 { if let n = s.name { byName[n, default: []].append(s) } }
+        for s in streets where s.width > 0 && s.rank < .yard { if let n = s.name { byName[n, default: []].append(s) } }
         var out: [CitySign] = []
         for (name, parts) in byName {
-            let text = short(name), width = parts.map(\.width).max() ?? 9
+            let text = short(name), width = Float(22 - 3 * (parts.map(\.rank.rawValue).min() ?? 4))
             var own: [CitySign] = []
             for line in chains(parts.map(\.line)).sorted(by: { run($0) > run($1) }) {
                 let total = run(line), need = Float(text.count) * size * 0.56 + 8

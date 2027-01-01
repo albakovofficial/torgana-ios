@@ -3,7 +3,7 @@ import Foundation
 /// Готовый квадрат города: детали для рисования и улицы для пути. Собирается не на главном потоке.
 struct CityBlock: Sendable {
     let cell: CityCell
-    var houses = CityMesh(), roads = CityMesh(), parks = CityMesh(), trees = CityMesh(), water = CityMesh()
+    var houses = CityMesh(), roads = CityRoads(), parks = CityMesh(), trees = CityMesh(), water = CityMesh()
     var streets: [CityStreet] = []
     /// Подписи: улицы вдоль дорог, станции, номера на крышах.
     var signs: [CitySign] = []
@@ -32,7 +32,7 @@ struct CityBlock: Sendable {
                 bulks.append(SIMD4(c.x, c.y, r * 0.75, h.height))
             }
         }
-        for s in plan.streets where s.width > 0 { roads.ribbon(s.line, width: s.width, y: 0.5) }
+        roads = CityRoads(plan.streets, crossings: plan.crossings)
         var seed = UInt32(truncatingIfNeeded: cell.i &* 7919 &+ cell.j &* 104_729) | 1
         let rnd = { () -> Float in seed = seed &* 1_664_525 &+ 1_013_904_223; return Float(seed >> 8) / Float(1 << 24) }
         var left = 420
@@ -51,6 +51,6 @@ struct CityBlock: Sendable {
             }
         }
         for p in plan.trees.prefix(900) where !clear.contains(where: { CityShape.length($0 - p) < radius }) { trees.tree(p, r: 2.6 + rnd() * 1.6) }
-        for a in plan.water { water.flat(a, y: 0.35) }
+        for a in plan.water { water.flat(a, y: 0.4) }
     }
 }

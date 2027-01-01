@@ -77,7 +77,7 @@ struct CityMesh: Sendable {
     }
 
     /// Полоса вдоль линии (улица, путь) со скруглением на поворотах; uv = (метры пути, −1…1 поперёк).
-    mutating func ribbon(_ line: [Meters], width: Float, y: Float) {
+    mutating func ribbon(_ line: [Meters], width: Float, y: Float, code: Float = 0, round: Bool = false) {
         var p: [Meters] = []
         for q in line where p.last.map({ CityShape.length(q - $0) > 0.5 }) ?? true { p.append(q) }
         guard p.count > 1 else { return }
@@ -92,9 +92,20 @@ struct CityMesh: Sendable {
             if i > 0 { run += CityShape.length(p[i] - p[i - 1]) }
             for s: Float in [-1, 1] {
                 let q = p[i] + n * (wide * s)
-                pos.append(SIMD3(q.x, y, q.y)); nor.append(SIMD3(0, 1, 0)); uv.append(SIMD2(run, s))
+                pos.append(SIMD3(q.x, y, q.y)); nor.append(SIMD3(0, 1, 0)); uv.append(SIMD2(run, s + code * 10))
             }
             if i > 0 { let k = at + UInt32(i) * 2; idx += [k - 2, k - 1, k, k, k - 1, k + 1] }
+        }
+        if round {   // концы скруглены: соседние куски дороги сходятся без щелей
+            for (c, d) in [(p[0], CityShape.unit(p[0] - p[1])), (p[p.count - 1], CityShape.unit(p[p.count - 1] - p[p.count - 2]))] {
+                let side = Meters(-d.y, d.x), at = UInt32(pos.count)
+                pos.append(SIMD3(c.x, y, c.y)); nor.append(SIMD3(0, 1, 0)); uv.append(SIMD2(0, 0))
+                for i in 0...6 {
+                    let a = Float(i) / 6 * .pi, q = c + (side * cos(a) + d * sin(a)) * (width / 2)
+                    pos.append(SIMD3(q.x, y, q.y)); nor.append(SIMD3(0, 1, 0)); uv.append(SIMD2(0, 0))
+                    if i > 0 { idx += [at, at + UInt32(i), at + UInt32(i) + 1] }
+                }
+            }
         }
     }
 

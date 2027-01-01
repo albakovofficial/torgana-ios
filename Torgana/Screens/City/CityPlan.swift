@@ -51,7 +51,7 @@ struct CityCell: Hashable, Sendable {
         let f = { (v: Double) in String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), v) }
         let b = "(\(f(south)),\(f(west)),\(f(south + Self.dLat)),\(f(west + Self.dLng)))"
         let ways = ["way[\"building\"]", "way[\"building:part\"]", "way[\"highway\"]", "way[\"leisure\"=\"park\"]", "way[\"landuse\"=\"forest\"]", "way[\"natural\"=\"wood\"]",
-                    "way[\"natural\"=\"water\"]", "way[\"natural\"=\"tree_row\"]", "node[\"natural\"=\"tree\"]", "node[\"station\"=\"subway\"]"]
+                    "way[\"natural\"=\"water\"]", "way[\"natural\"=\"tree_row\"]", "node[\"natural\"=\"tree\"]", "node[\"station\"=\"subway\"]", "node[\"highway\"=\"crossing\"]"]
         // Дома с дворами, реки и большие парки записаны из кусков; куски сервер отдаёт только при полном ответе (без слова tags).
         let whole = ["relation[\"building\"]", "relation[\"leisure\"=\"park\"]", "relation[\"natural\"=\"water\"]"]
         let all = { (w: [String]) in "(" + w.map { $0 + b + ";" }.joined() + ");" }
@@ -84,10 +84,32 @@ struct CityHouse: Sendable {
 
 struct CityStreet: Sendable {
     let line: [Meters]
-    /// Ширина на рисунке; 0 — дорожка: не рисуем, но идти по ней можно.
+    /// Ширина на рисунке; 0 — под землёй: не рисуем, но идти по ней можно.
     let width: Float
     let walk: Bool
     var name: String?
+    var rank = Rank.street
+    /// Разметка для шейдера: число полос, у односторонней дороги ещё +20; 0 — без разметки.
+    var code: Float = 0
+
+    enum Rank: Int, Sendable, Comparable {
+        case highway, first, second, third, street, square, yard, foot
+        static func < (a: Rank, b: Rank) -> Bool { a.rawValue < b.rawValue }
+
+        init?(_ kind: String) {
+            switch kind.replacingOccurrences(of: "_link", with: "") {
+            case "motorway", "trunk": self = .highway
+            case "primary": self = .first
+            case "secondary": self = .second
+            case "tertiary": self = .third
+            case "residential", "unclassified", "living_street", "road": self = .street
+            case "pedestrian": self = .square
+            case "service": self = .yard
+            case "footway", "path", "steps", "track", "cycleway": self = .foot
+            default: return nil
+            }
+        }
+    }
 }
 
 /// Всё, что есть в квадрате, — уже в метрах.
@@ -98,6 +120,7 @@ struct CityPlan: Sendable {
     var water: [CityArea] = []
     var trees: [Meters] = []
     var stations: [CitySpot] = []
+    var crossings: [Meters] = []
 }
 
 /// Подпись в точке: станция метро, номер дома.
@@ -157,7 +180,7 @@ extension CityPlan {
             let tags = e.tags
             if e.kind == .point {
                 let p = first[0]
-                if tags["natural"] == "tree" { if mine(p) { trees.append(p) } } else if let n = tags["name"], mine(p) { stations.append(CitySpot(text: n, at: p)) }
+                if tags["natural"] == "tree" { if mine(p) { trees.append(p) } } else if tags["highway"] == "crossing" { if mine(p) { crossings.append(p) } } else if tags["station"] != nil, let n = tags["name"], mine(p) { stations.append(CitySpot(text: n, at: p)) }
                 continue
             }
             if tags["natural"] == "tree_row" {
@@ -165,8 +188,7 @@ extension CityPlan {
                 continue
             }
             if let kind = tags["highway"] {
-                guard first.count > 1, let s = Self.street(kind, tags) else { continue }
-                streets.append(CityStreet(line: first, width: s.width, walk: s.walk, name: tags["name"]))
+                if first.count > 1, let s = Self.street(first, kind, tags) { streets.append(s) }
                 continue
             }
             for area in Self.areas(e) {
@@ -231,7 +253,7 @@ extension CityPlan {
 
     private static func number(_ s: String?) -> Float? { s.flatMap { Float($0.replacingOccurrences(of: ",", with: ".").prefix { $0.isNumber || $0 == "." }) } }
 
-    private static func areas(_ e: CityPiece) -> [CityArea] {
+    static func areas(_ e: CityPiece) -> [CityArea] {
         if e.kind == .way { return CityShape.ring(e.lines[0].points).map { [CityArea(outer: $0)] } ?? [] }
         var out = CityShape.stitch(e.lines.filter { !$0.inner }.map(\.points)).map { CityArea(outer: $0) }
         for hole in CityShape.stitch(e.lines.filter(\.inner).map(\.points)) {
@@ -240,19 +262,19 @@ extension CityPlan {
         return out
     }
 
-    private static func street(_ kind: String, _ tags: [String: String]) -> (width: Float, walk: Bool)? {
-        if tags["area"] == "yes" { return nil }
+    /// Полоса — 3,3 метра. Сколько полос, обычно записано; нет — как у таких дорог бывает.
+    private static func street(_ line: [Meters], _ kind: String, _ tags: [String: String]) -> CityStreet? {
+        guard tags["area"] != "yes", let rank = CityStreet.Rank(kind) else { return nil }
         let under = tags["tunnel"] != nil && tags["tunnel"] != "no"
-        switch kind.replacingOccurrences(of: "_link", with: "") {
-        case "motorway", "trunk": return under ? nil : (22, false)
-        case "primary": return (under ? 0 : 18, true)
-        case "secondary": return (under ? 0 : 15, true)
-        case "tertiary": return (under ? 0 : 12, true)
-        case "residential", "unclassified", "living_street", "road": return (under ? 0 : 9, true)
-        case "pedestrian": return (under ? 0 : 7, true)
-        case "service", "footway", "path", "steps", "track", "cycleway": return (0, tags["foot"] != "no" && tags["access"] != "private")
-        default: return nil
-        }
+        if rank == .highway, under { return nil }
+        let one = tags["oneway"] == "yes" || tags["oneway"] == "-1" || rank == .highway, link = kind.hasSuffix("_link")
+        let usual: Float = switch rank { case _ where link: 1; case .highway: 3; case .first: one ? 2 : 4; case .second: one ? 2 : 3; default: one ? 1 : 2 }
+        let lanes = min(8, max(1, (number(tags["lanes"]) ?? usual).rounded()))
+        let width: Float = switch rank { case .street: 7; case .square: 6; case .yard: 4; case .foot: 2; default: max(5.5, lanes * 3.3 + 1) }
+        let walk = switch rank { case .highway: false; case .yard, .foot: tags["foot"] != "no" && tags["access"] != "private"; default: true }
+        var s = CityStreet(line: line, width: under ? 0 : width, walk: walk, name: rank < .yard ? tags["name"] : nil, rank: rank)
+        if rank < .street, lanes > 1 { s.code = lanes + (one ? 20 : 0) }
+        return s
     }
 
     /// Высота: как записана; нет — по этажам; нет и их — обычная для такого дома.

@@ -7,23 +7,33 @@ enum CityPack {
     private struct Place { let file: Int, at: Int, size: Int }
     private static let files: [Data] = (Bundle.main.urls(forResourcesWithExtension: "citypack", subdirectory: nil) ?? [])
         .compactMap { try? Data(contentsOf: $0, options: .alwaysMapped) }.filter { $0.prefix(4) == Data("TGC1".utf8) }
-    private static let places: [CityCell: Place] = {
-        var out: [CityCell: Place] = [:]
+    /// Запись с номером −1 — город издалека; у файла их столько, сколько участков (Москва и Зеленоград).
+    private static let (places, whole): ([CityCell: Place], [[(Place, CityCell)]]) = {
+        var out: [CityCell: Place] = [:], far = files.map { _ in [(Place, CityCell)]() }
         for (f, d) in files.enumerated() {
             d.withUnsafeBytes { b in
                 let count = Int(b.loadUnaligned(fromByteOffset: 4, as: UInt32.self)), body = 8 + count * 16
                 for k in 0..<count {
                     let at = 8 + k * 16
                     let c = CityCell(i: Int(b.loadUnaligned(fromByteOffset: at, as: Int32.self)), j: Int(b.loadUnaligned(fromByteOffset: at + 4, as: Int32.self)))
-                    out[c] = Place(file: f, at: body + Int(b.loadUnaligned(fromByteOffset: at + 8, as: UInt32.self)), size: Int(b.loadUnaligned(fromByteOffset: at + 12, as: UInt32.self)))
+                    let p = Place(file: f, at: body + Int(b.loadUnaligned(fromByteOffset: at + 8, as: UInt32.self)), size: Int(b.loadUnaligned(fromByteOffset: at + 12, as: UInt32.self)))
+                    if c.i == -1 { far[f].append((p, c)) } else { out[c] = p }
                 }
             }
         }
-        return out
+        return (out, far)
     }()
 
-    static func pieces(_ cell: CityCell, grid: CityGrid) -> [CityPiece]? {
+    static func pieces(_ cell: CityCell, grid: CityGrid) -> [CityPiece]? { places[cell].flatMap { open($0, cell, grid) } }
+
+    /// Город издалека — если это место есть в каком-нибудь файле.
+    static func far(_ cell: CityCell, grid: CityGrid) -> CityFar? {
         guard let p = places[cell] else { return nil }
+        let all = whole[p.file].compactMap { open($0.0, $0.1, grid) }.flatMap { $0 }
+        return all.isEmpty ? nil : CityFar(all)
+    }
+
+    private static func open(_ p: Place, _ cell: CityCell, _ grid: CityGrid) -> [CityPiece]? {
         let d = files[p.file], part = Data(d[(d.startIndex + p.at)..<(d.startIndex + p.at + p.size)])
         return (try? (part as NSData).decompressed(using: .zlib)).flatMap { read($0 as Data, cell, grid) }
     }

@@ -78,6 +78,44 @@ final class CityTests: XCTestCase {
         XCTAssertNil(CityPack.read(Data([9, 0, 0, 0, 1]), CityCell(lat: 55, lng: 37), grid), "битый файл — не падаем")
     }
 
+    /// Приближаем и поворачиваем двумя пальцами: место под ними не уезжает; высоко карта ложится плоско.
+    func testZoomKeepsPlaceUnderFingers() {
+        let l = CityLook(target: Meters(100, 50), distance: 900, yaw: 0.7), w: Float = 393, h: Float = 852
+        for k: Float in [0.1, 0.5, 2, 4] {
+            let z = l.zoomed(k, turn: 0.3, at: 80, 200, w, h, far: CityLook.far)
+            XCTAssertLessThan(CityShape.length(z.ground(80, 200, w, h) - l.ground(80, 200, w, h)), 0.5, "\(k)")
+        }
+        XCTAssertEqual(l.zoomed(0.001, at: 0, 0, w, h, far: 2000).distance, 2000)
+        XCTAssertEqual(l.flat, 0)
+        XCTAssertEqual(CityLook(distance: 5000).flat, 1)
+    }
+
+    /// Полосы — из карты, на перекрёстке разметки нет, переход лежит на дороге.
+    func testRoadsHaveLanesAndCrossings() throws {
+        let c = CityCell(lat: 55.7565, lng: 37.613)
+        let json = #"{"elements":[{"type":"way","id":1,"tags":{"highway":"primary","lanes":"4"},"geometry":[{"lat":55.7565,"lon":37.612},{"lat":55.7565,"lon":37.613},{"lat":55.7565,"lon":37.614}]},{"type":"way","id":2,"tags":{"highway":"residential"},"geometry":[{"lat":55.7565,"lon":37.613},{"lat":55.757,"lon":37.613}]},{"type":"node","id":3,"lat":55.7565,"lon":37.613,"tags":{"highway":"crossing"}},{"type":"way","id":4,"tags":{"highway":"service"},"geometry":[{"lat":55.757,"lon":37.613},{"lat":55.757,"lon":37.614}]}]}"#
+        let p = try CityPlan(json: Data(json.utf8), cell: c, grid: grid)
+        XCTAssertEqual(p.streets[0].width, 14.2, accuracy: 0.01)
+        XCTAssertEqual(p.streets[0].code, 4)
+        XCTAssertEqual(p.streets.map(\.code).dropFirst(), [0, 0], "во дворах и на улочках полос не рисуем")
+        XCTAssertEqual(p.crossings.count, 1)
+        XCTAssertTrue(p.stations.isEmpty, "переход — не станция метро")
+        let r = CityRoads(p.streets, crossings: p.crossings)
+        XCTAssertFalse(r.zebra.isEmpty || r.yard.isEmpty || r.small.isEmpty)
+        XCTAssertEqual(r.main.pos.map(\.y).max() ?? 0, 0.84, accuracy: 0.001, "на перекрёстке — чистый асфальт")
+    }
+
+    /// Весь город сверху лежит в приложении; товары рядом — одним кружком.
+    func testCityFromAbove() throws {
+        for (name, la, lo) in [("Москва", 55.7565, 37.613), ("Казань", 55.7895, 49.1185), ("Сочи", 43.585, 39.723)] {
+            let f = try XCTUnwrap(CityPack.far(CityCell(lat: la, lng: lo), grid: CityGrid(lat: la, lng: lo)), name)
+            XCTAssertTrue(f.roads.prefix(3).allSatisfy { !$0.isEmpty } && !f.water.isEmpty && !f.areas.isEmpty, name)
+        }
+        XCTAssertNil(CityPack.far(CityCell(lat: 60, lng: 90), grid: grid))
+        let place = { (x: Float) in CityPlace(at: Meters(x, 0), items: []) }
+        XCTAssertEqual(CityOver.group([place(0), place(50), place(900)], 200).count, 2)
+    }
+
     func testOnlySquareLeavesPhone() {
         let c = CityCell(lat: 55.75654321, lng: 37.61312345)
         XCTAssertTrue(c.query.contains("(55.7500,37.6050,55.7600,37.6200)"), c.query)

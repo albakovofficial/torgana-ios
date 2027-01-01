@@ -49,7 +49,7 @@ final class YandexStage: NSObject, CityStage {
         guard let map else { return }
         view?.mapWindow?.addSizeChangedListener(with: self)
         map.isNightModeEnabled = true
-        if !map.setMapStyle(withStyle: Self.graphite) { assertionFailure("стиль карты не принят") }
+        if !map.setMapStyleWithStyle(Self.graphite) { assertionFailure("стиль карты не принят") }
         map.poiLimit = 0   // чужие кафе и магазины не спорят с нашими товарами
         map.isTiltGesturesEnabled = false
         map.addInputListener(with: self)

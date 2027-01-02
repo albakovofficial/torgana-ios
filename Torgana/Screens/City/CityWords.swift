@@ -57,21 +57,26 @@ final class CityWords {
         let mine = turn
         pictures.need(want.map { CityPicture(text: $0.text, look: .street) }) { [weak self] in
             guard let self, self.turn == mine else { return }
-            var old = self.shown
-            self.shown = want.compactMap { s in
-                if let i = old.firstIndex(where: { $0.sign == s }) { return old.remove(at: i) }
-                guard let p = self.pictures.plane(CityPicture(text: s.text, look: .street), height: 1.5) else { return nil }
-                let n = SCNNode()
-                p.eulerAngles.x = -.pi / 2
-                p.renderingOrder = 8
-                n.addChildNode(p)
-                n.simdPosition = SIMD3(s.at.x, 1.2, s.at.y)
-                self.node.addChildNode(n)
-                return Street(sign: s, node: n)
-            }
-            old.forEach { $0.node.removeFromParentNode() }
+            self.show(want)
             if let l = self.last { self.look(l, frame) }
         }
+    }
+
+    private func show(_ want: [CitySign]) {
+        var old = shown, new: [Street] = []
+        for s in want {
+            if let i = old.firstIndex(where: { $0.sign == s }) { new.append(old.remove(at: i)); continue }
+            guard let p = pictures.plane(CityPicture(text: s.text, look: .street), height: 1.5) else { continue }
+            let n = SCNNode()
+            p.eulerAngles.x = -.pi / 2
+            p.renderingOrder = 8
+            n.addChildNode(p)
+            n.simdPosition = SIMD3(s.at.x, 1.2, s.at.y)
+            node.addChildNode(n)
+            new.append(Street(sign: s, node: n))
+        }
+        old.forEach { $0.node.removeFromParentNode() }
+        shown = new
     }
 }
 

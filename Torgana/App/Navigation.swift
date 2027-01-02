@@ -42,6 +42,14 @@ final class Nav: ObservableObject {
         paths[tab, default: []].append(route)
     }
 
+    /// Сервер просит подтвердить устройство: экраны модерации закрываем, вместо них — код из письма.
+    /// Запрос мог прийти и не из модерации (счётчики в профиле) — тогда ничего не трогаем.
+    func askDevice() {
+        let stack = paths[tab] ?? []
+        guard let first = stack.firstIndex(where: { if case .admin = $0 { true } else { false } }), stack.last != .admin(.device) else { return }
+        paths[tab] = Array(stack[..<first]) + [.admin(.device)]
+    }
+
     /// «Назад» на первом шаге нового объявления — на экран, с которого нажали «+».
     func leavePost() { tab = beforePost == .post ? .home : beforePost }
 

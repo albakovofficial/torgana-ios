@@ -67,7 +67,7 @@ struct HelpHubView: View {
                     moreRow("doc.text", "Правила и документы", "/page/terms")
                     moreRow("storefront", "Реквизиты и контакты", "/page/contacts")
                     // Условие карты Яндекса: ссылка на её правила должна быть в приложении.
-                    moreRow("map", "Условия использования Яндекс Карт", "https://yandex.ru/legal/maps_termsofuse/")
+                    moreRow("map", "Условия использования Яндекс Карт", "https://yandex.ru/legal/maps_api/")
                 }
                 .padding(.top, 12)
             }

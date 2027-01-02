@@ -141,8 +141,10 @@ final class API: Sendable {
         Connectivity.slow(false)
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
-            let msg = (try? decoder.decode(ErrorBody.self, from: data))?.error
-            throw APIError(status: status, message: msg ?? "Что-то пошло не так (\(status)). Попробуйте ещё раз.")
+            let why = try? decoder.decode(ErrorBody.self, from: data)
+            // Модерация на этом телефоне ещё не подтверждена (или прошло 30 дней) — сразу экран с кодом, как на сайте.
+            if status == 403, why?.device == true { await Nav.shared.askDevice() }
+            throw APIError(status: status, message: why?.error ?? "Что-то пошло не так (\(status)). Попробуйте ещё раз.")
         }
         if R.self == JSONValue.self, data.isEmpty { return JSONValue.null as! R }
         do {
@@ -157,7 +159,7 @@ final class API: Sendable {
         }
     }
 
-    private struct ErrorBody: Decodable { let error: String? }
+    private struct ErrorBody: Decodable { let error: String?, device: Bool? }
     private static let retryable: Set<URLError.Code> = [.networkConnectionLost, .timedOut, .cannotConnectToHost, .dnsLookupFailed, .cannotFindHost, .notConnectedToInternet, .secureConnectionFailed]
 }
 

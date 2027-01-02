@@ -197,3 +197,19 @@ final class ContentTests: XCTestCase {
         XCTAssertTrue(r.items.last!.hasStats)
     }
 }
+
+/// Владелец, 2.01: «пишет это, но ничего не приходит» — вместо экрана с кодом приложение показывало ошибку.
+final class DeviceCodeTests: XCTestCase {
+    @MainActor func testModerationAsksForCodeInsteadOfError() {
+        let n = Nav()
+        n.tab = .profile
+        n.paths[.profile] = [.admin(.hub), .admin(.settings)]
+        n.askDevice()
+        XCTAssertEqual(n.paths[.profile], [.admin(.device)])
+        n.askDevice()
+        XCTAssertEqual(n.paths[.profile], [.admin(.device)], "второй такой же ответ ничего не меняет")
+        n.paths[.profile] = []
+        n.askDevice()
+        XCTAssertEqual(n.paths[.profile], [], "не в модерации — не мешаем")
+    }
+}

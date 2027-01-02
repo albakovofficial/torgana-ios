@@ -149,7 +149,7 @@ final class CityScene {
         words.look(l, f)
         var busy: [(Meters, Float)] = over.groups.map { ($0.at, 22) }
         if !me.isHidden { busy.append((Meters(me.simdPosition.x, me.simdPosition.z), 50)) }
-        labels.look(l, f, busy: busy, force: moved)
+        labels.look(l, f, busy: busy + words.taken, force: moved || words.changed)
         SCNTransaction.commit()
     }
 
@@ -333,7 +333,7 @@ final class CityScene {
             meLabel?.removeFromParentNode()
             let n = ink.label(words)
             n.name = words
-            n.simdPosition.y = 15
+            n.pivot = SCNMatrix4MakeTranslation(0, -1.08, 0)   // над точкой при любом наклоне, даже сверху
             me.addChildNode(n)
             meLabel = n
         }

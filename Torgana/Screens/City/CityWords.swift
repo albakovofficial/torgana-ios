@@ -14,6 +14,11 @@ final class CityWords {
     /// Ниже первой высоты — точные названия из квадратов; дальше — три набора для взгляда сверху.
     private static let steps: [Float] = [1700, 3000, 5200, 9000], base: [Float] = [900, 2300, 4000, 6900]
 
+    /// Где лежат названия улиц — туда не ставим значки; половина ширины — в точках экрана. changed — набор только что сменился.
+    private(set) var taken: [(Meters, Float)] = []
+    private var fresh = false
+    var changed: Bool { defer { fresh = false }; return fresh }
+
     init(_ p: CityPictures) { pictures = p }
 
     func set(far list: [[CitySign]]) { far = list; level = -2 }
@@ -77,6 +82,9 @@ final class CityWords {
         }
         old.forEach { $0.node.removeFromParentNode() }
         shown = new
+        let k: Float = level > 0 ? CityFar.signScale[level - 1] : 1
+        taken = new.flatMap { s in [-0.36, 0, 0.36].map { (s.sign.at + s.sign.dir * (s.sign.length * k * $0), Float(9)) } }
+        fresh = true
     }
 }
 

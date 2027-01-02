@@ -1,3 +1,4 @@
+import SceneKit
 import XCTest
 @testable import Torgana
 
@@ -153,4 +154,43 @@ final class CityTests: XCTestCase {
         }
         XCTAssertNotNil(CityModels.geometry("такого раздела нет"), "незнакомый раздел — общая модель")
     }
+
+    /// Владелец, 2.01: «очень лагает». Пока карта летит над Петербургом и строит дома, главный поток не должен замирать.
+    @MainActor func testMapDoesNotFreezeWhileBuilding() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), window = UIWindow(windowScene: scene)
+        let s = CityScene(.night), v = SCNView(frame: CGRect(x: 0, y: 0, width: 393, height: 852)), g = CityGrid(lat: 59.935, lng: 30.325)
+        window.rootViewController = UIViewController()
+        window.rootViewController?.view.addSubview(v)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        v.scene = s.scene; v.pointOfView = s.camera; v.isPlaying = true
+        s.view = v
+        let far = await Task.detached { CityPack.far(CityCell(lat: 59.935, lng: 30.325), grid: g).map(CityFarShapes.init) }.value
+        let pulse = Pulse()
+        await s.set(far: far)
+        for (to, high) in [(Meters(0, 0), Float(900)), (Meters(700, 400), 1500), (Meters(1500, 900), 3200), (Meters(2600, 2400), 5200), (Meters(2600, 2400), 800), (Meters(1900, 3000), 700)] {
+            s.aim(to, high, seconds: 0.8)
+            for c in CityCell.seen(s.frame.grown(1.1), grid: g) where !s.has(c, full: high < 1950) {
+                await s.add(try await CityMap.shared.block(c, grid: g, clear: [], radius: 37, full: high < 1950))
+            }
+            try await Task.sleep(for: .milliseconds(900))
+        }
+        pulse.stop()
+        let worst = pulse.gaps.sorted(by: >).prefix(6).map { Int($0 * 1000) }
+        print("CITY-PULSE кадров \(pulse.gaps.count), дольше 50 мс: \(pulse.gaps.filter { $0 > 0.05 }.count), худшие, мс: \(worst)")
+        XCTAssertLessThan(worst.first ?? 0, 700, "экран замирает, пока строятся дома")
+    }
+}
+
+/// Считает, сколько прошло между кадрами главного потока.
+@MainActor private final class Pulse: NSObject {
+    private(set) var gaps: [Double] = []
+    private var last = CACurrentMediaTime(), link: CADisplayLink?
+    override init() {
+        super.init()
+        link = CADisplayLink(target: self, selector: #selector(beat))
+        link?.add(to: .main, forMode: .common)
+    }
+    func stop() { link?.invalidate() }
+    @objc private func beat() { let t = CACurrentMediaTime(); gaps.append(t - last); last = t }
 }

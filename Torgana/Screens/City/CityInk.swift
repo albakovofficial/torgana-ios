@@ -27,7 +27,7 @@ final class CityInk {
         main = Self.marked(p.main, p)
         thing = Self.lambert(c(p.thing))
         thing.emission.contents = c(p.thing)
-        thing.emission.intensity = p.dark ? 0.28 : 0.12
+        thing.emission.intensity = p.dark ? 0.28 : 0.4
         ghost = Self.plain(c(p.thing).withAlphaComponent(0.3), depth: false)
         way = Self.plain(Self.dot(c(p.thing)))
         way.shaderModifiers = [.surface: """

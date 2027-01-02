@@ -147,12 +147,17 @@ final class CityScene {
         for n in me.childNodes where n !== meLabel && !(meRough && n === meRing) { n.simdScale = SIMD3(repeating: max(min(1, d / 900), d / 1100)) }
         let f = l.frame(Float(self.size.width), Float(self.size.height)), moved = over.look(l, covered: wanted.allSatisfy { blocks[$0] != nil })
         words.look(l, f)
-        labels.look(l, f, busy: over.groups.map { ($0.at, 22) } + (me.isHidden ? [] : [(Meters(me.simdPosition.x, me.simdPosition.z), 50)]), force: moved)
+        var busy: [(Meters, Float)] = over.groups.map { ($0.at, 22) }
+        if !me.isHidden { busy.append((Meters(me.simdPosition.x, me.simdPosition.z), 50)) }
+        labels.look(l, f, busy: busy, force: moved)
         SCNTransaction.commit()
     }
 
     private static func mix(_ a: UInt32, _ b: UInt32, _ t: CGFloat) -> UIColor {
-        let f = { (s: UInt32) in (CGFloat((a >> s) & 255) * (1 - t) + CGFloat((b >> s) & 255) * t) / 255 }
+        let f = { (s: UInt32) -> CGFloat in
+            let x = CGFloat((a >> s) & 255), y = CGFloat((b >> s) & 255)
+            return (x + (y - x) * t) / 255
+        }
         return UIColor(red: f(16), green: f(8), blue: f(0), alpha: 1)
     }
 

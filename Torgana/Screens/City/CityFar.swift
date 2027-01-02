@@ -29,7 +29,7 @@ struct CityFar: Sendable {
                 for a in CityPlan.areas(e) { if e.tags["natural"] == "water" { water.flat(a, y: 0) } else { parks.flat(a, y: 0) } }
             }
         }
-        places.sort { ($0.kind.rawValue, $0.text, $0.at.x) < ($1.kind.rawValue, $1.text, $1.at.x) }
+        places.sort { ($0.kind.rawValue, $0.weight, $0.text, $0.at.x) < ($1.kind.rawValue, $1.weight, $1.text, $1.at.x) }
         let all = Meters(repeating: -1e7), big = streets.filter { $0.rank < .street }
         signs = Self.signScale.map { k in
             let list = CitySign.along(k > 5 ? big : streets, in: all, -all, scale: k)
@@ -59,6 +59,8 @@ struct CityMark: Sendable, Equatable {
     }
     let text: String, at: Meters, kind: Kind
     var icon: String?
+    /// Вокзал важнее рынка: если подписи спорят за место, остаётся первая.
+    var weight: Int { ["rail", "stadium", "theatre", "museum", "mall", "university", "hospital"].firstIndex(of: icon ?? "") ?? 9 }
 }
 
 extension CityMesh {

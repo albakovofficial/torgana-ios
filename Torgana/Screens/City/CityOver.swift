@@ -1,121 +1,73 @@
 import SceneKit
 
-/// Город сверху: то, что остаётся, когда дома уже не видны, — дороги, вода, парки, районы и кружки с числом товаров.
+/// Детали вида издалека, готовые для видеочипа. Строятся в стороне; после этого их трогает только главный поток.
+struct CityFarShapes: @unchecked Sendable {
+    let water, parks, rails: SCNGeometry?, roads: [SCNGeometry?]
+    let signs: [[CitySign]], places: [CityMark]
+
+    init(_ f: CityFar) {
+        water = CityInk.shape(f.water); parks = CityInk.shape(f.parks); rails = CityInk.shape(f.rails)
+        roads = f.roads.map(CityInk.shape)
+        signs = f.signs; places = f.places
+    }
+}
+
+/// Город сверху: улицы, вода и парки под квадратами — пока квадрат не готов, на его месте уже есть карта. И товары кружками.
 @MainActor
 final class CityOver {
     let node = SCNNode()
-    private let map = SCNNode(), names = SCNNode(), bunches = SCNNode(), lines = SCNNode()
-    private var roads: [SCNNode?] = []
-    private var areas: [(area: CityFar.Name, node: SCNNode, size: CGSize)] = []
-    private var stations: [Meters] = []
-    private var signs: [[CitySign]] = []
-    private var shown: [(sign: CitySign, node: SCNNode)] = []
-    private var pictures: [String: UIImage] = [:]
-    private var spot = Meters(0, 0), rank = -1
+    private let map = SCNNode(), bunches = SCNNode(), ink: CityInk
+    private var roads: [(rank: Int, node: SCNNode)] = []
     private var places: [CityPlace] = []
-    private var groups: [(at: Meters, node: SCNNode)] = []
-    private var level: Float = -1, side: Float = 0
+    private(set) var groups: [(at: Meters, node: SCNNode)] = []
+    private var level: Float = -1
     private(set) var ready = false
 
-    /// С этой высоты товары собираются в кружки, а метро пропадает.
-    static let bunch: Float = 2100, metro: Float = 6500
-    /// Одна точка экрана в метрах города при высоте в один метр.
-    private static let point: Float = 2 * CityLook.half / 850
+    /// С этой высоты товары собираются в кружки.
+    static let bunch: Float = 2000
 
-    init() {
-        for n in [map, lines, names, bunches] { node.addChildNode(n) }
-        map.isHidden = true
+    init(_ i: CityInk) {
+        ink = i
+        node.addChildNode(map)
+        node.addChildNode(bunches)
     }
 
-    func set(_ far: CityFar?) {
-        for n in [map, names, lines] { n.childNodes.forEach { $0.removeFromParentNode() } }
-        (roads, areas, stations, level, ready) = ([], [], [], -1, far != nil)
-        (signs, shown, rank, pictures) = (far?.signs ?? [], [], -1, [:])
-        guard let far else { return }
-        for n in [CityInk.node(far.parks, CityInk.park), CityInk.node(far.water, CityInk.water)] { if let n { map.addChildNode(n) } }
-        roads = far.roads.indices.map { k in
-            let n = CityInk.node(far.roads[k], CityInk.far[k])
-            n?.renderingOrder = 4 - k   // главные дороги — поверх остальных
-            if let n { map.addChildNode(n) }
-            return n
+    /// Порядок слоёв — номером, а не высотой: земля −40, вода и парки, кромки всех дорог, затем полотно от мелких к главным.
+    func set(_ far: CityFarShapes?) -> [SCNNode] {
+        map.childNodes.forEach { $0.removeFromParentNode() }
+        roads = []
+        ready = far != nil
+        guard let far else { return [] }
+        var out = [CityInk.node(far.parks, ink.farParks, order: -39), CityInk.node(far.water, ink.farWater, order: -38), CityInk.node(far.rails, ink.farRails, order: -37)].compactMap { $0 }
+        for k in far.roads.indices {
+            guard let g = far.roads[k], let twin = g.copy() as? SCNGeometry else { continue }
+            for n in [CityInk.node(twin, ink.farEdge[k], order: -30 - k), CityInk.node(g, ink.farRoad[k], order: -20 - k)].compactMap({ $0 }) { roads.append((k, n)); out.append(n) }
         }
-        stations = far.stations.map(\.at)
-        areas = far.areas.sorted { ($0.rank, $0.text) < ($1.rank, $1.text) }.map { a in
-            let img = CityWords.draw(a.text, size: a.rank == 0 ? 19 : a.rank == 1 ? 15 : 13, ink: UIColor(hex: a.rank == 2 ? 0x9A9DA9 : 0xD5D7DE))
-            let p = SCNPlane(width: img.size.width, height: img.size.height), n = SCNNode(geometry: p)
-            p.materials = [CityInk.plain(img, depth: false)]
-            n.constraints = [SCNBillboardConstraint()]
-            n.renderingOrder = 9
-            n.castsShadow = false
-            n.simdPosition = SIMD3(a.at.x, 2, a.at.y)
-            names.addChildNode(n)
-            return (a, n, img.size)
-        }
+        return out
     }
+
+    func show(_ nodes: [SCNNode]) { nodes.forEach(map.addChildNode) }
 
     func set(_ list: [CityPlace]) { places = list; level = -1 }
 
-    func look(_ l: CityLook, me: Meters?) {
+    /// covered — все квадраты в кадре готовы: упрощённая карта под ними больше не нужна. Возвращает, поменялись ли кружки.
+    func look(_ l: CityLook, covered: Bool) -> Bool {
         let d = l.distance
-        map.isHidden = d < 1450 || !ready
-        map.opacity = CGFloat(CityLook.step(d, 1450...1950))
-        for (k, r) in roads.enumerated() where k > 1 { r?.opacity = CGFloat(1 - CityLook.step(d, k == 4 ? 5500...8500 : k == 3 ? 11_000...17_000 : 26_000...40_000)) }
-        if roads.count > 4 { roads[4]?.isHidden = d > 8500 }
-        write(l)
-        // Раскладываем заново, только когда высота заметно изменилась: надписи не мигают под пальцем.
-        let now = (log2(d) * 2.5).rounded() / 2.5
-        if now != level || abs(l.yaw - side) > 0.35 { level = now; side = l.yaw; arrange(pow(2, now), l.yaw, me) }
-        for a in areas where !a.node.isHidden { a.node.simdScale = SIMD3(repeating: d * Self.point) }
-        for g in groups { g.node.simdScale = SIMD3(repeating: d * Self.point) }
+        map.isHidden = covered && d < CityLook.plates.upperBound
+        for r in roads where r.rank > 1 { r.node.isHidden = d > (r.rank == 4 ? 8500 : r.rank == 3 ? 17_000 : 38_000) }
+        let now = (log2(d) * 2.5).rounded() / 2.5, new = now != level
+        if new { level = now; gather(pow(2, now) / d * l.point, d) }
+        for g in groups { g.node.simdScale = SIMD3(repeating: l.point) }
+        return new
     }
 
-    private func arrange(_ d: Float, _ yaw: Float, _ me: Meters?) {
-        let p = d * Self.point, right = Meters(cos(yaw), -sin(yaw)), down = Meters(sin(yaw), cos(yaw))
-        var busy: [(Meters, Float)] = d < Self.metro ? stations.map { ($0, 34 * p) } : []
-        let heaps = d < Self.bunch ? [] : Self.group(places, 44 * p)
-        busy += heaps.map { ($0.0, 20 * p) }   // название не прячется под кружком и под «Вы здесь»
-        if let me { busy.append((me, 46 * p)) }
-        for a in areas {
-            let on = switch a.area.rank { case 0: d > 8000; case 1: d > 2300 && d < 32_000; default: d > 1700 && d < 8000 }
-            let w = Float(a.size.width) * p / 2
-            a.node.isHidden = !on || busy.contains { o in
-                let v = o.0 - a.area.at
-                return abs(v.x * right.x + v.y * right.y) < o.1 + w + 8 * p && abs(v.x * down.x + v.y * down.y) < 30 * p
-            }
-            if !a.node.isHidden { busy.append((a.area.at, w)) }
-        }
+    private func gather(_ p: Float, _ d: Float) {
         groups.forEach { $0.node.removeFromParentNode() }
-        groups = heaps.map { at, n in
-            let b = CityInk.bunch(n)
-            b.simdPosition = SIMD3(at.x, 3, at.y)
+        groups = d < Self.bunch ? [] : Self.group(places, 46 * p).map { at, n in
+            let b = ink.bunch(n)
+            b.simdPosition = SIMD3(at.x, 4, at.y)
             bunches.addChildNode(b)
             return (at, b)
-        }
-    }
-
-    /// Названия главных улиц: рисуем только те, что в кадре, и меняем набор с высотой.
-    private func write(_ l: CityLook) {
-        let d = l.distance, now = d < 2000 || d > 9000 || signs.isEmpty ? -1 : d < 4200 ? 0 : 1
-        if now != rank || CityShape.length(l.target - spot) > d * 0.25 {
-            rank = now
-            spot = l.target
-            var old = shown
-            let want = now < 0 ? [] : signs[now].filter { CityShape.length($0.at - l.target) < d * 0.62 }
-            shown = want.map { s in
-                if let i = old.firstIndex(where: { $0.sign == s }) { return old.remove(at: i) }
-                let img = pictures[s.text] ?? CityWords.draw(s.text, size: 20, ink: UIColor(hex: 0x9EA1AD)), n = CityWords.flat(img)
-                pictures[s.text] = img
-                n.simdPosition = SIMD3(s.at.x, 1.2, s.at.y)
-                lines.addChildNode(n)
-                return (s, n)
-            }
-            old.forEach { $0.node.removeFromParentNode() }
-        }
-        let right = Meters(cos(l.yaw), -sin(l.yaw)), base: Float = now == 0 ? 2900 : 5800, k = now < 0 ? 1 : CityFar.signScale[now] * min(1.35, max(0.72, d / base))
-        for s in shown {
-            let v = s.sign.dir.x * right.x + s.sign.dir.y * right.y < 0 ? -s.sign.dir : s.sign.dir
-            s.node.eulerAngles.y = atan2(-v.y, v.x)
-            s.node.simdScale = SIMD3(repeating: k * CitySign.size)
         }
     }
 
@@ -130,7 +82,7 @@ final class CityOver {
     }
 
     /// Кружок под пальцем.
-    func bunch(near p: Meters, _ d: Float) -> Meters? {
-        groups.map { ($0.at, CityShape.length($0.at - p)) }.filter { $0.1 < 30 * d * Self.point }.min { $0.1 < $1.1 }?.0
+    func bunch(near p: Meters, _ l: CityLook) -> Meters? {
+        groups.map { ($0.at, CityShape.length($0.at - p)) }.filter { $0.1 < 30 * l.point }.min { $0.1 < $1.1 }?.0
     }
 }

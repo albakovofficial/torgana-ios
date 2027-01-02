@@ -86,8 +86,8 @@ final class CityTests: XCTestCase {
             XCTAssertLessThan(CityShape.length(z.ground(80, 200, w, h) - l.ground(80, 200, w, h)), 0.5, "\(k)")
         }
         XCTAssertEqual(l.zoomed(0.001, at: 0, 0, w, h, far: 2000).distance, 2000)
-        XCTAssertEqual(l.flat, 0)
-        XCTAssertEqual(CityLook(distance: 5000).flat, 1)
+        XCTAssertLessThanOrEqual(CityCell.seen(l.frame(w, h).grown(1.1), grid: grid).count, 6, "вблизи строим только то, что в кадре")
+        XCTAssertLessThan(CityCell.seen(CityLook(distance: 5900).frame(w, h).grown(1.1), grid: grid).count, 30)
     }
 
     /// Полосы — из карты, на перекрёстке разметки нет, переход лежит на дороге.
@@ -100,16 +100,18 @@ final class CityTests: XCTestCase {
         XCTAssertEqual(p.streets.map(\.code).dropFirst(), [0, 0], "во дворах и на улочках полос не рисуем")
         XCTAssertEqual(p.crossings.count, 1)
         XCTAssertTrue(p.stations.isEmpty, "переход — не станция метро")
-        let r = CityRoads(p.streets, crossings: p.crossings)
-        XCTAssertFalse(r.zebra.isEmpty || r.yard.isEmpty || r.small.isEmpty)
-        XCTAssertEqual(r.main.pos.map(\.y).max() ?? 0, 0.84, accuracy: 0.001, "на перекрёстке — чистый асфальт")
+        let r = CityRoads(p.streets, crossings: p.crossings, yards: true)
+        XCTAssertFalse(r.flat.isEmpty || r.fine.isEmpty)
+        XCTAssertEqual(r.grand.pos.map(\.y).max() ?? 0, 0.88, accuracy: 0.001, "на перекрёстке — чистый асфальт")
+        let light = CityBlock(cell: c, grid: grid, plan: p, clear: [], radius: 40, full: false)
+        XCTAssertTrue(light.fine.isEmpty && light.houses.isEmpty && !light.flat.isEmpty, "сверху — только плоская карта")
     }
 
     /// Весь город сверху лежит в приложении; товары рядом — одним кружком.
     func testCityFromAbove() throws {
         for (name, la, lo) in [("Москва", 55.7565, 37.613), ("Казань", 55.7895, 49.1185), ("Сочи", 43.585, 39.723)] {
             let f = try XCTUnwrap(CityPack.far(CityCell(lat: la, lng: lo), grid: CityGrid(lat: la, lng: lo)), name)
-            XCTAssertTrue(f.roads[1...3].allSatisfy { !$0.isEmpty } && !f.water.isEmpty && !f.areas.isEmpty, name)
+            XCTAssertTrue(f.roads[1...3].allSatisfy { !$0.isEmpty } && !f.water.isEmpty && f.places.contains { $0.kind == .district || $0.kind == .quarter } && f.places.contains { $0.kind == .sight }, name)
         }
         XCTAssertNil(CityPack.far(CityCell(lat: 60, lng: 90), grid: grid))
         let place = { (x: Float) in CityPlace(at: Meters(x, 0), items: []) }
@@ -133,7 +135,7 @@ final class CityTests: XCTestCase {
 
     /// Место известно примерно — широкий круг; с хорошим обзором — товар не за домом.
     @MainActor func testSceneHoldsPersonAndFacesThing() {
-        let s = CityScene()
+        let s = CityScene(.day)
         s.setMe(Meters(0, 0), accuracy: 400)
         s.setMe(Meters(5, 5), accuracy: 8)
         s.overview(Meters(0, 0), Meters(300, 0), seconds: 0)
@@ -150,17 +152,5 @@ final class CityTests: XCTestCase {
             XCTAssertGreaterThan(m.height, 0.2, id)
         }
         XCTAssertNotNil(CityModels.geometry("такого раздела нет"), "незнакомый раздел — общая модель")
-    }
-
-    /// Файл модели для карты Яндекса: заголовок, длина и части сходятся.
-    @MainActor func testModelFileForYandex() throws {
-        let d = try XCTUnwrap(CityModels.glb("dogs", size: 42))
-        let word = { (at: Int) in Int(d.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: at, as: UInt32.self) }) }
-        XCTAssertEqual(word(0), 0x4654_6C67)
-        XCTAssertEqual(word(8), d.count)
-        let head = word(12)
-        XCTAssertEqual(20 + head + 8 + word(20 + head), d.count)
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: d[20..<(20 + head)]) as? [String: Any])
-        XCTAssertEqual((json["accessors"] as? [Any])?.count, 4)
     }
 }

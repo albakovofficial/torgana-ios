@@ -15,6 +15,23 @@ struct CityGrid: Sendable, Equatable {
     func degrees(_ m: Meters) -> (lat: Double, lng: Double) { (lat - Double(m.y) / 111_132, lng + Double(m.x) / k) }
 }
 
+/// Кусок города на экране: прямоугольник, повёрнутый вместе с камерой.
+struct CityFrame: Sendable {
+    var center: Meters, half: Meters, yaw: Float
+    private var right: Meters { Meters(cos(yaw), -sin(yaw)) }
+    private var down: Meters { Meters(sin(yaw), cos(yaw)) }
+    var corners: [Meters] { [(-1, -1), (1, -1), (1, 1), (-1, 1)].map { center + right * (half.x * $0.0) + down * (half.y * $0.1) } }
+
+    func touches(_ lo: Meters, _ hi: Meters) -> Bool {
+        let c = (lo + hi) / 2 - center, h = (hi - lo) / 2, x = right, y = down
+        let dx = abs(c.x * x.x + c.y * x.y), dy = abs(c.x * y.x + c.y * y.y)
+        return dx < half.x + abs(h.x * x.x) + abs(h.y * x.y) && dy < half.y + abs(h.x * y.x) + abs(h.y * y.y)
+    }
+
+    func holds(_ p: Meters) -> Bool { touches(p, p) }
+    func grown(_ k: Float) -> CityFrame { CityFrame(center: center, half: half * k, yaw: yaw) }
+}
+
 /// Квадрат карты: 0,01° широты на 0,015° долготы.
 struct CityCell: Hashable, Sendable {
     let i: Int, j: Int
@@ -32,19 +49,23 @@ struct CityCell: Hashable, Sendable {
         return (a, b)
     }
 
-    /// Квадраты не дальше r метров от точки, ближние — первыми.
-    static func around(_ p: Meters, r: Float, grid: CityGrid) -> [CityCell] {
-        let c = grid.degrees(p), mid = CityCell(lat: c.lat, lng: c.lng)
+    /// Квадраты, которые попадают на экран (рамка — в метрах, повёрнута вместе с камерой), ближние к взгляду — первыми.
+    static func seen(_ f: CityFrame, grid: CityGrid) -> [CityCell] {
+        let pts = f.corners.map { grid.degrees($0) }, la = pts.map(\.lat), ln = pts.map(\.lng)
+        let a = CityCell(lat: la.min()!, lng: ln.min()!), b = CityCell(lat: la.max()!, lng: ln.max()!)
         var out: [(CityCell, Float)] = []
-        for di in -2...2 {
-            for dj in -2...2 {
-                let cell = CityCell(i: mid.i + di, j: mid.j + dj), q = cell.rect(grid)
-                let far = CityShape.length(pointwiseMax(Meters(0, 0), pointwiseMax(q.min - p, p - q.max)))
-                if far <= r { out.append((cell, far)) }
+        for i in a.i...min(b.i, a.i + 12) {
+            for j in a.j...min(b.j, a.j + 12) {
+                let c = CityCell(i: i, j: j), q = c.rect(grid)
+                guard f.touches(q.min, q.max) else { continue }
+                out.append((c, CityShape.length(pointwiseMax(Meters(0, 0), pointwiseMax(q.min - f.center, f.center - q.max)))))
             }
         }
-        return out.sorted { $0.1 < $1.1 }.map(\.0)
+        return out.sorted { $0.1 < $1.1 }.prefix(36).map(\.0)
     }
+
+    /// Квадраты не дальше r метров от точки — для пути.
+    static func around(_ p: Meters, r: Float, grid: CityGrid) -> [CityCell] { seen(CityFrame(center: p, half: Meters(r, r), yaw: 0), grid: grid) }
 
     /// Запрос к карте (Overpass QL).
     var query: String {
@@ -105,7 +126,7 @@ struct CityStreet: Sendable {
             case "residential", "unclassified", "living_street", "road": self = .street
             case "pedestrian": self = .square
             case "service": self = .yard
-            case "footway", "path", "steps", "track", "cycleway": self = .foot
+            case "footway", "path", "steps", "track", "cycleway", "sidewalk": self = .foot
             default: return nil
             }
         }
@@ -121,6 +142,11 @@ struct CityPlan: Sendable {
     var trees: [Meters] = []
     var stations: [CitySpot] = []
     var crossings: [Meters] = []
+    var grounds: [(kind: Ground, area: CityArea)] = []
+    var rails: [[Meters]] = []
+
+    /// Чем занята земля: без этого площадь или стадион — просто пустое место.
+    enum Ground: String, Sendable { case grass, plaza, pitch, parking }
 }
 
 /// Подпись в точке: станция метро, номер дома.
@@ -183,6 +209,7 @@ extension CityPlan {
                 if tags["natural"] == "tree" { if mine(p) { trees.append(p) } } else if tags["highway"] == "crossing" { if mine(p) { crossings.append(p) } } else if tags["station"] != nil, let n = tags["name"], mine(p) { stations.append(CitySpot(text: n, at: p)) }
                 continue
             }
+            if tags["railway"] != nil { rails.append(first); continue }
             if tags["natural"] == "tree_row" {
                 trees += CityShape.beads(first, step: 9).filter(mine)
                 continue
@@ -197,6 +224,7 @@ extension CityPlan {
                     // Дом на границе рисует один квадрат — тот, где его середина. Части берём все: они нужны своему дому.
                     if tags["building"] == nil { if b != "no" { parts.append(house) } } else if mine(house.center) { houses.append(house) }
                 } else if let cut = CityShape.clip(area, box.min, box.max) {
+                    if let g = tags["ground"].flatMap(Ground.init) { grounds.append((g, cut)); continue }
                     if tags["natural"] == "water" { water.append(cut) } else { parks.append(cut) }
                 }
             }
@@ -229,7 +257,7 @@ extension CityPlan {
 
     private static func house(_ area: CityArea, _ kind: String, _ tags: [String: String], seed: Int) -> CityHouse {
         var h = CityHouse(area: area, height: height(kind, tags), seed: seed)
-        h.number = tags["addr:housenumber"]
+        h.number = tags["addr:housenumber"]?.replacingOccurrences(of: #"\s*лит\.?\s*"#, with: "", options: .regularExpression)   // «25 литА» → «25А»
         h.base = min(h.height - 0.5, number(tags["min_height"]) ?? number(tags["building:min_level"]).map { $0 * 3.2 } ?? 0)
         let c = h.center, r = area.outer.map { CityShape.length($0 - c) }.reduce(0, +) / Float(area.outer.count)
         let round = area.holes.isEmpty && abs(CityShape.area(area.outer)) > 1.2 * r * r
@@ -272,7 +300,7 @@ extension CityPlan {
         let lanes = min(8, max(1, (number(tags["lanes"]) ?? usual).rounded()))
         let width: Float = switch rank { case .street: 7; case .square: 6; case .yard: 4; case .foot: 2; default: max(5.5, lanes * 3.3 + 1) }
         let walk = switch rank { case .highway: false; case .yard, .foot: tags["foot"] != "no" && tags["access"] != "private"; default: true }
-        var s = CityStreet(line: line, width: under ? 0 : width, walk: walk, name: rank < .yard ? tags["name"] : nil, rank: rank)
+        var s = CityStreet(line: line, width: under || kind == "sidewalk" ? 0 : width, walk: walk, name: rank < .yard ? tags["name"] : nil, rank: rank)
         if rank < .street, lanes > 1 { s.code = lanes + (one ? 20 : 0) }
         return s
     }

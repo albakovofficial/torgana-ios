@@ -16,15 +16,15 @@ actor CityMap {
     }()
     private var folder: URL { URL.cachesDirectory.appending(path: "city3", directoryHint: .isDirectory) }
 
-    /// Квадрат, готовый к рисованию.
-    nonisolated func block(_ cell: CityCell, grid: CityGrid, clear: [Meters], radius: Float) async throws -> CityBlock {
-        let own = await Task.detached(priority: .userInitiated) { () -> CityBlock? in
-            CityPack.pieces(cell, grid: grid).map { CityBlock(cell: cell, grid: grid, plan: CityPlan($0, cell: cell, grid: grid), clear: clear, radius: radius) }
+    /// Квадрат, готовый к рисованию; full — с объёмными домами.
+    nonisolated func block(_ cell: CityCell, grid: CityGrid, clear: [Meters], radius: Float, full: Bool) async throws -> CityBuilt {
+        let own = await Task.detached(priority: .userInitiated) { () -> CityBuilt? in
+            CityPack.pieces(cell, grid: grid).map { CityBuilt(CityBlock(cell: cell, grid: grid, plan: CityPlan($0, cell: cell, grid: grid), clear: clear, radius: radius, full: full)) }
         }.value
         if let own { return own }
         let json = try await data(cell)
         return try await Task.detached(priority: .userInitiated) {
-            CityBlock(cell: cell, grid: grid, plan: try CityPlan(json: json, cell: cell, grid: grid), clear: clear, radius: radius)
+            CityBuilt(CityBlock(cell: cell, grid: grid, plan: try CityPlan(json: json, cell: cell, grid: grid), clear: clear, radius: radius, full: full))
         }.value
     }
 
@@ -59,5 +59,16 @@ actor CityMap {
         // Ответ без домов из-за перегрузки сервера приходит с кодом 200 и словом remark — такой не храним.
         guard (res as? HTTPURLResponse)?.statusCode == 200, d.first == UInt8(ascii: "{"), d.suffix(400).range(of: Data("\"remark\"".utf8)) == nil else { throw URLError(.badServerResponse) }
         return d
+    }
+}
+
+/// Квадрат, который осталось только поставить на сцену: детали собраны, лишнее отброшено.
+struct CityBuilt: Sendable {
+    let cell: CityCell, full: Bool, shapes: CityShapes
+    let streets: [CityStreet], signs: [CitySign], bulks: [SIMD4<Float>]
+
+    init(_ b: CityBlock) {
+        (cell, full, streets, signs, bulks) = (b.cell, b.full, b.streets, b.signs, b.bulks)
+        shapes = CityShapes(b)
     }
 }

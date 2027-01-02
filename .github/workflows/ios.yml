@@ -45,7 +45,6 @@ on:
         default: macos-15-intel
 
 env:
-  YANDEX_MAPKIT_KEY: ${{ secrets.YANDEX_MAPKIT_KEY }}   # карта Яндекса в пробном «Городе»; ключ вводит владелец
 
 concurrency:
   group: ios-${{ github.ref }}-${{ inputs.runner }}
@@ -288,9 +287,7 @@ jobs:
                   # «Город»: человек в центре Казани (#me), место примерное (#rough), выбран N-й товар (#pickN), Москва (#msk), без геопозиции — просто /city
                   "/city"*) route="/city"; extra="-city Казань"
                     case "$rr" in *"#me"*|*"#pick"*) extra="$extra -cityAt 55.7895,49.1185" ;; *"#rough"*) extra="$extra -cityAt 55.7895,49.1185 -cityRough YES" ;; *"#msk"*) extra="$extra -cityAt 55.7573,37.6168" ;; *"#kreml"*) extra="$extra -cityAt 55.7526,37.6227" ;; esac
-                    [[ "$rr" != *"#ya"* ]] || extra="$extra -cityYandex YES"   # карта Яндекса: «/city#me#ya», «/city#ya#pick1»
                     [[ "$rr" != *"#h"* ]] || { h="${rr##*#h}"; extra="$extra -cityHigh ${h%%#*}"; }   # высота камеры в метрах: «/city#me#h5000»
-                    [[ "$rr" != *"#flip"* ]] || extra="$extra -cityFlip YES"   # переключать карты туда и обратно
                     [[ "$rr" != *"#pick"* ]] || extra="$extra -cityPick ${rr##*#pick}" ;;
                   "/new#place") route="/new"; extra="-step 3 -sheet place" ;;   # подача: «Где товар?» с картой
                   "/new#street") route="/new"; extra="-step 3 -sheet street" ;;   # «Где товар?», когда карты Apple на паузе
@@ -328,7 +325,7 @@ jobs:
                 # тишина — 6 секунд подряд без новых запросов (экран объявления догружает данные позже остальных)
                 last=0; quiet=0; for w in $(seq 1 30); do cur=$(stat -f%z demo.log); if [ "$cur" = "$last" ]; then quiet=$((quiet+1)); [ $quiet -ge 3 ] && break; else quiet=0; fi; last=$cur; sleep 2; done
                 sleep 2; [[ "$route" != /style* && "$route" != /messages/1 && "$route" != /u/* && "$route" != /l/* && "$route" != /city ]] || sleep 14   # живые рисунки: медленному симулятору нужно время
-                [[ "$route" != /city ]] || { sleep 25; [[ "$rr" == *"#ya"* ]] || sleep 30; }   # дома «Города» приходят с настоящей карты
+                [[ "$route" != /city ]] || sleep 14   # дома «Города» приходят с настоящей карты
                 pgrep -x Torgana > /dev/null || { echo "=== приложение закрылось: $mode $r"; sleep 8; python3 ci/crash.py || true; }
                 for k in 1 2 3; do
                   xcrun simctl io "$UDID" screenshot "$f" > /dev/null

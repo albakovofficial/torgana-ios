@@ -1,37 +1,42 @@
 import Foundation
 
-/// Дороги квадрата: полотно с тёмной кромкой, разметка, переходы, проезды и дорожки во дворах.
+/// Дороги квадрата: полотно с кромкой, разметка, переходы, проезды и дорожки во дворах.
 struct CityRoads: Sendable {
-    /// Кромка, улицы, главные дороги (на них разметка), дворовые проезды с дорожками, «зебры».
-    var edge = CityMesh(), small = CityMesh(), main = CityMesh(), yard = CityMesh(), zebra = CityMesh()
+    /// Кромка и улицы (плоским цветом), главные и важные дороги (на них разметка), дворы с «зебрами».
+    var flat = CityMesh(), grand = CityMesh(), main = CityMesh(), fine = CityMesh()
 
-    init() {}
-
-    init(_ streets: [CityStreet], crossings: [Meters]) {
+    init(_ streets: [CityStreet], crossings: [Meters], yards: Bool) {
         // Перекрёсток — точка, откуда расходятся три дороги и больше: на нём разметки нет.
-        var knots: [SIMD2<Int32>: (at: Meters, ends: Int, wide: Float, big: Bool)] = [:]
-        var along: [SIMD2<Int32>: (dir: Meters, wide: Float, big: Bool)] = [:]
+        var knots: [SIMD2<Int32>: (at: Meters, ends: Int, wide: Float, top: CityStreet.Rank)] = [:]
+        var along: [SIMD2<Int32>: (dir: Meters, wide: Float)] = [:]
         for s in streets where s.width > 0 {
             if s.rank > .street {
-                yard.ribbon(s.line, width: s.width, y: s.rank == .foot ? 0.48 : 0.52, round: true)
+                if yards { fine.tint(.yard) { $0.ribbon(s.line, width: s.width, y: s.rank == .foot ? 0.46 : 0.5, round: s.rank != .foot) } }
                 continue
             }
-            let big = s.rank < .street
-            edge.ribbon(s.line, width: s.width + 1.8, y: 0.58, round: true)
-            if big { main.ribbon(s.line, width: s.width, y: 0.76, code: s.code, round: true) } else { small.ribbon(s.line, width: s.width, y: 0.66, round: true) }
+            flat.tint(.edge) { $0.ribbon(s.line, width: s.width + 1.8, y: 0.56, round: true) }
+            switch s.rank {
+            case .highway, .first: grand.ribbon(s.line, width: s.width, y: 0.8, code: s.code, round: true)
+            case .second, .third: main.ribbon(s.line, width: s.width, y: 0.74, code: s.code, round: true)
+            default: flat.tint(.small) { $0.ribbon(s.line, width: s.width, y: 0.66, round: true) }
+            }
             for (i, p) in s.line.enumerated() {
                 let k = Self.key(p), ends = (i > 0 ? 1 : 0) + (i + 1 < s.line.count ? 1 : 0), old = knots[k]
-                knots[k] = (p, (old?.ends ?? 0) + ends, max(old?.wide ?? 0, s.width), (old?.big ?? false) || big)
+                knots[k] = (p, (old?.ends ?? 0) + ends, max(old?.wide ?? 0, s.width), min(old?.top ?? .foot, s.rank))
                 let a = s.line[max(0, i - 1)], b = s.line[min(s.line.count - 1, i + 1)]
-                if old == nil || s.width > along[k]?.wide ?? 0 { along[k] = (CityShape.unit(b - a), s.width, big) }
+                if old == nil || s.width > along[k]?.wide ?? 0 { along[k] = (CityShape.unit(b - a), s.width) }
             }
         }
         for n in knots.values where n.ends > 2 {
-            if n.big { main.disc(n.at, r: n.wide / 2, y: 0.84) } else { small.disc(n.at, r: n.wide / 2, y: 0.7) }
+            switch n.top {
+            case .highway, .first: grand.disc(n.at, r: n.wide / 2, y: 0.88)
+            case .second, .third: main.disc(n.at, r: n.wide / 2, y: 0.84)
+            default: flat.tint(.small) { $0.disc(n.at, r: n.wide / 2, y: 0.7) }
+            }
         }
         for p in crossings {
             guard let s = along[Self.key(p)], s.wide > 4 else { continue }
-            zebra.zebra(p, along: s.dir, wide: s.wide - 0.8, y: 0.94)
+            fine.tint(.zebra) { $0.zebra(p, along: s.dir, wide: s.wide - 0.8, y: 0.95) }
         }
     }
 
@@ -40,6 +45,11 @@ struct CityRoads: Sendable {
 }
 
 extension CityMesh {
+    mutating func add(_ o: CityMesh) {
+        let at = UInt32(pos.count)
+        pos += o.pos; nor += o.nor; uv += o.uv; idx += o.idx.map { $0 + at }
+    }
+
     mutating func disc(_ c: Meters, r: Float, y: Float) {
         let at = UInt32(pos.count), n = 14
         pos.append(SIMD3(c.x, y, c.y))

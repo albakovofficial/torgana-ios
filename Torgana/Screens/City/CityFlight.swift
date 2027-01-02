@@ -11,7 +11,7 @@ final class CityFlight: NSObject {
         stop()
         (from, to, seconds, start, show) = (a, b, s, CACurrentMediaTime(), f)
         let l = CADisplayLink(target: self, selector: #selector(tick))
-        l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60)   // сцена рисуется 60 раз в секунду — чаще считать незачем
         l.add(to: .main, forMode: .common)
         link = l
     }

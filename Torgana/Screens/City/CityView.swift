@@ -1,68 +1,54 @@
 import SwiftUI
 
-/// «Город» — объёмная карта: настоящие дома, вы и товары вокруг. Открывается из «Рядом». Всегда тёмный.
+/// «Город» — объёмная карта: настоящие дома, вы и товары вокруг. Открывается из «Рядом». Светлая и тёмная — вместе с телефоном.
 struct CityView: View {
-    /// Проба: сравнить нашу карту и Яндекс на одном и том же месте.
-    @State private var maker: CityMaker = {
-        #if DEBUG
-        if UserDefaults.standard.bool(forKey: "cityYandex") { return .yandex }   // снимки CI
-        #endif
-        return .ours
-    }()
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.scenePhase) private var phase
+    @State private var dark: Bool?
 
     var body: some View {
-        CityBoard(maker: $maker).id(maker)
-            .environment(\.colorScheme, .dark)
-            .statusBarHidden()
+        let now = dark ?? (scheme == .dark)
+        CityBoard(paint: now ? .night : .day).id(now)
             .toolbar(.hidden, for: .navigationBar)
             .hidesTabBar()
-            #if DEBUG
-            .task {   // проверка CI: «-cityFlip YES» — карты переключаются туда и обратно, как это делает человек
-                guard UserDefaults.standard.bool(forKey: "cityFlip") else { return }
-                for _ in 0..<4 { try? await Task.sleep(for: .seconds(4)); maker = maker == .ours ? .yandex : .ours }
-            }
-            #endif
+            // Сворачивая приложение, iPhone на миг меняет тему для снимка экрана — карту из-за этого заново не строим.
+            .onAppear { if dark == nil { dark = scheme == .dark } }
+            .onChange(of: scheme) { _, s in if phase == .active { dark = s == .dark } }
+            .onChange(of: phase) { _, p in if p == .active { dark = scheme == .dark } }
     }
 }
 
 private struct CityBoard: View {
-    @Binding var maker: CityMaker
     @StateObject private var m: CityModel
     @State private var playing = true
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @Environment(\.openURL) private var openURL
+    private let ground: Color
 
-    init(maker: Binding<CityMaker>) {
-        _maker = maker
-        let chosen = maker.wrappedValue
-        _m = StateObject(wrappedValue: CityModel(chosen.stage))
+    init(paint: CityPaint) {
+        _m = StateObject(wrappedValue: CityModel(paint))
+        ground = Color(hex: paint.ground)
     }
-
-    /// Карта Яндекса без ключа не открывается.
-    private var locked: Bool { maker == .yandex && !YandexStage.ready }
 
     var body: some View {
         ZStack {
-            Color(uiColor: CityInk.sky).ignoresSafeArea()
-            Group {
-                if let c = m.city as? CityScene { CityCanvas(city: c, playing: playing, lively: m.hasWay, onTouch: { m.touched() }, onPick: pick) }
-                if let y = m.city as? YandexStage { YandexCanvas(city: y, playing: playing, onTouch: { m.touched() }, onPick: pick) }
-            }
-            .ignoresSafeArea()
-            .opacity(m.veil ? 0 : 1)
-            if m.veil && m.phase != .ask && !failed && !locked { ProgressView().tint(.white).controlSize(.large) }
-            VStack(spacing: 10) {
-                top
+            ground.ignoresSafeArea()
+            CityCanvas(city: m.city, playing: playing, lively: m.hasWay, onTouch: { m.touched() }, onPick: pick)
+                .ignoresSafeArea()
+                .opacity(m.veil ? 0 : 1)
+            if m.veil && m.phase != .ask && !failed { ProgressView().tint(T.text).controlSize(.large) }
+            VStack(spacing: 8) {
+                HStack { BackButton(); Spacer() }
                 Spacer(minLength: 0)
-                if m.phase == .ready && !m.veil { HStack { Spacer(); scale } }
+                if m.phase == .ready && !m.veil { HStack { Spacer(); tools } }
                 Spacer(minLength: 0)
                 credit
                 bottom
             }
             .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 6)
         }
-        .task { if !locked { await m.start(city: app.city) } }
+        .task { await m.start(city: app.city) }
         .onAppear { playing = true; m.listen() }
         .onDisappear { playing = false; m.stop() }
     }
@@ -78,40 +64,24 @@ private struct CityBoard: View {
         Task { await m.select(t.items[i]) }
     }
 
-    // MARK: Верх
+    // MARK: Управление
 
-    private var top: some View {
-        HStack {
-            BackButton()
-            Spacer()
-            Picker("Чья карта", selection: $maker) { ForEach(CityMaker.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                .pickerStyle(.segmented).frame(width: 168)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.card))   // на светлых улицах подписи должны читаться
-            Spacer()
-            if m.phase != .ready { Color.clear.frame(width: 44, height: 44) } else {
-                Button { Haptic.tap(); if m.me == nil { locate() } else { m.home() } } label: {
-                    Image(systemName: m.me == nil ? "location" : "location.fill").font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(m.following && m.me != nil ? Color(uiColor: CityInk.lime) : T.text)
-                        .frame(width: 44, height: 44).background(Circle().fill(T.card))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(m.me == nil ? "Показать, где я" : "Вернуться ко мне")
+    /// Ближе, дальше и «где я» — справа, под большой палец.
+    private var tools: some View {
+        VStack(spacing: 12) {
+            VStack(spacing: 0) {
+                tool("plus", "Приблизить", T.text) { m.zoom(1.9) }
+                Rectangle().fill(T.line).frame(width: 24, height: 1)
+                tool("minus", "Отдалить", T.text) { m.zoom(1 / 1.9) }
             }
+            .background(Capsule().fill(T.card))
+            tool(m.following && m.me != nil ? "location.fill" : "location", m.me == nil ? "Показать, где я" : "Вернуться ко мне", T.text) { if m.me == nil { locate() } else { m.home() } }
+                .background(Circle().fill(T.card))
         }
     }
 
-    /// Ближе и дальше — для одной руки.
-    private var scale: some View {
-        VStack(spacing: 0) {
-            sizer("plus", "Приблизить", 1.9)
-            Rectangle().fill(T.line).frame(width: 24, height: 1)
-            sizer("minus", "Отдалить", 1 / 1.9)
-        }
-        .background(Capsule().fill(T.card))
-    }
-
-    private func sizer(_ icon: String, _ name: String, _ k: Float) -> some View {
-        Button { Haptic.tap(); m.zoom(k) } label: { Image(systemName: icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(T.text).frame(width: 44, height: 48).contentShape(Rectangle()) }
+    private func tool(_ icon: String, _ name: String, _ ink: Color, _ go: @escaping () -> Void) -> some View {
+        Button { Haptic.tap(); go() } label: { Image(systemName: icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(ink).frame(width: 46, height: 46).contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .accessibilityLabel(name)
     }
@@ -124,14 +94,12 @@ private struct CityBoard: View {
                         .padding(.horizontal, 14).frame(height: 36).background(Capsule().fill(T.card))
                 }
                 .buttonStyle(.plain)
-            } else if m.building && !m.veil {
-                Text("Строим дома…").font(.on(13)).foregroundStyle(T.muted)
             }
             Spacer()
-            // Условие открытой карты: указать, чьи данные. У Яндекса на карте свой логотип.
-            if maker == .ours { Button("© OpenStreetMap") { if let u = URL(string: "https://www.openstreetmap.org/copyright") { openURL(u) } }
+            // Условие открытой карты: указать, чьи данные.
+            Button("© OpenStreetMap") { if let u = URL(string: "https://www.openstreetmap.org/copyright") { openURL(u) } }
                 .font(.on(11)).foregroundStyle(T.muted).buttonStyle(.plain)
-                .padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(T.bg.opacity(0.75))) }
+                .padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(T.bg.opacity(0.75)))
         }
         .padding(.horizontal, 6)
     }
@@ -139,10 +107,6 @@ private struct CityBoard: View {
     // MARK: Низ
 
     @ViewBuilder private var bottom: some View {
-        if locked { sheet("Карта Яндекса ещё не подключена", "Ключ Яндекса добавляется при сборке приложения.") { EmptyView() } } else { open }
-    }
-
-    @ViewBuilder private var open: some View {
         switch m.phase {
         case .loading: EmptyView()
         case .ask:
@@ -157,18 +121,25 @@ private struct CityBoard: View {
         }
     }
 
+    /// Одна строка: сколько объявлений, где ближайшее и кнопка — карта остаётся видна.
     private var browse: some View {
         let n = m.items.count
-        let title = n == 0 ? "Рядом пока ничего нет" : "\(Fmt.number(n)) \(Fmt.plural(n, "объявление", "объявления", "объявлений"))"
-        return sheet(title, note) {
-            if let i = m.nearest { Button("Показать ближайшее") { Haptic.select(); Task { await m.select(i) } }.buttonStyle(CityButton()) }
-            if m.me == nil { Button("Показать, где я", action: locate).buttonStyle(TButton(kind: .soft)) }
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(n == 0 ? "Рядом пока ничего нет" : "\(Fmt.number(n)) \(Fmt.plural(n, "объявление", "объявления", "объявлений"))").font(.on(17, .bold)).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.7)
+                if m.rough {
+                    Button { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } } label: {
+                        Text("Место примерное. Уточнить").font(.on(13)).underline().foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Откроет настройки iPhone: «Геопозиция» → «Точная геопозиция»")
+                } else if let far = m.nearest.flatMap({ m.far($0) }) { Text("Ближайшее: \(far)").font(.on(13)).foregroundStyle(T.muted).lineLimit(1) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let i = m.nearest { Button("Ближайшее") { Haptic.select(); Task { await m.select(i) } }.buttonStyle(CityButton(height: 44)).fixedSize() }
         }
-    }
-
-    private var note: String? {
-        if m.rough { return "Место определено примерно. Точнее — «Настройки» iPhone → «Торгана» → «Геопозиция» → «Точная геопозиция»." }
-        return m.nearest.flatMap { m.far($0) }.map { "Ближайшее: \($0)" }
+        .padding(.leading, 18).padding(.trailing, 10).padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: T.rCard, style: .continuous).fill(T.bg))
     }
 
     private func sheet(_ title: String, _ text: String?, @ViewBuilder buttons: () -> some View) -> some View {
@@ -230,11 +201,12 @@ private struct CityBoard: View {
 
 /// Главная кнопка «Города» — цветом товаров на карте.
 private struct CityButton: ButtonStyle {
+    var height: CGFloat = 52
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.on(16, .bold)).lineLimit(1).minimumScaleFactor(0.6)
             .foregroundStyle(Color(uiColor: CityInk.onLime))
-            .padding(.horizontal, 14).frame(maxWidth: .infinity).frame(height: 52)
+            .padding(.horizontal, 18).frame(maxWidth: .infinity).frame(height: height)
             .background(Capsule().fill(Color(uiColor: CityInk.lime)).opacity(configuration.isPressed ? 0.85 : 1))
             .contentShape(Capsule())
     }

@@ -12,11 +12,13 @@ struct CityCanvas: UIViewRepresentable {
 
     func makeCoordinator() -> Hands { Hands(self) }
 
-    func makeUIView(context: Context) -> SCNView {
-        let v = SCNView(frame: .zero)
+    func makeUIView(context: Context) -> Pane {
+        let v = Pane(frame: .zero)
+        v.city = city
+        city.view = v
         v.scene = city.scene
         v.pointOfView = city.camera
-        v.backgroundColor = CityInk.sky
+        v.backgroundColor = UIColor(hex: city.ink.paint.ground)
         v.antialiasingMode = .multisampling4X
         v.preferredFramesPerSecond = 60
         v.isPlaying = true
@@ -35,10 +37,19 @@ struct CityCanvas: UIViewRepresentable {
         return v
     }
 
-    func updateUIView(_ v: SCNView, context: Context) {
+    func updateUIView(_ v: Pane, context: Context) {
         context.coordinator.parent = self
         v.isPlaying = playing
         v.rendersContinuously = playing && lively
+    }
+
+    /// Карта должна знать размер окна: по нему решает, какие квадраты видны.
+    final class Pane: SCNView {
+        weak var city: CityScene?
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            if bounds.width > 10 { city?.size = bounds.size }
+        }
     }
 
     @MainActor
@@ -54,10 +65,10 @@ struct CityCanvas: UIViewRepresentable {
             if g.state == .began { parent.onTouch() }
             let p = g.location(in: v), d = g.translation(in: v)
             g.setTranslation(.zero, in: v)
-            if g.state != .ended { parent.city.drag(from: CGPoint(x: p.x - d.x, y: p.y - d.y), to: p, v.bounds.size) }
+            if g.state != .ended { parent.city.drag(from: CGPoint(x: p.x - d.x, y: p.y - d.y), to: p) }
             if g.state == .ended {   // доезжает по инерции
                 let s = g.velocity(in: v)
-                if hypot(s.x, s.y) > 120 { parent.city.drag(from: p, to: CGPoint(x: p.x + s.x * 0.2, y: p.y + s.y * 0.2), v.bounds.size, seconds: 0.8) }
+                if hypot(s.x, s.y) > 120 { parent.city.drag(from: p, to: CGPoint(x: p.x + s.x * 0.2, y: p.y + s.y * 0.2), seconds: 0.8) }
             }
         }
 
@@ -71,12 +82,12 @@ struct CityCanvas: UIViewRepresentable {
             case .began: parent.onTouch(); fingers = p
             case .changed:
                 guard g.numberOfTouches > 1 else { return }
-                parent.city.drag(from: fingers, to: p, v.bounds.size)
-                parent.city.zoom(g.scale, at: p, v.bounds.size)
+                parent.city.drag(from: fingers, to: p)
+                parent.city.zoom(g.scale, at: p)
                 fingers = p
             case .ended:   // быстрый щипок доезжает сам
                 let s = min(4, max(-4, g.velocity))
-                if abs(s) > 0.7 { parent.city.zoom(exp(s * 0.16), at: fingers, v.bounds.size, seconds: 0.6) }
+                if abs(s) > 0.7 { parent.city.zoom(exp(s * 0.16), at: fingers, seconds: 0.6) }
             default: break
             }
             g.scale = 1
@@ -84,7 +95,7 @@ struct CityCanvas: UIViewRepresentable {
 
         @objc func turn(_ g: UIRotationGestureRecognizer) {
             guard let v = view else { return }
-            if g.state == .changed { parent.city.zoom(1, turn: g.rotation, at: g.location(in: v), v.bounds.size) }
+            if g.state == .changed { parent.city.zoom(1, turn: g.rotation, at: g.location(in: v)) }
             g.rotation = 0
         }
 
@@ -95,14 +106,14 @@ struct CityCanvas: UIViewRepresentable {
         private func jump(_ k: CGFloat, _ g: UITapGestureRecognizer) {
             guard let v = view else { return }
             parent.onTouch()
-            parent.city.zoom(k, at: g.location(in: v), v.bounds.size, seconds: 0.45)
+            parent.city.zoom(k, at: g.location(in: v), seconds: 0.45)
         }
 
         /// Ближайший товар под пальцем: попадать точно в модель не нужно.
         @objc func tap(_ g: UITapGestureRecognizer) {
             guard let v = view else { return }
             let p = g.location(in: v)
-            if parent.city.bunch(at: p, v.bounds.size) { parent.onTouch(); return }
+            if parent.city.bunch(at: p) { parent.onTouch(); return }
             let hits = parent.city.things.compactMap { t -> (CityThing, CGFloat)? in
                 let q = v.projectPoint(SCNVector3(t.at.x, 20, t.at.y))
                 guard q.z > 0, q.z < 1 else { return nil }

@@ -14,26 +14,24 @@ final class CityModel: ObservableObject {
     /// Точное место выключено в настройках iPhone (или его не удаётся определить точнее) — показываем круг.
     @Published private(set) var rough = false
     @Published private(set) var following = true
-    @Published private(set) var building = false
     @Published private(set) var broken = false
     /// Переезд к далёкому товару: город гаснет, пока строятся дома на новом месте.
     @Published private(set) var veil = true
     @Published private(set) var hasWay = false
 
-    let city: any CityStage
-    /// Наша карта: дома и улицы строим сами. У Яндекса они свои — строить нечего.
-    private var houses: CityScene? { city as? CityScene }
+    let city: CityScene
     private var grid: CityGrid?
     private var spot: CLLocation?
     private var listener: Task<Void, Never>?
     private var loads: [CityCell: Task<Void, Never>] = [:]
     private var lastNeed: Meters?
     private var lastHigh: Float = 0
+    private var queue: [CityCell] = []
     private var wayFrom: Meters?
     private var wayTask: Task<Void, Never>?
 
-    init(_ stage: any CityStage) {
-        city = stage
+    init(_ paint: CityPaint) {
+        city = CityScene(paint)
         city.onMove = { [weak self] p in self?.moved(p) }
     }
 
@@ -59,7 +57,6 @@ final class CityModel: ObservableObject {
             }
             let g = CityGrid(lat: at.lat, lng: at.lng)
             grid = g
-            city.open(g)
             survey(g)
             items = points.compactMap { p in cards[p.id].map { CityItem(card: $0, place: p.place, at: g.meters(p.lat, p.lng)) } }
                 .sorted { CityShape.length($0.at) < CityShape.length($1.at) }
@@ -177,28 +174,37 @@ final class CityModel: ObservableObject {
     // MARK: Дома
 
     private func moved(_ p: Meters) {
-        if let l = lastNeed, CityShape.length(l - p) < 90, abs(city.distance - lastHigh) < lastHigh * 0.15 { return }
-        need(p)
+        let d = city.distance
+        if let l = lastNeed, CityShape.length(l - p) < d * 0.07, abs(d - lastHigh) < lastHigh * 0.1 { return }
+        need()
     }
 
-    private func need(_ p: Meters) {
-        guard let g = grid, phase == .ready, let city = houses else { return }
-        lastNeed = p
-        lastHigh = city.distance
-        guard city.distance < CityLook.fade.upperBound else { return }   // отсюда домов не видно — строить нечего
-        let cells = CityCell.around(p, r: min(1750, city.distance * 0.85), grid: g)
-        city.keep(Set(cells))
-        for c in cells { build(c, g) }
+    /// Какие квадраты видны и каких не хватает: вблизи — с объёмными домами, выше — лёгкие, плоские.
+    private func need() {
+        guard let g = grid, phase == .ready else { return }
+        (lastNeed, lastHigh) = (city.target, city.distance)
+        guard city.distance < CityLook.plates.upperBound else { queue = []; city.want([]); return }   // отсюда видны только улицы — они уже есть
+        let f = city.frame, cells = CityCell.seen(f.grown(1.1), grid: g)
+        city.want(cells)
+        city.keep(Set(CityCell.seen(f.grown(city.distance < 1000 ? 2.4 : 1.5), grid: g)))
+        queue = cells.filter { !city.has($0, full: full) }
+        pump()
+    }
+
+    private var full: Bool { city.distance < CityLook.sink.upperBound }
+
+    /// Строим по три квадрата сразу, ближние первыми: уехали — лишние из очереди выпадают.
+    private func pump() {
+        while loads.count < 3, !queue.isEmpty, let g = grid { build(queue.removeFirst(), g) }
     }
 
     /// Город издалека — из файла в приложении. Где файла нет, выше домов не поднимаемся.
     private func survey(_ g: CityGrid) {
-        guard let city = houses else { return }
         let c = CityCell(lat: g.lat, lng: g.lng)
-        Task { [weak self] in
-            let far = await Task.detached(priority: .userInitiated) { CityPack.far(c, grid: g) }.value
+        Task { [weak self, city] in
+            let far = await Task.detached(priority: .userInitiated) { CityPack.far(c, grid: g).map(CityFarShapes.init) }.value
             guard let self, self.grid == g else { return }
-            city.set(far: far)
+            await city.set(far: far)
             #if DEBUG
             if let d = Float(UserDefaults.standard.string(forKey: "cityHigh") ?? "") {   // снимки CI с заданной высоты
                 try? await Task.sleep(for: .seconds(6))
@@ -216,29 +222,29 @@ final class CityModel: ObservableObject {
 
     @discardableResult
     private func build(_ c: CityCell, _ g: CityGrid) -> Task<Void, Never>? {
-        guard let city = houses, !city.has(c) else { return nil }
         if let t = loads[c] { return t }
+        let full = full
+        guard !city.has(c, full: full) else { return nil }
         let clear = items.map(\.at)
-        let t = Task { [weak self] in
+        let t = Task { [weak self, city] in
             do {
-                let b = try await CityMap.shared.block(c, grid: g, clear: clear, radius: CityPlace.radius * 0.8)
-                guard let self, self.grid == g else { return }
-                city.add(b, animated: !self.veil)
+                let b = try await CityMap.shared.block(c, grid: g, clear: clear, radius: CityPlace.radius * 0.8, full: full)
+                guard let self, self.grid == g, !Task.isCancelled else { return }
+                await city.add(b)
             } catch {
                 if !error.isCancellation, let self, self.grid == g { self.broken = true }
             }
             guard let self, self.grid == g else { return }
             self.loads[c] = nil
-            self.building = !self.loads.isEmpty
+            if self.full != full { self.need() } else { self.pump() }   // пока строили, приблизились — теперь нужны объёмные
         }
         loads[c] = t
-        building = true
         return t
     }
 
     func retry() {
         broken = false
-        need(city.target)
+        need()
     }
 
     /// Дождаться ближнего квадрата, но не дольше seconds: медленная карта не должна держать пустой экран.
@@ -256,7 +262,8 @@ final class CityModel: ObservableObject {
         lastNeed = nil
         following = true
         hasWay = false
-        houses?.setWay(nil)
+        queue = []
+        city.setWay(nil)
         city.clear()
     }
 
@@ -286,7 +293,7 @@ final class CityModel: ObservableObject {
         guard picked != nil else { return }
         wayTask?.cancel()
         hasWay = false
-        houses?.setWay(nil)
+        city.setWay(nil)
         city.select(nil)
         withAnimation(.smooth(duration: 0.3)) { picked = nil }
         city.aim(city.target, max(city.distance, 760), seconds: 0.7)
@@ -305,7 +312,7 @@ final class CityModel: ObservableObject {
         wayTask?.cancel()
         hasWay = false
         wayFrom = nil
-        houses?.setWay(nil)
+        city.setWay(nil)
         city.select(i)
         withAnimation(.smooth(duration: 0.3)) { picked = i }
         await go(i.at) { c, s in c.face(i.at); c.aim(i.at, 620, seconds: s) }
@@ -313,7 +320,7 @@ final class CityModel: ObservableObject {
     }
 
     /// Рядом — плавно подлетаем, далеко — гасим и открываем уже на месте.
-    private func go(_ p: Meters, look: (any CityStage, Double) -> Void) async {
+    private func go(_ p: Meters, look: (CityScene, Double) -> Void) async {
         if CityShape.length(p - city.target) < 1600 { look(city, 1.0); return }
         withAnimation(.easeIn(duration: 0.22)) { veil = true }
         try? await Task.sleep(for: .milliseconds(240))
@@ -325,8 +332,7 @@ final class CityModel: ObservableObject {
 
     /// Путь по улицам — если до товара можно дойти (до двух километров) и точка человека точная.
     private func lead(to i: CityItem) {
-        // На карте Яндекса линии пути нет: вести по маршруту на их бесплатной карте нельзя.
-        guard let p = me, !rough, let g = grid, let city = houses else { return }
+        guard let p = me, !rough, let g = grid else { return }
         let m = CityShape.length(p - i.at)
         guard m < 2000, m > CityPlace.radius else { return }
         wayFrom = p

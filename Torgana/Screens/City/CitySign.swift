@@ -8,7 +8,7 @@ struct CitySign: Sendable, Equatable {
     let street: Float
 
     /// Высота букв на земле при обычном отдалении, метры.
-    static let size: Float = 9.5
+    static let size: Float = 10.5
     var length: Float { Float(text.count) * Self.size * 0.56 }
 
     /// По квадрату: куски одной улицы соединяем, на ровных местах ставим название, не чаще раза в 320 метров.
@@ -38,14 +38,17 @@ struct CitySign: Sendable, Equatable {
 
     /// Соседние квадраты дают одну улицу дважды, перекрёстки сводят две вместе: оставляем главные, остальные ждут.
     static func visible(_ all: [CitySign], scale k: Float = 1) -> [Bool] {
-        var shown: [CitySign] = []
+        let step: Float = 420 * k
+        var shown: [SIMD2<Int32>: [CitySign]] = [:]
         return all.map { s in
-            let busy = shown.contains { o in
-                let d = CityShape.length(o.at - s.at)
-                return d < (o.text == s.text ? 260 : (o.length + s.length) * 0.36) * k
+            let c = SIMD2(Int32((s.at.x / step).rounded(.down)), Int32((s.at.y / step).rounded(.down)))
+            for dx in Int32(-1)...1 {
+                for dy in Int32(-1)...1 {
+                    for o in shown[c &+ SIMD2(dx, dy)] ?? [] where CityShape.length(o.at - s.at) < (o.text == s.text ? 260 : (o.length + s.length) * 0.36) * k { return false }
+                }
             }
-            if !busy { shown.append(s) }
-            return !busy
+            shown[c, default: []].append(s)
+            return true
         }
     }
 

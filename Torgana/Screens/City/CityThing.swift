@@ -19,16 +19,19 @@ final class CityThing {
     private var count: SCNNode?
     private var shown: Int?
     private var modelTop: Float = 30
-    private let ring = CityInk.circle(CityInk.lime, radius: CityPlace.radius)
+    private let ring: SCNNode, ink: CityInk
     /// Цена над моделью — у ближайших к человеку: остальные места тихие, чтобы не пестрило.
     private var near = false
 
-    init(_ place: CityPlace) {
+    init(_ place: CityPlace, _ ink: CityInk) {
         self.place = place
+        self.ink = ink
+        ring = ink.circle(ink.paint.ring, radius: CityPlace.radius, fill: 0.14)
         let at = place.at, items = place.items
         node.simdPosition = SIMD3(at.x, 1.6, at.y)
         node.addChildNode(ring)
         if let (g, h) = CityModels.geometry(items[0].card.subcategory ?? "all") {
+            g.materials = [ink.thing]
             model.geometry = g
             model.simdScale = SIMD3(repeating: Self.size)
             model.eulerAngles.y = -0.35
@@ -42,7 +45,7 @@ final class CityThing {
         node.addChildNode(stand)
         // Сквозь дома модель видна слабым силуэтом — товар не теряется за высоким домом.
         if let g = model.geometry?.copy() as? SCNGeometry {
-            g.materials = [CityInk.ghost]
+            g.materials = [ink.ghost]
             let n = SCNNode(geometry: g)
             n.castsShadow = false
             n.renderingOrder = 5      // после домов, но до самой модели: где её видно, она ляжет поверх
@@ -66,7 +69,7 @@ final class CityThing {
         count = nil
         let many = items.count > 1 ? "\(items.count) \(Fmt.plural(items.count, "объявление", "объявления", "объявлений"))" : items[0].price
         guard near || items.count > 1 else { return }
-        let n = CityInk.label(near ? many : String(items.count), fill: UIColor(hex: 0x17181C, alpha: 0.94), ink: .white)
+        let n = ink.label(near ? many : String(items.count))
         n.simdPosition.y = modelTop * scale + 5
         n.isHidden = shown != nil
         node.addChildNode(n)
@@ -115,7 +118,7 @@ final class CityThing {
         let slow = SCNAction.fadeOpacity(to: 0.55, duration: 1.3), back = SCNAction.fadeOpacity(to: 1, duration: 1.3)
         slow.timingMode = .easeInEaseOut; back.timingMode = .easeInEaseOut
         ring.runAction(.repeatForever(.sequence([slow, back])))
-        let p = CityInk.label(item.price, fill: CityInk.lime, ink: CityInk.onLime)
+        let p = ink.label(item.price, bright: true)
         p.simdScale = SIMD3(repeating: k / scale)
         tilt.addChildNode(p)
         plate = p
@@ -156,6 +159,14 @@ final class CityThing {
             img.draw(in: CGRect(x: (r.width - w) / 2, y: (r.height - h) / 2, width: w, height: h))
         }
     }
+}
+
+/// Место на карте: одно объявление или несколько рядом.
+struct CityPlace {
+    /// Круг — это и точность места: точный адрес продавца не показываем.
+    static let radius: Float = 46
+    let at: Meters
+    let items: [CityItem]
 }
 
 /// Объявление на карте города.

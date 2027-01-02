@@ -1,130 +1,82 @@
 import SceneKit
 
-/// Подписи «Города»: названия улиц лежат вдоль дорог, номера — на крышах (вблизи), метро — значком. Тихие, серые: главное — товары.
+/// Названия улиц лежат вдоль дорог, номера — на крышах (вблизи). Вблизи названия берём из квадратов, выше — из вида издалека.
 @MainActor
 final class CityWords {
     let node = SCNNode()
+    private let pictures: CityPictures
     private struct Street { let sign: CitySign; let node: SCNNode }
-    private var streets: [CityCell: [CitySign]] = [:]
-    private var shown: [Street] = []
+    private var near: [CityCell: [CitySign]] = [:]
+    private var far: [[CitySign]] = []
     private var numbers: [CityCell: SCNNode] = [:]
-    private var stations: [CityCell: [CitySpot]] = [:]
-    /// Все станции города сразу — если он лежит в приложении: видны и там, где дома ещё не построены.
-    var whole: [CitySpot] = [] { didSet { if whole != oldValue { arrange() } } }
-    private var metro: [SCNNode] = []
-    private var pictures: [String: UIImage] = [:]
+    private var shown: [Street] = []
+    private var last: CityLook?, level = -2, turn = 0
+    /// Ниже первой высоты — точные названия из квадратов; дальше — три набора для взгляда сверху.
+    private static let steps: [Float] = [1700, 3000, 5200, 9000], base: [Float] = [900, 2300, 4000, 6900]
 
-    func add(_ b: CityBlock) {
-        remove(b.cell)
-        streets[b.cell] = b.signs
-        stations[b.cell] = b.stations
-        if let n = CityDigits.node(b.numbers) { numbers[b.cell] = n; node.addChildNode(n) }
-        arrange()
+    init(_ p: CityPictures) { pictures = p }
+
+    func set(far list: [[CitySign]]) { far = list; level = -2 }
+
+    func add(_ c: CityCell, _ signs: [CitySign], _ digits: SCNGeometry?, _ ink: SCNMaterial) {
+        remove(c)
+        near[c] = signs
+        if let n = CityInk.node(digits, ink, order: 7) { numbers[c] = n; node.addChildNode(n) }
+        if level <= 0 { level = -2 }
     }
 
     func remove(_ c: CityCell) {
-        guard streets[c] != nil else { return }
-        streets[c] = nil
-        stations[c] = nil
-        numbers[c]?.removeFromParentNode()
-        numbers[c] = nil
-        arrange()
+        guard near.removeValue(forKey: c) != nil else { return }
+        numbers.removeValue(forKey: c)?.removeFromParentNode()
     }
 
-    /// Улица приходит из нескольких квадратов — расставляем все названия заново, без повторов и наложений.
-    private func arrange() {
-        let all = streets.values.flatMap { $0 }.sorted { ($0.street, $1.text, $0.at.x) > ($1.street, $0.text, $1.at.x) }, keep = CitySign.visible(all)
-        var old = shown
-        shown = zip(all, keep).compactMap { s, on in
-            guard on else { return nil }
-            if let i = old.firstIndex(where: { $0.sign == s }) { return old.remove(at: i) }
-            let n = Self.flat(picture(s.text))
-            n.simdPosition = SIMD3(s.at.x, 1.2, s.at.y)
-            node.addChildNode(n)
-            return Street(sign: s, node: n)
-        }
-        old.forEach { $0.node.removeFromParentNode() }
-        metro.forEach { $0.removeFromParentNode() }
-        var done: [CitySpot] = []
-        metro = (whole.isEmpty ? stations.values.flatMap { $0 } : whole).sorted { ($0.text, $0.at.x) < ($1.text, $1.at.x) }.compactMap { s in
-            // Пересадочный узел записан точкой на каждой линии — значок один.
-            guard !done.contains(where: { CityShape.length($0.at - s.at) < ($0.text == s.text ? 400 : 60) }) else { return nil }
-            done.append(s)
-            let n = Self.station(s.text)
-            n.simdPosition = SIMD3(s.at.x, 6, s.at.y)
-            node.addChildNode(n)
-            return n
-        }
-    }
-
-    /// Камера сдвинулась: держим размер букв, переворачиваем названия, чтобы их не читать вверх ногами, номера показываем вблизи.
-    func look(_ l: CityLook) {
-        let p = l.target, d = l.distance, yaw = l.yaw, right = Meters(cos(yaw), -sin(yaw)), k = min(1.5, max(0.3, d / 900))
+    /// Камера сдвинулась: держим размер букв, переворачиваем названия, чтобы их не читать вверх ногами.
+    func look(_ l: CityLook, _ frame: CityFrame) {
+        let now = Self.steps.firstIndex { l.distance < $0 } ?? -1
+        if now != level || last.map({ CityShape.length($0.target - l.target) > l.distance * 0.16 }) ?? true { last = l; level = now; choose(frame) }
+        guard level >= 0 else { return }
+        let right = Meters(cos(l.yaw), -sin(l.yaw)), base = Self.base[level]
+        let k = (level == 0 ? 1 : CityFar.signScale[level - 1]) * min(1.4, max(level == 0 ? 0.28 : 0.7, l.distance / base)) * CitySign.size
         for s in shown {
-            let along = s.sign.dir.x * right.x + s.sign.dir.y * right.y, v = along < 0 ? -s.sign.dir : s.sign.dir
+            let v = s.sign.dir.x * right.x + s.sign.dir.y * right.y < 0 ? -s.sign.dir : s.sign.dir
             s.node.eulerAngles.y = atan2(-v.y, v.x)
-            s.node.simdScale = SIMD3(repeating: k * CitySign.size)
-            s.node.isHidden = CityShape.length(s.sign.at - p) > d * 0.95 || (s.sign.street < 12 && d > 1150) || d > 2000
+            s.node.simdScale = SIMD3(repeating: k)
         }
-        for n in numbers.values { n.isHidden = d > 720 }
-        for n in metro { n.simdScale = SIMD3(repeating: d * 0.0175); n.isHidden = d > CityOver.metro }
+        for n in numbers.values { n.isHidden = l.distance > 720 }
     }
 
-    /// Надпись высотой 1, лежащая на земле.
-    static func flat(_ img: UIImage) -> SCNNode {
-        let p = SCNPlane(width: img.size.width / img.size.height * 1.5, height: 1.5), m = CityInk.plain(img, depth: false)
-        p.materials = [m]
-        let lay = SCNNode(geometry: p), n = SCNNode()
-        lay.eulerAngles.x = -.pi / 2
-        lay.castsShadow = false
-        lay.renderingOrder = 8
-        n.addChildNode(lay)
-        return n
-    }
-
-    private func picture(_ text: String) -> UIImage {
-        if let i = pictures[text] { return i }
-        let i = Self.draw(text, size: 20, ink: UIColor(hex: 0x9EA1AD))
-        pictures[text] = i
-        return i
-    }
-
-    /// Буквы с тёмной обводкой: читаются и на дороге, и поверх крыши.
-    static func draw(_ text: String, size: CGFloat, ink: UIColor) -> UIImage {
-        let font = UIFont(name: "Onest-SemiBold", size: size) ?? .systemFont(ofSize: size, weight: .semibold)
-        let back = NSAttributedString(string: text, attributes: [.font: font, .strokeColor: UIColor(hex: 0x0F1013), .strokeWidth: 13, .foregroundColor: UIColor(hex: 0x0F1013)])
-        let front = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: ink])
-        let s = front.size()
-        return CityInk.draw(CGSize(width: ceil(s.width) + 8, height: size * 1.5)) { r, _ in
-            let at = CGPoint(x: 4, y: (r.height - s.height) / 2)
-            back.draw(at: at)
-            front.draw(at: at)
+    private func choose(_ frame: CityFrame) {
+        let wide = frame.grown(1.4)
+        var want: [CitySign] = []
+        if level == 0 {
+            // Улица приходит из нескольких квадратов: без повторов и наложений, главные — первыми.
+            let all = near.values.flatMap { $0 }.filter { wide.holds($0.at) }.sorted { ($0.street, $1.text, $0.at.x) > ($1.street, $0.text, $1.at.x) }
+            want = zip(all, CitySign.visible(all)).filter(\.1).map(\.0)
+        } else if level > 0, far.indices.contains(level - 1) { want = far[level - 1].filter { wide.holds($0.at) } }
+        turn += 1
+        let mine = turn
+        pictures.need(want.map { CityPicture(text: $0.text, look: .street) }) { [weak self] in
+            guard let self, self.turn == mine else { return }
+            var old = self.shown
+            self.shown = want.compactMap { s in
+                if let i = old.firstIndex(where: { $0.sign == s }) { return old.remove(at: i) }
+                guard let p = self.pictures.plane(CityPicture(text: s.text, look: .street), height: 1.5) else { return nil }
+                let n = SCNNode()
+                p.eulerAngles.x = -.pi / 2
+                p.renderingOrder = 8
+                n.addChildNode(p)
+                n.simdPosition = SIMD3(s.at.x, 1.2, s.at.y)
+                self.node.addChildNode(n)
+                return Street(sign: s, node: n)
+            }
+            old.forEach { $0.node.removeFromParentNode() }
+            if let l = self.last { self.look(l, frame) }
         }
-    }
-
-    /// «М» в круге и название станции.
-    private static func station(_ name: String) -> SCNNode {
-        let word = draw(name, size: 17, ink: UIColor(hex: 0xE4E5EA)), side: CGFloat = 26
-        let img = CityInk.draw(CGSize(width: max(word.size.width, side), height: side + word.size.height)) { r, _ in
-            UIColor(hex: 0xC8463C).setFill()
-            UIBezierPath(ovalIn: CGRect(x: r.midX - side / 2, y: 0, width: side, height: side).insetBy(dx: 1, dy: 1)).fill()
-            let m = NSAttributedString(string: "М", attributes: [.font: UIFont(name: "Onest-Bold", size: 15) ?? .boldSystemFont(ofSize: 15), .foregroundColor: UIColor.white]), s = m.size()
-            m.draw(at: CGPoint(x: r.midX - s.width / 2, y: (side - s.height) / 2))
-            word.draw(at: CGPoint(x: (r.width - word.size.width) / 2, y: side))
-        }
-        let p = SCNPlane(width: img.size.width / 34, height: img.size.height / 34)
-        p.materials = [CityInk.plain(img, depth: false)]
-        let n = SCNNode(geometry: p)
-        n.constraints = [SCNBillboardConstraint()]
-        n.renderingOrder = 13
-        n.castsShadow = false
-        return n
     }
 }
 
 /// Номера домов квадрата — одной деталью: сотни надписей за один приём. Разворот к зрителю и размер считает шейдер.
-@MainActor
-private enum CityDigits {
+enum CityDigits {
     private static let letters = Array("0123456789/АБВГДЕЖЗИКЛМНПРСТабвгдежзиклмнпрст-")
     private static let cell = CGSize(width: 24, height: 30), columns = 12
     private static let rows = (letters.count + columns - 1) / columns
@@ -132,10 +84,10 @@ private enum CityDigits {
     private static let widths = letters.map { NSAttributedString(string: String($0), attributes: [.font: font]).size().width }
     private static let index = Dictionary(uniqueKeysWithValues: letters.enumerated().map { ($1, $0) })
 
-    private static let ink: SCNMaterial = {
+    @MainActor static func ink(_ paint: CityPaint) -> SCNMaterial {
         let img = CityInk.draw(CGSize(width: cell.width * CGFloat(columns), height: cell.height * CGFloat(rows))) { _, _ in
             for (i, c) in letters.enumerated() {
-                let s = NSAttributedString(string: String(c), attributes: [.font: font, .foregroundColor: UIColor(hex: 0x9093A0)]), size = s.size()
+                let s = NSAttributedString(string: String(c), attributes: [.font: font, .foregroundColor: UIColor(hex: paint.soft)]), size = s.size()
                 s.draw(at: CGPoint(x: CGFloat(i % columns) * cell.width + (cell.width - size.width) / 2, y: CGFloat(i / columns) * cell.height + (cell.height - size.height) / 2))
             }
         }
@@ -148,13 +100,13 @@ private enum CityDigits {
         float3 side = normalize(float3(scn_frame.inverseViewTransform[0].x, 0.0, scn_frame.inverseViewTransform[0].z));
         float3 ahead = float3(side.z, 0.0, -side.x);
         float far = length(scn_frame.inverseViewTransform[3].xyz - _geometry.position.xyz);
-        float size = clamp(far / 620.0, 0.45, 1.15);
+        float size = clamp(far / 620.0, 0.35, 1.15);
         _geometry.position.xyz += (side * _geometry.normal.x + ahead * _geometry.normal.y) * size;
         """]
         return m
-    }()
+    }
 
-    static func node(_ list: [CitySpot]) -> SCNNode? {
+    static func mesh(_ list: [CitySpot]) -> CityMesh {
         var m = CityMesh()
         let tall: Float = 9, k = tall / Float(cell.height), w = Float(cell.width) * k
         for s in list {
@@ -171,8 +123,6 @@ private enum CityDigits {
                 x += step
             }
         }
-        let n = CityInk.node(m, ink)
-        n?.renderingOrder = 7
-        return n
+        return m
     }
 }

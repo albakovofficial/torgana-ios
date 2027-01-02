@@ -169,6 +169,11 @@ final class CityTests: XCTestCase {
         let pulse = Pulse()
         pulse.stage = "вид издалека"
         await s.set(far: far)
+        // Первый показ: в приложении он скрыт заставкой.
+        s.aim(Meters(0, 0), 900, seconds: 0)
+        await s.add(try await CityMap.shared.block(CityCell(lat: 59.935, lng: 30.325), grid: g, clear: [], radius: 37, full: true))
+        try await Task.sleep(for: .milliseconds(700))
+        pulse.reset()
         for (to, high) in [(Meters(0, 0), Float(900)), (Meters(700, 400), 1500), (Meters(1500, 900), 3200), (Meters(2600, 2400), 5200), (Meters(2600, 2400), 800), (Meters(1900, 3000), 700)] {
             pulse.stage = "полёт на \(Int(high))"
             s.aim(to, high, seconds: 0.8)
@@ -183,7 +188,7 @@ final class CityTests: XCTestCase {
         pulse.stop()
         let worst = pulse.gaps.sorted { $0.0 > $1.0 }.prefix(7).map { "\(Int($0.0 * 1000)) \($0.1)" }
         print("CITY-PULSE кадров \(pulse.gaps.count), дольше 50 мс: \(pulse.gaps.filter { $0.0 > 0.05 }.count), худшие, мс: \(worst)")
-        XCTAssertLessThan(pulse.gaps.map(\.0).max() ?? 0, 0.7, "экран замирает, пока строятся дома")
+        XCTAssertLessThan(pulse.gaps.map(\.0).max() ?? 0, 0.35, "экран замирает, пока строятся дома")
     }
 }
 
@@ -197,6 +202,7 @@ final class CityTests: XCTestCase {
         link = CADisplayLink(target: self, selector: #selector(beat))
         link?.add(to: .main, forMode: .common)
     }
+    func reset() { gaps = [] }
     func stop() { link?.invalidate() }
     @objc private func beat() { let t = CACurrentMediaTime(); gaps.append((t - last, stage)); last = t }
 }

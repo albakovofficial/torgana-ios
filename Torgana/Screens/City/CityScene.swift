@@ -135,7 +135,7 @@ final class CityScene {
         ground.simdScale = SIMD3(repeating: max(1, d / 1500))
         // Тень считаем на том куске, что виден: вблизи она резче.
         sun.orthographicScale = Double(min(1100, max(240, d * 0.68)))
-        sun.castsShadow = d < CityLook.sink.upperBound
+        // Сами тени не выключаем даже высоко, где их нет: от этого видеочип пересобирает все краски и карта замирает на полсекунды.
         // Следы домов постепенно сливаются с землёй.
         let t = Int(CityLook.step(d, CityLook.plates) * 40)
         if t != tone { tone = t; ink.plates.diffuse.contents = Self.mix(ink.paint.roof, ink.paint.ground, CGFloat(t) / 40) }

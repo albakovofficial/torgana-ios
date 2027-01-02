@@ -65,6 +65,7 @@ final class CityModel: ObservableObject {
             phase = .ready
             city.overview(me ?? Meters(0, 0), nearest?.at, seconds: 0)
             await wait(for: Meters(0, 0), seconds: 8)
+            try? await Task.sleep(for: .milliseconds(250))   // первый кадр видеочип собирает дольше остальных — пусть под заставкой
             withAnimation(.easeOut(duration: 0.5)) { veil = false }
             #if DEBUG
             if let n = Int(UserDefaults.standard.string(forKey: "cityPick") ?? ""), items.indices.contains(n) { await select(items[n]) }   // снимки CI

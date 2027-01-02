@@ -167,24 +167,30 @@ final class CityTests: XCTestCase {
         s.view = v
         let far = await Task.detached { CityPack.far(CityCell(lat: 59.935, lng: 30.325), grid: g).map(CityFarShapes.init) }.value
         let pulse = Pulse()
+        pulse.stage = "вид издалека"
         await s.set(far: far)
         for (to, high) in [(Meters(0, 0), Float(900)), (Meters(700, 400), 1500), (Meters(1500, 900), 3200), (Meters(2600, 2400), 5200), (Meters(2600, 2400), 800), (Meters(1900, 3000), 700)] {
+            pulse.stage = "полёт на \(Int(high))"
             s.aim(to, high, seconds: 0.8)
             for c in CityCell.seen(s.frame.grown(1.1), grid: g) where !s.has(c, full: high < 1950) {
-                await s.add(try await CityMap.shared.block(c, grid: g, clear: [], radius: 37, full: high < 1950))
+                let b = try await CityMap.shared.block(c, grid: g, clear: [], radius: 37, full: high < 1950)
+                pulse.stage = "ставим \(c.key) на \(Int(high))"
+                await s.add(b)
+                pulse.stage = "после \(c.key) на \(Int(high))"
             }
             try await Task.sleep(for: .milliseconds(900))
         }
         pulse.stop()
-        let worst = pulse.gaps.sorted(by: >).prefix(6).map { Int($0 * 1000) }
-        print("CITY-PULSE кадров \(pulse.gaps.count), дольше 50 мс: \(pulse.gaps.filter { $0 > 0.05 }.count), худшие, мс: \(worst)")
-        XCTAssertLessThan(worst.first ?? 0, 700, "экран замирает, пока строятся дома")
+        let worst = pulse.gaps.sorted { $0.0 > $1.0 }.prefix(7).map { "\(Int($0.0 * 1000)) \($0.1)" }
+        print("CITY-PULSE кадров \(pulse.gaps.count), дольше 50 мс: \(pulse.gaps.filter { $0.0 > 0.05 }.count), худшие, мс: \(worst)")
+        XCTAssertLessThan(pulse.gaps.map(\.0).max() ?? 0, 0.7, "экран замирает, пока строятся дома")
     }
 }
 
 /// Считает, сколько прошло между кадрами главного потока.
 @MainActor private final class Pulse: NSObject {
-    private(set) var gaps: [Double] = []
+    private(set) var gaps: [(Double, String)] = []
+    var stage = ""
     private var last = CACurrentMediaTime(), link: CADisplayLink?
     override init() {
         super.init()
@@ -192,5 +198,5 @@ final class CityTests: XCTestCase {
         link?.add(to: .main, forMode: .common)
     }
     func stop() { link?.invalidate() }
-    @objc private func beat() { let t = CACurrentMediaTime(); gaps.append(t - last); last = t }
+    @objc private func beat() { let t = CACurrentMediaTime(); gaps.append((t - last, stage)); last = t }
 }

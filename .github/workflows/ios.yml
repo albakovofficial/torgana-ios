@@ -44,7 +44,6 @@ on:
         options: [macos-15-intel, macos-15, macos-26]
         default: macos-15-intel
 
-env:
 
 concurrency:
   group: ios-${{ github.ref }}-${{ inputs.runner }}

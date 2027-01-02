@@ -121,12 +121,13 @@ final class YandexStage: NSObject {
         map.move(with: YMKCameraPosition(target: c.target, zoom: c.zoom + step, azimuth: c.azimuth, tilt: c.tilt), animation: YMKAnimation(type: .smooth, duration: 0.3))
     }
 
+    /// Человек и ближайший товар в одном кадре. Север — наверху, как всегда открываются Яндекс Карты.
     func overview(_ me: Meters, _ thing: Meters?, seconds: Double) {
-        tilt = Self.slope
+        (tilt, azimuth) = (Self.slope, 0)
         guard let t = thing, (30..<1100).contains((t - me).length) else { aim(me, 900, seconds: seconds); return }
         let d = t - me
-        azimuth = (atan2(d.x, -d.y) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
-        aim(me + d * 0.55, d.length * 2 + 480, seconds: seconds)
+        // Экран узкий: в сторону товар отъезжает от человека быстрее, чем вверх.
+        aim(me + d * 0.5, min(2300, max(abs(d.x) * 2.6, abs(d.y) * 1.7) + 520), seconds: seconds)
     }
 
     // MARK: Товары и человек
@@ -178,7 +179,7 @@ final class YandexStage: NSObject {
         bunches = now == 0 ? [] : CityPlace.bunch(places.map(\.place), d * 0.536 / Float(max(600, tall)) * 46).map { b in
             let m = all.addPlacemark()
             m.geometry = point(b.at)
-            m.zIndex = 15
+            m.zIndex = 31   // над точкой человека: число должно читаться
             m.setIconWith(CityInk.bunch(b.count, dark: dark))
             m.userData = NSNumber(value: -1)
             return (b.at, m)

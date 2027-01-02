@@ -127,7 +127,7 @@ final class YandexStage: NSObject {
         guard let t = thing, (30..<1100).contains((t - me).length) else { aim(me, 900, seconds: seconds); return }
         let d = t - me
         // Экран узкий: в сторону товар отъезжает от человека быстрее, чем вверх.
-        aim(me + d * 0.5, min(2300, max(abs(d.x) * 2.6, abs(d.y) * 1.7) + 520), seconds: seconds)
+        aim(me + d * 0.5, min(2300, max(abs(d.x) * 3.8, abs(d.y) * 1.7) + 520), seconds: seconds)
     }
 
     // MARK: Товары и человек

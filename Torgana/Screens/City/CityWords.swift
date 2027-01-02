@@ -71,7 +71,7 @@ final class CityWords {
     }
 
     /// Надпись высотой 1, лежащая на земле.
-    private static func flat(_ img: UIImage) -> SCNNode {
+    static func flat(_ img: UIImage) -> SCNNode {
         let p = SCNPlane(width: img.size.width / img.size.height * 1.5, height: 1.5), m = CityInk.plain(img, depth: false)
         p.materials = [m]
         let lay = SCNNode(geometry: p), n = SCNNode()

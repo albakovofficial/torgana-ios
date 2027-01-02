@@ -27,7 +27,7 @@ struct CityRoads: Sendable {
             }
         }
         for n in knots.values where n.ends > 2 {
-            if n.big { main.disc(n.at, r: n.wide / 2 + 0.6, y: 0.84) } else { small.disc(n.at, r: n.wide / 2, y: 0.7) }
+            if n.big { main.disc(n.at, r: n.wide / 2, y: 0.84) } else { small.disc(n.at, r: n.wide / 2, y: 0.7) }
         }
         for p in crossings {
             guard let s = along[Self.key(p)], s.wide > 4 else { continue }

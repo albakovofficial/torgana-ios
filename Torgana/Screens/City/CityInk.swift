@@ -11,7 +11,7 @@ enum CityInk {
     /// Дороги светлее земли: полотно, тёмная кромка, дворовые проезды и «зебра».
     static let road = lambert(UIColor(hex: 0x3A3D46))
     static let roadEdge = lambert(UIColor(hex: 0x15161A))
-    static let yard = lambert(UIColor(hex: 0x2F3239))
+    static let yard = lambert(UIColor(hex: 0x343841))
     static let zebra = lambert(UIColor(hex: 0x8E919C))
 
     /// Главная дорога с разметкой: сплошная посередине, пунктир между полосами. Издалека линии тают, а не рябят.
@@ -35,7 +35,7 @@ enum CityInk {
     }()
 
     /// Дороги издалека: толщину на экране держит шейдер — не тоньше волоска и не шире настоящей.
-    static let far: [SCNMaterial] = ([(0x74777F, 11.0, 1.5), (0x666974, 8.0, 1.25), (0x50535D, 7.0, 0.85), (0x41444C, 5.0, 0.6)] as [(UInt32, Double, Double)]).map { hex, real, thin in
+    static let far: [SCNMaterial] = ([(0x74777F, 11.0, 1.5), (0x666974, 8.0, 1.25), (0x50535D, 7.0, 0.85), (0x41444C, 5.0, 0.6), (0x34373F, 3.5, 0.5)] as [(UInt32, Double, Double)]).map { hex, real, thin in
         let m = plain(UIColor(hex: hex))
         m.isDoubleSided = true
         m.shaderModifiers = [.geometry: """

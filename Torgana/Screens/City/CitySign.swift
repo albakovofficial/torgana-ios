@@ -12,21 +12,22 @@ struct CitySign: Sendable, Equatable {
     var length: Float { Float(text.count) * Self.size * 0.56 }
 
     /// По квадрату: куски одной улицы соединяем, на ровных местах ставим название, не чаще раза в 320 метров.
-    static func along(_ streets: [CityStreet], in lo: Meters, _ hi: Meters) -> [CitySign] {
+    static func along(_ streets: [CityStreet], in lo: Meters, _ hi: Meters, scale k: Float = 1) -> [CitySign] {
         var byName: [String: [CityStreet]] = [:]
         for s in streets where s.width > 0 && s.rank < .yard { if let n = s.name { byName[n, default: []].append(s) } }
         var out: [CitySign] = []
         for (name, parts) in byName {
             let text = short(name), width = Float(22 - 3 * (parts.map(\.rank.rawValue).min() ?? 4))
             var own: [CitySign] = []
+            let need: Float = (Float(text.count) * size * 0.56 + 8) * k, half = need / 2, straight = need * (k > 1 ? 0.97 : 0.985)
             for line in chains(parts.map(\.line)).sorted(by: { run($0) > run($1) }) {
-                let total = run(line), need = Float(text.count) * size * 0.56 + 8
+                let total = run(line), middle = total / 2
                 guard total > need else { continue }
                 // От середины к краям: так название стоит посреди улицы, а не у перекрёстка.
-                let steps = stride(from: need / 2, through: total - need / 2, by: 12).sorted { abs($0 - total / 2) < abs($1 - total / 2) }
+                let steps: [Float] = stride(from: half, through: total - half, by: 12 * k).sorted { abs($0 - middle) < abs($1 - middle) }
                 for s in steps {
-                    let a = point(line, s - need / 2), b = point(line, s + need / 2), m = point(line, s), d = CityShape.length(b - a)
-                    guard d > need * 0.985, m.x >= lo.x, m.x < hi.x, m.y >= lo.y, m.y < hi.y, !own.contains(where: { CityShape.length($0.at - m) < 320 }) else { continue }
+                    let a = point(line, s - half), b = point(line, s + half), m = point(line, s), d = CityShape.length(b - a)
+                    guard d > straight, m.x >= lo.x, m.x < hi.x, m.y >= lo.y, m.y < hi.y, !own.contains(where: { CityShape.length($0.at - m) < 320 * k }) else { continue }
                     own.append(CitySign(text: text, at: (a + b + m * 2) / 4, dir: CityShape.unit(b - a), street: width))
                 }
             }
@@ -36,12 +37,12 @@ struct CitySign: Sendable, Equatable {
     }
 
     /// Соседние квадраты дают одну улицу дважды, перекрёстки сводят две вместе: оставляем главные, остальные ждут.
-    static func visible(_ all: [CitySign]) -> [Bool] {
+    static func visible(_ all: [CitySign], scale k: Float = 1) -> [Bool] {
         var shown: [CitySign] = []
         return all.map { s in
             let busy = shown.contains { o in
                 let d = CityShape.length(o.at - s.at)
-                return d < (o.text == s.text ? 260 : (o.length + s.length) * 0.36)
+                return d < (o.text == s.text ? 260 : (o.length + s.length) * 0.36) * k
             }
             if !busy { shown.append(s) }
             return !busy

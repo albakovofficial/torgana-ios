@@ -10,6 +10,7 @@ KEEP = ['building', 'building:part', 'height', 'min_height', 'building:levels', 
         'highway', 'name', 'natural', 'leisure', 'landuse', 'tunnel', 'foot', 'access', 'area', 'station', 'lanes', 'oneway', 'bridge', 'place']
 PLACES = ('city', 'town', 'suburb', 'quarter', 'neighbourhood', 'village')
 MAIN = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary')
+SMALL = ('residential', 'unclassified', 'living_street')
 
 def wanted(t):
     if 'building' in t: return t['building'] != 'no'
@@ -73,14 +74,16 @@ def size(g):
     return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(p, p[1:] + p[:1]))) / 2
 
 def far(es, box):
-    """Город издалека: главные дороги, большая вода и парки, районы и метро."""
+    """Город издалека: улицы (названия — у главных), большая вода и парки, районы и метро."""
     a, b, c, d = box; out = []
     for id_, kind, t, gs in es:
         if not any(a - .01 <= p[0] < c + .01 and b - .02 <= p[1] < d + .02 for g, _ in gs for p in g): continue
         if kind == 0:
             if 'place' in t or 'station' in t: out.append((id_, 0, t, gs))
         elif 'highway' in t:
-            if t['highway'] in MAIN and 'tunnel' not in t: out.append((id_, 1, {'highway': t['highway']}, [(thin(gs[0][0], 9), False)]))
+            k = t['highway']
+            if k in MAIN + SMALL and 'tunnel' not in t:
+                out.append((id_, 1, {'highway': k, 'name': t['name']} if k in MAIN and 'name' in t else {'highway': k}, [(thin(gs[0][0], 9), False)]))
         elif 'building' not in t and 'building:part' not in t and t.get('natural') != 'tree_row':
             whole = sum(size(g) for g, inner in gs if not inner)
             if whole > (15000 if t.get('natural') == 'water' else 40000):

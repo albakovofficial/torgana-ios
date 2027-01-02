@@ -1,10 +1,13 @@
 import Foundation
 
-/// Город издалека: главные дороги, большая вода, парки, районы и метро. Одна запись в файле города, десятки килобайт.
+/// Город издалека: улицы, большая вода, парки, районы и метро. Одна запись в файле города, десятки килобайт.
 struct CityFar: Sendable {
     var water = CityMesh(), parks = CityMesh()
-    /// По классам: магистрали, главные, важные и районные — дальние показываем не все сразу.
-    var roads = [CityMesh](repeating: CityMesh(), count: 4)
+    /// По классам: магистрали, главные, важные, районные и обычные улицы — издалека показываем не все.
+    var roads = [CityMesh](repeating: CityMesh(), count: 5)
+    /// Названия улиц для двух высот: выше — буквы крупнее и названий меньше.
+    var signs: [[CitySign]] = []
+    static let signScale: [Float] = [3, 6]
     var areas: [Name] = []
     var stations: [CitySpot] = []
 
@@ -14,7 +17,7 @@ struct CityFar: Sendable {
     init() {}
 
     init(_ pieces: [CityPiece]) {
-        var names: Set<String> = []
+        var names: Set<String> = [], streets: [CityStreet] = []
         for e in pieces {
             guard let first = e.lines.first?.points, !first.isEmpty else { continue }
             if e.kind == .point {
@@ -24,11 +27,17 @@ struct CityFar: Sendable {
                     if names.insert(n).inserted { areas.append(Name(text: n, at: first[0], rank: rank)) }
                 } else { stations.append(CitySpot(text: n, at: first[0])) }
             } else if let k = e.tags["highway"] {
-                guard let rank = CityStreet.Rank(k), rank < .street else { continue }
+                guard let rank = CityStreet.Rank(k), rank <= .street else { continue }
                 roads[rank.rawValue].thread(first)
+                if let n = e.tags["name"], first.count > 1 { streets.append(CityStreet(line: first, width: 1, walk: false, name: n, rank: rank)) }
             } else {
                 for a in CityPlan.areas(e) { if e.tags["natural"] == "water" { water.flat(a, y: 0.2) } else { parks.flat(a, y: 0.1) } }
             }
+        }
+        let all = Meters(repeating: -1e7)
+        signs = Self.signScale.map { k in
+            let list = CitySign.along(streets, in: all, -all, scale: k)
+            return zip(list, CitySign.visible(list, scale: k)).filter(\.1).map(\.0)
         }
     }
 }

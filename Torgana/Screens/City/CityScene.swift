@@ -120,10 +120,11 @@ final class CityScene: CityStage {
             let size = labelSize, small = min(1, max(0.3, d / 520))
             for t in things { t.labels(size, scale: small); t.node.isHidden = d > CityOver.bunch }
             meLabel?.simdScale = SIMD3(repeating: size * 0.9)
-            for n in me.childNodes where n !== meLabel && !(meRough && n === meRing) { n.simdScale = SIMD3(repeating: max(min(1, d / 420), d / 1100)) }
+            meLabel?.isHidden = d > 9000   // издалека — только точка: подпись закрывала бы район
+            for n in me.childNodes where n !== meLabel && !(meRough && n === meRing) { n.simdScale = SIMD3(repeating: max(min(1, d / 900), d / 1100)) }
         }
         words.look(l)
-        over.look(l)
+        over.look(l, me: me.isHidden ? nil : Meters(me.simdPosition.x, me.simdPosition.z))
         SCNTransaction.commit()
     }
 

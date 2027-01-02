@@ -44,6 +44,8 @@ on:
         options: [macos-15-intel, macos-15, macos-26]
         default: macos-15-intel
 
+env:
+  YANDEX_MAPKIT_KEY: ${{ secrets.YANDEX_MAPKIT_KEY }}   # карта Яндекса в «Городе»; ключ вводит владелец
 
 concurrency:
   group: ios-${{ github.ref }}-${{ inputs.runner }}
@@ -171,7 +173,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || true
           # Печатаем из готового файла: при выводе на ходу журнал обрывался на середине, и было не видно, что запускалось (29.12).
           export LC_ALL=C
-          grep -aE "error:|CITY-PULSE|Test Case .* (passed|failed)|Executed|TEST (EXECUTE )?(SUCCEEDED|FAILED)" test.log || true
+          grep -aE "error:|Test Case .* (passed|failed)|Executed|TEST (EXECUTE )?(SUCCEEDED|FAILED)" test.log || true
           grep -aqE "TEST (EXECUTE )?SUCCEEDED" test.log || { grep -avE "^ *(builtin|/Applications|cd |export )" test.log | tail -60 | cut -c1-400; exit 1; }
           # Каждый набор тестов обязан отработать: молча пропущенный — это ошибка.
           bad=0
@@ -324,7 +326,7 @@ jobs:
                 # тишина — 6 секунд подряд без новых запросов (экран объявления догружает данные позже остальных)
                 last=0; quiet=0; for w in $(seq 1 30); do cur=$(stat -f%z demo.log); if [ "$cur" = "$last" ]; then quiet=$((quiet+1)); [ $quiet -ge 3 ] && break; else quiet=0; fi; last=$cur; sleep 2; done
                 sleep 2; [[ "$route" != /style* && "$route" != /messages/1 && "$route" != /u/* && "$route" != /l/* && "$route" != /city ]] || sleep 14   # живые рисунки: медленному симулятору нужно время
-                [[ "$route" != /city ]] || sleep 14   # дома «Города» приходят с настоящей карты
+                [[ "$route" != /city ]] || sleep 25   # карта Яндекса приходит из сети
                 pgrep -x Torgana > /dev/null || { echo "=== приложение закрылось: $mode $r"; sleep 8; python3 ci/crash.py || true; }
                 for k in 1 2 3; do
                   xcrun simctl io "$UDID" screenshot "$f" > /dev/null

@@ -20,6 +20,7 @@ struct PageView: View {
 }
 
 struct HelpHubView: View {
+    @Environment(\.openURL) private var openURL
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var nav: Nav
     @State private var q = ""
@@ -65,6 +66,8 @@ struct HelpHubView: View {
                 VStack(spacing: 10) {
                     moreRow("doc.text", "Правила и документы", "/page/terms")
                     moreRow("storefront", "Реквизиты и контакты", "/page/contacts")
+                    // Условие карты Яндекса: ссылка на её правила должна быть в приложении.
+                    moreRow("map", "Условия использования Яндекс Карт", "https://yandex.ru/legal/maps_termsofuse/")
                 }
                 .padding(.top, 12)
             }
@@ -76,7 +79,7 @@ struct HelpHubView: View {
     }
 
     private func moreRow(_ icon: String, _ title: String, _ path: String) -> some View {
-        Button { nav.open(path: path) } label: {
+        Button { if path.hasPrefix("https"), let u = URL(string: path) { openURL(u) } else { nav.open(path: path) } } label: {
             HStack(spacing: 12) {
                 Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(T.accent)
                 Text(title).font(.on(15, .semibold)).foregroundStyle(T.text)

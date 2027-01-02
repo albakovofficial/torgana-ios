@@ -8,5 +8,3 @@ build/
 *.xcarchive
 *.p8
 .DS_Store
-# карты городов: ветка city-data, кладёт сборка
-Torgana/Resources/Cities/

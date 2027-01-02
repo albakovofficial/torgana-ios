@@ -225,13 +225,13 @@ struct NearView: View {
     }
 }
 
-/// Вход в «Город» — объёмную карту.
+/// Вход в «Город» — карту с объёмными домами.
 private struct CityEntry: View {
     var body: some View {
         NavigationLink(value: Route.city) {
             HStack(spacing: 14) {
                 Image(systemName: "building.2.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color(uiColor: CityInk.lime))
-                    .frame(width: 46, height: 46).background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color(hex: CityPaint.night.ground)))
+                    .frame(width: 46, height: 46).background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color(hex: 0x24262C)))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Город в 3D").font(.on(16.5, .bold)).foregroundStyle(T.text)
                     Text("Настоящие дома, вы и товары вокруг").font(.on(13)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.8)
